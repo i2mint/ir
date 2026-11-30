@@ -13,7 +13,9 @@ can never lower a metric. Coverage therefore needs its own check.
 classifies each file with the same inclusion SSOT the ingestion walk uses
 (:func:`ir.sources.report_exclude_reason`), and diffs the *should-be-indexed*
 set against the built corpus's ledger — surfacing exactly the on-disk-but-absent
-reports that a search would silently miss.
+reports that a search would silently miss. :func:`packages_coverage` does the same
+for the ``packages`` corpus (repo directories on disk vs. repos in the index), so
+"the registry has no such package" can be told apart from "the registry is stale".
 """
 
 from __future__ import annotations
@@ -25,7 +27,9 @@ from pathlib import Path
 from .index import open_corpus
 from .sources import (
     DFLT_EXCLUDE_DIRS,
+    _is_excluded,
     _projects_root,
+    package_repo_dirs,
     iter_report_doc_folders,
     report_exclude_reason,
 )
@@ -159,4 +163,41 @@ def reports_coverage(
         excluded=excluded,
         missing=missing,
         ledgered_no_records=sorted(ledgered_no_records),
+    )
+
+
+def packages_coverage(
+    name: str = "packages",
+    *,
+    repo_dirs: Iterable[str | Path] | None = None,
+    indexed_paths: Iterable[str] | None = None,
+    exclude: Iterable[str] | None = None,
+) -> CoverageReport:
+    """Diff the repo directories on disk against the built ``name`` packages corpus.
+
+    ``repo_dirs`` defaults to what a build would scan (:func:`ir.sources.package_repo_dirs`:
+    the manifest, then every fleet repo), minus the excluded patterns (default: the
+    local ``ir`` exclude file). ``indexed_paths`` (each indexed repo's directory) is
+    read from the registered corpus by default. A repo listed in ``missing`` is on
+    disk but not searchable: a ``discover`` that misses it is then a stale index
+    (``ir build <name>``), not a ranking miss.
+    """
+    from .config import excluded_patterns
+
+    if indexed_paths is None:
+        _ids, metas = open_corpus(name).store.metas()
+        indexed_paths = {(m.get("metadata") or {}).get("path") for m in metas}
+    indexed = {str(Path(p).resolve()) for p in indexed_paths if p}
+    dirs = package_repo_dirs() if repo_dirs is None else [Path(d) for d in repo_dirs]
+    patterns = excluded_patterns() if exclude is None else list(exclude)
+    kept = [d for d in dirs if not _is_excluded(d, patterns)]
+    missing = sorted(str(d) for d in kept if str(d.resolve()) not in indexed)
+    return CoverageReport(
+        name=name,
+        on_disk=len(dirs),
+        indexed=len(kept) - len(missing),
+        excluded={"excluded_by_pattern": len(dirs) - len(kept)}
+        if len(dirs) != len(kept)
+        else {},
+        missing=missing,
     )

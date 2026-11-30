@@ -300,3 +300,24 @@ def test_coverage_lists_a_companions_docs_and_a_discover_finds_them(
     hits = ir.search(corpus, "zorblax", mode="lexical", k=3)
     assert hits[0].artifact_id == "_secret/docs/research/design.md"
     assert hits[0].metadata["project"] == "_secret"
+
+
+def test_packages_coverage_flags_repos_on_disk_but_not_indexed(tmp_path):
+    """A repo on disk with no indexed path is reported missing (stale index)."""
+    from ir.coverage import packages_coverage
+
+    a, b, c = (tmp_path / n for n in ("a", "b", "skipme"))
+    for d in (a, b, c):
+        d.mkdir()
+    rep = packages_coverage(
+        repo_dirs=[a, b, c],
+        indexed_paths=[str(a)],
+        exclude=["*/skipme"],
+    )
+    assert rep.missing == [str(b)]
+    assert (rep.on_disk, rep.indexed, rep.excluded) == (
+        3,
+        1,
+        {"excluded_by_pattern": 1},
+    )
+    assert "NOT indexed" in str(rep)
