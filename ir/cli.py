@@ -123,12 +123,22 @@ def register(
     *,
     root=None,
     pattern=None,
+    records=None,
+    metadata_keys=None,
+    id_key=None,
+    text_key=None,
     embedder="default",
     reindex_on=None,
     every_hours=None,
     synopsis=False,
 ):
-    """Register a named corpus. kind: skills | packages | reports | files.
+    """Register a named corpus. kind: skills | packages | reports | files | records.
+
+    A ``records`` corpus is one a package owns: ``--records module:attr`` names the
+    callable yielding its record mappings (e.g. ``--records annals.records:records``),
+    ``--metadata-keys a,b`` the record fields kept as filterable metadata, and
+    ``--id-key`` / ``--text-key`` the fields holding the id and the text (defaults
+    ``id`` / ``text``).
 
     Background-work policy (optional; smart per-kind defaults otherwise — see
     `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
@@ -140,6 +150,26 @@ def register(
         params["root"] = root
     if pattern:
         params["pattern"] = pattern
+    if kind == "records" and not records:
+        raise ValueError(
+            "kind 'records' needs --records module:attr (the callable yielding "
+            "the record mappings)."
+        )
+    if records:
+        if kind != "records":
+            raise ValueError("--records applies to kind 'records' only.")
+        params["fetcher"] = records
+    if metadata_keys:
+        keys = (
+            metadata_keys.split(",")
+            if isinstance(metadata_keys, str)
+            else list(metadata_keys)
+        )
+        params["metadata_keys"] = [k.strip() for k in keys if k.strip()]
+    if id_key:
+        params["id_key"] = id_key
+    if text_key:
+        params["text_key"] = text_key
     maintenance = None
     if reindex_on or every_hours or synopsis:
         reindex = {}

@@ -239,3 +239,36 @@ def test_signal_ignores_what_it_does_not_hash_and_matches_the_old_hash_without_s
     assert whole("x", {"body": "t", "tags": {"a", "b"}}) == whole(
         "x", {"body": "t", "tags": {"b", "a"}}
     )
+
+
+def test_cli_register_records_option_round_trips(monkeypatch, tmp_path):
+    """``ir register NAME records --records mod:attr --metadata-keys a,b`` registers it."""
+    from ir import cli, registry
+
+    saved = {}
+    monkeypatch.setattr(
+        registry,
+        "register",
+        lambda name, kind, **kw: saved.update(name=name, kind=kind, **kw),
+    )
+    cli.register(
+        "annals",
+        "records",
+        records="annals.records:records",
+        metadata_keys="project, timestamp",
+        id_key="uid",
+    )
+    assert saved["fetcher"] == "annals.records:records"
+    assert saved["metadata_keys"] == ["project", "timestamp"]
+    assert saved["id_key"] == "uid"
+
+
+def test_cli_register_records_requires_the_fetcher_reference():
+    import pytest
+
+    from ir import cli
+
+    with pytest.raises(ValueError, match="--records"):
+        cli.register("x", "records")
+    with pytest.raises(ValueError, match="records"):
+        cli.register("x", "skills", records="a:b")
