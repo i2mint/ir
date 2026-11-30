@@ -459,6 +459,7 @@ def test_dedup_hits_collapses_copies_to_best():
     ]
     assert [h.artifact_id for h in _dedup_hits(hits, "name")] == ["a", "b", "n1", "n2"]
     assert _dedup_hits(hits, None) == hits
+
     # "auto" only collapses for corpora listed in DFLT_DEDUP_BY
     class C:
         name = "skills"
@@ -468,3 +469,43 @@ def test_dedup_hits_collapses_copies_to_best():
 
     assert len(_dedup_hits(hits, "auto", C())) == 4
     assert _dedup_hits(hits, "auto", D()) == hits
+
+
+def _pkg_hit(path):
+    return SearchHit(
+        artifact_id="p",
+        score=1.0,
+        surface_kind="readme",
+        text="t",
+        metadata={"path": str(path)},
+    )
+
+
+def test_package_body_loader_joins_description_dependencies_and_readme(tmp_path):
+    from ir import package_body_loader
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname="p"\ndescription="Graph helpers"\ndependencies=["networkx","numpy"]\n'
+    )
+    (tmp_path / "README.md").write_text("# p\nabout graphs")
+    meta = {"path": str(tmp_path)}
+    body = package_body_loader()(meta)
+    assert (
+        body
+        == "Description: Graph helpers\n\nDependencies: networkx, numpy\n\n# p\nabout graphs"
+    )
+    assert (
+        package_body_loader(parts=("dependencies",))(meta)
+        == "Dependencies: networkx, numpy"
+    )
+    assert package_body_loader()({"path": str(tmp_path / "gone")}) is None
+    with pytest.raises(ValueError, match="unknown parts"):
+        package_body_loader(parts=("nope",))
+
+
+def test_disclose_takes_the_package_loader_by_name(tmp_path):
+    (tmp_path / "README.md").write_text("readme text")
+    out = disclose(select([_pkg_hit(tmp_path)]), loader="package")[0]
+    assert out.body == "readme text"
+    with pytest.raises(ValueError, match="unknown loader"):
+        disclose(select([_pkg_hit(tmp_path)]), loader="nope")

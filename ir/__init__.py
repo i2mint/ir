@@ -81,6 +81,7 @@ from .select import (
     DiscoveryResult,
     Selection,
     disclose,
+    package_body_loader,
     discover,
     select,
 )
@@ -186,6 +187,7 @@ __all__ = [
     "Formulator",
     "select",
     "disclose",
+    "package_body_loader",
     "discover",
     "Selection",
     "Disclosure",

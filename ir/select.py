@@ -679,6 +679,64 @@ def _default_body_loader(
     return None
 
 
+#: What :func:`package_body_loader` can include, in the order it writes them.
+PACKAGE_BODY_PARTS = ("description", "dependencies", "readme")
+
+
+def package_body_loader(
+    *,
+    parts: Sequence[str] = PACKAGE_BODY_PARTS,
+    max_chars: int = DFLT_MAX_BODY_CHARS,
+) -> BodyLoader:
+    """A :data:`BodyLoader` for a package hit: description, dependencies and README.
+
+    A graded relevance judge needs more than the README to tell "mentions the
+    topic" from "is about it": the one-line description and the dependency list
+    are often the strongest evidence. The package directory is the hit's pointer;
+    the description and dependencies come from ``pyproject.toml`` (falling back to
+    ``setup.cfg`` / ``package.json``, the same reading the ``packages`` corpus
+    indexes), the README from the usual file names. ``parts`` picks and orders
+    the sections (a subset of :data:`PACKAGE_BODY_PARTS`); ``max_chars`` bounds
+    the README. A missing target or an empty package yields ``None``; like the
+    default loader it never raises on a stale pointer. Pass it as
+    ``disclose(..., loader=package_body_loader())`` or by name,
+    ``loader="package"``.
+    """
+    unknown = [p for p in parts if p not in PACKAGE_BODY_PARTS]
+    if unknown:
+        raise ValueError(f"unknown parts {unknown}; expected from {PACKAGE_BODY_PARTS}")
+    parts = tuple(parts)
+
+    def load(metadata: Mapping[str, Any]) -> str | None:
+        import os
+        from pathlib import Path
+
+        from .sources import _scan_packages
+
+        pointer = _pointer_of(metadata)
+        if not pointer or not os.path.isdir(pointer):
+            return None
+        try:
+            scan = _scan_packages([Path(pointer)], readme_chars=max_chars)
+        except OSError:
+            return None
+        info = next(iter(scan.values()))
+        sections = []
+        if "description" in parts and info["description"]:
+            sections.append(f"Description: {info['description']}")
+        if "dependencies" in parts and info["deps"]:
+            sections.append("Dependencies: " + ", ".join(info["deps"]))
+        if "readme" in parts and info["readme"]:
+            sections.append(info["readme"])
+        return "\n\n".join(sections) or None
+
+    return load
+
+
+#: Body loaders ``disclose(loader="<name>")`` accepts, built with their defaults.
+BODY_LOADERS: dict[str, Callable[[], BodyLoader]] = {"package": package_body_loader}
+
+
 def _resolve_expansion_corpus(corpus: Any) -> Any:
     """Resolve ``disclose``'s ``corpus=`` spec once, upfront.
 
@@ -745,7 +803,7 @@ def disclose(
     selection: Selection,
     *,
     level: str = "body",
-    loader: BodyLoader | None = None,
+    loader: BodyLoader | str | None = None,
     store: ResourceStore | None = None,
     expand: NeighborhoodPolicy | None = None,
     corpus: Any = None,
@@ -759,7 +817,9 @@ def disclose(
             same as ``"body"``, reserved for bundled scripts/references).
         loader: override the body resolver — ``metadata -> str | None``. The
             default reads the ``skill_path`` / ``path`` pointer from disk and
-            tolerates a missing target (returns ``None``, never raises).
+            tolerates a missing target (returns ``None``, never raises). A name
+            from :data:`BODY_LOADERS` (``"package"``: description, dependencies and
+            README, see :func:`package_body_loader`) picks a shipped loader.
         store: a :data:`ResourceStore` (``pointer -> payload`` ``Mapping``) to
             dereference instead of disk — ir_09 §5 pointer-passing over a ``dol``
             store / URL map / blob storage. Mutually exclusive with ``loader``.
@@ -797,6 +857,12 @@ def disclose(
     if store is not None:
         load = _store_body_loader(store)
     elif loader is not None:
+        if isinstance(loader, str):
+            if loader not in BODY_LOADERS:
+                raise ValueError(
+                    f"unknown loader {loader!r}; expected one of {sorted(BODY_LOADERS)}"
+                )
+            loader = BODY_LOADERS[loader]()
         load = loader
     else:
         load = _default_body_loader
