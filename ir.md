@@ -1,4 +1,4 @@
-> built 2026-11-30 12:53 UTC from 3f6eb92 (master) · ir 0.1.98. Details: build_info.json
+> built 2026-11-30 22:19 UTC from 96a5742 (master) · ir 0.1.99. Details: build_info.json
 
 # index.html.md
 
@@ -608,25 +608,25 @@ ir search session_turns "acmecorp invoice" -m lexical --expand
 
 ### Functions
 
-| [`build`](_autosummary/ir.cli.html.md#ir.cli.build)(name, \*[, embedder, full])                  | Build or incrementally update a registered (or preset) corpus.                       |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`calibrate_min_score`](_autosummary/ir.cli.html.md#ir.cli.calibrate_min_score)(name, cases, \*[, mode, ...])  | Calibrate the absolute abstention min_score floor for a corpus + mode.               |
-| [`coverage`](_autosummary/ir.cli.html.md#ir.cli.coverage)([name])                                   | Report disk-vs-index coverage for a reports corpus (silent-gap detector).            |
-| [`discover`](_autosummary/ir.cli.html.md#ir.cli.discover)(name, query, \*[, k, mode, ...])          | Search a corpus, commit to a distractor-robust subset, and show it.                  |
-| [`eval`](_autosummary/ir.cli.html.md#ir.cli.eval)(name, cases, \*[, mode, k])                   | Score a built corpus's retrieval against a DiscoveryCase JSONL file.                 |
-| [`eval_gen`](_autosummary/ir.cli.html.md#ir.cli.eval_gen)(name, out, \*[, k, abstention_frac, ...]) | Generate an eval-case file for a corpus by back-translation (needs aix/LLM).         |
-| [`eval_select`](_autosummary/ir.cli.html.md#ir.cli.eval_select)(name, cases, \*[, strategy, ...])      | Score a selector against a DiscoveryCase JSONL file (selection quality).             |
-| [`info`](_autosummary/ir.cli.html.md#ir.cli.info)(name)                                         | Show a corpus's stored config, stats, policy, and any abstention floors.             |
-| [`ls`](_autosummary/ir.cli.html.md#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                 |
-| [`maintain`](_autosummary/ir.cli.html.md#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.       |
-| [`register`](_autosummary/ir.cli.html.md#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                             |
-| [`rm`](_autosummary/ir.cli.html.md#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                |
-| [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the OS job that runs `ir maintain`.                    |
-| [`search`](_autosummary/ir.cli.html.md#ir.cli.search)(name, query, \*[, k, mode, fusion, ...])    | Search a built corpus and print the top-k hits.                                      |
-| [`sweep_select`](_autosummary/ir.cli.html.md#ir.cli.sweep_select)(name, cases, \*[, strategy, ...])     | Sweep selector knobs (max_k × rel) against a case file; print the grid + best.       |
-| [`synonyms`](_autosummary/ir.cli.html.md#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries. |
-| [`synonyms_add`](_autosummary/ir.cli.html.md#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.    |
-| [`synonyms_replay`](_autosummary/ir.cli.html.md#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.    |
+| [`build`](_autosummary/ir.cli.html.md#ir.cli.build)(name, \*[, embedder, full])                  | Build or incrementally update a registered (or preset) corpus.                        |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`calibrate_min_score`](_autosummary/ir.cli.html.md#ir.cli.calibrate_min_score)(name, cases, \*[, mode, ...])  | Calibrate the absolute abstention min_score floor for a corpus + mode.                |
+| [`coverage`](_autosummary/ir.cli.html.md#ir.cli.coverage)([name])                                   | Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector). |
+| [`discover`](_autosummary/ir.cli.html.md#ir.cli.discover)(name, query, \*[, k, mode, ...])          | Search a corpus, commit to a distractor-robust subset, and show it.                   |
+| [`eval`](_autosummary/ir.cli.html.md#ir.cli.eval)(name, cases, \*[, mode, k])                   | Score a built corpus's retrieval against a DiscoveryCase JSONL file.                  |
+| [`eval_gen`](_autosummary/ir.cli.html.md#ir.cli.eval_gen)(name, out, \*[, k, abstention_frac, ...]) | Generate an eval-case file for a corpus by back-translation (needs aix/LLM).          |
+| [`eval_select`](_autosummary/ir.cli.html.md#ir.cli.eval_select)(name, cases, \*[, strategy, ...])      | Score a selector against a DiscoveryCase JSONL file (selection quality).              |
+| [`info`](_autosummary/ir.cli.html.md#ir.cli.info)(name)                                         | Show a corpus's stored config, stats, policy, and any abstention floors.              |
+| [`ls`](_autosummary/ir.cli.html.md#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
+| [`maintain`](_autosummary/ir.cli.html.md#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
+| [`register`](_autosummary/ir.cli.html.md#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
+| [`rm`](_autosummary/ir.cli.html.md#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
+| [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the OS job that runs `ir maintain`.                     |
+| [`search`](_autosummary/ir.cli.html.md#ir.cli.search)(name, query, \*[, k, mode, fusion, ...])    | Search a built corpus and print the top-k hits.                                       |
+| [`sweep_select`](_autosummary/ir.cli.html.md#ir.cli.sweep_select)(name, cases, \*[, strategy, ...])     | Sweep selector knobs (max_k × rel) against a case file; print the grid + best.        |
+| [`synonyms`](_autosummary/ir.cli.html.md#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
+| [`synonyms_add`](_autosummary/ir.cli.html.md#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
+| [`synonyms_replay`](_autosummary/ir.cli.html.md#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
 
 ### ir.cli.build(name, , embedder=None, full=True)
 
@@ -651,7 +651,7 @@ the same `--rerank` / `--rerank-text`.
 
 ### ir.cli.coverage(name='reports')
 
-Report disk-vs-index coverage for a reports corpus (silent-gap detector).
+Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector).
 
 Independently walks every `*/*/docs` and `*/*/misc/docs` tree on disk and
 diffs the includable reports against what is actually indexed, listing any
@@ -936,12 +936,15 @@ can never lower a metric. Coverage therefore needs its own check.
 classifies each file with the same inclusion SSOT the ingestion walk uses
 ([`ir.sources.report_exclude_reason()`](_autosummary/ir.sources.html.md#ir.sources.report_exclude_reason)), and diffs the *should-be-indexed*
 set against the built corpus’s ledger — surfacing exactly the on-disk-but-absent
-reports that a search would silently miss.
+reports that a search would silently miss. [`packages_coverage()`](_autosummary/ir.coverage.html.md#ir.coverage.packages_coverage) does the same
+for the `packages` corpus (repo directories on disk vs. repos in the index), so
+“the registry has no such package” can be told apart from “the registry is stale”.
 
 ### Functions
 
-| [`reports_coverage`](_autosummary/ir.coverage.html.md#ir.coverage.reports_coverage)([name, projects_root, ...])   | Diff the reports docs tree on disk against the built `name` corpus.   |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`packages_coverage`](_autosummary/ir.coverage.html.md#ir.coverage.packages_coverage)([name, repo_dirs, ...])    | Diff the repo directories on disk against the built `name` packages corpus.   |
+|-----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`reports_coverage`](_autosummary/ir.coverage.html.md#ir.coverage.reports_coverage)([name, projects_root, ...]) | Diff the reports docs tree on disk against the built `name` corpus.           |
 
 ### Classes
 
@@ -961,6 +964,20 @@ Fraction of should-index files that are actually indexed (1.0 = full).
 #### *property* should_index *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
 On-disk files that pass the inclusion rule (indexed + missing).
+
+### ir.coverage.packages_coverage(name='packages', , repo_dirs=None, indexed_paths=None, exclude=None)
+
+Diff the repo directories on disk against the built `name` packages corpus.
+
+`repo_dirs` defaults to what a build would scan ([`ir.sources.package_repo_dirs()`](_autosummary/ir.sources.html.md#ir.sources.package_repo_dirs):
+the manifest, then every fleet repo), minus the excluded patterns (default: the
+local `ir` exclude file). `indexed_paths` (each indexed repo’s directory) is
+read from the registered corpus by default. A repo listed in `missing` is on
+disk but not searchable: a `discover` that misses it is then a stale index
+(`ir build <name>`), not a ranking miss.
+
+* **Return type:**
+  [`CoverageReport`](_autosummary/ir.coverage.html.md#ir.coverage.CoverageReport)
 
 ### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
 
@@ -8749,18 +8766,16 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-11-30 12:53 UTC** from commit <a href="https://github.com/i2mint/ir/commit/3f6eb92321f55b9d194dcf570989542a2286f030"><code>3f6eb92</code></a> on branch <code>master</code>, for **ir 0.1.98** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:19 UTC** from commit <a href="https://github.com/i2mint/ir/commit/96a57426a8387575b0be99ab96dd9220b30c65d2"><code>96a5742</code></a> on branch <code>master</code>, for **ir 0.1.99** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.98) is behind the latest release on PyPI (0.1.99): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/3f6eb92321f55b9d194dcf570989542a2286f030"><code>3f6eb92321f55b9d194dcf570989542a2286f030</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/96a57426a8387575b0be99ab96dd9220b30c65d2"><code>96a57426a8387575b0be99ab96dd9220b30c65d2</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8771,9 +8786,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46422729770">46422729770</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46525576676">46525576676</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>3f6eb92321f55b9d194dcf570989542a2286f030</code> (in the history of the built commit) |
+| Event commit | <code>96a57426a8387575b0be99ab96dd9220b30c65d2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8798,13 +8813,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.99/">0.1.99</a>, newer than the documented version (0.1.98).
+Latest release: <a href="https://pypi.org/project/ir/0.1.99/">0.1.99</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 3f6eb92321f55b9d194dcf570989542a2286f030
+git checkout 96a57426a8387575b0be99ab96dd9220b30c65d2
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

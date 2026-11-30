@@ -154,11 +154,16 @@ can never lower a metric. Coverage therefore needs its own check.</p>
 classifies each file with the same inclusion SSOT the ingestion walk uses
 (<a class="reference internal" href="ir.sources.html#ir.sources.report_exclude_reason" title="ir.sources.report_exclude_reason"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.sources.report_exclude_reason()</span></code></a>), and diffs the <em>should-be-indexed</em>
 set against the built corpus’s ledger — surfacing exactly the on-disk-but-absent
-reports that a search would silently miss.</p>
+reports that a search would silently miss. <a class="reference internal" href="#ir.coverage.packages_coverage" title="ir.coverage.packages_coverage"><code class="xref py py-func docutils literal notranslate"><span class="pre">packages_coverage()</span></code></a> does the same
+for the <code class="docutils literal notranslate"><span class="pre">packages</span></code> corpus (repo directories on disk vs. repos in the index), so
+“the registry has no such package” can be told apart from “the registry is stale”.</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.coverage.reports_coverage" title="ir.coverage.reports_coverage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reports_coverage</span></code></a>([name, projects_root, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.coverage.packages_coverage" title="ir.coverage.packages_coverage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">packages_coverage</span></code></a>([name, repo_dirs, ...])</p></td>
+<td><p>Diff the repo directories on disk against the built <code class="docutils literal notranslate"><span class="pre">name</span></code> packages corpus.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.coverage.reports_coverage" title="ir.coverage.reports_coverage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reports_coverage</span></code></a>([name, projects_root, ...])</p></td>
 <td><p>Diff the reports docs tree on disk against the built <code class="docutils literal notranslate"><span class="pre">name</span></code> corpus.</p></td>
 </tr>
 </tbody>
@@ -190,6 +195,22 @@ reports that a search would silently miss.</p>
 </dd></dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.coverage.packages_coverage">
+<span class="sig-prename descclassname"><span class="pre">ir.coverage.</span></span><span class="sig-name descname"><span class="pre">packages_coverage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'packages'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_dirs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indexed_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/coverage.html#packages_coverage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.coverage.packages_coverage" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.coverage.packages_coverage'">¶</a></dt>
+<dd><p>Diff the repo directories on disk against the built <code class="docutils literal notranslate"><span class="pre">name</span></code> packages corpus.</p>
+<p><code class="docutils literal notranslate"><span class="pre">repo_dirs</span></code> defaults to what a build would scan (<a class="reference internal" href="ir.sources.html#ir.sources.package_repo_dirs" title="ir.sources.package_repo_dirs"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.sources.package_repo_dirs()</span></code></a>:
+the manifest, then every fleet repo), minus the excluded patterns (default: the
+local <code class="docutils literal notranslate"><span class="pre">ir</span></code> exclude file). <code class="docutils literal notranslate"><span class="pre">indexed_paths</span></code> (each indexed repo’s directory) is
+read from the registered corpus by default. A repo listed in <code class="docutils literal notranslate"><span class="pre">missing</span></code> is on
+disk but not searchable: a <code class="docutils literal notranslate"><span class="pre">discover</span></code> that misses it is then a stale index
+(<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">build</span> <span class="pre">&lt;name&gt;</span></code>), not a ranking miss.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.coverage.CoverageReport" title="ir.coverage.CoverageReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CoverageReport</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.coverage.reports_coverage">
 <span class="sig-prename descclassname"><span class="pre">ir.coverage.</span></span><span class="sig-name descname"><span class="pre">reports_coverage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'reports'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">projects_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indexed_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_dirs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'.git',</span> <span class="pre">'.hg',</span> <span class="pre">'.ipynb_checkpoints',</span> <span class="pre">'.obsidian',</span> <span class="pre">'.svn',</span> <span class="pre">'.tox',</span> <span class="pre">'.venv',</span> <span class="pre">'__pycache__',</span> <span class="pre">'build',</span> <span class="pre">'dist',</span> <span class="pre">'node_modules',</span> <span class="pre">'site-packages',</span> <span class="pre">'venv'})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/coverage.html#reports_coverage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.coverage.reports_coverage" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.coverage.reports_coverage'">¶</a></dt>
 <dd><p>Diff the reports docs tree on disk against the built <code class="docutils literal notranslate"><span class="pre">name</span></code> corpus.</p>
@@ -216,6 +237,7 @@ diff an arbitrary tree against an arbitrary index without opening a corpus.</p>
 <li><a :data-current="activeSection === '#ir.coverage.CoverageReport.should_index'" class="reference internal" href="#ir.coverage.CoverageReport.should_index"><code class="docutils literal notranslate"><span class="pre">CoverageReport.should_index</span></code></a></li>
 </ul>
 </li>
+<li><a :data-current="activeSection === '#ir.coverage.packages_coverage'" class="reference internal" href="#ir.coverage.packages_coverage"><code class="docutils literal notranslate"><span class="pre">packages_coverage()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.coverage.reports_coverage'" class="reference internal" href="#ir.coverage.reports_coverage"><code class="docutils literal notranslate"><span class="pre">reports_coverage()</span></code></a></li>
 </ul>
 </div>
@@ -230,7 +252,7 @@ diff an arbitrary tree against an arbitrary index without opening a corpus.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=09f5639d"></script>
+<script src="../_static/documentation_options.js?v=ad8de784"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

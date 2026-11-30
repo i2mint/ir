@@ -8,6 +8,7 @@ ir.coverage
 
    .. autosummary::
    
+      packages_coverage
       reports_coverage
    
    .. rubric:: Classes

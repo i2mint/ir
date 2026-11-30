@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-11-30 12:53 UTC** from commit <a href="https://github.com/i2mint/ir/commit/3f6eb92321f55b9d194dcf570989542a2286f030"><code>3f6eb92</code></a> on branch <code>master</code>, for **ir 0.1.98** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:19 UTC** from commit <a href="https://github.com/i2mint/ir/commit/96a57426a8387575b0be99ab96dd9220b30c65d2"><code>96a5742</code></a> on branch <code>master</code>, for **ir 0.1.99** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.98) is behind the latest release on PyPI (0.1.99): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/3f6eb92321f55b9d194dcf570989542a2286f030"><code>3f6eb92321f55b9d194dcf570989542a2286f030</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/96a57426a8387575b0be99ab96dd9220b30c65d2"><code>96a57426a8387575b0be99ab96dd9220b30c65d2</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46422729770">46422729770</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46525576676">46525576676</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>3f6eb92321f55b9d194dcf570989542a2286f030</code> (in the history of the built commit) |
+| Event commit | <code>96a57426a8387575b0be99ab96dd9220b30c65d2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.99/">0.1.99</a>, newer than the documented version (0.1.98).
+Latest release: <a href="https://pypi.org/project/ir/0.1.99/">0.1.99</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 3f6eb92321f55b9d194dcf570989542a2286f030
+git checkout 96a57426a8387575b0be99ab96dd9220b30c65d2
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -176,7 +176,7 @@
 <td><p>Calibrate the absolute abstention min_score floor for a corpus + mode.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.coverage" title="ir.cli.coverage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">coverage</span></code></a>([name])</p></td>
-<td><p>Report disk-vs-index coverage for a reports corpus (silent-gap detector).</p></td>
+<td><p>Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.discover" title="ir.cli.discover"><code class="xref py py-obj docutils literal notranslate"><span class="pre">discover</span></code></a>(name, query, *[, k, mode, ...])</p></td>
 <td><p>Search a corpus, commit to a distractor-robust subset, and show it.</p></td>
@@ -250,7 +250,7 @@ the same <code class="docutils literal notranslate"><span class="pre">--rerank</
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.coverage">
 <span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">coverage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'reports'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#coverage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.coverage" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.coverage'">¶</a></dt>
-<dd><p>Report disk-vs-index coverage for a reports corpus (silent-gap detector).</p>
+<dd><p>Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector).</p>
 <p>Independently walks every <code class="docutils literal notranslate"><span class="pre">*/*/docs</span></code> and <code class="docutils literal notranslate"><span class="pre">*/*/misc/docs</span></code> tree on disk and
 diffs the includable reports against what is actually indexed, listing any
 file that is on disk but missing from the index (rebuild with <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">build</span></code> to
@@ -448,7 +448,7 @@ expanding searches.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=09f5639d"></script>
+<script src="../_static/documentation_options.js?v=ad8de784"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -15,12 +15,15 @@ can never lower a metric. Coverage therefore needs its own check.
 classifies each file with the same inclusion SSOT the ingestion walk uses
 ([`ir.sources.report_exclude_reason()`](ir.sources.html.md#ir.sources.report_exclude_reason)), and diffs the *should-be-indexed*
 set against the built corpus’s ledger — surfacing exactly the on-disk-but-absent
-reports that a search would silently miss.
+reports that a search would silently miss. [`packages_coverage()`](#ir.coverage.packages_coverage) does the same
+for the `packages` corpus (repo directories on disk vs. repos in the index), so
+“the registry has no such package” can be told apart from “the registry is stale”.
 
 ### Functions
 
-| [`reports_coverage`](#ir.coverage.reports_coverage)([name, projects_root, ...])   | Diff the reports docs tree on disk against the built `name` corpus.   |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`packages_coverage`](#ir.coverage.packages_coverage)([name, repo_dirs, ...])    | Diff the repo directories on disk against the built `name` packages corpus.   |
+|-----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`reports_coverage`](#ir.coverage.reports_coverage)([name, projects_root, ...]) | Diff the reports docs tree on disk against the built `name` corpus.           |
 
 ### Classes
 
@@ -40,6 +43,20 @@ Fraction of should-index files that are actually indexed (1.0 = full).
 #### *property* should_index *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
 On-disk files that pass the inclusion rule (indexed + missing).
+
+### ir.coverage.packages_coverage(name='packages', , repo_dirs=None, indexed_paths=None, exclude=None)
+
+Diff the repo directories on disk against the built `name` packages corpus.
+
+`repo_dirs` defaults to what a build would scan ([`ir.sources.package_repo_dirs()`](ir.sources.html.md#ir.sources.package_repo_dirs):
+the manifest, then every fleet repo), minus the excluded patterns (default: the
+local `ir` exclude file). `indexed_paths` (each indexed repo’s directory) is
+read from the registered corpus by default. A repo listed in `missing` is on
+disk but not searchable: a `discover` that misses it is then a stale index
+(`ir build <name>`), not a ranking miss.
+
+* **Return type:**
+  [`CoverageReport`](#ir.coverage.CoverageReport)
 
 ### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
 
