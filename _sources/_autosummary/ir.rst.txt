@@ -46,6 +46,7 @@
       corpus_paths
       select
       disclose
+      package_body_loader
       discover
       register
       corpora

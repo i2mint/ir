@@ -79,6 +79,7 @@ the reviewing search subagent shipped under `.claude/`.
 | [`corpus_paths`](#ir.corpus_paths)(corpus)                               | `{artifact_id: file}` for the artifacts of a built corpus that are files.                                                                       |
 | [`select`](#ir.select)(hits, \*[, strategy, max_k, rel, ...])      | Commit to a subset of ranked `hits` — the selection stage.                                                                                      |
 | [`disclose`](#ir.disclose)(selection, \*[, level, loader, ...])      | Reveal the payload of each selected hit at `level` — append-only, pure.                                                                         |
+| [`package_body_loader`](#ir.package_body_loader)(\*[, parts, max_chars])        | A `BodyLoader` for a package hit: description, dependencies and README.                                                                         |
 | [`discover`](#ir.discover)(corpus, query, \*[, k, mode, ...])        | Find and commit to the capabilities for `query` — the one search tool.                                                                          |
 | [`register`](#ir.register)(name, kind, \*[, embedder, ...])          | Register (or overwrite) a named corpus definition.                                                                                              |
 | [`corpora`](#ir.corpora)()                                          | All registered corpus definitions, keyed by name.                                                                                               |
@@ -1371,9 +1372,11 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
   * **level** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"metadata"` (no I/O — summary + pointer only), `"body"` (load
     the pointer’s full text), or `"bundled"` (body + extras; today the
     same as `"body"`, reserved for bundled scripts/references).
-  * **loader** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – override the body resolver — `metadata -> str | None`. The
+  * **loader** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – override the body resolver — `metadata -> str | None`. The
     default reads the `skill_path` / `path` pointer from disk and
-    tolerates a missing target (returns `None`, never raises).
+    tolerates a missing target (returns `None`, never raises). A name
+    from `BODY_LOADERS` (`"package"`: description, dependencies and
+    README, see [`package_body_loader()`](#ir.package_body_loader)) picks a shipped loader.
   * **store** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – a `ResourceStore` (`pointer -> payload` `Mapping`) to
     dereference instead of disk — ir_09 §5 pointer-passing over a `dol`
     store / URL map / blob storage. Mutually exclusive with `loader`.
@@ -1845,6 +1848,25 @@ reopened from its stored `"module:attr"` reference; pass
 
 * **Return type:**
   [`Corpus`](ir.index.html.md#ir.index.Corpus)
+
+### ir.package_body_loader(, parts=('description', 'dependencies', 'readme'), max_chars=20000)
+
+A `BodyLoader` for a package hit: description, dependencies and README.
+
+A graded relevance judge needs more than the README to tell “mentions the
+topic” from “is about it”: the one-line description and the dependency list
+are often the strongest evidence. The package directory is the hit’s pointer;
+the description and dependencies come from `pyproject.toml` (falling back to
+`setup.cfg` / `package.json`, the same reading the `packages` corpus
+indexes), the README from the usual file names. `parts` picks and orders
+the sections (a subset of `PACKAGE_BODY_PARTS`); `max_chars` bounds
+the README. A missing target or an empty package yields `None`; like the
+default loader it never raises on a stale pointer. Pass it as
+`disclose(..., loader=package_body_loader())` or by name,
+`loader="package"`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### ir.parent_policy()
 

@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-11-30 22:25 UTC** from commit <a href="https://github.com/i2mint/ir/commit/44189f4d8a5f7ef7929c722276ab3bc5e56d145c"><code>44189f4</code></a> on branch <code>master</code>, for **ir 0.1.100** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:40 UTC** from commit <a href="https://github.com/i2mint/ir/commit/92477ffa7c1d80ddce1c87294ae31d2e1e84a679"><code>92477ff</code></a> on branch <code>master</code>, for **ir 0.1.101** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/44189f4d8a5f7ef7929c722276ab3bc5e56d145c"><code>44189f4d8a5f7ef7929c722276ab3bc5e56d145c</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/92477ffa7c1d80ddce1c87294ae31d2e1e84a679"><code>92477ffa7c1d80ddce1c87294ae31d2e1e84a679</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46526622988">46526622988</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46529105715">46529105715</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>44189f4d8a5f7ef7929c722276ab3bc5e56d145c</code> (in the history of the built commit) |
+| Event commit | <code>92477ffa7c1d80ddce1c87294ae31d2e1e84a679</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.100/">0.1.100</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.101/">0.1.101</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 44189f4d8a5f7ef7929c722276ab3bc5e56d145c
+git checkout 92477ffa7c1d80ddce1c87294ae31d2e1e84a679
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

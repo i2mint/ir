@@ -1,4 +1,4 @@
-> built 2026-11-30 22:25 UTC from 44189f4 (master) · ir 0.1.100. Details: build_info.json
+> built 2026-11-30 22:40 UTC from 92477ff (master) · ir 0.1.101. Details: build_info.json
 
 # index.html.md
 
@@ -3375,6 +3375,7 @@ the reviewing search subagent shipped under `.claude/`.
 | [`corpus_paths`](_autosummary/ir.html.md#ir.corpus_paths)(corpus)                               | `{artifact_id: file}` for the artifacts of a built corpus that are files.                                                                       |
 | [`select`](_autosummary/ir.html.md#ir.select)(hits, \*[, strategy, max_k, rel, ...])      | Commit to a subset of ranked `hits` — the selection stage.                                                                                      |
 | [`disclose`](_autosummary/ir.html.md#ir.disclose)(selection, \*[, level, loader, ...])      | Reveal the payload of each selected hit at `level` — append-only, pure.                                                                         |
+| [`package_body_loader`](_autosummary/ir.html.md#ir.package_body_loader)(\*[, parts, max_chars])        | A `BodyLoader` for a package hit: description, dependencies and README.                                                                         |
 | [`discover`](_autosummary/ir.html.md#ir.discover)(corpus, query, \*[, k, mode, ...])        | Find and commit to the capabilities for `query` — the one search tool.                                                                          |
 | [`register`](_autosummary/ir.html.md#ir.register)(name, kind, \*[, embedder, ...])          | Register (or overwrite) a named corpus definition.                                                                                              |
 | [`corpora`](_autosummary/ir.html.md#ir.corpora)()                                          | All registered corpus definitions, keyed by name.                                                                                               |
@@ -4667,9 +4668,11 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
   * **level** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"metadata"` (no I/O — summary + pointer only), `"body"` (load
     the pointer’s full text), or `"bundled"` (body + extras; today the
     same as `"body"`, reserved for bundled scripts/references).
-  * **loader** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – override the body resolver — `metadata -> str | None`. The
+  * **loader** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – override the body resolver — `metadata -> str | None`. The
     default reads the `skill_path` / `path` pointer from disk and
-    tolerates a missing target (returns `None`, never raises).
+    tolerates a missing target (returns `None`, never raises). A name
+    from `BODY_LOADERS` (`"package"`: description, dependencies and
+    README, see [`package_body_loader()`](_autosummary/ir.html.md#ir.package_body_loader)) picks a shipped loader.
   * **store** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – a `ResourceStore` (`pointer -> payload` `Mapping`) to
     dereference instead of disk — ir_09 §5 pointer-passing over a `dol`
     store / URL map / blob storage. Mutually exclusive with `loader`.
@@ -5141,6 +5144,25 @@ reopened from its stored `"module:attr"` reference; pass
 
 * **Return type:**
   [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
+
+### ir.package_body_loader(, parts=('description', 'dependencies', 'readme'), max_chars=20000)
+
+A `BodyLoader` for a package hit: description, dependencies and README.
+
+A graded relevance judge needs more than the README to tell “mentions the
+topic” from “is about it”: the one-line description and the dependency list
+are often the strongest evidence. The package directory is the hit’s pointer;
+the description and dependencies come from `pyproject.toml` (falling back to
+`setup.cfg` / `package.json`, the same reading the `packages` corpus
+indexes), the README from the usual file names. `parts` picks and orders
+the sections (a subset of `PACKAGE_BODY_PARTS`); `max_chars` bounds
+the README. A missing target or an empty package yields `None`; like the
+default loader it never raises on a stale pointer. Pass it as
+`disclose(..., loader=package_body_loader())` or by name,
+`loader="package"`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### ir.parent_policy()
 
@@ -8772,7 +8794,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-11-30 22:25 UTC** from commit <a href="https://github.com/i2mint/ir/commit/44189f4d8a5f7ef7929c722276ab3bc5e56d145c"><code>44189f4</code></a> on branch <code>master</code>, for **ir 0.1.100** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:40 UTC** from commit <a href="https://github.com/i2mint/ir/commit/92477ffa7c1d80ddce1c87294ae31d2e1e84a679"><code>92477ff</code></a> on branch <code>master</code>, for **ir 0.1.101** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8781,7 +8803,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/44189f4d8a5f7ef7929c722276ab3bc5e56d145c"><code>44189f4d8a5f7ef7929c722276ab3bc5e56d145c</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/92477ffa7c1d80ddce1c87294ae31d2e1e84a679"><code>92477ffa7c1d80ddce1c87294ae31d2e1e84a679</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8792,9 +8814,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46526622988">46526622988</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46529105715">46529105715</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>44189f4d8a5f7ef7929c722276ab3bc5e56d145c</code> (in the history of the built commit) |
+| Event commit | <code>92477ffa7c1d80ddce1c87294ae31d2e1e84a679</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8819,13 +8841,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.100/">0.1.100</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.101/">0.1.101</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 44189f4d8a5f7ef7929c722276ab3bc5e56d145c
+git checkout 92477ffa7c1d80ddce1c87294ae31d2e1e84a679
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
