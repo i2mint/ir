@@ -339,7 +339,7 @@ def discover(
 
 
 def coverage(name="reports"):
-    """Report disk-vs-index coverage for a reports corpus (silent-gap detector).
+    """Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector).
 
     Independently walks every ``*/*/docs`` and ``*/*/misc/docs`` tree on disk and
     diffs the includable reports against what is actually indexed, listing any
@@ -347,12 +347,14 @@ def coverage(name="reports"):
     fix). Catches the ingestion gaps that back-translation evals structurally
     cannot — a doc that was never indexed can never be an eval gold id.
     """
-    from .coverage import reports_coverage
+    from .coverage import packages_coverage, reports_coverage
 
     corpus = open_corpus(name)
     if len(corpus) == 0:
         return _empty_corpus_msg(name)
-    return str(reports_coverage(name))
+    kind = (registry.get(name) or {}).get("kind", name)
+    diff = packages_coverage if kind == "packages" else reports_coverage
+    return str(diff(name))
 
 
 def info(name):
