@@ -111,14 +111,17 @@ def _filter_candidates(
     metas: list[dict],
     surfaces: Iterable[str] | None,
     filter: Mapping[str, Any] | None,
+    doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
 ) -> list[int]:
-    """Row indices surviving the surface restriction and hard metadata filter."""
+    """Row indices surviving the surface restriction, the hard metadata filter and ``doc_filter``."""
     surface_set = set(surfaces) if surfaces is not None else None
     candidates = []
     for j, m in enumerate(metas):
         if surface_set is not None and m["surface_kind"] not in surface_set:
             continue
         if filter is not None and not _matches(m.get("metadata", {}), filter):
+            continue
+        if doc_filter is not None and not doc_filter(m.get("metadata", {})):
             continue
         candidates.append(j)
     return candidates
@@ -179,15 +182,21 @@ def _resolve_bm25_engine(engine: str) -> str:
 
 
 def _candidate_key(
-    surfaces: tuple[str, ...] | None, filter: Mapping[str, Any] | None
-) -> tuple:
+    surfaces: tuple[str, ...] | None,
+    filter: Mapping[str, Any] | None,
+    doc_filter: Callable | None = None,
+) -> tuple | None:
     """A hashable key identifying a candidate set (surface restriction + filter).
 
     For a fixed :class:`~ir.index.Corpus` instance the candidate set is fully
     determined by the surface restriction and the hard metadata filter, so two
     searches sharing both can share one BM25 index. The filter is canonicalized
     with sorted keys so logically-equal filters land on the same cache entry.
+    A ``doc_filter`` makes the key ``None``: a predicate cannot be digested, and its
+    answers may change, so the index is built fresh and never cached.
     """
+    if doc_filter is not None:
+        return None
     if filter is None:
         return (surfaces, None)
     # A digest, not the JSON text: an ``$in`` filter over many ids is megabytes
@@ -228,19 +237,21 @@ def _bm25_index_for(corpus, ids, metas, candidates, cache_key):
         return None
 
     engine = _resolve_bm25_engine(BM25_ENGINE)
+    uncached = cache_key is None  # a doc_filter: never cached (see _candidate_key)
     cache_key = (cache_key, engine)  # switching engines must not serve a stale index
-    cache = getattr(corpus, "_bm25_index_cache", None)
-    if cache is None:
+    cache = None if uncached else getattr(corpus, "_bm25_index_cache", None)
+    if cache is None and not uncached:
         cache = OrderedDict()
         try:
             corpus._bm25_index_cache = cache
         except Exception:
             pass  # corpus doesn't admit attribute caching → build fresh each call
-    with _BM25_CACHE_LOCK:  # searches may run in a server threadpool
-        index = cache.get(cache_key)
-        if index is not None:
-            cache.move_to_end(cache_key)
-            return index
+    if cache is not None:
+        with _BM25_CACHE_LOCK:  # searches may run in a server threadpool
+            index = cache.get(cache_key)
+            if index is not None:
+                cache.move_to_end(cache_key)
+                return index
 
     collection = {
         ids[j]: SimpleNamespace(
@@ -254,10 +265,11 @@ def _bm25_index_for(corpus, ids, metas, candidates, cache_key):
         if engine == "python"
         else BM25Index(collection, engine=engine)
     )
-    with _BM25_CACHE_LOCK:
-        cache[cache_key] = index
-        while len(cache) > BM25_CACHE_MAXSIZE:  # LRU: varied filters stay bounded
-            cache.popitem(last=False)
+    if cache is not None:
+        with _BM25_CACHE_LOCK:
+            cache[cache_key] = index
+            while len(cache) > BM25_CACHE_MAXSIZE:  # LRU: varied filters stay bounded
+                cache.popitem(last=False)
     return index
 
 
@@ -633,6 +645,7 @@ def search(
     dep_boost: ScoreBoost | None = None,
     variant_weight: float = 1.0,
     grep: Mapping[str, Any] | None = None,
+    doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
 ) -> list[SearchHit]:
     """Return the top-*k* :class:`~ir.base.SearchHit` for *query*.
 
@@ -723,6 +736,15 @@ def search(
         no boost.
     grep : options for ``mode="grep"``, forwarded to :func:`ir.grep.grep_hits`
         (e.g. ``{"fixed": True, "score_line": ir.grep.markdown_heading_score()}``).
+    doc_filter : an optional predicate ``record metadata -> bool`` that decides, before
+        anything is ranked, which records the caller may see. It runs ahead of the BM25
+        index build, so a record it rejects takes no part in any score, term statistic,
+        rank or count: results are identical to searching a corpus that never held it.
+        This is ir's one seam for access control; the vocabulary of who may see what
+        (users, roles, ACLs) stays with the caller, who turns it into this predicate.
+        A search with a ``doc_filter`` builds its BM25 index fresh each time (the
+        cached index is keyed by data, and a predicate's answers can change). Not
+        available with ``mode="grep"``, which reads files live.
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
@@ -739,6 +761,7 @@ def search(
             "surface_weights": bool(weights),
             "dep_boost": dep_boost is not None,
             "bm25": bm25 is not None,
+            "doc_filter": doc_filter is not None,
         }
         if any(given.values()):
             unused = ", ".join(name for name, on in given.items() if on)
@@ -793,6 +816,7 @@ def search(
                     fetch_k=fetch_k,
                     bm25=bm25,
                     surface_weights=weights,
+                    doc_filter=doc_filter,
                 )
                 if variant_weight != 1.0 and _norm_query(q) != _norm_query(asked):
                     found = [
@@ -836,7 +860,7 @@ def search(
     if not ids:
         return []
 
-    candidates = _filter_candidates(metas, surfaces, filter)
+    candidates = _filter_candidates(metas, surfaces, filter, doc_filter)
     if not candidates:
         return []
 
@@ -852,7 +876,7 @@ def search(
 
     if mode == "lexical":
         index = _bm25_index_for(
-            corpus, ids, metas, candidates, _candidate_key(surfaces, filter)
+            corpus, ids, metas, candidates, _candidate_key(surfaces, filter, doc_filter)
         )
         ranked = _lexical_ranked(index, query, fetch, bm25)
     else:
@@ -861,7 +885,7 @@ def search(
             ranked = dense
         else:  # hybrid
             index = _bm25_index_for(
-                corpus, ids, metas, candidates, _candidate_key(surfaces, filter)
+                corpus, ids, metas, candidates, _candidate_key(surfaces, filter, doc_filter)
             )
             lexical = _lexical_ranked(index, query, fetch, bm25)
             if fusion == "blend":

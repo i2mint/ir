@@ -53,3 +53,34 @@ def test_hidden_documents_change_neither_ids_scores_nor_count(corpora, mode, que
 def test_a_query_matching_only_hidden_words_returns_nothing(corpora):
     _, with_hidden = corpora
     assert with_hidden.search("secret", mode="lexical", filter=ACCESS) == []
+
+
+def _may_see(metadata):
+    return metadata.get("acl") == "ok"
+
+
+@pytest.mark.parametrize("mode", ["lexical", "hybrid"])
+@pytest.mark.parametrize("query", ["alpha", "apple secret", "secret"])
+def test_doc_filter_hides_documents_as_if_they_were_never_indexed(corpora, mode, query):
+    """The ``doc_filter=`` seam (a predicate) leaks exactly as little as ``filter=``."""
+    without, with_hidden = corpora
+    expected = without.search(query, mode=mode)
+    got = with_hidden.search(query, mode=mode, doc_filter=_may_see)
+    assert [(h.artifact_id, h.score) for h in got] == [
+        (h.artifact_id, h.score) for h in expected
+    ]
+    assert len(got) == len(expected)
+
+
+def test_doc_filter_is_not_served_from_the_bm25_cache(corpora):
+    _, with_hidden = corpora
+    open_ = with_hidden.search("secret", mode="lexical")
+    assert {h.artifact_id for h in open_} & set(HIDDEN)
+    assert with_hidden.search("secret", mode="lexical", doc_filter=_may_see) == []
+    assert with_hidden.search("secret", mode="lexical") == open_
+
+
+def test_doc_filter_is_refused_by_grep_mode(corpora):
+    _, with_hidden = corpora
+    with pytest.raises(ValueError, match="doc_filter"):
+        with_hidden.search("alpha", mode="grep", doc_filter=_may_see)
