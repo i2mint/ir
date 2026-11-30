@@ -1,4 +1,4 @@
-> built 2026-11-26 15:45 UTC from 5d2c398 (master) · ir 0.1.97. Details: build_info.json
+> built 2026-11-30 12:53 UTC from 3f6eb92 (master) · ir 0.1.98. Details: build_info.json
 
 # index.html.md
 
@@ -6691,7 +6691,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](_autosummary/ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None)
+### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None)
 
 Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit) for *query*.
 
@@ -6770,6 +6770,14 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
     `fetch_k` when comparing runs with and without it. Default `None`:
     no boost.
   * **grep** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – (e.g. `{"fixed": True, "score_line": ir.grep.markdown_heading_score()}`).
+  * **doc_filter** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]) – anything is ranked, which records the caller may see. It runs ahead of the BM25
+    index build, so a record it rejects takes no part in any score, term statistic,
+    rank or count: results are identical to searching a corpus that never held it.
+    This is ir’s one seam for access control; the vocabulary of who may see what
+    (users, roles, ACLs) stays with the caller, who turns it into this predicate.
+    A search with a `doc_filter` builds its BM25 index fresh each time (the
+    cached index is keyed by data, and a predicate’s answers can change). Not
+    available with `mode="grep"`, which reads files live.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)]
 
@@ -8741,18 +8749,18 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-11-26 15:45 UTC** from commit <a href="https://github.com/i2mint/ir/commit/5d2c3989c1891b3ec9a03304b03e146e4c100bc5"><code>5d2c398</code></a> on branch <code>master</code>, for **ir 0.1.97** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 12:53 UTC** from commit <a href="https://github.com/i2mint/ir/commit/3f6eb92321f55b9d194dcf570989542a2286f030"><code>3f6eb92</code></a> on branch <code>master</code>, for **ir 0.1.98** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.97) is behind the latest release on PyPI (0.1.98): `pip install ir` gives newer code than these docs describe.
+- The documented version (0.1.98) is behind the latest release on PyPI (0.1.99): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/5d2c3989c1891b3ec9a03304b03e146e4c100bc5"><code>5d2c3989c1891b3ec9a03304b03e146e4c100bc5</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/3f6eb92321f55b9d194dcf570989542a2286f030"><code>3f6eb92321f55b9d194dcf570989542a2286f030</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8763,9 +8771,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/45851975497">45851975497</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46422729770">46422729770</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>5d2c3989c1891b3ec9a03304b03e146e4c100bc5</code> (in the history of the built commit) |
+| Event commit | <code>3f6eb92321f55b9d194dcf570989542a2286f030</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8790,13 +8798,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.98/">0.1.98</a>, newer than the documented version (0.1.97).
+Latest release: <a href="https://pypi.org/project/ir/0.1.99/">0.1.99</a>, newer than the documented version (0.1.98).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 5d2c3989c1891b3ec9a03304b03e146e4c100bc5
+git checkout 3f6eb92321f55b9d194dcf570989542a2286f030
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
