@@ -143,9 +143,15 @@ With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
 due. –dry-run reports what would run without doing it.
 
-### ir.cli.register(name, kind, , root=None, pattern=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
+### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
 
-Register a named corpus. kind: skills | packages | reports | files.
+Register a named corpus. kind: skills | packages | reports | files | records.
+
+A `records` corpus is one a package owns: `--records module:attr` names the
+callable yielding its record mappings (e.g. `--records annals.records:records`),
+`--metadata-keys a,b` the record fields kept as filterable metadata, and
+`--id-key` / `--text-key` the fields holding the id and the text (defaults
+`id` / `text`).
 
 Background-work policy (optional; smart per-kind defaults otherwise — see
 `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for

@@ -1,4 +1,4 @@
-> built 2026-11-30 22:19 UTC from 96a5742 (master) · ir 0.1.99. Details: build_info.json
+> built 2026-11-30 22:25 UTC from 44189f4 (master) · ir 0.1.100. Details: build_info.json
 
 # index.html.md
 
@@ -721,9 +721,15 @@ With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
 due. –dry-run reports what would run without doing it.
 
-### ir.cli.register(name, kind, , root=None, pattern=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
+### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
 
-Register a named corpus. kind: skills | packages | reports | files.
+Register a named corpus. kind: skills | packages | reports | files | records.
+
+A `records` corpus is one a package owns: `--records module:attr` names the
+callable yielding its record mappings (e.g. `--records annals.records:records`),
+`--metadata-keys a,b` the record fields kept as filterable metadata, and
+`--id-key` / `--text-key` the fields holding the id and the text (defaults
+`id` / `text`).
 
 Background-work policy (optional; smart per-kind defaults otherwise — see
 `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
@@ -8766,7 +8772,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-11-30 22:19 UTC** from commit <a href="https://github.com/i2mint/ir/commit/96a57426a8387575b0be99ab96dd9220b30c65d2"><code>96a5742</code></a> on branch <code>master</code>, for **ir 0.1.99** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:25 UTC** from commit <a href="https://github.com/i2mint/ir/commit/44189f4d8a5f7ef7929c722276ab3bc5e56d145c"><code>44189f4</code></a> on branch <code>master</code>, for **ir 0.1.100** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8775,7 +8781,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/96a57426a8387575b0be99ab96dd9220b30c65d2"><code>96a57426a8387575b0be99ab96dd9220b30c65d2</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/44189f4d8a5f7ef7929c722276ab3bc5e56d145c"><code>44189f4d8a5f7ef7929c722276ab3bc5e56d145c</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8786,9 +8792,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46525576676">46525576676</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46526622988">46526622988</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>96a57426a8387575b0be99ab96dd9220b30c65d2</code> (in the history of the built commit) |
+| Event commit | <code>44189f4d8a5f7ef7929c722276ab3bc5e56d145c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8813,13 +8819,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.99/">0.1.99</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.100/">0.1.100</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 96a57426a8387575b0be99ab96dd9220b30c65d2
+git checkout 44189f4d8a5f7ef7929c722276ab3bc5e56d145c
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
