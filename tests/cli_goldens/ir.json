@@ -35,7 +35,7 @@
     "--help"
    ],
    "rc": 0,
-   "usage": "PROG register [-h] [--root ROOT] [-p PATTERN] [--embedder EMBEDDER] [--reindex-on REINDEX_ON] [--every-hours EVERY_HOURS] [-s] name kind"
+   "usage": "PROG register [-h] [--root ROOT] [-p PATTERN] [--records RECORDS] [-m METADATA_KEYS] [-i ID_KEY] [-t TEXT_KEY] [--embedder EMBEDDER] [--reindex-on REINDEX_ON] [--every-hours EVERY_HOURS] [-s] name kind"
   },
   {
    "argv": [
@@ -187,7 +187,7 @@
     "onlyname"
    ],
    "rc": 2,
-   "usage": "PROG register [-h] [--root ROOT] [-p PATTERN] [--embedder EMBEDDER] [--reindex-on REINDEX_ON] [--every-hours EVERY_HOURS] [-s] name kind"
+   "usage": "PROG register [-h] [--root ROOT] [-p PATTERN] [--records RECORDS] [-m METADATA_KEYS] [-i ID_KEY] [-t TEXT_KEY] [--embedder EMBEDDER] [--reindex-on REINDEX_ON] [--every-hours EVERY_HOURS] [-s] name kind"
   },
   {
    "argv": [
