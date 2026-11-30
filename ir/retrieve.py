@@ -885,7 +885,11 @@ def search(
             ranked = dense
         else:  # hybrid
             index = _bm25_index_for(
-                corpus, ids, metas, candidates, _candidate_key(surfaces, filter, doc_filter)
+                corpus,
+                ids,
+                metas,
+                candidates,
+                _candidate_key(surfaces, filter, doc_filter),
             )
             lexical = _lexical_ranked(index, query, fetch, bm25)
             if fusion == "blend":
