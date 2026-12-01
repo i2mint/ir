@@ -6,12 +6,15 @@ whole tokens. This backend keeps the index in one SQLite file next to the corpus
 (standard library only), brings it up to date incrementally, and matches
 Porter-stemmed words, optionally with the last word as a prefix (search-as-you-type).
 
-How it stays current: the first query on an open corpus *syncs* the index. Each
-record's stamp is the SHA-1 of its text; records whose stamp differs from the file's
-are rewritten, records gone from the corpus are deleted, and the rest are not
-touched (one batched transaction, single-flight under a lock). A corpus instance is
-immutable while open, so it syncs once per instance. A store with no directory (an
-in-memory corpus) gets an in-memory index with the same behaviour, built once.
+How it stays current: a query *syncs* the index whenever the corpus's records are not
+the ones it last synced from (the first query on an open corpus, or after the store was
+rebuilt into). Each record's stamp is the SHA-1 of its text; records whose stamp differs
+from the file's are rewritten, records gone from the corpus are deleted, the rest are not
+touched. The diff and the writes are one ``BEGIN IMMEDIATE`` transaction, so processes
+sharing the file take turns and a killed sync leaves the previous index intact. Results are
+always cut to the current candidates. A store with no directory (an in-memory corpus) gets
+an in-memory index with the same behaviour. A file written with another schema or
+tokenizer is rebuilt.
 
 Scores are SQLite's ``bm25()`` negated (higher is better); they are on a different
 scale from the ``vd`` Okapi scores, so a floor calibrated for ``lexical="bm25"`` does
@@ -66,32 +69,67 @@ def match_expression(
     return _MATCH_MODES[match].join(terms)
 
 
+#: Bumped when the table layout changes; a file with another version is rebuilt.
+SCHEMA_VERSION = 1
+
+
 def _connect(path: str) -> sqlite3.Connection:
-    db = sqlite3.connect(path, check_same_thread=False, timeout=30)
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS rec ("
-        "rowid INTEGER PRIMARY KEY, record_id TEXT UNIQUE NOT NULL, stamp TEXT NOT NULL)"
+    """Open (or create) the index file; rebuild it if its schema or tokenizer differ.
+
+    ``isolation_level=None``: transactions are explicit (:func:`sync` takes the write
+    lock with ``BEGIN IMMEDIATE`` before it reads anything).
+    """
+    db = sqlite3.connect(
+        path, check_same_thread=False, timeout=30, isolation_level=None
     )
-    db.execute(
-        "CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5("
-        f"text, tokenize='{TOKENIZER}', prefix='2 3')"
-    )
+    layout = f"{SCHEMA_VERSION}:{TOKENIZER}"
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS meta(layout TEXT)")
+        row = db.execute("SELECT layout FROM meta").fetchone()
+        if row is not None and row[0] != layout:  # an older schema or tokenizer
+            for table in ("fts", "rec", "meta"):
+                db.execute(f"DROP TABLE IF EXISTS {table}")
+            db.execute("CREATE TABLE meta(layout TEXT)")
+            row = None
+        if row is None:
+            db.execute("INSERT INTO meta VALUES (?)", (layout,))
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS rec (rowid INTEGER PRIMARY KEY, "
+            "record_id TEXT UNIQUE NOT NULL, stamp TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5("
+            f"text, tokenize='{TOKENIZER}', prefix='2 3')"
+        )
+    except sqlite3.OperationalError as e:
+        db.close()
+        raise RuntimeError(
+            f"lexical='fts5' needs a Python whose SQLite has FTS5 (and SQLite >= 3.27 "
+            f"for the tokenizer {TOKENIZER!r}); this one is {sqlite3.sqlite_version}: {e}. "
+            "Use lexical='bm25' (the default)."
+        ) from e
     return db
 
 
 def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -> dict:
-    """Make the index equal to ``(ids, metas)``; returns ``{added, changed, removed, kept}``."""
+    """Make the index equal to ``(ids, metas)``; returns ``{added, changed, removed, kept}``.
+
+    The whole diff runs inside one ``BEGIN IMMEDIATE`` transaction, read included, so
+    two processes syncing the same file take turns (the second finds nothing to do)
+    and a killed sync leaves the previous index intact.
+    """
     wanted = {rid: m["text"] for rid, m in zip(ids, metas, strict=True)}
-    have = {rid: (rowid, st) for rowid, rid, st in db.execute("SELECT * FROM rec")}
-    gone = [rid for rid in have if rid not in wanted]
-    changed = [
-        rid
-        for rid, (_, st) in have.items()
-        if rid in wanted and st != _stamp(wanted[rid])
-    ]
-    new = [rid for rid in wanted if rid not in have]
-    drop = [(have[rid][0],) for rid in gone + changed]
-    with db:  # one transaction
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        have = {rid: (rowid, st) for rowid, rid, st in db.execute("SELECT * FROM rec")}
+        gone = [rid for rid in have if rid not in wanted]
+        changed = [
+            rid
+            for rid, (_, st) in have.items()
+            if rid in wanted and st != _stamp(wanted[rid])
+        ]
+        new = [rid for rid in wanted if rid not in have]
+        drop = [(have[rid][0],) for rid in gone + changed]
         db.executemany("DELETE FROM fts WHERE rowid=?", drop)
         db.executemany("DELETE FROM rec WHERE rowid=?", drop)
         for rid in new + changed:
@@ -103,6 +141,10 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
                 "INSERT INTO fts(rowid, text) VALUES (?, ?)",
                 (cur.lastrowid, wanted[rid]),
             )
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
     return {
         "added": len(new),
         "changed": len(changed),
@@ -112,11 +154,17 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
 
 
 def _index_for(corpus, ids, metas) -> tuple[sqlite3.Connection, threading.Lock]:
-    """The synced index connection cached on *corpus* (built on first use)."""
+    """The index connection for *corpus*, synced to its *current* records.
+
+    The connection is cached on the corpus instance together with the ``metas`` list
+    it was synced from. The store hands out a new list whenever its records change
+    (a rebuild into the same store, a refresh), so a different list means the index is
+    stale and is synced again, under the lock that queries take.
+    """
     cached = getattr(corpus, "_fts5_index", None)
-    if cached is not None:
-        return cached
-    with _SYNC_LOCK:  # single-flight: two threads never sync the same file
+    if cached is not None and cached[2] is metas:
+        return cached[0], cached[1]
+    with _SYNC_LOCK:  # single-flight per process; across processes see sync()
         cached = getattr(corpus, "_fts5_index", None)
         if cached is None:
             index_dir = getattr(corpus.store, "index_dir", None)
@@ -125,14 +173,17 @@ def _index_for(corpus, ids, metas) -> tuple[sqlite3.Connection, threading.Lock]:
             else:
                 Path(index_dir).mkdir(parents=True, exist_ok=True)
                 path = str(Path(index_dir) / INDEX_FILENAME)
-            db = _connect(path)
+            db, lock = _connect(path), threading.Lock()
+        else:
+            db, lock = cached[0], cached[1]
+        with lock:
             sync(db, ids, metas)
-            cached = (db, threading.Lock())
-            try:
-                corpus._fts5_index = cached
-            except Exception:
-                pass
-    return cached
+        cached = (db, lock, metas)
+        try:
+            corpus._fts5_index = cached
+        except Exception:
+            pass
+    return db, lock
 
 
 def fts5_backend(
@@ -179,4 +230,5 @@ def fts5_backend(
                 "ORDER BY s LIMIT ?",
                 (expr, fetch),
             ).fetchall()
-    return [(rid, -float(s)) for rid, s in rows]
+    current = set(ids[j] for j in candidates)  # never trust the file to equal `ids`
+    return [(rid, -float(s)) for rid, s in rows if rid in current]

@@ -320,6 +320,13 @@ def _fts5_backend(*args, **kwargs):
 LEXICAL_BACKENDS["fts5"] = _fts5_backend
 
 
+def _lexical_options(lexical, lexical_options, bm25):
+    """The options a lexical backend gets: ``lexical_options``, else ``bm25`` for ``"bm25"``."""
+    if lexical_options is not None:
+        return lexical_options
+    return bm25 if lexical == "bm25" else None
+
+
 def _resolve_lexical(lexical: str | LexicalBackend) -> LexicalBackend:
     """The :data:`LexicalBackend` for a ``lexical=`` value (a name or a callable)."""
     if callable(lexical):
@@ -940,7 +947,7 @@ def search(
             query,
             fetch=fetch,
             cache_key=lexical_key,
-            options=lexical_options if lexical_options is not None else bm25,
+            options=_lexical_options(lexical, lexical_options, bm25),
         )
     else:
         dense = _dense_ranked(corpus, mat, ids, candidates, query, fetch)
@@ -955,7 +962,7 @@ def search(
                 query,
                 fetch=fetch,
                 cache_key=lexical_key,
-                options=lexical_options if lexical_options is not None else bm25,
+                options=_lexical_options(lexical, lexical_options, bm25),
             )
             if fusion == "blend":
                 ranked = _blend_fuse(dense, lexical_ranked, alpha, bm25_sat_k, cut)

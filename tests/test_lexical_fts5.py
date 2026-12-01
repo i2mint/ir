@@ -84,3 +84,47 @@ def test_a_file_backed_corpus_keeps_its_index_next_to_the_corpus(tmp_path, monke
     c = _corpus(store=store)
     assert ir.search(c, "fruit", mode="lexical", lexical="fts5")
     assert (store.index_dir / fts.INDEX_FILENAME).is_file()
+
+
+def test_a_rebuild_into_the_same_store_is_picked_up_by_the_next_query():
+    store = CorpusStore.memory()
+    c = _corpus(store=store)
+    assert [
+        h.artifact_id for h in ir.search(c, "fruit", mode="lexical", lexical="fts5")
+    ] == ["fruit"]
+    _corpus({"fruit": "apples", "new": "a brand new fruit stand"}, store=store)
+    got = {
+        h.artifact_id
+        for h in ir.search(c, "fruit stand", mode="lexical", lexical="fts5")
+    }
+    assert got == {"new"} or "new" in got
+    assert "svc" not in got
+
+
+def test_two_syncs_of_one_file_take_turns(tmp_path):
+    path = str(tmp_path / "i.sqlite")
+    a, b = fts._connect(path), fts._connect(path)
+    docs = [{"text": f"doc {i}"} for i in range(50)]
+    ids = [f"r{i}" for i in range(50)]
+    assert fts.sync(a, ids, docs)["added"] == 50
+    assert fts.sync(b, ids, docs) == {
+        "added": 0,
+        "changed": 0,
+        "removed": 0,
+        "kept": 50,
+    }
+
+
+def test_a_file_with_another_layout_is_rebuilt(tmp_path):
+    path = str(tmp_path / "i.sqlite")
+    db = fts._connect(path)
+    fts.sync(db, ["a"], [{"text": "one"}])
+    db.execute("UPDATE meta SET layout='0:old'")
+    db.close()
+    db = fts._connect(path)
+    assert db.execute("SELECT count(*) FROM rec").fetchone() == (0,)
+
+
+def test_bm25_params_are_not_passed_to_the_fts5_backend():
+    c = _corpus()
+    assert ir.search(c, "fruit", mode="lexical", lexical="fts5", bm25={"k1": 1.2})
