@@ -290,6 +290,39 @@ def _lexical_ranked(
     return [(r["id"], float(r["score"])) for r in results]
 
 
+#: A lexical backend: ranks the candidates against a query and returns the top
+#: ``fetch`` ``(record_id, score)`` pairs, best first. ``cache_key`` identifies the
+#: candidate set (:func:`_candidate_key`; ``None`` = do not cache), ``options`` is
+#: the backend's own parameters (for ``"bm25"``, the ``bm25=`` Okapi parameters).
+LexicalBackend = Callable[..., "list[tuple[str, float]]"]
+
+
+def _bm25_backend(
+    corpus, ids, metas, candidates, query, *, fetch, cache_key, options=None
+) -> list[tuple[str, float]]:
+    """The default :data:`LexicalBackend`: in-memory Okapi BM25 through ``vd``."""
+    index = _bm25_index_for(corpus, ids, metas, candidates, cache_key)
+    return _lexical_ranked(index, query, fetch, options)
+
+
+#: The backends ``search(lexical=...)`` accepts by name. Register another with
+#: ``LEXICAL_BACKENDS["name"] = backend``; a callable passed as ``lexical=`` is used as is.
+LEXICAL_BACKENDS: dict[str, LexicalBackend] = {"bm25": _bm25_backend}
+
+
+def _resolve_lexical(lexical: str | LexicalBackend) -> LexicalBackend:
+    """The :data:`LexicalBackend` for a ``lexical=`` value (a name or a callable)."""
+    if callable(lexical):
+        return lexical
+    try:
+        return LEXICAL_BACKENDS[lexical]
+    except KeyError:
+        raise ValueError(
+            f"unknown lexical backend {lexical!r}; expected one of "
+            f"{sorted(LEXICAL_BACKENDS)} or a callable"
+        ) from None
+
+
 def _grep_search(corpus, pattern, *, k, filter, options) -> list[SearchHit]:
     """``mode="grep"``: grep the files *corpus* indexed, under its artifact ids."""
     from .grep import corpus_paths, grep_hits
@@ -646,6 +679,7 @@ def search(
     variant_weight: float = 1.0,
     grep: Mapping[str, Any] | None = None,
     doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
+    lexical: str | LexicalBackend = "bm25",
 ) -> list[SearchHit]:
     """Return the top-*k* :class:`~ir.base.SearchHit` for *query*.
 
@@ -690,6 +724,9 @@ def search(
     rerank_max_chars : cap on one ``"artifact"`` passage's length.
     bm25 : optional Okapi params forwarded to ``vd.bm25_lexical_search``
         (e.g. ``{"k1": 1.5, "b": 0.75}``).
+    lexical : which backend ranks the lexical leg of ``mode="lexical"`` / ``"hybrid"``:
+        a key of :data:`LEXICAL_BACKENDS` or a :data:`LexicalBackend` callable.
+        ``"bm25"`` (default) is the in-memory ``vd`` BM25, as before.
     formulate : an optional :data:`~ir.formulate.Formulator` (``query -> str |
         [str, ...]``) applied *before* retrieval — rewrite / expand / HyDE
         (ir_09 §3). Identity by default (embed the query verbatim). When it
@@ -817,6 +854,7 @@ def search(
                     bm25=bm25,
                     surface_weights=weights,
                     doc_filter=doc_filter,
+                    lexical=lexical,
                 )
                 if variant_weight != 1.0 and _norm_query(q) != _norm_query(asked):
                     found = [
@@ -874,28 +912,40 @@ def search(
     # before the fetch cut: a boosted surface fused just below it still counts.
     cut = None if weights else fetch
 
+    if mode in ("lexical", "hybrid"):
+        rank_lexical = _resolve_lexical(lexical)
+        lexical_key = _candidate_key(surfaces, filter, doc_filter)
+
     if mode == "lexical":
-        index = _bm25_index_for(
-            corpus, ids, metas, candidates, _candidate_key(surfaces, filter, doc_filter)
+        ranked = rank_lexical(
+            corpus,
+            ids,
+            metas,
+            candidates,
+            query,
+            fetch=fetch,
+            cache_key=lexical_key,
+            options=bm25,
         )
-        ranked = _lexical_ranked(index, query, fetch, bm25)
     else:
         dense = _dense_ranked(corpus, mat, ids, candidates, query, fetch)
         if mode == "dense":
             ranked = dense
         else:  # hybrid
-            index = _bm25_index_for(
+            lexical_ranked = rank_lexical(
                 corpus,
                 ids,
                 metas,
                 candidates,
-                _candidate_key(surfaces, filter, doc_filter),
+                query,
+                fetch=fetch,
+                cache_key=lexical_key,
+                options=bm25,
             )
-            lexical = _lexical_ranked(index, query, fetch, bm25)
             if fusion == "blend":
-                ranked = _blend_fuse(dense, lexical, alpha, bm25_sat_k, cut)
+                ranked = _blend_fuse(dense, lexical_ranked, alpha, bm25_sat_k, cut)
             else:
-                ranked = _rrf_fuse(dense, lexical, rrf_k, cut)
+                ranked = _rrf_fuse(dense, lexical_ranked, rrf_k, cut)
 
     meta_by_id = {ids[j]: metas[j] for j in candidates}
 

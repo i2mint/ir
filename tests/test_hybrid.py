@@ -168,3 +168,21 @@ def test_unknown_fusion_raises():
     corpus = _corpus()
     with pytest.raises(ValueError, match="unknown fusion"):
         ir.search(corpus, QUERY, mode="hybrid", fusion="bogus")
+
+
+def test_lexical_backend_is_a_seam_with_bm25_default():
+    corpus = _corpus()
+    base = ir.search(corpus, QUERY, mode="lexical")
+    assert [h.artifact_id for h in base] == [
+        h.artifact_id for h in ir.search(corpus, QUERY, mode="lexical", lexical="bm25")
+    ]
+    seen = {}
+
+    def fake(corpus_, ids, metas, candidates, query, *, fetch, cache_key, options):
+        seen.update(query=query, n=len(candidates))
+        return [(ids[candidates[-1]], 1.0)]
+
+    hits = ir.search(corpus, QUERY, mode="hybrid", lexical=fake)
+    assert seen["query"] == QUERY and seen["n"] > 0 and hits
+    with pytest.raises(ValueError, match="unknown lexical backend"):
+        ir.search(corpus, QUERY, mode="lexical", lexical="nope")
