@@ -57,6 +57,8 @@ the ledger, never by re-deriving record ids. The expansion operator itself
 | [`DFLT_BM25_SAT_K`](#ir.retrieve.DFLT_BM25_SAT_K)    | `bm25 -> bm25/(bm25+k)`, a bounded squash to `[0, 1)` that needs no *per-query* normalization (which would erase the absolute-magnitude signal abstention calibration depends on).                                                                                                                                                                                                           |
 | [`BM25_CACHE_MAXSIZE`](#ir.retrieve.BM25_CACHE_MAXSIZE) | How many per-candidate-set BM25 indexes a corpus keeps (least recently used evicted first).                                                                                                                                                                                                                                                                                                  |
 | [`BM25_ENGINE`](#ir.retrieve.BM25_ENGINE)        | Which `vd.BM25Index` engine scores lexical queries.                                                                                                                                                                                                                                                                                                                                          |
+| [`LexicalBackend`](#ir.retrieve.LexicalBackend)     | ranks the candidates against a query and returns the top `fetch` `(record_id, score)` pairs, best first.                                                                                                                                                                                                                                                                                     |
+| [`LEXICAL_BACKENDS`](#ir.retrieve.LEXICAL_BACKENDS)   | The backends `search(lexical=...)` accepts by name.                                                                                                                                                                                                                                                                                                                                          |
 | [`ScoreBoost`](#ir.retrieve.ScoreBoost)         | `hit -> float`, added to each candidate's score after fusion and the reranker, before the per-artifact collapse.                                                                                                                                                                                                                                                                             |
 | [`Identity`](#ir.retrieve.Identity)           | `None` (default — hits from different sources never merge; same id, different corpus = different artifact), the string `"pointer"` (merge hits whose [`pointer`](ir.base.html.md#ir.base.SearchHit.pointer) match — opt-in, for corpora that genuinely index the same files), or any `hit -> hashable` callable (a falsy key falls back to per-source identity). |
 | [`Retriever`](#ir.retrieve.Retriever)          | `(query, **overrides) -> list[SearchHit]` — ir_09's Retriever leaf (one query, one corpus) as a swappable callable.                                                                                                                                                                                                                                                                          |
@@ -126,6 +128,23 @@ falsy key falls back to per-source identity).
   How cross-source duplicates are detected in [`fuse_hits()`](#ir.retrieve.fuse_hits)
 
 alias of `Callable`[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.retrieve.LEXICAL_BACKENDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/typing.html#typing.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]]]]* *= {'bm25': <function \_bm25_backend>}*
+
+The backends `search(lexical=...)` accepts by name. Register another with
+`LEXICAL_BACKENDS["name"] = backend`; a callable passed as `lexical=` is used as is.
+
+### ir.retrieve.LexicalBackend
+
+ranks the candidates against a query and returns the top
+`fetch` `(record_id, score)` pairs, best first. `cache_key` identifies the
+candidate set (`_candidate_key()`; `None` = do not cache), `options` is
+the backend’s own parameters (for `"bm25"`, the `bm25=` Okapi parameters).
+
+* **Type:**
+  A lexical backend
+
+alias of `Callable`[[…], `list[tuple[str, float]]`]
 
 ### ir.retrieve.MODES *= ('dense', 'lexical', 'hybrid', 'grep')*
 
@@ -302,7 +321,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None)
+### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25')
 
 Return the top-*k* [`SearchHit`](ir.base.html.md#ir.base.SearchHit) for *query*.
 
@@ -340,6 +359,8 @@ Return the top-*k* [`SearchHit`](ir.base.html.md#ir.base.SearchHit) for *query*.
     against its full README), or a callable `(corpus, meta) -> str`.
   * **rerank_max_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
   * **bm25** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – (e.g. `{"k1": 1.5, "b": 0.75}`).
+  * **lexical** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]]]) – a key of [`LEXICAL_BACKENDS`](#ir.retrieve.LEXICAL_BACKENDS) or a [`LexicalBackend`](#ir.retrieve.LexicalBackend) callable.
+    `"bm25"` (default) is the in-memory `vd` BM25, as before.
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – [str, …]\`\`) applied *before* retrieval — rewrite / expand / HyDE
     (ir_09 §3). Identity by default (embed the query verbatim). When it
     returns several queries, ir runs each and fuses the results (best surface
