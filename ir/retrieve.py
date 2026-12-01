@@ -310,6 +310,23 @@ def _bm25_backend(
 LEXICAL_BACKENDS: dict[str, LexicalBackend] = {"bm25": _bm25_backend}
 
 
+def _fts5_backend(*args, **kwargs):
+    """The ``"fts5"`` backend, imported on first use (``sqlite3`` FTS5 is stdlib)."""
+    from .lexical_fts5 import fts5_backend
+
+    return fts5_backend(*args, **kwargs)
+
+
+LEXICAL_BACKENDS["fts5"] = _fts5_backend
+
+
+def _lexical_options(lexical, lexical_options, bm25):
+    """The options a lexical backend gets: ``lexical_options``, else ``bm25`` for ``"bm25"``."""
+    if lexical_options is not None:
+        return lexical_options
+    return bm25 if lexical == "bm25" else None
+
+
 def _resolve_lexical(lexical: str | LexicalBackend) -> LexicalBackend:
     """The :data:`LexicalBackend` for a ``lexical=`` value (a name or a callable)."""
     if callable(lexical):
@@ -680,6 +697,7 @@ def search(
     grep: Mapping[str, Any] | None = None,
     doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
     lexical: str | LexicalBackend = "bm25",
+    lexical_options: Mapping[str, Any] | None = None,
 ) -> list[SearchHit]:
     """Return the top-*k* :class:`~ir.base.SearchHit` for *query*.
 
@@ -726,7 +744,10 @@ def search(
         (e.g. ``{"k1": 1.5, "b": 0.75}``).
     lexical : which backend ranks the lexical leg of ``mode="lexical"`` / ``"hybrid"``:
         a key of :data:`LEXICAL_BACKENDS` or a :data:`LexicalBackend` callable.
-        ``"bm25"`` (default) is the in-memory ``vd`` BM25, as before.
+        ``"bm25"`` (default) is the in-memory ``vd`` BM25, as before; ``"fts5"`` is the
+        persisted, incremental SQLite FTS5 index (:mod:`ir.lexical_fts5`).
+    lexical_options : the chosen backend's own options (``fts5``: ``prefix``,
+        ``match``). For ``"bm25"`` they default to ``bm25``.
     formulate : an optional :data:`~ir.formulate.Formulator` (``query -> str |
         [str, ...]``) applied *before* retrieval — rewrite / expand / HyDE
         (ir_09 §3). Identity by default (embed the query verbatim). When it
@@ -855,6 +876,7 @@ def search(
                     surface_weights=weights,
                     doc_filter=doc_filter,
                     lexical=lexical,
+                    lexical_options=lexical_options,
                 )
                 if variant_weight != 1.0 and _norm_query(q) != _norm_query(asked):
                     found = [
@@ -925,7 +947,7 @@ def search(
             query,
             fetch=fetch,
             cache_key=lexical_key,
-            options=bm25,
+            options=_lexical_options(lexical, lexical_options, bm25),
         )
     else:
         dense = _dense_ranked(corpus, mat, ids, candidates, query, fetch)
@@ -940,7 +962,7 @@ def search(
                 query,
                 fetch=fetch,
                 cache_key=lexical_key,
-                options=bm25,
+                options=_lexical_options(lexical, lexical_options, bm25),
             )
             if fusion == "blend":
                 ranked = _blend_fuse(dense, lexical_ranked, alpha, bm25_sat_k, cut)
