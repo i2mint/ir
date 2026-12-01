@@ -202,6 +202,8 @@ def search(
     expand=False,
     filter=None,
     variant_weight=1.0,
+    lexical="bm25",
+    prefix=False,
 ):
     """Search a built corpus and print the top-k hits.
 
@@ -219,6 +221,9 @@ def search(
     JSON metadata filter in the Mongo-style form of ``ir.search(filter=...)``,
     e.g. ``--filter '{"project": "dol"}'`` or ``'{"source": {"$in": ["a", "b"]}}'``;
     operators: $eq $ne $in $nin $gt $gte $lt $lte $exists, plus $and/$or/$not.
+    ``--lexical fts5`` ranks the lexical leg (mode lexical / hybrid) with the persisted
+    SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
+    BM25; ``--prefix`` then also matches the last query word as a prefix.
     """
     corpus = _open_ready(name)
     if len(corpus) == 0:
@@ -232,12 +237,23 @@ def search(
         **_rerank_kw(rerank, rerank_text),
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
+        **_lexical_kw(lexical, prefix),
     )
     for h in hits:
         # artifact_id is the unique label across corpora (skill name[@parent],
         # package name, or a report's relative path).
         lines.append(f"{h.score:+.3f}  {h.artifact_id}  [{h.surface_kind}]")
     return "\n".join(lines) or "(no matches)"
+
+
+def _lexical_kw(lexical="bm25", prefix=False):
+    """Search kwargs for the lexical backend; empty (today's behavior) for the default."""
+    kw = {}
+    if lexical != "bm25":
+        kw["lexical"] = lexical
+    if prefix:
+        kw["lexical_options"] = {"prefix": True}
+    return kw
 
 
 def _expand_kw(expand, name, variant_weight=1.0):
@@ -312,6 +328,8 @@ def discover(
     expand=False,
     filter=None,
     variant_weight=1.0,
+    lexical="bm25",
+    prefix=False,
 ):
     """Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -327,7 +345,8 @@ def discover(
     reads); with ``--min-score auto`` it uses the floor calibrated under the same
     ``--rerank`` / ``--rerank-text``. ``--expand`` adds the query's variants from
     the synonym ledger (``ir synonyms``). ``--filter`` takes the JSON form of the
-    metadata filter (see ``search``).
+    metadata filter (see ``search``). ``--lexical fts5`` / ``--prefix``: see ``search``
+    (``--min-score auto`` is refused with it: the floors are calibrated on BM25 scores).
     """
     from .select import discover as _discover
 
@@ -351,6 +370,7 @@ def discover(
         **_rerank_kw(rerank, rerank_text),
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
+        **_lexical_kw(lexical, prefix),
     )
     if result.abstained:
         return (

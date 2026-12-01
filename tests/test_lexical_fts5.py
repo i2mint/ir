@@ -128,3 +128,20 @@ def test_a_file_with_another_layout_is_rebuilt(tmp_path):
 def test_bm25_params_are_not_passed_to_the_fts5_backend():
     c = _corpus()
     assert ir.search(c, "fruit", mode="lexical", lexical="fts5", bm25={"k1": 1.2})
+
+
+def test_cli_lexical_kw_is_empty_for_the_defaults():
+    from ir.cli import _lexical_kw
+
+    assert _lexical_kw() == {}
+    assert _lexical_kw("fts5", True) == {
+        "lexical": "fts5",
+        "lexical_options": {"prefix": True},
+    }
+
+
+def test_discover_refuses_the_bm25_floor_for_another_backend():
+    c = _corpus()
+    with pytest.raises(ValueError, match="no calibrated floor"):
+        ir.discover(c, "fruit", mode="lexical", min_score="auto", lexical="fts5")
+    assert ir.discover(c, "fruit", mode="lexical", lexical="fts5").results

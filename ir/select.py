@@ -1289,6 +1289,16 @@ def discover(
             )
         if (
             not rerank_id
+            and mode in ("lexical", "hybrid")
+            and search_kw.get("lexical", "bm25") != "bm25"
+        ):
+            raise ValueError(
+                f"min_score='auto' has no calibrated floor for lexical="
+                f"{search_kw['lexical']!r}: floors are calibrated on the 'bm25' scale. "
+                "Pass a numeric min_score, or lexical='bm25'."
+            )
+        if (
+            not rerank_id
         ):  # a reranked search is scored by the reranker, not by the fusion
             _warn_auto_floor_on_rank_fusion(mode, search_kw.get("fusion", "rrf"))
         min_score = _resolve_auto_min_score(
