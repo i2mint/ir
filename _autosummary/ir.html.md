@@ -551,6 +551,10 @@ Reassemble the [`Record`](ir.base.html.md#ir.base.Record) for *record_id* (`KeyE
 * **Return type:**
   [`Record`](ir.base.html.md#ir.base.Record)
 
+#### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+The directory for derived on-disk indexes (`None` for an in-memory store).
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).
@@ -2233,6 +2237,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`graph`](ir.graph.html.md#module-ir.graph)                 | The semantic link graph — typed edges between artifacts (report 12).                                                   |
 | [`grep`](ir.grep.html.md#module-ir.grep)                   | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
 | [`index`](ir.index.html.md#module-ir.index)                 | The indexing pipeline and incremental maintenance.                                                                     |
+| [`lexical_fts5`](ir.lexical_fts5.html.md#module-ir.lexical_fts5)   | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
 | [`maintenance`](ir.maintenance.html.md#module-ir.maintenance)     | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
 | [`miss`](ir.miss.html.md#module-ir.miss)                   | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
 | [`policy`](ir.policy.html.md#module-ir.policy)               | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |

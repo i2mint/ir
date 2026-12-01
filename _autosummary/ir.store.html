@@ -95,6 +95,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.index.html">ir.index</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.lexical_fts5.html">ir.lexical_fts5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.policy.html">ir.policy</a></li>
@@ -291,6 +292,11 @@ the corpus’s build identity, so it must never clobber it.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="ir.store.CorpusStore.index_dir">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">index_dir</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">Path</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">None</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.index_dir" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.index_dir'">¶</a></dt>
+<dd><p>The directory for derived on-disk indexes (<code class="docutils literal notranslate"><span class="pre">None</span></code> for an in-memory store).</p>
+</dd></dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="ir.store.CorpusStore.ledger_items">
 <span class="sig-name descname"><span class="pre">ledger_items</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.ledger_items"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.ledger_items" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.ledger_items'">¶</a></dt>
@@ -468,6 +474,7 @@ string with no path separator (the real modes — <code class="docutils literal 
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.get_links'" class="reference internal" href="#ir.store.CorpusStore.get_links"><code class="docutils literal notranslate"><span class="pre">CorpusStore.get_links()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.get_maintenance_state'" class="reference internal" href="#ir.store.CorpusStore.get_maintenance_state"><code class="docutils literal notranslate"><span class="pre">CorpusStore.get_maintenance_state()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.get_record'" class="reference internal" href="#ir.store.CorpusStore.get_record"><code class="docutils literal notranslate"><span class="pre">CorpusStore.get_record()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.store.CorpusStore.index_dir'" class="reference internal" href="#ir.store.CorpusStore.index_dir"><code class="docutils literal notranslate"><span class="pre">CorpusStore.index_dir</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.ledger_items'" class="reference internal" href="#ir.store.CorpusStore.ledger_items"><code class="docutils literal notranslate"><span class="pre">CorpusStore.ledger_items()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.link_items'" class="reference internal" href="#ir.store.CorpusStore.link_items"><code class="docutils literal notranslate"><span class="pre">CorpusStore.link_items()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.local'" class="reference internal" href="#ir.store.CorpusStore.local"><code class="docutils literal notranslate"><span class="pre">CorpusStore.local()</span></code></a></li>
@@ -496,7 +503,7 @@ string with no path separator (the real modes — <code class="docutils literal 
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=cedd8c5c"></script>
+<script src="../_static/documentation_options.js?v=6aa50845"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

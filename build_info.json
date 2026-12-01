@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-01T01:35:28Z",
+  "built_at": "2026-12-01T01:56:56Z",
   "package": {
     "name": "ir",
-    "version": "0.1.102",
+    "version": "0.1.103",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "683dc87666de48c1510860894d36208a96152ec6",
-    "short_commit": "683dc87",
+    "commit": "c1ee9a129239b8611b91bfb36015d55b01b243d6",
+    "short_commit": "c1ee9a1",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/683dc87666de48c1510860894d36208a96152ec6",
+    "commit_url": "https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "683dc87666de48c1510860894d36208a96152ec6",
+    "sha": "c1ee9a129239b8611b91bfb36015d55b01b243d6",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "46554323303",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/46554323303",
+    "run_id": "46557040018",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/46557040018",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,21 +55,19 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 27,
-    "objects_documented": 594
+    "modules_documented": 28,
+    "objects_documented": 602
   },
   "pypi": {
     "checked": true,
     "latest": "0.1.103",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 683dc87666de48c1510860894d36208a96152ec6\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout c1ee9a129239b8611b91bfb36015d55b01b243d6\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.102) is behind the latest release on PyPI (0.1.103): `pip install ir` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

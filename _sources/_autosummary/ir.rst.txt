@@ -107,6 +107,7 @@
    graph
    grep
    index
+   lexical_fts5
    maintenance
    miss
    policy

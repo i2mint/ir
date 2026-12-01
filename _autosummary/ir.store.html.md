@@ -122,6 +122,10 @@ Reassemble the [`Record`](ir.base.html.md#ir.base.Record) for *record_id* (`KeyE
 * **Return type:**
   [`Record`](ir.base.html.md#ir.base.Record)
 
+#### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+The directory for derived on-disk indexes (`None` for an in-memory store).
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).

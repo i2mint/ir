@@ -1,0 +1,22 @@
+ir.lexical\_fts5
+================
+
+.. automodule:: ir.lexical_fts5
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      INDEX_FILENAME
+      TOKENIZER
+      SCHEMA_VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      fts5_backend
+      match_expression
+      sync
+   

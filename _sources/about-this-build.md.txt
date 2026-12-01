@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-01 01:35 UTC** from commit <a href="https://github.com/i2mint/ir/commit/683dc87666de48c1510860894d36208a96152ec6"><code>683dc87</code></a> on branch <code>master</code>, for **ir 0.1.102** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 01:56 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6"><code>c1ee9a1</code></a> on branch <code>master</code>, for **ir 0.1.103** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.102) is behind the latest release on PyPI (0.1.103): `pip install ir` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/ir/commit/683dc87666de48c1510860894d36208a96152ec6"><code>683dc87666de48c1510860894d36208a96152ec6</code></a> |
+| Commit | <a href="https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6"><code>c1ee9a129239b8611b91bfb36015d55b01b243d6</code></a> |
 | Branch | <code>master</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>i2mint/ir</code> |
-| Run | <a href="https://github.com/i2mint/ir/actions/runs/46554323303">46554323303</a> |
+| Run | <a href="https://github.com/i2mint/ir/actions/runs/46557040018">46557040018</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>683dc87666de48c1510860894d36208a96152ec6</code> (in the history of the built commit) |
+| Event commit | <code>c1ee9a129239b8611b91bfb36015d55b01b243d6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.103/">0.1.103</a>, newer than the documented version (0.1.102).
+Latest release: <a href="https://pypi.org/project/ir/0.1.103/">0.1.103</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 683dc87666de48c1510860894d36208a96152ec6
+git checkout c1ee9a129239b8611b91bfb36015d55b01b243d6
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -17,6 +17,7 @@
 - [ir.graph](ir.graph.html.md): The semantic link graph — typed edges between artifacts (report 12).
 - [ir.grep](ir.grep.html.md): The grep Retriever leaf: an index-free first stage over a corpus’s raw files.
 - [ir.index](ir.index.html.md): The indexing pipeline and incremental maintenance.
+- [ir.lexical_fts5](ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (&#96;search(lexical="fts5")&#96;).
 - [ir.maintenance](ir.maintenance.html.md): Idempotent background-work runner — &#96;ir maintain&#96; (issue #58).
 - [ir.miss](ir.miss.html.md): Lexical miss signals: did a keyword search actually find what was asked for?
 - [ir.policy](ir.policy.html.md): Per-corpus policy — how a corpus is segmented/stored and what background work it gets.

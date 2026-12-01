@@ -1,4 +1,4 @@
-> built 2026-12-01 01:35 UTC from 683dc87 (master) · ir 0.1.102. Details: build_info.json
+> built 2026-12-01 01:56 UTC from c1ee9a1 (master) · ir 0.1.103. Details: build_info.json
 
 # index.html.md
 
@@ -3847,6 +3847,10 @@ Reassemble the [`Record`](_autosummary/ir.base.html.md#ir.base.Record) for *reco
 * **Return type:**
   [`Record`](_autosummary/ir.base.html.md#ir.base.Record)
 
+#### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+The directory for derived on-disk indexes (`None` for an in-memory store).
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).
@@ -5529,6 +5533,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                 | The semantic link graph — typed edges between artifacts (report 12).                                                   |
 | [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                   | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
 | [`index`](_autosummary/ir.index.html.md#module-ir.index)                 | The indexing pipeline and incremental maintenance.                                                                     |
+| [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)   | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
 | [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)     | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
 | [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                   | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
 | [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)               | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |
@@ -5639,6 +5644,94 @@ reopened from its stored `"module:attr"` reference; pass
 
 * **Return type:**
   [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
+
+
+# _autosummary/ir.lexical_fts5.html.md
+
+# ir.lexical_fts5
+
+A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).
+
+The default lexical leg (`ir.retrieve._bm25_backend()`) tokenizes every
+candidate document in memory the first time a process queries a corpus and matches
+whole tokens. This backend keeps the index in one SQLite file next to the corpus
+(standard library only), brings it up to date incrementally, and matches
+Porter-stemmed words, optionally with the last word as a prefix (search-as-you-type).
+
+How it stays current: a query *syncs* the index whenever the corpus’s records are not
+the ones it last synced from (the first query on an open corpus, or after the store was
+rebuilt into). Each record’s stamp is the SHA-1 of its text; records whose stamp differs
+from the file’s are rewritten, records gone from the corpus are deleted, the rest are not
+touched. The diff and the writes are one `BEGIN IMMEDIATE` transaction, so processes
+sharing the file take turns and a killed sync leaves the previous index intact. Results are
+always cut to the current candidates. A store with no directory (an in-memory corpus) gets
+an in-memory index with the same behaviour. A file written with another schema or
+tokenizer is rebuilt.
+
+Scores are SQLite’s `bm25()` negated (higher is better); they are on a different
+scale from the `vd` Okapi scores, so a floor calibrated for `lexical="bm25"` does
+not apply to `lexical="fts5"`.
+
+Options (`search(..., lexical_options={...})`): `prefix` (bool, default False: the
+last query word also matches longer words), `match` (`"any"`, default, or
+`"all"`: whether a document needs one or every query word).
+
+### Module Attributes
+
+| [`INDEX_FILENAME`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.INDEX_FILENAME)   | The index file's name inside a corpus directory.                              |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`TOKENIZER`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.TOKENIZER)        | Unicode word characters, folded, stemmed.                                     |
+| [`SCHEMA_VERSION`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.SCHEMA_VERSION)   | Bumped when the table layout changes; a file with another version is rebuilt. |
+
+### Functions
+
+| [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index.   |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                        |
+| [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                        |
+
+### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
+
+The index file’s name inside a corpus directory.
+
+### ir.lexical_fts5.SCHEMA_VERSION *= 1*
+
+Bumped when the table layout changes; a file with another version is rebuilt.
+
+### ir.lexical_fts5.TOKENIZER *= 'porter unicode61 remove_diacritics 2'*
+
+Unicode word characters, folded, stemmed.
+
+* **Type:**
+  The FTS5 tokenizer
+
+### ir.lexical_fts5.fts5_backend(corpus, ids, metas, candidates, query, , fetch, cache_key=None, options=None)
+
+A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]
+
+### ir.lexical_fts5.match_expression(query, , prefix=False, match='any')
+
+The FTS5 `MATCH` text for *query*, or `None` when it has no words.
+
+Every word is double-quoted, so user text can never be read as FTS5 syntax
+(operators, column filters, `NEAR`). With `prefix` the last word gets `*`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.lexical_fts5.sync(db, ids, metas)
+
+Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.
+
+The whole diff runs inside one `BEGIN IMMEDIATE` transaction, read included, so
+two processes syncing the same file take turns (the second finds nothing to do)
+and a killed sync leaves the previous index intact.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/ir.maintenance.html.md
@@ -6563,7 +6656,7 @@ falsy key falls back to per-source identity).
 
 alias of `Callable`[[[`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.retrieve.LEXICAL_BACKENDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/typing.html#typing.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]]]]* *= {'bm25': <function \_bm25_backend>}*
+### ir.retrieve.LEXICAL_BACKENDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/typing.html#typing.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]]]]* *= {'bm25': <function \_bm25_backend>, 'fts5': <function \_fts5_backend>}*
 
 The backends `search(lexical=...)` accepts by name. Register another with
 `LEXICAL_BACKENDS["name"] = backend`; a callable passed as `lexical=` is used as is.
@@ -6755,7 +6848,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](_autosummary/ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25')
+### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
 
 Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit) for *query*.
 
@@ -6794,7 +6887,9 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
   * **rerank_max_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
   * **bm25** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – (e.g. `{"k1": 1.5, "b": 0.75}`).
   * **lexical** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]]]) – a key of [`LEXICAL_BACKENDS`](_autosummary/ir.retrieve.html.md#ir.retrieve.LEXICAL_BACKENDS) or a [`LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) callable.
-    `"bm25"` (default) is the in-memory `vd` BM25, as before.
+    `"bm25"` (default) is the in-memory `vd` BM25, as before; `"fts5"` is the
+    persisted, incremental SQLite FTS5 index ([`ir.lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)).
+  * **lexical_options** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `match`). For `"bm25"` they default to `bm25`.
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – [str, …]\`\`) applied *before* retrieval — rewrite / expand / HyDE
     (ir_09 §3). Identity by default (embed the query verbatim). When it
     returns several queries, ir runs each and fuses the results (best surface
@@ -7728,6 +7823,10 @@ Reassemble the [`Record`](_autosummary/ir.base.html.md#ir.base.Record) for *reco
 
 * **Return type:**
   [`Record`](_autosummary/ir.base.html.md#ir.base.Record)
+
+#### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+The directory for derived on-disk indexes (`None` for an in-memory store).
 
 #### ledger_items()
 
@@ -8815,18 +8914,16 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-01 01:35 UTC** from commit <a href="https://github.com/i2mint/ir/commit/683dc87666de48c1510860894d36208a96152ec6"><code>683dc87</code></a> on branch <code>master</code>, for **ir 0.1.102** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 01:56 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6"><code>c1ee9a1</code></a> on branch <code>master</code>, for **ir 0.1.103** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.102) is behind the latest release on PyPI (0.1.103): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/683dc87666de48c1510860894d36208a96152ec6"><code>683dc87666de48c1510860894d36208a96152ec6</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6"><code>c1ee9a129239b8611b91bfb36015d55b01b243d6</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8837,9 +8934,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46554323303">46554323303</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46557040018">46557040018</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>683dc87666de48c1510860894d36208a96152ec6</code> (in the history of the built commit) |
+| Event commit | <code>c1ee9a129239b8611b91bfb36015d55b01b243d6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8864,13 +8961,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.103/">0.1.103</a>, newer than the documented version (0.1.102).
+Latest release: <a href="https://pypi.org/project/ir/0.1.103/">0.1.103</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 683dc87666de48c1510860894d36208a96152ec6
+git checkout c1ee9a129239b8611b91bfb36015d55b01b243d6
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
