@@ -1,4 +1,4 @@
-> built 2026-12-01 01:56 UTC from c1ee9a1 (master) · ir 0.1.103. Details: build_info.json
+> built 2026-12-01 02:03 UTC from c66047d (master) · ir 0.1.104. Details: build_info.json
 
 # index.html.md
 
@@ -659,7 +659,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0)
+### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -675,7 +675,8 @@ calibrated cross-encoder precision stage (`--rerank-text` picks what it
 reads); with `--min-score auto` it uses the floor calibrated under the same
 `--rerank` / `--rerank-text`. `--expand` adds the query’s variants from
 the synonym ledger (`ir synonyms`). `--filter` takes the JSON form of the
-metadata filter (see `search`).
+metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
+(`--min-score auto` is refused with it: the floors are calibrated on BM25 scores).
 
 ### ir.cli.eval(name, cases, , mode='hybrid', k=10)
 
@@ -760,7 +761,7 @@ remove: stop the schedule and delete its definition.
 dry_run: print the definition that would be written, and write nothing.
 backend: launchd | cron (default: whichever this machine provides).
 
-### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0)
+### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a built corpus and print the top-k hits.
 
@@ -778,6 +779,9 @@ keeps variant-only hits at the tail; a `--rerank` stage replaces the weighted sc
 JSON metadata filter in the Mongo-style form of `ir.search(filter=...)`,
 e.g. `--filter '{"project": "dol"}'` or `'{"source": {"$in": ["a", "b"]}}'`;
 operators: $eq $ne $in $nin $gt $gte $lt $lte $exists, plus $and/$or/$not.
+`--lexical fts5` ranks the lexical leg (mode lexical / hybrid) with the persisted
+SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
+BM25; `--prefix` then also matches the last query word as a prefix.
 
 ### ir.cli.sweep_select(name, cases, , strategy='conservative', mode='hybrid', k=10, objective='selection_f1')
 
@@ -8914,7 +8918,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-01 01:56 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6"><code>c1ee9a1</code></a> on branch <code>master</code>, for **ir 0.1.103** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 02:03 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c66047d5aef39146f4c0ca36a654afc34c6c2679"><code>c66047d</code></a> on branch <code>master</code>, for **ir 0.1.104** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8923,7 +8927,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/c1ee9a129239b8611b91bfb36015d55b01b243d6"><code>c1ee9a129239b8611b91bfb36015d55b01b243d6</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/c66047d5aef39146f4c0ca36a654afc34c6c2679"><code>c66047d5aef39146f4c0ca36a654afc34c6c2679</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8934,9 +8938,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46557040018">46557040018</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46557829752">46557829752</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>c1ee9a129239b8611b91bfb36015d55b01b243d6</code> (in the history of the built commit) |
+| Event commit | <code>c66047d5aef39146f4c0ca36a654afc34c6c2679</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8961,13 +8965,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.103/">0.1.103</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.104/">0.1.104</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout c1ee9a129239b8611b91bfb36015d55b01b243d6
+git checkout c66047d5aef39146f4c0ca36a654afc34c6c2679
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

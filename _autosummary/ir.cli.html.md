@@ -81,7 +81,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0)
+### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -97,7 +97,8 @@ calibrated cross-encoder precision stage (`--rerank-text` picks what it
 reads); with `--min-score auto` it uses the floor calibrated under the same
 `--rerank` / `--rerank-text`. `--expand` adds the query’s variants from
 the synonym ledger (`ir synonyms`). `--filter` takes the JSON form of the
-metadata filter (see `search`).
+metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
+(`--min-score auto` is refused with it: the floors are calibrated on BM25 scores).
 
 ### ir.cli.eval(name, cases, , mode='hybrid', k=10)
 
@@ -182,7 +183,7 @@ remove: stop the schedule and delete its definition.
 dry_run: print the definition that would be written, and write nothing.
 backend: launchd | cron (default: whichever this machine provides).
 
-### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0)
+### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a built corpus and print the top-k hits.
 
@@ -200,6 +201,9 @@ keeps variant-only hits at the tail; a `--rerank` stage replaces the weighted sc
 JSON metadata filter in the Mongo-style form of `ir.search(filter=...)`,
 e.g. `--filter '{"project": "dol"}'` or `'{"source": {"$in": ["a", "b"]}}'`;
 operators: $eq $ne $in $nin $gt $gte $lt $lte $exists, plus $and/$or/$not.
+`--lexical fts5` ranks the lexical leg (mode lexical / hybrid) with the persisted
+SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
+BM25; `--prefix` then also matches the last query word as a prefix.
 
 ### ir.cli.sweep_select(name, cases, , strategy='conservative', mode='hybrid', k=10, objective='selection_f1')
 
