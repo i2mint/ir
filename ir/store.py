@@ -305,6 +305,11 @@ class CorpusStore:
         self._packed_stale = False
         self._packed_dir_ready = False
 
+    @property
+    def index_dir(self) -> Path | None:
+        """The directory for derived on-disk indexes (``None`` for an in-memory store)."""
+        return None if self._packed_dir is None else self._packed_dir.parent
+
     # ----- factories ------------------------------------------------------ #
 
     @classmethod
