@@ -655,6 +655,9 @@ def fake_whenthen(monkeypatch):
     fake = FakeWhenthen()
     monkeypatch.setattr(schedule, "_whenthen", fake)
     monkeypatch.setattr(schedule, "_whenthen_available", lambda: True)
+    # The whenthen backend takes over from launchd and cron: those must be fakes too, or
+    # a test on a developer's Mac would boot out and delete the real LaunchAgent.
+    monkeypatch.setattr(schedule._LaunchdBackend, "available", staticmethod(lambda: False))
     return fake
 
 
