@@ -1,4 +1,4 @@
-> built 2026-12-02 16:42 UTC from aad36ac (master) · ir 0.1.107. Details: build_info.json
+> built 2026-12-02 16:46 UTC from 4fb1f83 (master) · ir 0.1.108. Details: build_info.json
 
 # index.html.md
 
@@ -8944,18 +8944,20 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-02 16:42 UTC** from commit <a href="https://github.com/i2mint/ir/commit/aad36ac3e3d6d217648dc0ad35deba307df6196d"><code>aad36ac</code></a> on branch <code>master</code>, for **ir 0.1.107** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 16:46 UTC** from commit <a href="https://github.com/i2mint/ir/commit/4fb1f83d0c889079ca3693a66cf95c5c88f38569"><code>4fb1f83</code></a> on branch <code>master</code>, for **ir 0.1.108** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.108) is ahead of the latest release on PyPI (0.1.107): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/aad36ac3e3d6d217648dc0ad35deba307df6196d"><code>aad36ac3e3d6d217648dc0ad35deba307df6196d</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/4fb1f83d0c889079ca3693a66cf95c5c88f38569"><code>4fb1f83d0c889079ca3693a66cf95c5c88f38569</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
-| Tags at this commit | none                                                                                                                                             |
+| Tags at this commit | <code>0.1.108</code>                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
 | Remote              | <code>https://github.com/i2mint/ir</code>                                                                                                        |
 
@@ -8964,7 +8966,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46927762056">46927762056</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46928289769">46928289769</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
 | Event commit | <code>aad36ac3e3d6d217648dc0ad35deba307df6196d</code> (in the history of the built commit) |
 
@@ -8991,13 +8993,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.107/">0.1.107</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.107/">0.1.107</a>, older than the documented version (0.1.108).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout aad36ac3e3d6d217648dc0ad35deba307df6196d
+git checkout 4fb1f83d0c889079ca3693a66cf95c5c88f38569
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
