@@ -328,7 +328,7 @@ ir calibrate-min-score skills skills_eval.jsonl --persist  # calibrate the abste
 
 `ir maintain` does the work that a corpus's policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.
 
-Something has to *call* it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. `ir schedule` installs that caller — a launchd agent on macOS, a crontab block elsewhere — and then lets you operate it:
+Something has to *call* it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. `ir schedule` installs that caller — a [whenthen](https://github.com/thorwhalen/whenthen) job when whenthen is installed (the fleet's scheduler: run records, a time limit, `whenthen status`), else a launchd agent on macOS or a crontab block elsewhere — and then lets you operate it. Installing the whenthen job removes this package's own launchd agent or cron line first, so two schedulers never run it; `--backend launchd|cron` opts out:
 
 ```bash
 ir schedule                # ensure a schedule exists (creates one if there is none)

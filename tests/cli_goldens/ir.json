@@ -91,7 +91,7 @@
     "--help"
    ],
    "rc": 0,
-   "usage": "PROG schedule [-h] [-e EVERY] [-s] [--restart] [--remove] [-d] [-b BACKEND]"
+   "usage": "PROG schedule [-h] [-e EVERY] [-s] [--restart] [--remove] [-d] [-b BACKEND] [-a ASKED_BY] [-q QUOTE]"
   },
   {
    "argv": [

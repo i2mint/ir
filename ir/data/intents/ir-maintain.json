@@ -1,0 +1,7 @@
+{
+  "key": "ir-maintain",
+  "command": "{python} -u -m ir maintain --all",
+  "phrases": ["maintain the ir indexes", "refresh the ir corpora"],
+  "description": "Rebuild what changed in every registered ir corpus (idempotent; a no-op where nothing changed). Exit 0: done; 1: a corpus failed.",
+  "contributed_by": "ir"
+}

@@ -486,8 +486,10 @@ def schedule(
     remove=False,
     dry_run=False,
     backend=None,
+    asked_by=None,
+    quote=None,
 ):
-    """Install, inspect, and operate the OS job that runs ``ir maintain``.
+    """Install, inspect, and operate the job that runs ``ir maintain``.
 
     Bare ``ir schedule`` is idempotent: it creates the schedule when there is
     none, and when there already is one it reports it (interval, definition,
@@ -503,7 +505,9 @@ def schedule(
     restart: reload the definition and re-pin it to this interpreter.
     remove: stop the schedule and delete its definition.
     dry_run: print the definition that would be written, and write nothing.
-    backend: launchd | cron (default: whichever this machine provides).
+    backend: whenthen | launchd | cron (default: whenthen when it is installed, else whichever this machine provides).
+    asked_by: whenthen: who asked (a session or tool name).
+    quote: whenthen: the request, in the words it was made.
     """
     from . import schedule as _schedule
 
@@ -530,11 +534,15 @@ def schedule(
         elif remove:
             state = _schedule.remove(backend=backend)
         elif restart:
-            state = _schedule.restart(backend=backend)
+            state = _schedule.restart(backend=backend, source=asked_by, quote=quote)
         elif dry_run:
-            state = _schedule.install(every=every, backend=backend, dry_run=True)
+            state = _schedule.install(
+                every=every, backend=backend, dry_run=True, source=asked_by, quote=quote
+            )
         else:
-            state = _schedule.ensure(every=every, backend=backend)
+            state = _schedule.ensure(
+                every=every, backend=backend, source=asked_by, quote=quote
+            )
     except _schedule.ScheduleError as error:
         return f"ir schedule: {error}"
     except OSError as error:
