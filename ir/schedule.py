@@ -888,6 +888,8 @@ class _WhenthenBackend:
         return args + (["--dry-run"] if dry_run else [])
 
     def preview(self, spec: ScheduleSpec) -> str:
+        # The dry run needs the vocabulary entry (the procedure registers it first too).
+        _whenthen("intent-add", "--from", str(WHENTHEN_INTENT_FILE), "--replace")
         code, out = _whenthen(*self._add_args(spec, dry_run=True))
         if isinstance(out, dict) and out.get("echo"):
             return out["echo"]
