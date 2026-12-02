@@ -968,7 +968,9 @@ class _WhenthenBackend:
             impl.remove(spec.label)
         code, out = _whenthen(*self._add_args(spec, dry_run=False))
         if code != 0:
-            for impl in taken:  # put the old one back: two or zero schedulers is worse than one
+            for impl in (
+                taken
+            ):  # put the old one back: two or zero schedulers is worse than one
                 impl.install(spec)
             raise ScheduleError(f"whenthen could not add the job: {out}")
 
