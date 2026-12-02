@@ -207,7 +207,7 @@
 <td><p>Unregister a corpus (does not delete its built data).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
-<td><p>Install, inspect, and operate the OS job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p></td>
+<td><p>Install, inspect, and operate the job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
 <td><p>Search a built corpus and print the top-k hits.</p></td>
@@ -344,8 +344,8 @@ window by <code class="code docutils literal notranslate"><span class="pre">ir</
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.schedule">
-<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">schedule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restart</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remove</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">backend</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#schedule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.schedule" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.schedule'">¶</a></dt>
-<dd><p>Install, inspect, and operate the OS job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">schedule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restart</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remove</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">backend</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">asked_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#schedule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.schedule" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.schedule'">¶</a></dt>
+<dd><p>Install, inspect, and operate the job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p>
 <p>Bare <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">schedule</span></code> is idempotent: it creates the schedule when there is
 none, and when there already is one it reports it (interval, definition,
 whether the OS has it loaded, last run) plus how to operate it, rather than
@@ -358,7 +358,9 @@ status: report only; never mutates.
 restart: reload the definition and re-pin it to this interpreter.
 remove: stop the schedule and delete its definition.
 dry_run: print the definition that would be written, and write nothing.
-backend: launchd | cron (default: whichever this machine provides).</p>
+backend: whenthen | launchd | cron (default: whenthen when it is installed, else whichever this machine provides).
+asked_by: whenthen: who asked (a session or tool name).
+quote: whenthen: the request, in the words it was made.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.search">
@@ -458,7 +460,7 @@ expanding searches.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a12c9888"></script>
+<script src="../_static/documentation_options.js?v=05541c91"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-01 02:03 UTC from c66047d (master) · ir 0.1.104. Details: build_info.json
+> built 2026-12-02 16:35 UTC from ba2ace4 (master) · ir 0.1.105. Details: build_info.json
 
 # index.html.md
 
@@ -333,7 +333,7 @@ ir calibrate-min-score skills skills_eval.jsonl --persist  # calibrate the abste
 
 `ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.
 
-Something has to *call* it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. `ir schedule` installs that caller — a launchd agent on macOS, a crontab block elsewhere — and then lets you operate it:
+Something has to *call* it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. `ir schedule` installs that caller — a [whenthen](https://github.com/thorwhalen/whenthen) job when whenthen is installed (the fleet’s scheduler: run records, a time limit, `whenthen status`), else a launchd agent on macOS or a crontab block elsewhere — and then lets you operate it. Installing the whenthen job removes this package’s own launchd agent or cron line first, so two schedulers never run it; `--backend launchd|cron` opts out:
 
 ```bash
 ir schedule                # ensure a schedule exists (creates one if there is none)
@@ -621,7 +621,7 @@ ir search session_turns "acmecorp invoice" -m lexical --expand
 | [`maintain`](_autosummary/ir.cli.html.md#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
 | [`register`](_autosummary/ir.cli.html.md#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
 | [`rm`](_autosummary/ir.cli.html.md#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
-| [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the OS job that runs `ir maintain`.                     |
+| [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
 | [`search`](_autosummary/ir.cli.html.md#ir.cli.search)(name, query, \*[, k, mode, fusion, ...])    | Search a built corpus and print the top-k hits.                                       |
 | [`sweep_select`](_autosummary/ir.cli.html.md#ir.cli.sweep_select)(name, cases, \*[, strategy, ...])     | Sweep selector knobs (max_k × rel) against a case file; print the grid + best.        |
 | [`synonyms`](_autosummary/ir.cli.html.md#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
@@ -741,9 +741,9 @@ window by `ir maintain`).
 
 Unregister a corpus (does not delete its built data).
 
-### ir.cli.schedule(, every=None, status=False, restart=False, remove=False, dry_run=False, backend=None)
+### ir.cli.schedule(, every=None, status=False, restart=False, remove=False, dry_run=False, backend=None, asked_by=None, quote=None)
 
-Install, inspect, and operate the OS job that runs `ir maintain`.
+Install, inspect, and operate the job that runs `ir maintain`.
 
 Bare `ir schedule` is idempotent: it creates the schedule when there is
 none, and when there already is one it reports it (interval, definition,
@@ -759,7 +759,9 @@ status: report only; never mutates.
 restart: reload the definition and re-pin it to this interpreter.
 remove: stop the schedule and delete its definition.
 dry_run: print the definition that would be written, and write nothing.
-backend: launchd | cron (default: whichever this machine provides).
+backend: whenthen | launchd | cron (default: whenthen when it is installed, else whichever this machine provides).
+asked_by: whenthen: who asked (a session or tool name).
+quote: whenthen: the request, in the words it was made.
 
 ### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
@@ -7006,27 +7008,29 @@ output formatting — is written directly, on purpose.
 | [`DFLT_EVERY_MINUTES`](_autosummary/ir.schedule.html.md#ir.schedule.DFLT_EVERY_MINUTES)    | How often the job fires, in minutes.                                                        |
 | [`INHERITED_ENV_VARS`](_autosummary/ir.schedule.html.md#ir.schedule.INHERITED_ENV_VARS)    | Variables a job must inherit to see what the shell that installed it sees.                  |
 | [`LOAD_BEARING_ENV_VARS`](_autosummary/ir.schedule.html.md#ir.schedule.LOAD_BEARING_ENV_VARS) | Of those, the ones whose absence breaks a corpus outright rather than merely relocating it. |
+| [`WHENTHEN_INTENT_FILE`](_autosummary/ir.schedule.html.md#ir.schedule.WHENTHEN_INTENT_FILE)  | The whenthen vocabulary entry for the default command, shipped as package data.             |
 | [`BACKENDS`](_autosummary/ir.schedule.html.md#ir.schedule.BACKENDS)              | Backends in preference order.                                                               |
 
 ### Functions
 
-| [`cron_expression`](_autosummary/ir.schedule.html.md#ir.schedule.cron_expression)(minutes)                          | The five-field cron time spec for an every-*minutes* schedule.            |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`cron_line`](_autosummary/ir.schedule.html.md#ir.schedule.cron_line)(spec)                                   | ir's crontab entry for *spec* — deliberately **one self-contained line**. |
-| [`cron_marker`](_autosummary/ir.schedule.html.md#ir.schedule.cron_marker)(label)                                | The trailing comment that identifies ir's crontab line.                   |
-| [`crontab_with_line`](_autosummary/ir.schedule.html.md#ir.schedule.crontab_with_line)(text, spec)                     | *text* with ir's line replaced by (or appended as) *spec*'s line.         |
-| [`crontab_without_line`](_autosummary/ir.schedule.html.md#ir.schedule.crontab_without_line)(text[, label])               | *text* with ir's line removed (unchanged if there is none).               |
-| [`ensure`](_autosummary/ir.schedule.html.md#ir.schedule.ensure)(\*[, every, backend, label])               | Make sure a schedule exists — the idempotent front door.                  |
-| [`format_every`](_autosummary/ir.schedule.html.md#ir.schedule.format_every)(minutes)                             | Human rendering of an interval (`90` -> `'1h30m'`).                       |
-| [`install`](_autosummary/ir.schedule.html.md#ir.schedule.install)(\*[, every, backend, label, python, ...]) | Install (or overwrite) the schedule, and return the resulting status.     |
-| [`parse_every`](_autosummary/ir.schedule.html.md#ir.schedule.parse_every)(value)                                | Minutes from `"30m"` / `"2h"` / `"1d"` / `"45"` (`None` passes through).  |
-| [`plist_bytes`](_autosummary/ir.schedule.html.md#ir.schedule.plist_bytes)(spec)                                 | *spec* rendered as launchd plist XML.                                     |
-| [`plist_dict`](_autosummary/ir.schedule.html.md#ir.schedule.plist_dict)(spec)                                  | The launchd job description for *spec*, as a plist-ready dict.            |
-| [`remove`](_autosummary/ir.schedule.html.md#ir.schedule.remove)(\*[, backend, label])                      | Stop the schedule and delete its definition.                              |
-| [`render`](_autosummary/ir.schedule.html.md#ir.schedule.render)(state)                                     | A human report of *state*, including how to operate what was found.       |
-| [`resolve_backend`](_autosummary/ir.schedule.html.md#ir.schedule.resolve_backend)([backend, require_available])     | The backend named *backend*, or the first available one.                  |
-| [`restart`](_autosummary/ir.schedule.html.md#ir.schedule.restart)(\*[, backend, label])                     | Reload the existing definition, re-pinning it to the current interpreter. |
-| [`status`](_autosummary/ir.schedule.html.md#ir.schedule.status)(\*[, backend, label])                      | Report the current schedule without changing anything.                    |
+| [`cron_expression`](_autosummary/ir.schedule.html.md#ir.schedule.cron_expression)(minutes)                           | The five-field cron time spec for an every-*minutes* schedule.                        |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`cron_line`](_autosummary/ir.schedule.html.md#ir.schedule.cron_line)(spec)                                    | ir's crontab entry for *spec* — deliberately **one self-contained line**.             |
+| [`cron_marker`](_autosummary/ir.schedule.html.md#ir.schedule.cron_marker)(label)                                 | The trailing comment that identifies ir's crontab line.                               |
+| [`crontab_with_line`](_autosummary/ir.schedule.html.md#ir.schedule.crontab_with_line)(text, spec)                      | *text* with ir's line replaced by (or appended as) *spec*'s line.                     |
+| [`crontab_without_line`](_autosummary/ir.schedule.html.md#ir.schedule.crontab_without_line)(text[, label])                | *text* with ir's line removed (unchanged if there is none).                           |
+| [`ensure`](_autosummary/ir.schedule.html.md#ir.schedule.ensure)(\*[, every, backend, label, source, quote]) | Make sure a schedule exists — the idempotent front door.                              |
+| [`format_every`](_autosummary/ir.schedule.html.md#ir.schedule.format_every)(minutes)                              | Human rendering of an interval (`90` -> `'1h30m'`).                                   |
+| [`install`](_autosummary/ir.schedule.html.md#ir.schedule.install)(\*[, every, backend, label, python, ...])  | Install (or overwrite) the schedule, and return the resulting status.                 |
+| [`parse_every`](_autosummary/ir.schedule.html.md#ir.schedule.parse_every)(value)                                 | Minutes from `"30m"` / `"2h"` / `"1d"` / `"45"` (`None` passes through).              |
+| [`plist_bytes`](_autosummary/ir.schedule.html.md#ir.schedule.plist_bytes)(spec)                                  | *spec* rendered as launchd plist XML.                                                 |
+| [`plist_dict`](_autosummary/ir.schedule.html.md#ir.schedule.plist_dict)(spec)                                   | The launchd job description for *spec*, as a plist-ready dict.                        |
+| [`remove`](_autosummary/ir.schedule.html.md#ir.schedule.remove)(\*[, backend, label])                       | Stop the schedule and delete its definition.                                          |
+| [`render`](_autosummary/ir.schedule.html.md#ir.schedule.render)(state)                                      | A human report of *state*, including how to operate what was found.                   |
+| [`resolve_backend`](_autosummary/ir.schedule.html.md#ir.schedule.resolve_backend)([backend, require_available])      | The backend named *backend*, or the first available one.                              |
+| [`restart`](_autosummary/ir.schedule.html.md#ir.schedule.restart)(\*[, backend, label, source, quote])       | Reload the existing definition, re-pinning it to the current interpreter.             |
+| [`status`](_autosummary/ir.schedule.html.md#ir.schedule.status)(\*[, backend, label])                       | Report the current schedule without changing anything.                                |
+| [`whenthen_job_name`](_autosummary/ir.schedule.html.md#ir.schedule.whenthen_job_name)([label])                         | The whenthen job that stands for *label* (`com.i2mint.ir.maintain` -> `ir-maintain`). |
 
 ### Classes
 
@@ -7039,7 +7043,7 @@ output formatting — is written directly, on purpose.
 | [`ScheduleError`](_autosummary/ir.schedule.html.md#ir.schedule.ScheduleError)   | A schedule could not be read, written, or expressed on this platform.   |
 |------------------------------------------------------------------|-------------------------------------------------------------------------|
 
-### ir.schedule.BACKENDS *= (<class 'ir.schedule._LaunchdBackend'>, <class 'ir.schedule._CronBackend'>)*
+### ir.schedule.BACKENDS *= (<class 'ir.schedule._WhenthenBackend'>, <class 'ir.schedule._LaunchdBackend'>, <class 'ir.schedule._CronBackend'>)*
 
 Backends in preference order. launchd first on macOS because a LaunchAgent
 survives reboots and logs where the OS expects; cron is the POSIX fallback and
@@ -7088,7 +7092,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 A schedule could not be read, written, or expressed on this platform.
 
-### *class* ir.schedule.ScheduleSpec(every_minutes=60, python=<factory>, args=('-u', '-m', 'ir', 'maintain', '--all'), label='com.i2mint.ir.maintain', log_path=<factory>, env=\_job_env())
+### *class* ir.schedule.ScheduleSpec(every_minutes=60, python=<factory>, args=('-u', '-m', 'ir', 'maintain', '--all'), label='com.i2mint.ir.maintain', log_path=<factory>, env=\_job_env(), source='ir schedule', quote='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -7116,6 +7120,10 @@ The argv the scheduler executes.
 
 The job environment as a plain dict.
 
+#### source *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'ir schedule'*
+
+Recorded with a whenthen job (who asked, in whose words); other backends ignore them.
+
 ### *class* ir.schedule.ScheduleStatus(installed, backend, label='com.i2mint.ir.maintain', action='reported', every_minutes=None, definition=None, command=None, python=None, env=(), log_path=None, loaded=None, last_run=None, last_log_line=None, problems=(), detail='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -7135,6 +7143,10 @@ JSON-ready view (the shape a non-CLI surface would consume).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.schedule.WHENTHEN_INTENT_FILE *= PosixPath('/home/runner/work/ir/ir/ir/data/intents/ir-maintain.json')*
+
+The whenthen vocabulary entry for the default command, shipped as package data.
 
 ### ir.schedule.cron_expression(minutes)
 
@@ -7199,7 +7211,7 @@ Nothing else in the file is read, moved, or rewritten.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.schedule.ensure(, every=None, backend=None, label='com.i2mint.ir.maintain')
+### ir.schedule.ensure(, every=None, backend=None, label='com.i2mint.ir.maintain', source=None, quote=None)
 
 Make sure a schedule exists — the idempotent front door.
 
@@ -7217,9 +7229,11 @@ Human rendering of an interval (`90` -> `'1h30m'`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.schedule.install(, every=None, backend=None, label='com.i2mint.ir.maintain', python=None, inherit=True, dry_run=False)
+### ir.schedule.install(, every=None, backend=None, label='com.i2mint.ir.maintain', python=None, inherit=True, dry_run=False, source=None, quote=None)
 
 Install (or overwrite) the schedule, and return the resulting status.
+
+*source* and *quote* (who asked, in whose words) are recorded with a whenthen job.
 
 *inherit* carries an existing definition’s environment, interpreter and log
 path forward; pass `False` to re-snapshot them from this process.
@@ -7290,7 +7304,7 @@ render its definition format.
 'cron'
 ```
 
-### ir.schedule.restart(, backend=None, label='com.i2mint.ir.maintain')
+### ir.schedule.restart(, backend=None, label='com.i2mint.ir.maintain', source=None, quote=None)
 
 Reload the existing definition, re-pinning it to the current interpreter.
 
@@ -7308,6 +7322,18 @@ Report the current schedule without changing anything.
 
 * **Return type:**
   [`ScheduleStatus`](_autosummary/ir.schedule.html.md#ir.schedule.ScheduleStatus)
+
+### ir.schedule.whenthen_job_name(label='com.i2mint.ir.maintain')
+
+The whenthen job that stands for *label* (`com.i2mint.ir.maintain` -> `ir-maintain`).
+
+```pycon
+>>> whenthen_job_name()
+'ir-maintain'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/ir.sources.html.md
@@ -8918,16 +8944,18 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-01 02:03 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c66047d5aef39146f4c0ca36a654afc34c6c2679"><code>c66047d</code></a> on branch <code>master</code>, for **ir 0.1.104** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 16:35 UTC** from commit <a href="https://github.com/i2mint/ir/commit/ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd"><code>ba2ace4</code></a> on branch <code>master</code>, for **ir 0.1.105** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.105) is behind the latest release on PyPI (0.1.106): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/c66047d5aef39146f4c0ca36a654afc34c6c2679"><code>c66047d5aef39146f4c0ca36a654afc34c6c2679</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd"><code>ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8938,9 +8966,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46557829752">46557829752</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/46926603262">46926603262</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>c66047d5aef39146f4c0ca36a654afc34c6c2679</code> (in the history of the built commit) |
+| Event commit | <code>ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8965,13 +8993,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.104/">0.1.104</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.106/">0.1.106</a>, newer than the documented version (0.1.105).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout c66047d5aef39146f4c0ca36a654afc34c6c2679
+git checkout ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

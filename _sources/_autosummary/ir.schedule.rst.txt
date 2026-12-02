@@ -12,6 +12,7 @@ ir.schedule
       DFLT_EVERY_MINUTES
       INHERITED_ENV_VARS
       LOAD_BEARING_ENV_VARS
+      WHENTHEN_INTENT_FILE
       BACKENDS
    
    .. rubric:: Functions
@@ -34,6 +35,7 @@ ir.schedule
       resolve_backend
       restart
       status
+      whenthen_job_name
    
    .. rubric:: Classes
 

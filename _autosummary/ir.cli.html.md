@@ -43,7 +43,7 @@ ir search session_turns "acmecorp invoice" -m lexical --expand
 | [`maintain`](#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
 | [`register`](#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
 | [`rm`](#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
-| [`schedule`](#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the OS job that runs `ir maintain`.                     |
+| [`schedule`](#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
 | [`search`](#ir.cli.search)(name, query, \*[, k, mode, fusion, ...])    | Search a built corpus and print the top-k hits.                                       |
 | [`sweep_select`](#ir.cli.sweep_select)(name, cases, \*[, strategy, ...])     | Sweep selector knobs (max_k × rel) against a case file; print the grid + best.        |
 | [`synonyms`](#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
@@ -163,9 +163,9 @@ window by `ir maintain`).
 
 Unregister a corpus (does not delete its built data).
 
-### ir.cli.schedule(, every=None, status=False, restart=False, remove=False, dry_run=False, backend=None)
+### ir.cli.schedule(, every=None, status=False, restart=False, remove=False, dry_run=False, backend=None, asked_by=None, quote=None)
 
-Install, inspect, and operate the OS job that runs `ir maintain`.
+Install, inspect, and operate the job that runs `ir maintain`.
 
 Bare `ir schedule` is idempotent: it creates the schedule when there is
 none, and when there already is one it reports it (interval, definition,
@@ -181,7 +181,9 @@ status: report only; never mutates.
 restart: reload the definition and re-pin it to this interpreter.
 remove: stop the schedule and delete its definition.
 dry_run: print the definition that would be written, and write nothing.
-backend: launchd | cron (default: whichever this machine provides).
+backend: whenthen | launchd | cron (default: whenthen when it is installed, else whichever this machine provides).
+asked_by: whenthen: who asked (a session or tool name).
+quote: whenthen: the request, in the words it was made.
 
 ### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 

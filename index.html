@@ -447,7 +447,7 @@
 <section id="keeping-an-index-fresh">
 <h2>Keeping an index fresh<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#keeping-an-index-fresh" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#keeping-an-index-fresh'">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code> does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.</p>
-<p>Something has to <em>call</em> it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">schedule</span></code> installs that caller — a launchd agent on macOS, a crontab block elsewhere — and then lets you operate it:</p>
+<p>Something has to <em>call</em> it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">schedule</span></code> installs that caller — a <a class="reference external" href="https://github.com/thorwhalen/whenthen" rel="nofollow noopener">whenthen<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> job when whenthen is installed (the fleet’s scheduler: run records, a time limit, <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code>), else a launchd agent on macOS or a crontab block elsewhere — and then lets you operate it. Installing the whenthen job removes this package’s own launchd agent or cron line first, so two schedulers never run it; <code class="docutils literal notranslate"><span class="pre">--backend</span> <span class="pre">launchd|cron</span></code> opts out:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">ir<span class="w"> </span>schedule<span class="w">                </span><span class="c1"># ensure a schedule exists (creates one if there is none)</span>
 </span><span id="line-2">ir<span class="w"> </span>schedule<span class="w"> </span>--status<span class="w">       </span><span class="c1"># what is scheduled, when it last ran, and whether the OS loaded it</span>
 </span><span id="line-3">ir<span class="w"> </span>schedule<span class="w"> </span>--every<span class="w"> </span>30m<span class="w">    </span><span class="c1"># change the interval (15m / 2h / 1d, or plain minutes)</span>
@@ -479,7 +479,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-01 02:03 UTC from <a href="https://github.com/i2mint/ir/commit/c66047d5aef39146f4c0ca36a654afc34c6c2679">c66047d</a> (master) · ir 0.1.104 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 16:35 UTC from <a href="https://github.com/i2mint/ir/commit/ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd">ba2ace4</a> (master) · ir 0.1.105 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -515,7 +515,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=a12c9888"></script>
+<script src="_static/documentation_options.js?v=05541c91"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
