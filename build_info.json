@@ -1,21 +1,23 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-02T16:35:09Z",
+  "built_at": "2026-12-02T16:36:24Z",
   "package": {
     "name": "ir",
-    "version": "0.1.105",
+    "version": "0.1.106",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd",
-    "short_commit": "ba2ace4",
+    "commit": "23642ad15d2e13e36b7adc5a88c5d239c89686f6",
+    "short_commit": "23642ad",
     "branch": "master",
-    "tags": [],
+    "tags": [
+      "0.1.106"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd",
+    "commit_url": "https://github.com/i2mint/ir/commit/23642ad15d2e13e36b7adc5a88c5d239c89686f6",
     "error": null
   },
   "ci": {
@@ -25,8 +27,8 @@
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "46926603262",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/46926603262",
+    "run_id": "46926741675",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/46926741675",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +62,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.106",
+    "latest": "0.1.107",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout ba2ace4c301194d6ffa10b1a5b840fe728fb3fdd\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 23642ad15d2e13e36b7adc5a88c5d239c89686f6\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.105) is behind the latest release on PyPI (0.1.106): `pip install ir` gives newer code than these docs describe."
+      "The documented version (0.1.106) is behind the latest release on PyPI (0.1.107): `pip install ir` gives newer code than these docs describe."
     ]
   }
 }

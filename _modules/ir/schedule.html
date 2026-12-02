@@ -1203,340 +1203,342 @@
 </span><span id="line-968">            <span class="n">impl</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">label</span><span class="p">)</span>
 </span><span id="line-969">        <span class="n">code</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">_whenthen</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_add_args</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
 </span><span id="line-970">        <span class="k">if</span> <span class="n">code</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-971">            <span class="k">for</span> <span class="n">impl</span> <span class="ow">in</span> <span class="n">taken</span><span class="p">:</span>  <span class="c1"># put the old one back: two or zero schedulers is worse than one</span>
-</span><span id="line-972">                <span class="n">impl</span><span class="o">.</span><span class="n">install</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-</span><span id="line-973">            <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"whenthen could not add the job: </span><span class="si">{</span><span class="n">out</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-974">
-</span><span id="line-975">    <span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-976">        <span class="n">code</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">_whenthen</span><span class="p">(</span><span class="s2">"rm"</span><span class="p">,</span> <span class="n">whenthen_job_name</span><span class="p">(</span><span class="n">label</span><span class="p">))</span>
-</span><span id="line-977">        <span class="k">if</span> <span class="n">code</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-978">            <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"whenthen could not remove the job: </span><span class="si">{</span><span class="n">out</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-979">        <span class="k">for</span> <span class="n">impl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_legacy</span><span class="p">(</span><span class="n">label</span><span class="p">):</span>
-</span><span id="line-980">            <span class="n">impl</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-981">
-</span><span id="line-982">
-</span><span id="line-983"><span class="k">class</span><span class="w"> </span><span class="nc">_UnsupportedBackend</span><span class="p">:</span>
-</span><span id="line-984"><span class="w">    </span><span class="sd">"""Neither launchd nor cron is present (Windows, or a stripped container)."""</span>
-</span><span id="line-985">
-</span><span id="line-986">    <span class="n">name</span> <span class="o">=</span> <span class="s2">"unsupported"</span>
-</span><span id="line-987">    <span class="n">reports_loaded</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span id="line-988">
-</span><span id="line-989">    <span class="nd">@staticmethod</span>
-</span><span id="line-990">    <span class="k">def</span><span class="w"> </span><span class="nf">available</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-991">        <span class="k">return</span> <span class="kc">True</span>
-</span><span id="line-992">
-</span><span id="line-993">    <span class="n">_HOW</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-994">        <span class="s2">"ir schedule needs a supported OS scheduler and this machine provides "</span>
-</span><span id="line-995">        <span class="s2">"none. On Windows, schedule it with Task Scheduler, e.g.</span><span class="se">\n</span><span class="s2">"</span>
-</span><span id="line-996">        <span class="s1">'    schtasks /create /tn "ir maintain" /sc hourly '</span>
-</span><span id="line-997">        <span class="s1">'/tr "</span><span class="se">\\</span><span class="s1">"&lt;python&gt;</span><span class="se">\\</span><span class="s1">" -u -m ir maintain --all"'</span>
-</span><span id="line-998">    <span class="p">)</span>
-</span><span id="line-999">
-</span><span id="line-1000">    <span class="k">def</span><span class="w"> </span><span class="nf">preview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">ScheduleSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-1001">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span>
-</span><span id="line-1002">
-</span><span id="line-1003">    <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1004">        <span class="k">return</span> <span class="n">ScheduleStatus</span><span class="p">(</span>
-</span><span id="line-1005">            <span class="n">installed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span>
-</span><span id="line-1006">        <span class="p">)</span>
-</span><span id="line-1007">
-</span><span id="line-1008">    <span class="k">def</span><span class="w"> </span><span class="nf">install</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">ScheduleSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1009">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span><span class="p">)</span>
-</span><span id="line-1010">
-</span><span id="line-1011">    <span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1012">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span><span class="p">)</span>
-</span><span id="line-1013">
-</span><span id="line-1014">
-</span><span id="line-1015"><span class="c1">#: Backends in preference order. launchd first on macOS because a LaunchAgent</span>
-</span><span id="line-1016"><span class="c1">#: survives reboots and logs where the OS expects; cron is the POSIX fallback and</span>
-</span><span id="line-1017"><span class="c1">#: also works on macOS if asked for by name.</span>
-</span><span id="line-1018"><span class="c1">#:</span>
-</span><span id="line-1019"><span class="c1">#: This tuple is the whole seam. A backend owns its definition format, its</span>
-</span><span id="line-1020"><span class="c1">#: ``preview``, and its ``reports_loaded`` answer, so adding ``systemd --user``</span>
-</span><span id="line-1021"><span class="c1">#: means adding a class here and nothing else — no branch in the renderer, the</span>
-</span><span id="line-1022"><span class="c1">#: previewer, or the CLI.</span>
-</span><span id="line-1023"><span class="n">BACKENDS</span> <span class="o">=</span> <span class="p">(</span><span class="n">_WhenthenBackend</span><span class="p">,</span> <span class="n">_LaunchdBackend</span><span class="p">,</span> <span class="n">_CronBackend</span><span class="p">)</span>
-</span><span id="line-1024">
-</span><span id="line-1025">
+</span><span id="line-971">            <span class="k">for</span> <span class="n">impl</span> <span class="ow">in</span> <span class="p">(</span>
+</span><span id="line-972">                <span class="n">taken</span>
+</span><span id="line-973">            <span class="p">):</span>  <span class="c1"># put the old one back: two or zero schedulers is worse than one</span>
+</span><span id="line-974">                <span class="n">impl</span><span class="o">.</span><span class="n">install</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+</span><span id="line-975">            <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"whenthen could not add the job: </span><span class="si">{</span><span class="n">out</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-976">
+</span><span id="line-977">    <span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-978">        <span class="n">code</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="n">_whenthen</span><span class="p">(</span><span class="s2">"rm"</span><span class="p">,</span> <span class="n">whenthen_job_name</span><span class="p">(</span><span class="n">label</span><span class="p">))</span>
+</span><span id="line-979">        <span class="k">if</span> <span class="n">code</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-980">            <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"whenthen could not remove the job: </span><span class="si">{</span><span class="n">out</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-981">        <span class="k">for</span> <span class="n">impl</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_legacy</span><span class="p">(</span><span class="n">label</span><span class="p">):</span>
+</span><span id="line-982">            <span class="n">impl</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-983">
+</span><span id="line-984">
+</span><span id="line-985"><span class="k">class</span><span class="w"> </span><span class="nc">_UnsupportedBackend</span><span class="p">:</span>
+</span><span id="line-986"><span class="w">    </span><span class="sd">"""Neither launchd nor cron is present (Windows, or a stripped container)."""</span>
+</span><span id="line-987">
+</span><span id="line-988">    <span class="n">name</span> <span class="o">=</span> <span class="s2">"unsupported"</span>
+</span><span id="line-989">    <span class="n">reports_loaded</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span id="line-990">
+</span><span id="line-991">    <span class="nd">@staticmethod</span>
+</span><span id="line-992">    <span class="k">def</span><span class="w"> </span><span class="nf">available</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-993">        <span class="k">return</span> <span class="kc">True</span>
+</span><span id="line-994">
+</span><span id="line-995">    <span class="n">_HOW</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-996">        <span class="s2">"ir schedule needs a supported OS scheduler and this machine provides "</span>
+</span><span id="line-997">        <span class="s2">"none. On Windows, schedule it with Task Scheduler, e.g.</span><span class="se">\n</span><span class="s2">"</span>
+</span><span id="line-998">        <span class="s1">'    schtasks /create /tn "ir maintain" /sc hourly '</span>
+</span><span id="line-999">        <span class="s1">'/tr "</span><span class="se">\\</span><span class="s1">"&lt;python&gt;</span><span class="se">\\</span><span class="s1">" -u -m ir maintain --all"'</span>
+</span><span id="line-1000">    <span class="p">)</span>
+</span><span id="line-1001">
+</span><span id="line-1002">    <span class="k">def</span><span class="w"> </span><span class="nf">preview</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">ScheduleSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-1003">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span>
+</span><span id="line-1004">
+</span><span id="line-1005">    <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1006">        <span class="k">return</span> <span class="n">ScheduleStatus</span><span class="p">(</span>
+</span><span id="line-1007">            <span class="n">installed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span>
+</span><span id="line-1008">        <span class="p">)</span>
+</span><span id="line-1009">
+</span><span id="line-1010">    <span class="k">def</span><span class="w"> </span><span class="nf">install</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">ScheduleSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1011">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span><span class="p">)</span>
+</span><span id="line-1012">
+</span><span id="line-1013">    <span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1014">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_HOW</span><span class="p">)</span>
+</span><span id="line-1015">
+</span><span id="line-1016">
+</span><span id="line-1017"><span class="c1">#: Backends in preference order. launchd first on macOS because a LaunchAgent</span>
+</span><span id="line-1018"><span class="c1">#: survives reboots and logs where the OS expects; cron is the POSIX fallback and</span>
+</span><span id="line-1019"><span class="c1">#: also works on macOS if asked for by name.</span>
+</span><span id="line-1020"><span class="c1">#:</span>
+</span><span id="line-1021"><span class="c1">#: This tuple is the whole seam. A backend owns its definition format, its</span>
+</span><span id="line-1022"><span class="c1">#: ``preview``, and its ``reports_loaded`` answer, so adding ``systemd --user``</span>
+</span><span id="line-1023"><span class="c1">#: means adding a class here and nothing else — no branch in the renderer, the</span>
+</span><span id="line-1024"><span class="c1">#: previewer, or the CLI.</span>
+</span><span id="line-1025"><span class="n">BACKENDS</span> <span class="o">=</span> <span class="p">(</span><span class="n">_WhenthenBackend</span><span class="p">,</span> <span class="n">_LaunchdBackend</span><span class="p">,</span> <span class="n">_CronBackend</span><span class="p">)</span>
+</span><span id="line-1026">
+</span><span id="line-1027">
 <div class="viewcode-block" id="resolve_backend">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.resolve_backend">[docs]</a>
-</span><span id="line-1026"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">require_available</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
-</span><span id="line-1027"><span class="w">    </span><span class="sd">"""The backend named *backend*, or the first available one.</span>
-</span><span id="line-1028">
-</span><span id="line-1029"><span class="sd">    Naming one this machine cannot run is an error rather than a half-install:</span>
-</span><span id="line-1030"><span class="sd">    ``--backend launchd`` on Linux would otherwise write a plist into a directory</span>
-</span><span id="line-1031"><span class="sd">    nothing reads. Pass ``require_available=False`` to obtain a backend purely to</span>
-</span><span id="line-1032"><span class="sd">    render its definition format.</span>
-</span><span id="line-1033">
-</span><span id="line-1034"><span class="sd">    &gt;&gt;&gt; resolve_backend("cron", require_available=False).name</span>
-</span><span id="line-1035"><span class="sd">    'cron'</span>
-</span><span id="line-1036"><span class="sd">    """</span>
-</span><span id="line-1037">    <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1038">        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">:</span>
-</span><span id="line-1039">            <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">backend</span><span class="p">:</span>
-</span><span id="line-1040">                <span class="k">if</span> <span class="n">require_available</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">candidate</span><span class="o">.</span><span class="n">available</span><span class="p">():</span>
-</span><span id="line-1041">                    <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span>
-</span><span id="line-1042">                        <span class="sa">f</span><span class="s2">"the </span><span class="si">{</span><span class="n">backend</span><span class="si">}</span><span class="s2"> backend is not available on this machine; "</span>
-</span><span id="line-1043">                        <span class="s2">"run `ir schedule` without --backend to use whatever this "</span>
-</span><span id="line-1044">                        <span class="s2">"platform does provide"</span>
-</span><span id="line-1045">                    <span class="p">)</span>
-</span><span id="line-1046">                <span class="k">return</span> <span class="n">candidate</span><span class="p">()</span>
-</span><span id="line-1047">        <span class="n">known</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">)</span>
-</span><span id="line-1048">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown backend </span><span class="si">{</span><span class="n">backend</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-1049">    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">:</span>
-</span><span id="line-1050">        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">available</span><span class="p">():</span>
-</span><span id="line-1051">            <span class="k">return</span> <span class="n">candidate</span><span class="p">()</span>
-</span><span id="line-1052">    <span class="k">return</span> <span class="n">_UnsupportedBackend</span><span class="p">()</span></div>
+</span><span id="line-1028"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">require_available</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
+</span><span id="line-1029"><span class="w">    </span><span class="sd">"""The backend named *backend*, or the first available one.</span>
+</span><span id="line-1030">
+</span><span id="line-1031"><span class="sd">    Naming one this machine cannot run is an error rather than a half-install:</span>
+</span><span id="line-1032"><span class="sd">    ``--backend launchd`` on Linux would otherwise write a plist into a directory</span>
+</span><span id="line-1033"><span class="sd">    nothing reads. Pass ``require_available=False`` to obtain a backend purely to</span>
+</span><span id="line-1034"><span class="sd">    render its definition format.</span>
+</span><span id="line-1035">
+</span><span id="line-1036"><span class="sd">    &gt;&gt;&gt; resolve_backend("cron", require_available=False).name</span>
+</span><span id="line-1037"><span class="sd">    'cron'</span>
+</span><span id="line-1038"><span class="sd">    """</span>
+</span><span id="line-1039">    <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1040">        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">:</span>
+</span><span id="line-1041">            <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">backend</span><span class="p">:</span>
+</span><span id="line-1042">                <span class="k">if</span> <span class="n">require_available</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">candidate</span><span class="o">.</span><span class="n">available</span><span class="p">():</span>
+</span><span id="line-1043">                    <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span>
+</span><span id="line-1044">                        <span class="sa">f</span><span class="s2">"the </span><span class="si">{</span><span class="n">backend</span><span class="si">}</span><span class="s2"> backend is not available on this machine; "</span>
+</span><span id="line-1045">                        <span class="s2">"run `ir schedule` without --backend to use whatever this "</span>
+</span><span id="line-1046">                        <span class="s2">"platform does provide"</span>
+</span><span id="line-1047">                    <span class="p">)</span>
+</span><span id="line-1048">                <span class="k">return</span> <span class="n">candidate</span><span class="p">()</span>
+</span><span id="line-1049">        <span class="n">known</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">)</span>
+</span><span id="line-1050">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown backend </span><span class="si">{</span><span class="n">backend</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">known</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-1051">    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">:</span>
+</span><span id="line-1052">        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">available</span><span class="p">():</span>
+</span><span id="line-1053">            <span class="k">return</span> <span class="n">candidate</span><span class="p">()</span>
+</span><span id="line-1054">    <span class="k">return</span> <span class="n">_UnsupportedBackend</span><span class="p">()</span></div>
 
-</span><span id="line-1053">
-</span><span id="line-1054">
-</span><span id="line-1055"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-1056"><span class="c1"># Operations (the public API; one return type for all of them)</span>
+</span><span id="line-1055">
+</span><span id="line-1056">
 </span><span id="line-1057"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-1058">
-</span><span id="line-1059">
+</span><span id="line-1058"><span class="c1"># Operations (the public API; one return type for all of them)</span>
+</span><span id="line-1059"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-1060">
+</span><span id="line-1061">
 <div class="viewcode-block" id="status">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.status">[docs]</a>
-</span><span id="line-1060"><span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1061"><span class="w">    </span><span class="sd">"""Report the current schedule without changing anything."""</span>
-</span><span id="line-1062">    <span class="k">return</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span></div>
+</span><span id="line-1062"><span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1063"><span class="w">    </span><span class="sd">"""Report the current schedule without changing anything."""</span>
+</span><span id="line-1064">    <span class="k">return</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span></div>
 
-</span><span id="line-1063">
-</span><span id="line-1064">
-</span><span id="line-1065"><span class="k">def</span><span class="w"> </span><span class="nf">_spec_for</span><span class="p">(</span>
-</span><span id="line-1066">    <span class="n">current</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">,</span>
-</span><span id="line-1067">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1068">    <span class="n">minutes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1069">    <span class="n">python</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1070">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-1071">    <span class="n">inherit</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span id="line-1072"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleSpec</span><span class="p">:</span>
-</span><span id="line-1073"><span class="w">    </span><span class="sd">"""Build the spec to write.</span>
-</span><span id="line-1074">
-</span><span id="line-1075"><span class="sd">    When *inherit* is set and a schedule already exists, its stored environment</span>
-</span><span id="line-1076"><span class="sd">    and interpreter are carried forward rather than re-derived from this process.</span>
-</span><span id="line-1077"><span class="sd">    Re-deriving is how a job installed from a full shell silently loses ``$PP``</span>
-</span><span id="line-1078"><span class="sd">    the first time it is operated from one without it.</span>
-</span><span id="line-1079"><span class="sd">    """</span>
-</span><span id="line-1080">    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">}</span>
-</span><span id="line-1081">    <span class="n">fields</span><span class="p">[</span><span class="s2">"every_minutes"</span><span class="p">]</span> <span class="o">=</span> <span class="n">minutes</span> <span class="ow">or</span> <span class="n">current</span><span class="o">.</span><span class="n">every_minutes</span> <span class="ow">or</span> <span class="n">DFLT_EVERY_MINUTES</span>
-</span><span id="line-1082">    <span class="k">if</span> <span class="n">python</span><span class="p">:</span>
-</span><span id="line-1083">        <span class="n">fields</span><span class="p">[</span><span class="s2">"python"</span><span class="p">]</span> <span class="o">=</span> <span class="n">python</span>
-</span><span id="line-1084">    <span class="k">elif</span> <span class="n">inherit</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">python</span><span class="p">:</span>
-</span><span id="line-1085">        <span class="n">fields</span><span class="p">[</span><span class="s2">"python"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">python</span>
-</span><span id="line-1086">    <span class="k">if</span> <span class="n">inherit</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">env</span><span class="p">:</span>
-</span><span id="line-1087">        <span class="n">fields</span><span class="p">[</span><span class="s2">"env"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">env</span>
-</span><span id="line-1088">    <span class="k">if</span> <span class="n">inherit</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">log_path</span><span class="p">:</span>
-</span><span id="line-1089">        <span class="n">fields</span><span class="p">[</span><span class="s2">"log_path"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">log_path</span>
-</span><span id="line-1090">    <span class="k">return</span> <span class="n">ScheduleSpec</span><span class="p">(</span><span class="o">**</span><span class="n">fields</span><span class="p">)</span>
-</span><span id="line-1091">
-</span><span id="line-1092">
+</span><span id="line-1065">
+</span><span id="line-1066">
+</span><span id="line-1067"><span class="k">def</span><span class="w"> </span><span class="nf">_spec_for</span><span class="p">(</span>
+</span><span id="line-1068">    <span class="n">current</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">,</span>
+</span><span id="line-1069">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1070">    <span class="n">minutes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1071">    <span class="n">python</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1072">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-1073">    <span class="n">inherit</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span id="line-1074"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleSpec</span><span class="p">:</span>
+</span><span id="line-1075"><span class="w">    </span><span class="sd">"""Build the spec to write.</span>
+</span><span id="line-1076">
+</span><span id="line-1077"><span class="sd">    When *inherit* is set and a schedule already exists, its stored environment</span>
+</span><span id="line-1078"><span class="sd">    and interpreter are carried forward rather than re-derived from this process.</span>
+</span><span id="line-1079"><span class="sd">    Re-deriving is how a job installed from a full shell silently loses ``$PP``</span>
+</span><span id="line-1080"><span class="sd">    the first time it is operated from one without it.</span>
+</span><span id="line-1081"><span class="sd">    """</span>
+</span><span id="line-1082">    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">}</span>
+</span><span id="line-1083">    <span class="n">fields</span><span class="p">[</span><span class="s2">"every_minutes"</span><span class="p">]</span> <span class="o">=</span> <span class="n">minutes</span> <span class="ow">or</span> <span class="n">current</span><span class="o">.</span><span class="n">every_minutes</span> <span class="ow">or</span> <span class="n">DFLT_EVERY_MINUTES</span>
+</span><span id="line-1084">    <span class="k">if</span> <span class="n">python</span><span class="p">:</span>
+</span><span id="line-1085">        <span class="n">fields</span><span class="p">[</span><span class="s2">"python"</span><span class="p">]</span> <span class="o">=</span> <span class="n">python</span>
+</span><span id="line-1086">    <span class="k">elif</span> <span class="n">inherit</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">python</span><span class="p">:</span>
+</span><span id="line-1087">        <span class="n">fields</span><span class="p">[</span><span class="s2">"python"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">python</span>
+</span><span id="line-1088">    <span class="k">if</span> <span class="n">inherit</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">env</span><span class="p">:</span>
+</span><span id="line-1089">        <span class="n">fields</span><span class="p">[</span><span class="s2">"env"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">env</span>
+</span><span id="line-1090">    <span class="k">if</span> <span class="n">inherit</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">log_path</span><span class="p">:</span>
+</span><span id="line-1091">        <span class="n">fields</span><span class="p">[</span><span class="s2">"log_path"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">log_path</span>
+</span><span id="line-1092">    <span class="k">return</span> <span class="n">ScheduleSpec</span><span class="p">(</span><span class="o">**</span><span class="n">fields</span><span class="p">)</span>
+</span><span id="line-1093">
+</span><span id="line-1094">
 <div class="viewcode-block" id="install">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.install">[docs]</a>
-</span><span id="line-1093"><span class="k">def</span><span class="w"> </span><span class="nf">install</span><span class="p">(</span>
-</span><span id="line-1094">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1095">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1096">    <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1097">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
-</span><span id="line-1098">    <span class="n">python</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1099">    <span class="n">inherit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-1100">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-1101">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1102">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1103"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1104"><span class="w">    </span><span class="sd">"""Install (or overwrite) the schedule, and return the resulting status.</span>
-</span><span id="line-1105">
-</span><span id="line-1106"><span class="sd">    *source* and *quote* (who asked, in whose words) are recorded with a whenthen job.</span>
+</span><span id="line-1095"><span class="k">def</span><span class="w"> </span><span class="nf">install</span><span class="p">(</span>
+</span><span id="line-1096">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1097">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1098">    <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1099">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
+</span><span id="line-1100">    <span class="n">python</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1101">    <span class="n">inherit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-1102">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-1103">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1104">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1105"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1106"><span class="w">    </span><span class="sd">"""Install (or overwrite) the schedule, and return the resulting status.</span>
 </span><span id="line-1107">
-</span><span id="line-1108"><span class="sd">    *inherit* carries an existing definition's environment, interpreter and log</span>
-</span><span id="line-1109"><span class="sd">    path forward; pass ``False`` to re-snapshot them from this process.</span>
-</span><span id="line-1110"><span class="sd">    """</span>
-</span><span id="line-1111">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">require_available</span><span class="o">=</span><span class="ow">not</span> <span class="n">dry_run</span><span class="p">)</span>
-</span><span id="line-1112">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="k">else</span> <span class="n">_safe_status</span><span class="p">(</span><span class="n">impl</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-</span><span id="line-1113">    <span class="n">spec</span> <span class="o">=</span> <span class="n">_spec_for</span><span class="p">(</span>
-</span><span id="line-1114">        <span class="n">current</span><span class="p">,</span>
-</span><span id="line-1115">        <span class="n">minutes</span><span class="o">=</span><span class="n">parse_every</span><span class="p">(</span><span class="n">every</span><span class="p">),</span>
-</span><span id="line-1116">        <span class="n">python</span><span class="o">=</span><span class="n">python</span><span class="p">,</span>
-</span><span id="line-1117">        <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
-</span><span id="line-1118">        <span class="n">inherit</span><span class="o">=</span><span class="n">inherit</span><span class="p">,</span>
-</span><span id="line-1119">    <span class="p">)</span>
-</span><span id="line-1120">    <span class="k">if</span> <span class="n">source</span> <span class="ow">or</span> <span class="n">quote</span><span class="p">:</span>
-</span><span id="line-1121">        <span class="n">spec</span> <span class="o">=</span> <span class="n">dc_replace</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">quote</span><span class="p">)</span>
-</span><span id="line-1122">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span id="line-1123">        <span class="k">return</span> <span class="n">ScheduleStatus</span><span class="p">(</span>
-</span><span id="line-1124">            <span class="n">installed</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">,</span>
-</span><span id="line-1125">            <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-</span><span id="line-1126">            <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
-</span><span id="line-1127">            <span class="n">action</span><span class="o">=</span><span class="s2">"would-install"</span><span class="p">,</span>
-</span><span id="line-1128">            <span class="n">every_minutes</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">,</span>
-</span><span id="line-1129">            <span class="n">definition</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">definition</span><span class="p">,</span>
-</span><span id="line-1130">            <span class="n">command</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">command</span><span class="p">),</span>
-</span><span id="line-1131">            <span class="n">python</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">python</span><span class="p">,</span>
-</span><span id="line-1132">            <span class="n">env</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">env</span><span class="p">,</span>
-</span><span id="line-1133">            <span class="n">log_path</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">log_path</span><span class="p">,</span>
-</span><span id="line-1134">            <span class="n">detail</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">preview</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
-</span><span id="line-1135">        <span class="p">)</span>
-</span><span id="line-1136">    <span class="n">impl</span><span class="o">.</span><span class="n">install</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-</span><span id="line-1137">    <span class="n">action</span> <span class="o">=</span> <span class="s2">"updated"</span> <span class="k">if</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="k">else</span> <span class="s2">"installed"</span>
-</span><span id="line-1138">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">),</span> <span class="n">action</span><span class="p">)</span></div>
+</span><span id="line-1108"><span class="sd">    *source* and *quote* (who asked, in whose words) are recorded with a whenthen job.</span>
+</span><span id="line-1109">
+</span><span id="line-1110"><span class="sd">    *inherit* carries an existing definition's environment, interpreter and log</span>
+</span><span id="line-1111"><span class="sd">    path forward; pass ``False`` to re-snapshot them from this process.</span>
+</span><span id="line-1112"><span class="sd">    """</span>
+</span><span id="line-1113">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">require_available</span><span class="o">=</span><span class="ow">not</span> <span class="n">dry_run</span><span class="p">)</span>
+</span><span id="line-1114">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="k">else</span> <span class="n">_safe_status</span><span class="p">(</span><span class="n">impl</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
+</span><span id="line-1115">    <span class="n">spec</span> <span class="o">=</span> <span class="n">_spec_for</span><span class="p">(</span>
+</span><span id="line-1116">        <span class="n">current</span><span class="p">,</span>
+</span><span id="line-1117">        <span class="n">minutes</span><span class="o">=</span><span class="n">parse_every</span><span class="p">(</span><span class="n">every</span><span class="p">),</span>
+</span><span id="line-1118">        <span class="n">python</span><span class="o">=</span><span class="n">python</span><span class="p">,</span>
+</span><span id="line-1119">        <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+</span><span id="line-1120">        <span class="n">inherit</span><span class="o">=</span><span class="n">inherit</span><span class="p">,</span>
+</span><span id="line-1121">    <span class="p">)</span>
+</span><span id="line-1122">    <span class="k">if</span> <span class="n">source</span> <span class="ow">or</span> <span class="n">quote</span><span class="p">:</span>
+</span><span id="line-1123">        <span class="n">spec</span> <span class="o">=</span> <span class="n">dc_replace</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">quote</span><span class="p">)</span>
+</span><span id="line-1124">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span id="line-1125">        <span class="k">return</span> <span class="n">ScheduleStatus</span><span class="p">(</span>
+</span><span id="line-1126">            <span class="n">installed</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">,</span>
+</span><span id="line-1127">            <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+</span><span id="line-1128">            <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+</span><span id="line-1129">            <span class="n">action</span><span class="o">=</span><span class="s2">"would-install"</span><span class="p">,</span>
+</span><span id="line-1130">            <span class="n">every_minutes</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">,</span>
+</span><span id="line-1131">            <span class="n">definition</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">definition</span><span class="p">,</span>
+</span><span id="line-1132">            <span class="n">command</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">command</span><span class="p">),</span>
+</span><span id="line-1133">            <span class="n">python</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">python</span><span class="p">,</span>
+</span><span id="line-1134">            <span class="n">env</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">env</span><span class="p">,</span>
+</span><span id="line-1135">            <span class="n">log_path</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">log_path</span><span class="p">,</span>
+</span><span id="line-1136">            <span class="n">detail</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">preview</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
+</span><span id="line-1137">        <span class="p">)</span>
+</span><span id="line-1138">    <span class="n">impl</span><span class="o">.</span><span class="n">install</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+</span><span id="line-1139">    <span class="n">action</span> <span class="o">=</span> <span class="s2">"updated"</span> <span class="k">if</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span> <span class="k">else</span> <span class="s2">"installed"</span>
+</span><span id="line-1140">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">),</span> <span class="n">action</span><span class="p">)</span></div>
 
-</span><span id="line-1139">
-</span><span id="line-1140">
-</span><span id="line-1141"><span class="k">def</span><span class="w"> </span><span class="nf">_safe_status</span><span class="p">(</span><span class="n">impl</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1142"><span class="w">    </span><span class="sd">"""*impl*'s status, or an empty one — used where a report must not fail."""</span>
-</span><span id="line-1143">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1144">        <span class="k">return</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-1145">    <span class="k">except</span> <span class="n">ScheduleError</span><span class="p">:</span>
-</span><span id="line-1146">        <span class="k">return</span> <span class="n">ScheduleStatus</span><span class="p">(</span><span class="n">installed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-1147">
-</span><span id="line-1148">
+</span><span id="line-1141">
+</span><span id="line-1142">
+</span><span id="line-1143"><span class="k">def</span><span class="w"> </span><span class="nf">_safe_status</span><span class="p">(</span><span class="n">impl</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1144"><span class="w">    </span><span class="sd">"""*impl*'s status, or an empty one — used where a report must not fail."""</span>
+</span><span id="line-1145">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1146">        <span class="k">return</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-1147">    <span class="k">except</span> <span class="n">ScheduleError</span><span class="p">:</span>
+</span><span id="line-1148">        <span class="k">return</span> <span class="n">ScheduleStatus</span><span class="p">(</span><span class="n">installed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-1149">
+</span><span id="line-1150">
 <div class="viewcode-block" id="remove">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.remove">[docs]</a>
-</span><span id="line-1149"><span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1150"><span class="w">    </span><span class="sd">"""Stop the schedule and delete its definition."""</span>
-</span><span id="line-1151">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>
-</span><span id="line-1152">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-1153">    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">:</span>
-</span><span id="line-1154">        <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">)</span>
-</span><span id="line-1155">    <span class="n">impl</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-1156">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">),</span> <span class="s2">"removed"</span><span class="p">)</span></div>
+</span><span id="line-1151"><span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1152"><span class="w">    </span><span class="sd">"""Stop the schedule and delete its definition."""</span>
+</span><span id="line-1153">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>
+</span><span id="line-1154">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-1155">    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">:</span>
+</span><span id="line-1156">        <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">)</span>
+</span><span id="line-1157">    <span class="n">impl</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-1158">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">),</span> <span class="s2">"removed"</span><span class="p">)</span></div>
 
-</span><span id="line-1157">
-</span><span id="line-1158">
+</span><span id="line-1159">
+</span><span id="line-1160">
 <div class="viewcode-block" id="restart">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.restart">[docs]</a>
-</span><span id="line-1159"><span class="k">def</span><span class="w"> </span><span class="nf">restart</span><span class="p">(</span>
-</span><span id="line-1160">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1161">    <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1162">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
-</span><span id="line-1163">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1164">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1165"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1166"><span class="w">    </span><span class="sd">"""Reload the existing definition, re-pinning it to the current interpreter.</span>
-</span><span id="line-1167">
-</span><span id="line-1168"><span class="sd">    This is the repair for a schedule left pointing at a rebuilt or deleted</span>
-</span><span id="line-1169"><span class="sd">    interpreter. The stored environment is carried forward untouched — restarting</span>
-</span><span id="line-1170"><span class="sd">    from a shell that lacks ``$PP`` must not quietly re-point a working job at a</span>
-</span><span id="line-1171"><span class="sd">    different (or empty) set of corpora.</span>
-</span><span id="line-1172"><span class="sd">    """</span>
-</span><span id="line-1173">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>
-</span><span id="line-1174">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-1175">    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">:</span>
-</span><span id="line-1176">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span>
-</span><span id="line-1177">            <span class="s2">"nothing to restart — no schedule is installed. Create one with: ir schedule"</span>
-</span><span id="line-1178">        <span class="p">)</span>
-</span><span id="line-1179">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span>
-</span><span id="line-1180">        <span class="n">install</span><span class="p">(</span>
-</span><span id="line-1181">            <span class="n">every</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">,</span>
-</span><span id="line-1182">            <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-</span><span id="line-1183">            <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
-</span><span id="line-1184">            <span class="n">python</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
-</span><span id="line-1185">            <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
-</span><span id="line-1186">            <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span>
-</span><span id="line-1187">        <span class="p">),</span>
-</span><span id="line-1188">        <span class="s2">"restarted"</span><span class="p">,</span>
-</span><span id="line-1189">    <span class="p">)</span></div>
+</span><span id="line-1161"><span class="k">def</span><span class="w"> </span><span class="nf">restart</span><span class="p">(</span>
+</span><span id="line-1162">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1163">    <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1164">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
+</span><span id="line-1165">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1166">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1167"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1168"><span class="w">    </span><span class="sd">"""Reload the existing definition, re-pinning it to the current interpreter.</span>
+</span><span id="line-1169">
+</span><span id="line-1170"><span class="sd">    This is the repair for a schedule left pointing at a rebuilt or deleted</span>
+</span><span id="line-1171"><span class="sd">    interpreter. The stored environment is carried forward untouched — restarting</span>
+</span><span id="line-1172"><span class="sd">    from a shell that lacks ``$PP`` must not quietly re-point a working job at a</span>
+</span><span id="line-1173"><span class="sd">    different (or empty) set of corpora.</span>
+</span><span id="line-1174"><span class="sd">    """</span>
+</span><span id="line-1175">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>
+</span><span id="line-1176">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-1177">    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">:</span>
+</span><span id="line-1178">        <span class="k">raise</span> <span class="n">ScheduleError</span><span class="p">(</span>
+</span><span id="line-1179">            <span class="s2">"nothing to restart — no schedule is installed. Create one with: ir schedule"</span>
+</span><span id="line-1180">        <span class="p">)</span>
+</span><span id="line-1181">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span>
+</span><span id="line-1182">        <span class="n">install</span><span class="p">(</span>
+</span><span id="line-1183">            <span class="n">every</span><span class="o">=</span><span class="n">current</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">,</span>
+</span><span id="line-1184">            <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+</span><span id="line-1185">            <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
+</span><span id="line-1186">            <span class="n">python</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
+</span><span id="line-1187">            <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
+</span><span id="line-1188">            <span class="n">quote</span><span class="o">=</span><span class="n">quote</span><span class="p">,</span>
+</span><span id="line-1189">        <span class="p">),</span>
+</span><span id="line-1190">        <span class="s2">"restarted"</span><span class="p">,</span>
+</span><span id="line-1191">    <span class="p">)</span></div>
 
-</span><span id="line-1190">
-</span><span id="line-1191">
+</span><span id="line-1192">
+</span><span id="line-1193">
 <div class="viewcode-block" id="ensure">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.ensure">[docs]</a>
-</span><span id="line-1192"><span class="k">def</span><span class="w"> </span><span class="nf">ensure</span><span class="p">(</span>
-</span><span id="line-1193">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1194">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1195">    <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1196">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
-</span><span id="line-1197">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1198">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1199"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1200"><span class="w">    </span><span class="sd">"""Make sure a schedule exists — the idempotent front door.</span>
-</span><span id="line-1201">
-</span><span id="line-1202"><span class="sd">    Installs when there is none. When one already exists it changes nothing</span>
-</span><span id="line-1203"><span class="sd">    unless *every* differs, so running it twice is safe and running it out of</span>
-</span><span id="line-1204"><span class="sd">    habit never silently reinstalls over a schedule you tuned.</span>
-</span><span id="line-1205"><span class="sd">    """</span>
-</span><span id="line-1206">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>
-</span><span id="line-1207">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
-</span><span id="line-1208">    <span class="n">minutes</span> <span class="o">=</span> <span class="n">parse_every</span><span class="p">(</span><span class="n">every</span><span class="p">)</span>
-</span><span id="line-1209">    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">:</span>
-</span><span id="line-1210">        <span class="k">return</span> <span class="n">install</span><span class="p">(</span>
-</span><span id="line-1211">            <span class="n">every</span><span class="o">=</span><span class="n">minutes</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span>
-</span><span id="line-1212">        <span class="p">)</span>
-</span><span id="line-1213">    <span class="k">if</span> <span class="n">minutes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">minutes</span> <span class="o">!=</span> <span class="n">current</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">:</span>
-</span><span id="line-1214">        <span class="k">return</span> <span class="n">install</span><span class="p">(</span>
-</span><span id="line-1215">            <span class="n">every</span><span class="o">=</span><span class="n">minutes</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span>
-</span><span id="line-1216">        <span class="p">)</span>
-</span><span id="line-1217">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">)</span></div>
+</span><span id="line-1194"><span class="k">def</span><span class="w"> </span><span class="nf">ensure</span><span class="p">(</span>
+</span><span id="line-1195">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1196">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1197">    <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1198">    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_LABEL</span><span class="p">,</span>
+</span><span id="line-1199">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1200">    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1201"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1202"><span class="w">    </span><span class="sd">"""Make sure a schedule exists — the idempotent front door.</span>
+</span><span id="line-1203">
+</span><span id="line-1204"><span class="sd">    Installs when there is none. When one already exists it changes nothing</span>
+</span><span id="line-1205"><span class="sd">    unless *every* differs, so running it twice is safe and running it out of</span>
+</span><span id="line-1206"><span class="sd">    habit never silently reinstalls over a schedule you tuned.</span>
+</span><span id="line-1207"><span class="sd">    """</span>
+</span><span id="line-1208">    <span class="n">impl</span> <span class="o">=</span> <span class="n">resolve_backend</span><span class="p">(</span><span class="n">backend</span><span class="p">)</span>
+</span><span id="line-1209">    <span class="n">current</span> <span class="o">=</span> <span class="n">impl</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</span><span id="line-1210">    <span class="n">minutes</span> <span class="o">=</span> <span class="n">parse_every</span><span class="p">(</span><span class="n">every</span><span class="p">)</span>
+</span><span id="line-1211">    <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">installed</span><span class="p">:</span>
+</span><span id="line-1212">        <span class="k">return</span> <span class="n">install</span><span class="p">(</span>
+</span><span id="line-1213">            <span class="n">every</span><span class="o">=</span><span class="n">minutes</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span>
+</span><span id="line-1214">        <span class="p">)</span>
+</span><span id="line-1215">    <span class="k">if</span> <span class="n">minutes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">minutes</span> <span class="o">!=</span> <span class="n">current</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">:</span>
+</span><span id="line-1216">        <span class="k">return</span> <span class="n">install</span><span class="p">(</span>
+</span><span id="line-1217">            <span class="n">every</span><span class="o">=</span><span class="n">minutes</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">impl</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="n">quote</span>
+</span><span id="line-1218">        <span class="p">)</span>
+</span><span id="line-1219">    <span class="k">return</span> <span class="n">_replace_action</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">)</span></div>
 
-</span><span id="line-1218">
-</span><span id="line-1219">
-</span><span id="line-1220"><span class="k">def</span><span class="w"> </span><span class="nf">_replace_action</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
-</span><span id="line-1221"><span class="w">    </span><span class="sd">"""*state* with its ``action`` set."""</span>
-</span><span id="line-1222">    <span class="k">return</span> <span class="n">dc_replace</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="n">action</span><span class="p">)</span>
-</span><span id="line-1223">
-</span><span id="line-1224">
-</span><span id="line-1225"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-1226"><span class="c1"># Human rendering (the CLI's formatter; kept here so the report has one home)</span>
+</span><span id="line-1220">
+</span><span id="line-1221">
+</span><span id="line-1222"><span class="k">def</span><span class="w"> </span><span class="nf">_replace_action</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ScheduleStatus</span><span class="p">:</span>
+</span><span id="line-1223"><span class="w">    </span><span class="sd">"""*state* with its ``action`` set."""</span>
+</span><span id="line-1224">    <span class="k">return</span> <span class="n">dc_replace</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="n">action</span><span class="p">)</span>
+</span><span id="line-1225">
+</span><span id="line-1226">
 </span><span id="line-1227"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-1228">
-</span><span id="line-1229"><span class="n">_ACTION_HEADLINES</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-1230">    <span class="s2">"installed"</span><span class="p">:</span> <span class="s2">"Installed the ir maintenance schedule."</span><span class="p">,</span>
-</span><span id="line-1231">    <span class="s2">"updated"</span><span class="p">:</span> <span class="s2">"Updated the ir maintenance schedule."</span><span class="p">,</span>
-</span><span id="line-1232">    <span class="s2">"restarted"</span><span class="p">:</span> <span class="s2">"Reloaded the ir maintenance schedule."</span><span class="p">,</span>
-</span><span id="line-1233">    <span class="s2">"removed"</span><span class="p">:</span> <span class="s2">"Removed the ir maintenance schedule."</span><span class="p">,</span>
-</span><span id="line-1234">    <span class="s2">"unchanged"</span><span class="p">:</span> <span class="s2">"ir maintain is already scheduled."</span><span class="p">,</span>
-</span><span id="line-1235">    <span class="s2">"reported"</span><span class="p">:</span> <span class="s2">"ir maintenance schedule:"</span><span class="p">,</span>
-</span><span id="line-1236">    <span class="s2">"would-install"</span><span class="p">:</span> <span class="s2">"Dry run — nothing was written."</span><span class="p">,</span>
-</span><span id="line-1237"><span class="p">}</span>
-</span><span id="line-1238">
-</span><span id="line-1239"><span class="n">_MENU</span> <span class="o">=</span> <span class="s2">"""</span><span class="se">\</span>
-</span><span id="line-1240"><span class="s2">To operate it:</span>
-</span><span id="line-1241"><span class="s2">  ir schedule --status       show this without changing anything</span>
-</span><span id="line-1242"><span class="s2">  ir schedule --every 30m    change the interval (rewrites and reloads)</span>
-</span><span id="line-1243"><span class="s2">  ir schedule --restart      reload it (after upgrading ir or changing interpreter)</span>
-</span><span id="line-1244"><span class="s2">  ir schedule --remove       stop it and delete the definition</span>
-</span><span id="line-1245"><span class="s2">  ir maintain --all          run the work right now, in the foreground"""</span>
-</span><span id="line-1246">
-</span><span id="line-1247">
-</span><span id="line-1248"><span class="k">def</span><span class="w"> </span><span class="nf">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-1249">    <span class="k">yield</span> <span class="s2">"backend"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">backend</span>
-</span><span id="line-1250">    <span class="k">yield</span> <span class="s2">"every"</span><span class="p">,</span> <span class="n">format_every</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">)</span>
-</span><span id="line-1251">    <span class="k">yield</span> <span class="s2">"definition"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">definition</span>
-</span><span id="line-1252">    <span class="k">yield</span> <span class="s2">"runs"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">command</span>
-</span><span id="line-1253">    <span class="k">yield</span> <span class="s2">"log"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">log_path</span>
-</span><span id="line-1254">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">loaded</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1255">        <span class="k">yield</span> <span class="s2">"loaded"</span><span class="p">,</span> <span class="s2">"yes"</span> <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">loaded</span> <span class="k">else</span> <span class="s2">"NO"</span>
-</span><span id="line-1256">    <span class="k">yield</span> <span class="s2">"last run"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">last_run</span> <span class="ow">or</span> <span class="s2">"never (no log yet)"</span>
-</span><span id="line-1257">    <span class="k">yield</span> <span class="s2">"last log line"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">last_log_line</span>
-</span><span id="line-1258">
-</span><span id="line-1259">
+</span><span id="line-1228"><span class="c1"># Human rendering (the CLI's formatter; kept here so the report has one home)</span>
+</span><span id="line-1229"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-1230">
+</span><span id="line-1231"><span class="n">_ACTION_HEADLINES</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-1232">    <span class="s2">"installed"</span><span class="p">:</span> <span class="s2">"Installed the ir maintenance schedule."</span><span class="p">,</span>
+</span><span id="line-1233">    <span class="s2">"updated"</span><span class="p">:</span> <span class="s2">"Updated the ir maintenance schedule."</span><span class="p">,</span>
+</span><span id="line-1234">    <span class="s2">"restarted"</span><span class="p">:</span> <span class="s2">"Reloaded the ir maintenance schedule."</span><span class="p">,</span>
+</span><span id="line-1235">    <span class="s2">"removed"</span><span class="p">:</span> <span class="s2">"Removed the ir maintenance schedule."</span><span class="p">,</span>
+</span><span id="line-1236">    <span class="s2">"unchanged"</span><span class="p">:</span> <span class="s2">"ir maintain is already scheduled."</span><span class="p">,</span>
+</span><span id="line-1237">    <span class="s2">"reported"</span><span class="p">:</span> <span class="s2">"ir maintenance schedule:"</span><span class="p">,</span>
+</span><span id="line-1238">    <span class="s2">"would-install"</span><span class="p">:</span> <span class="s2">"Dry run — nothing was written."</span><span class="p">,</span>
+</span><span id="line-1239"><span class="p">}</span>
+</span><span id="line-1240">
+</span><span id="line-1241"><span class="n">_MENU</span> <span class="o">=</span> <span class="s2">"""</span><span class="se">\</span>
+</span><span id="line-1242"><span class="s2">To operate it:</span>
+</span><span id="line-1243"><span class="s2">  ir schedule --status       show this without changing anything</span>
+</span><span id="line-1244"><span class="s2">  ir schedule --every 30m    change the interval (rewrites and reloads)</span>
+</span><span id="line-1245"><span class="s2">  ir schedule --restart      reload it (after upgrading ir or changing interpreter)</span>
+</span><span id="line-1246"><span class="s2">  ir schedule --remove       stop it and delete the definition</span>
+</span><span id="line-1247"><span class="s2">  ir maintain --all          run the work right now, in the foreground"""</span>
+</span><span id="line-1248">
+</span><span id="line-1249">
+</span><span id="line-1250"><span class="k">def</span><span class="w"> </span><span class="nf">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-1251">    <span class="k">yield</span> <span class="s2">"backend"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">backend</span>
+</span><span id="line-1252">    <span class="k">yield</span> <span class="s2">"every"</span><span class="p">,</span> <span class="n">format_every</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">every_minutes</span><span class="p">)</span>
+</span><span id="line-1253">    <span class="k">yield</span> <span class="s2">"definition"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">definition</span>
+</span><span id="line-1254">    <span class="k">yield</span> <span class="s2">"runs"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">command</span>
+</span><span id="line-1255">    <span class="k">yield</span> <span class="s2">"log"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">log_path</span>
+</span><span id="line-1256">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">loaded</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1257">        <span class="k">yield</span> <span class="s2">"loaded"</span><span class="p">,</span> <span class="s2">"yes"</span> <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">loaded</span> <span class="k">else</span> <span class="s2">"NO"</span>
+</span><span id="line-1258">    <span class="k">yield</span> <span class="s2">"last run"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">last_run</span> <span class="ow">or</span> <span class="s2">"never (no log yet)"</span>
+</span><span id="line-1259">    <span class="k">yield</span> <span class="s2">"last log line"</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">last_log_line</span>
+</span><span id="line-1260">
+</span><span id="line-1261">
 <div class="viewcode-block" id="render">
 <a class="viewcode-back" href="../../_autosummary/ir.schedule.html#ir.schedule.render">[docs]</a>
-</span><span id="line-1260"><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-1261"><span class="w">    </span><span class="sd">"""A human report of *state*, including how to operate what was found."""</span>
-</span><span id="line-1262">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">_ACTION_HEADLINES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">action</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span><span class="p">)]</span>
-</span><span id="line-1263">    <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"reported"</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">):</span>
-</span><span id="line-1264">        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Nothing is scheduled to run `ir maintain`."</span><span class="p">]</span>
-</span><span id="line-1265">        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">:</span>
-</span><span id="line-1266">            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">]</span>
-</span><span id="line-1267">        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">backend</span> <span class="o">!=</span> <span class="s2">"unsupported"</span><span class="p">:</span>
-</span><span id="line-1268">            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"Create one with:  ir schedule"</span><span class="p">]</span>
-</span><span id="line-1269">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
-</span><span id="line-1270">    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
-</span><span id="line-1271">    <span class="n">width</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
-</span><span id="line-1272">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
-</span><span id="line-1273">        <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="n">width</span><span class="p">)</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="k">if</span> <span class="n">value</span>
-</span><span id="line-1274">    <span class="p">]</span>
-</span><span id="line-1275">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">problems</span><span class="p">:</span>
-</span><span id="line-1276">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"Problems:"</span><span class="p">]</span>
-</span><span id="line-1277">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  ! </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">problems</span><span class="p">]</span>
-</span><span id="line-1278">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span> <span class="o">==</span> <span class="s2">"would-install"</span><span class="p">:</span>
-</span><span id="line-1279">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">]</span>
-</span><span id="line-1280">    <span class="k">elif</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">:</span>
-</span><span id="line-1281">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"note: </span><span class="si">{</span><span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
-</span><span id="line-1282">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span> <span class="o">!=</span> <span class="s2">"removed"</span><span class="p">:</span>
-</span><span id="line-1283">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="n">_MENU</span><span class="p">]</span>
-</span><span id="line-1284">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+</span><span id="line-1262"><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">ScheduleStatus</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-1263"><span class="w">    </span><span class="sd">"""A human report of *state*, including how to operate what was found."""</span>
+</span><span id="line-1264">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">_ACTION_HEADLINES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">action</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span><span class="p">)]</span>
+</span><span id="line-1265">    <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">installed</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"reported"</span><span class="p">,</span> <span class="s2">"unchanged"</span><span class="p">):</span>
+</span><span id="line-1266">        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Nothing is scheduled to run `ir maintain`."</span><span class="p">]</span>
+</span><span id="line-1267">        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">:</span>
+</span><span id="line-1268">            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">]</span>
+</span><span id="line-1269">        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">backend</span> <span class="o">!=</span> <span class="s2">"unsupported"</span><span class="p">:</span>
+</span><span id="line-1270">            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"Create one with:  ir schedule"</span><span class="p">]</span>
+</span><span id="line-1271">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+</span><span id="line-1272">    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+</span><span id="line-1273">    <span class="n">width</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
+</span><span id="line-1274">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span id="line-1275">        <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="n">width</span><span class="p">)</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">_rows</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="k">if</span> <span class="n">value</span>
+</span><span id="line-1276">    <span class="p">]</span>
+</span><span id="line-1277">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">problems</span><span class="p">:</span>
+</span><span id="line-1278">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"Problems:"</span><span class="p">]</span>
+</span><span id="line-1279">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  ! </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">problems</span><span class="p">]</span>
+</span><span id="line-1280">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span> <span class="o">==</span> <span class="s2">"would-install"</span><span class="p">:</span>
+</span><span id="line-1281">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">]</span>
+</span><span id="line-1282">    <span class="k">elif</span> <span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="p">:</span>
+</span><span id="line-1283">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"note: </span><span class="si">{</span><span class="n">state</span><span class="o">.</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+</span><span id="line-1284">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">action</span> <span class="o">!=</span> <span class="s2">"removed"</span><span class="p">:</span>
+</span><span id="line-1285">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="n">_MENU</span><span class="p">]</span>
+</span><span id="line-1286">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -1551,7 +1553,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=05541c91"></script>
+    <script src="../../_static/documentation_options.js?v=32ac96fb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
