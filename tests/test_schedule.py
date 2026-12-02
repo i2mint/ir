@@ -34,6 +34,8 @@ from ir.schedule import (
 def _isolated_cache(tmp_path, monkeypatch):
     """Status reads the maintain lock; never the developer's real one."""
     monkeypatch.setenv("IR_CACHE_DIR", str(tmp_path / "ir-cache"))
+    # Never the real whenthen: the whenthen backend is tested below against a fake.
+    monkeypatch.setattr(schedule, "_whenthen_available", lambda: False)
 
 
 @pytest.fixture
@@ -608,3 +610,92 @@ def test_schedule_command_is_registered():
     from ir.cli import COMMANDS, schedule as cli_schedule
 
     assert cli_schedule in COMMANDS
+
+
+# ----- the whenthen backend ------------------------------------------------ #
+
+
+class FakeWhenthen:
+    """A stand-in for ``python -m whenthen`` holding one job in memory."""
+
+    def __init__(self, fail_add=False):
+        self.job, self.calls, self.fail_add = None, [], fail_add
+
+    def __call__(self, *args):
+        self.calls.append(args)
+        verb = args[0]
+        if verb == "add" and "--dry-run" in args:
+            return 0, {"echo": "ir-maintain: runs x every 1h"}
+        if verb == "add":
+            if self.fail_add:
+                return 1, "boom"
+            at = args.index("--every")
+            self.job = {"every": args[at + 1], "args": args}
+            return 0, {"echo": "ir-maintain: runs x every 1h"}
+        if verb == "show":
+            if not self.job:
+                return 1, "no such job"
+            return 0, {
+                "state": "active",
+                "last": "ok at now",
+                "next": "soon",
+                "job": {
+                    "trigger": {"seconds": 3600},
+                    "task": {"argv": [sys.executable, "-u", "-m", "ir", "maintain", "--all"], "env": {"PP": "/pp"}},
+                },
+                "runs": [],
+            }
+        if verb == "rm":
+            self.job = None
+        return 0, {}
+
+
+@pytest.fixture
+def fake_whenthen(monkeypatch):
+    fake = FakeWhenthen()
+    monkeypatch.setattr(schedule, "_whenthen", fake)
+    monkeypatch.setattr(schedule, "_whenthen_available", lambda: True)
+    return fake
+
+
+def test_whenthen_is_the_first_backend_when_available(fake_whenthen):
+    assert resolve_backend().name == "whenthen"
+
+
+def test_whenthen_install_adds_one_job_and_takes_over_the_old_one(
+    fake_whenthen, fake_crontab, monkeypatch
+):
+    spec_cron = ScheduleSpec()
+    schedule._CronBackend().install(spec_cron)
+    assert DFLT_LABEL in fake_crontab["text"]
+    state = schedule.install(every="1h", backend="whenthen", source="s", quote="q")
+    assert state.backend == "whenthen" and state.installed and state.every_minutes == 60
+    assert DFLT_LABEL not in fake_crontab["text"]
+    (add,) = [c for c in fake_whenthen.calls if c[0] == "add" and "--dry-run" not in c]
+    assert add[add.index("--intent") + 1] == "ir-maintain" and "q" in add
+
+
+def test_whenthen_failed_add_puts_the_old_schedule_back(fake_whenthen, fake_crontab):
+    schedule._CronBackend().install(ScheduleSpec())
+    fake_whenthen.fail_add = True
+    with pytest.raises(ScheduleError):
+        schedule.install(every="1h", backend="whenthen")
+    assert DFLT_LABEL in fake_crontab["text"]
+
+
+def test_whenthen_status_names_a_legacy_scheduler(fake_whenthen, fake_crontab):
+    schedule._CronBackend().install(ScheduleSpec())
+    state = schedule.status(backend="whenthen")
+    assert state.backend == "cron" and any("not by whenthen" in p for p in state.problems)
+
+
+def test_whenthen_remove(fake_whenthen):
+    schedule.install(every="1h", backend="whenthen")
+    assert schedule.remove(backend="whenthen").action == "removed"
+
+
+def test_whenthen_intent_file_is_valid():
+    import json
+
+    d = json.loads(schedule.WHENTHEN_INTENT_FILE.read_text())
+    assert d["key"] == "ir-maintain" and "{python}" in d["command"]

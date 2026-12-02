@@ -47,6 +47,7 @@ output formatting — is written directly, on purpose.
 
 from __future__ import annotations
 
+import json
 import os
 import plistlib
 import re
@@ -56,6 +57,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field, replace as dc_replace
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -156,6 +158,9 @@ class ScheduleSpec:
     label: str = DFLT_LABEL
     log_path: str = field(default_factory=lambda: str(cache_dir() / "maintain.log"))
     env: tuple[tuple[str, str], ...] = field(default_factory=_job_env)
+    #: Recorded with a whenthen job (who asked, in whose words); other backends ignore them.
+    source: str = "ir schedule"
+    quote: str = ""
 
     def __post_init__(self):
         if self.every_minutes < 1:
@@ -811,6 +816,170 @@ class _CronBackend:
         self.write(crontab_without_line(self.read(), label))
 
 
+#: The whenthen vocabulary entry for the default command, shipped as package data.
+WHENTHEN_INTENT_FILE = Path(__file__).parent / "data" / "intents" / "ir-maintain.json"
+_WHENTHEN_INTENT_KEY = "ir-maintain"
+#: A run that outlives this is stopped by whenthen (the old agent had no limit, and one
+#: run that never finished then blocked every later one).
+_WHENTHEN_TIMEOUT = "2h"
+
+
+def _whenthen(*args: str) -> tuple[int, Any]:
+    """``python -m whenthen <args>`` under this interpreter: ``(exit code, parsed JSON or text)``."""
+    done = _run([sys.executable, "-m", "whenthen", *args])
+    out = _text(done.stdout).strip() or _text(done.stderr).strip()
+    try:
+        return done.returncode, json.loads(out)
+    except ValueError:
+        return done.returncode, out
+
+
+@lru_cache(maxsize=1)
+def _whenthen_available() -> bool:
+    """``python -m whenthen --help`` works under this interpreter (never a hard dependency)."""
+    return _run([sys.executable, "-m", "whenthen", "--help"]).returncode == 0
+
+
+def whenthen_job_name(label: str = DFLT_LABEL) -> str:
+    """The whenthen job that stands for *label* (``com.i2mint.ir.maintain`` -> ``ir-maintain``).
+
+    >>> whenthen_job_name()
+    'ir-maintain'
+    """
+    return "ir-maintain" if label == DFLT_LABEL else label
+
+
+def _every_flag(minutes: int) -> str:
+    return f"{minutes // 60}h" if minutes % 60 == 0 else f"{minutes}m"
+
+
+class _WhenthenBackend:
+    """whenthen — the fleet's scheduler: one job record, one clock, run records, ``whenthen status``.
+
+    Preferred wherever it is importable. Installing here takes over from this package's
+    own launchd agent or cron line (removed first, put back if the add fails), so two
+    schedulers never run ``ir maintain``.
+    """
+
+    name = "whenthen"
+    reports_loaded = False
+
+    @staticmethod
+    def available() -> bool:
+        return _whenthen_available()
+
+    def _add_args(self, spec: ScheduleSpec, *, dry_run: bool) -> list[str]:
+        default = spec.args == ScheduleSpec.__dataclass_fields__["args"].default
+        if default and spec.python == sys.executable:
+            what = ["--intent", _WHENTHEN_INTENT_KEY]
+        else:
+            what = ["--command", " ".join(shlex.quote(part) for part in spec.command)]
+        env = [f"{k}={v}" for k, v in spec.env if k not in ("PATH", "HOME")]
+        args = [
+            "add", whenthen_job_name(spec.label), *what,
+            "--every", _every_flag(spec.every_minutes),
+            "--timeout", _WHENTHEN_TIMEOUT,
+            "--source", spec.source,
+            "--quote", spec.quote or "run ir maintain on a schedule",
+            "--replace",
+        ]  # fmt: skip
+        if env:
+            args += ["--env", *env]
+        return args + (["--dry-run"] if dry_run else [])
+
+    def preview(self, spec: ScheduleSpec) -> str:
+        code, out = _whenthen(*self._add_args(spec, dry_run=True))
+        if isinstance(out, dict) and out.get("echo"):
+            return out["echo"]
+        return f"whenthen add failed: {out}"
+
+    def _legacy(self, label: str) -> list:
+        """Backends of this package that still hold a definition for *label*."""
+        found = []
+        for cls in (_LaunchdBackend, _CronBackend):
+            if cls.available():
+                impl = cls()
+                try:
+                    if impl.status(label).installed:
+                        found.append(impl)
+                except ScheduleError:
+                    pass
+        return found
+
+    def status(self, label: str) -> ScheduleStatus:
+        job = whenthen_job_name(label)
+        code, shown = _whenthen("show", job)
+        if code != 0 or not isinstance(shown, dict):
+            for impl in self._legacy(label):  # scheduled, but not by whenthen yet
+                state = impl.status(label)
+                return dc_replace(
+                    state,
+                    problems=state.problems
+                    + (
+                        f"this is scheduled by {impl.name}, not by whenthen; hand it "
+                        "over with: ir schedule --restart",
+                    ),
+                )
+            return ScheduleStatus(
+                installed=False,
+                backend=self.name,
+                label=label,
+                detail=f"no whenthen job {job!r}",
+            )
+        record = shown.get("job") or {}
+        task = record.get("task") or {}
+        argv = [str(part) for part in (task.get("argv") or [])]
+        trigger = record.get("trigger") or {}
+        seconds = trigger.get("seconds")
+        every = int(seconds // 60) if seconds else None
+        env = tuple(sorted((task.get("env") or {}).items()))
+        runs = shown.get("runs") or []
+        log = runs[0].get("log") if runs else None
+        last_run, last_line = _log_facts(log)
+        problems = _interpreter_problems(argv[0] if argv else None) + _env_problems(env)
+        if shown.get("state") != "active":
+            problems += (f"the whenthen job is {shown.get('state')}",)
+        last = str(shown.get("last") or "")
+        if last and not last.startswith(("ok", "started")):
+            problems += (f"the last run: {last}; see: whenthen log {job}",)
+        return ScheduleStatus(
+            installed=True,
+            backend=self.name,
+            label=label,
+            every_minutes=every,
+            definition=f"whenthen job {job}",
+            command=" ".join(shlex.quote(part) for part in argv),
+            python=argv[0] if argv else None,
+            env=env,
+            log_path=log,
+            last_run=last_run,
+            last_log_line=last_line,
+            problems=problems,
+            detail=f"next: {shown.get('next')}; last: {last or 'never'}",
+        )
+
+    def install(self, spec: ScheduleSpec) -> None:
+        _whenthen("intent-add", "--from", str(WHENTHEN_INTENT_FILE), "--replace")
+        code, out = _whenthen(*self._add_args(spec, dry_run=True))
+        if code != 0:
+            raise ScheduleError(f"whenthen refused the job: {out}")
+        taken = self._legacy(spec.label)
+        for impl in taken:
+            impl.remove(spec.label)
+        code, out = _whenthen(*self._add_args(spec, dry_run=False))
+        if code != 0:
+            for impl in taken:  # put the old one back: two or zero schedulers is worse than one
+                impl.install(spec)
+            raise ScheduleError(f"whenthen could not add the job: {out}")
+
+    def remove(self, label: str) -> None:
+        code, out = _whenthen("rm", whenthen_job_name(label))
+        if code != 0:
+            raise ScheduleError(f"whenthen could not remove the job: {out}")
+        for impl in self._legacy(label):
+            impl.remove(label)
+
+
 class _UnsupportedBackend:
     """Neither launchd nor cron is present (Windows, or a stripped container)."""
 
@@ -851,7 +1020,7 @@ class _UnsupportedBackend:
 #: ``preview``, and its ``reports_loaded`` answer, so adding ``systemd --user``
 #: means adding a class here and nothing else — no branch in the renderer, the
 #: previewer, or the CLI.
-BACKENDS = (_LaunchdBackend, _CronBackend)
+BACKENDS = (_WhenthenBackend, _LaunchdBackend, _CronBackend)
 
 
 def resolve_backend(backend: str | None = None, *, require_available: bool = True):
@@ -929,8 +1098,12 @@ def install(
     python: str | None = None,
     inherit: bool = True,
     dry_run: bool = False,
+    source: str | None = None,
+    quote: str | None = None,
 ) -> ScheduleStatus:
     """Install (or overwrite) the schedule, and return the resulting status.
+
+    *source* and *quote* (who asked, in whose words) are recorded with a whenthen job.
 
     *inherit* carries an existing definition's environment, interpreter and log
     path forward; pass ``False`` to re-snapshot them from this process.
@@ -944,6 +1117,8 @@ def install(
         label=label,
         inherit=inherit,
     )
+    if source or quote:
+        spec = dc_replace(spec, source=source or spec.source, quote=quote or spec.quote)
     if dry_run:
         return ScheduleStatus(
             installed=current.installed,
@@ -981,7 +1156,13 @@ def remove(*, backend: str | None = None, label: str = DFLT_LABEL) -> ScheduleSt
     return _replace_action(impl.status(label), "removed")
 
 
-def restart(*, backend: str | None = None, label: str = DFLT_LABEL) -> ScheduleStatus:
+def restart(
+    *,
+    backend: str | None = None,
+    label: str = DFLT_LABEL,
+    source: str | None = None,
+    quote: str | None = None,
+) -> ScheduleStatus:
     """Reload the existing definition, re-pinning it to the current interpreter.
 
     This is the repair for a schedule left pointing at a rebuilt or deleted
@@ -1001,6 +1182,8 @@ def restart(*, backend: str | None = None, label: str = DFLT_LABEL) -> ScheduleS
             backend=impl.name,
             label=label,
             python=sys.executable,
+            source=source,
+            quote=quote,
         ),
         "restarted",
     )
@@ -1011,6 +1194,8 @@ def ensure(
     every: str | int | None = None,
     backend: str | None = None,
     label: str = DFLT_LABEL,
+    source: str | None = None,
+    quote: str | None = None,
 ) -> ScheduleStatus:
     """Make sure a schedule exists — the idempotent front door.
 
@@ -1022,9 +1207,13 @@ def ensure(
     current = impl.status(label)
     minutes = parse_every(every)
     if not current.installed:
-        return install(every=minutes, backend=impl.name, label=label)
+        return install(
+            every=minutes, backend=impl.name, label=label, source=source, quote=quote
+        )
     if minutes is not None and minutes != current.every_minutes:
-        return install(every=minutes, backend=impl.name, label=label)
+        return install(
+            every=minutes, backend=impl.name, label=label, source=source, quote=quote
+        )
     return _replace_action(current, "unchanged")
 
 
