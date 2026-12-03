@@ -59,7 +59,7 @@ Resolves the registered entry’s `maintenance` over its kind’s smart default
 over the global default (see [`ir.policy.resolve_policy()`](ir.policy.html.md#ir.policy.resolve_policy)). An unregistered
 name resolves to the global default policy.
 
-### ir.registry.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, \*\*params)
+### ir.registry.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -73,6 +73,9 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `maintenance` — the background-work policy dict (`reindex` / `synopsis`;
   validated here, see [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy)).
 - `storage` — the persistence backend (default `{"backend": "local"}`).
+- `search_defaults` — this user’s preferred `search` keywords for the corpus
+  (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
+  are rejected here (see [`ir.search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults)).
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 

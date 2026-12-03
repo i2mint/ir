@@ -122,6 +122,15 @@ Reassemble the [`Record`](ir.base.html.md#ir.base.Record) for *record_id* (`KeyE
 * **Return type:**
   [`Record`](ir.base.html.md#ir.base.Record)
 
+#### get_search_defaults()
+
+The `search` keywords tied to how this corpus was built; `{}` if unset.
+
+Travels with the data (see [`ir.search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults) for the precedence).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
@@ -251,6 +260,13 @@ Empty edge-type lists are dropped; an empty result deletes the entry
 #### set_maintenance_state(state)
 
 Persist the maintenance bookkeeping for this corpus.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### set_search_defaults(defaults)
+
+Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

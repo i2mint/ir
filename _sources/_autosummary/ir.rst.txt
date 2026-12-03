@@ -116,6 +116,7 @@
    rerank
    retrieve
    schedule
+   search_defaults
    sources
    store
    strategy

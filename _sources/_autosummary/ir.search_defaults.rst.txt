@@ -1,0 +1,20 @@
+ir.search\_defaults
+===================
+
+.. automodule:: ir.search_defaults
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SEARCH_DEFAULT_KEYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      apply_search_defaults
+      corpus_search_defaults
+      validate_search_defaults
+   

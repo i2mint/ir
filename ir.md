@@ -1,4 +1,4 @@
-> built 2026-12-03 10:23 UTC from c69f429 (master) · ir 0.1.111. Details: build_info.json
+> built 2026-12-03 10:33 UTC from ad8249d (master) · ir 0.1.112. Details: build_info.json
 
 # index.html.md
 
@@ -3853,6 +3853,15 @@ Reassemble the [`Record`](_autosummary/ir.base.html.md#ir.base.Record) for *reco
 * **Return type:**
   [`Record`](_autosummary/ir.base.html.md#ir.base.Record)
 
+#### get_search_defaults()
+
+The `search` keywords tied to how this corpus was built; `{}` if unset.
+
+Travels with the data (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) for the precedence).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
@@ -3982,6 +3991,13 @@ Empty edge-type lists are dropped; an empty result deletes the entry
 #### set_maintenance_state(state)
 
 Persist the maintenance bookkeeping for this corpus.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### set_search_defaults(defaults)
+
+Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -5250,7 +5266,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](_autosummary/ir.base.html.md#ir.base.Record)]
 
-### ir.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, \*\*params)
+### ir.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -5264,6 +5280,9 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `maintenance` — the background-work policy dict (`reindex` / `synopsis`;
   validated here, see [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy)).
 - `storage` — the persistence backend (default `{"backend": "local"}`).
+- `search_defaults` — this user’s preferred `search` keywords for the corpus
+  (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
+  are rejected here (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults)).
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 
@@ -5527,34 +5546,35 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 
 ### Modules
 
-| [`base`](_autosummary/ir.base.html.md#module-ir.base)                   | Core data model for `ir`.                                                                                              |
-|----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| [`cli`](_autosummary/ir.cli.html.md#module-ir.cli)                     | Command-line surface for `ir` (dispatched by cw).                                                                      |
-| [`config`](_autosummary/ir.config.html.md#module-ir.config)               | Filesystem locations and process-wide defaults for `ir`.                                                               |
-| [`coverage`](_autosummary/ir.coverage.html.md#module-ir.coverage)           | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                               |
-| [`embed`](_autosummary/ir.embed.html.md#module-ir.embed)                 | Embedder resolution for `ir` — a decent local default, a light fallback.                                               |
-| [`eval`](_autosummary/ir.eval.html.md#module-ir.eval)                   | Capability-discovery evaluation — measuring how well a corpus is *found*.                                              |
-| [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)           | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval). |
-| [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)         | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
-| [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                 | The semantic link graph — typed edges between artifacts (report 12).                                                   |
-| [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                   | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
-| [`index`](_autosummary/ir.index.html.md#module-ir.index)                 | The indexing pipeline and incremental maintenance.                                                                     |
-| [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)   | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
-| [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)     | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
-| [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                   | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
-| [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)               | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |
-| [`registry`](_autosummary/ir.registry.html.md#module-ir.registry)           | Named-corpus registry — persistent, reusable corpus definitions.                                                       |
-| [`requirements`](_autosummary/ir.requirements.html.md#module-ir.requirements)   | Dependency check for `ir`: name what is missing and how to install it.                                                 |
-| [`rerank`](_autosummary/ir.rerank.html.md#module-ir.rerank)               | The precision stage: a cross-encoder rerank over the first-stage candidates.                                           |
-| [`retrieve`](_autosummary/ir.retrieve.html.md#module-ir.retrieve)           | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                |
-| [`schedule`](_autosummary/ir.schedule.html.md#module-ir.schedule)           | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                    |
-| [`sources`](_autosummary/ir.sources.html.md#module-ir.sources)             | Defining a corpus source — an abstract strategy plus parameters.                                                       |
-| [`store`](_autosummary/ir.store.html.md#module-ir.store)                 | Persistence for `ir` — the repository layer over `dol` key-value views.                                                |
-| [`strategy`](_autosummary/ir.strategy.html.md#module-ir.strategy)           | Indexing strategies — the "what do we index?" seam.                                                                    |
-| [`synonyms`](_autosummary/ir.synonyms.html.md#module-ir.synonyms)           | The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.                                   |
-| [`synonyms_eval`](_autosummary/ir.synonyms_eval.html.md#module-ir.synonyms_eval) | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                   |
-| [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)           | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                           |
-| [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                 | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.    |
+| [`base`](_autosummary/ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                              |
+|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| [`cli`](_autosummary/ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                      |
+| [`config`](_autosummary/ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                               |
+| [`coverage`](_autosummary/ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                               |
+| [`embed`](_autosummary/ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                               |
+| [`eval`](_autosummary/ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                              |
+| [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval). |
+| [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
+| [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                   |
+| [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
+| [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                     |
+| [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
+| [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
+| [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
+| [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |
+| [`registry`](_autosummary/ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                       |
+| [`requirements`](_autosummary/ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                 |
+| [`rerank`](_autosummary/ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                           |
+| [`retrieve`](_autosummary/ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                |
+| [`schedule`](_autosummary/ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                    |
+| [`search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                               |
+| [`sources`](_autosummary/ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                       |
+| [`store`](_autosummary/ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                |
+| [`strategy`](_autosummary/ir.strategy.html.md#module-ir.strategy)               | Indexing strategies — the "what do we index?" seam.                                                                    |
+| [`synonyms`](_autosummary/ir.synonyms.html.md#module-ir.synonyms)               | The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.                                   |
+| [`synonyms_eval`](_autosummary/ir.synonyms_eval.html.md#module-ir.synonyms_eval)     | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                   |
+| [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                           |
+| [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.    |
 
 
 # _autosummary/ir.index.html.md
@@ -6153,7 +6173,7 @@ Resolves the registered entry’s `maintenance` over its kind’s smart default
 over the global default (see [`ir.policy.resolve_policy()`](_autosummary/ir.policy.html.md#ir.policy.resolve_policy)). An unregistered
 name resolves to the global default policy.
 
-### ir.registry.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, \*\*params)
+### ir.registry.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -6167,6 +6187,9 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `maintenance` — the background-work policy dict (`reindex` / `synopsis`;
   validated here, see [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy)).
 - `storage` — the persistence backend (default `{"backend": "local"}`).
+- `search_defaults` — this user’s preferred `search` keywords for the corpus
+  (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
+  are rejected here (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults)).
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 
@@ -6854,7 +6877,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](_autosummary/ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
+### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion=None, rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
 
 Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit) for *query*.
 
@@ -6871,7 +6894,8 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
     corpus’s artifact ids, one hit per file: see [`ir.grep.grep_hits()`](_autosummary/ir.grep.html.md#ir.grep.grep_hits).
     Only `k`, `filter` and `grep` apply to it; it needs a file-backed
     corpus (`from_files`, `from_md_reports`).
-  * **fusion** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – rank-based Reciprocal Rank Fusion) or `"blend"` (magnitude-preserving
+  * **fusion** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `search_defaults`, else `"rrf"`) — `"rrf"` (the global default,
+    rank-based Reciprocal Rank Fusion) or `"blend"` (magnitude-preserving
     convex blend; better abstention separability — see ir_08). Ignored for
     non-hybrid modes.
   * **rrf_k** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
@@ -7334,6 +7358,76 @@ The whenthen job that stands for *label* (`com.i2mint.ir.maintain` -> `ir-mainta
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/ir.search_defaults.html.md
+
+# ir.search_defaults
+
+Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.
+
+Some defaults are right for one corpus and wrong for another (`fusion="blend"` for a
+text-rich corpus, `surface_weights={"deps": 2.0}` for `packages`). A corpus can carry
+them, in two homes with one precedence:
+
+> explicit argument  >  registry entry  >  corpus store config  >  global default
+- the **store config** (`CorpusStore.set_search_defaults`) travels with the data: use it
+  for settings tied to how the corpus was *built* (`surface_weights` for a `deps`
+  surface exists only if it was built with `embed_deps=True`);
+- the **registry entry** (`register(..., search_defaults=...)`) is per machine: use it
+  for a user’s preference.
+
+Nothing ships populated: a corpus with no defaults, an unregistered one and an
+in-memory one behave exactly as before. Unknown keys are rejected where they are set,
+so a typo fails at registration rather than being silently ignored at search time.
+
+### Module Attributes
+
+| [`SEARCH_DEFAULT_KEYS`](_autosummary/ir.search_defaults.html.md#ir.search_defaults.SEARCH_DEFAULT_KEYS)   | add a key here (the SSOT) when a measured result wants one.   |
+|------------------------------------------------------------------------|---------------------------------------------------------------|
+
+### Functions
+
+| [`apply_search_defaults`](_autosummary/ir.search_defaults.html.md#ir.search_defaults.apply_search_defaults)(corpus, given, \*[, mode])   | Fill, in place, each key of `corpus`'s defaults that `given` leaves out.          |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`corpus_search_defaults`](_autosummary/ir.search_defaults.html.md#ir.search_defaults.corpus_search_defaults)(corpus)                     | The defaults of `corpus`: its registry entry over its store config; `{}` if none. |
+| [`validate_search_defaults`](_autosummary/ir.search_defaults.html.md#ir.search_defaults.validate_search_defaults)(defaults)                 | The normalized `defaults` dict; raises `ValueError` on an unknown key or value.   |
+
+### ir.search_defaults.SEARCH_DEFAULT_KEYS *= ('fusion', 'surface_weights')*
+
+add a key here
+(the SSOT) when a measured result wants one.
+
+* **Type:**
+  The `search` keywords a corpus may default. Kept short on purpose
+
+### ir.search_defaults.apply_search_defaults(corpus, given, , mode=None)
+
+Fill, in place, each key of `corpus`’s defaults that `given` leaves out.
+
+“Left out” means absent or `None`; an explicit value (even a falsy one such as
+`{}`) always wins. `mode="grep"` takes none of these keywords, so nothing is
+filled for it. Returns `given`.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.search_defaults.corpus_search_defaults(corpus)
+
+The defaults of `corpus`: its registry entry over its store config; `{}` if none.
+
+Never raises for a corpus that has neither (an in-memory corpus, an unregistered name,
+a store without the accessor).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.search_defaults.validate_search_defaults(defaults)
+
+The normalized `defaults` dict; raises `ValueError` on an unknown key or value.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
 # _autosummary/ir.sources.html.md
@@ -7854,6 +7948,15 @@ Reassemble the [`Record`](_autosummary/ir.base.html.md#ir.base.Record) for *reco
 * **Return type:**
   [`Record`](_autosummary/ir.base.html.md#ir.base.Record)
 
+#### get_search_defaults()
+
+The `search` keywords tied to how this corpus was built; `{}` if unset.
+
+Travels with the data (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) for the precedence).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### *property* index_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
@@ -7983,6 +8086,13 @@ Empty edge-type lists are dropped; an empty result deletes the entry
 #### set_maintenance_state(state)
 
 Persist the maintenance bookkeeping for this corpus.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### set_search_defaults(defaults)
+
+Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -8944,18 +9054,16 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-03 10:23 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c69f429fccd1ef3383efd3bb3241fb24c8d14c6c"><code>c69f429</code></a> on branch <code>master</code>, for **ir 0.1.111** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 10:33 UTC** from commit <a href="https://github.com/i2mint/ir/commit/ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6"><code>ad8249d</code></a> on branch <code>master</code>, for **ir 0.1.112** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.111) is behind the latest release on PyPI (0.1.112): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/c69f429fccd1ef3383efd3bb3241fb24c8d14c6c"><code>c69f429fccd1ef3383efd3bb3241fb24c8d14c6c</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6"><code>ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -8966,9 +9074,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47085226858">47085226858</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47087003738">47087003738</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>c69f429fccd1ef3383efd3bb3241fb24c8d14c6c</code> (in the history of the built commit) |
+| Event commit | <code>ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8993,13 +9101,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.112/">0.1.112</a>, newer than the documented version (0.1.111).
+Latest release: <a href="https://pypi.org/project/ir/0.1.112/">0.1.112</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout c69f429fccd1ef3383efd3bb3241fb24c8d14c6c
+git checkout ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

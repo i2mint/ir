@@ -26,6 +26,7 @@
 - [ir.rerank](ir.rerank.html.md): The precision stage: a cross-encoder rerank over the first-stage candidates.
 - [ir.retrieve](ir.retrieve.html.md): Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.
 - [ir.schedule](ir.schedule.html.md): Install and operate the OS job that runs &#96;ir maintain&#96; — &#96;ir schedule&#96; (issue #75).
+- [ir.search_defaults](ir.search_defaults.html.md): Per-corpus search defaults: what &#96;search&#96; / &#96;discover&#96; use when the caller says nothing.
 - [ir.sources](ir.sources.html.md): Defining a corpus source — an abstract strategy plus parameters.
 - [ir.store](ir.store.html.md): Persistence for &#96;ir&#96; — the repository layer over &#96;dol&#96; key-value views.
 - [ir.strategy](ir.strategy.html.md): Indexing strategies — the “what do we index?” seam.

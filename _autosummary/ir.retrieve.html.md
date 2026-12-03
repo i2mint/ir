@@ -321,7 +321,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion='rrf', rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
+### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion=None, rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
 
 Return the top-*k* [`SearchHit`](ir.base.html.md#ir.base.SearchHit) for *query*.
 
@@ -338,7 +338,8 @@ Return the top-*k* [`SearchHit`](ir.base.html.md#ir.base.SearchHit) for *query*.
     corpus’s artifact ids, one hit per file: see [`ir.grep.grep_hits()`](ir.grep.html.md#ir.grep.grep_hits).
     Only `k`, `filter` and `grep` apply to it; it needs a file-backed
     corpus (`from_files`, `from_md_reports`).
-  * **fusion** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – rank-based Reciprocal Rank Fusion) or `"blend"` (magnitude-preserving
+  * **fusion** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `search_defaults`, else `"rrf"`) — `"rrf"` (the global default,
+    rank-based Reciprocal Rank Fusion) or `"blend"` (magnitude-preserving
     convex blend; better abstention separability — see ir_08). Ignored for
     non-hybrid modes.
   * **rrf_k** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
