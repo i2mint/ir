@@ -681,7 +681,7 @@ def search(
     surfaces: Iterable[str] | None = None,
     per_artifact: bool = True,
     mode: str = "dense",
-    fusion: str = "rrf",
+    fusion: str | None = None,
     rrf_k: int = DFLT_RRF_K,
     alpha: float = DFLT_BLEND_ALPHA,
     bm25_sat_k: float = DFLT_BM25_SAT_K,
@@ -716,7 +716,8 @@ def search(
         corpus's artifact ids, one hit per file: see :func:`ir.grep.grep_hits`.
         Only ``k``, ``filter`` and ``grep`` apply to it; it needs a file-backed
         corpus (``from_files``, ``from_md_reports``).
-    fusion : how ``"hybrid"`` fuses dense + lexical — ``"rrf"`` (default,
+    fusion : how ``"hybrid"`` fuses dense + lexical (``None``: the corpus's
+        ``search_defaults``, else ``"rrf"``) — ``"rrf"`` (the global default,
         rank-based Reciprocal Rank Fusion) or ``"blend"`` (magnitude-preserving
         convex blend; better abstention separability — see ir_08). Ignored for
         non-hybrid modes.
@@ -808,6 +809,13 @@ def search(
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
     rerank = resolve_reranker(rerank)  # str -> callable | None (graceful fallback)
     asked = query  # the reranker judges against what the caller asked, not a rewrite
+    # Corpus defaults fill what the caller left out (None); none are set by default.
+    effective = {"fusion": fusion, "surface_weights": surface_weights}
+    if mode != "grep":
+        from .search_defaults import apply_search_defaults
+
+        apply_search_defaults(corpus, effective)
+    fusion, surface_weights = effective["fusion"] or "rrf", effective["surface_weights"]
     if fusion not in FUSIONS:
         raise ValueError(f"unknown fusion {fusion!r}; expected one of {FUSIONS}")
     weights = _check_surface_weights(surface_weights)

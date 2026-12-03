@@ -55,6 +55,7 @@ def register(
     strategy: Any = None,
     maintenance: Mapping[str, Any] | None = None,
     storage: Mapping[str, Any] | None = None,
+    search_defaults: Mapping[str, Any] | None = None,
     **params,
 ) -> dict:
     """Register (or overwrite) a named corpus definition.
@@ -69,6 +70,9 @@ def register(
     - ``maintenance`` — the background-work policy dict (``reindex`` / ``synopsis``;
       validated here, see :class:`ir.policy.MaintenancePolicy`).
     - ``storage`` — the persistence backend (default ``{"backend": "local"}``).
+    - ``search_defaults`` — this user's preferred ``search`` keywords for the corpus
+      (``fusion``, ``surface_weights``), used when a caller passes none; unknown keys
+      are rejected here (see :mod:`ir.search_defaults`).
 
     Entries written by older ``ir`` (none of these keys) keep working unchanged.
     """
@@ -96,6 +100,11 @@ def register(
     if storage is not None:
         resolve_storage({"storage": dict(storage)})  # validate backend
         entry["storage"] = dict(storage)
+
+    if search_defaults:
+        from .search_defaults import validate_search_defaults
+
+        entry["search_defaults"] = validate_search_defaults(search_defaults)
 
     entries = _load()
     entries[name] = entry

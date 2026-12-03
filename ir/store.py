@@ -418,6 +418,19 @@ class CorpusStore:
         """Persist the corpus build *settings* (name / embedder spec + id)."""
         self.config["config"] = dict(settings)
 
+    def get_search_defaults(self) -> dict:
+        """The ``search`` keywords tied to how this corpus was built; ``{}`` if unset.
+
+        Travels with the data (see :mod:`ir.search_defaults` for the precedence).
+        """
+        return dict(self.config.get("search_defaults", {}))
+
+    def set_search_defaults(self, defaults: Mapping[str, Any]) -> None:
+        """Persist ``defaults`` (validated; unknown keys raise ``ValueError``)."""
+        from .search_defaults import validate_search_defaults
+
+        self.config["search_defaults"] = validate_search_defaults(defaults)
+
     def get_maintenance_state(self) -> dict:
         """Background-work bookkeeping (e.g. ``last_maintained``); ``{}`` if unset.
 

@@ -1281,6 +1281,13 @@ def discover(
 
         corpus = open_corpus(corpus)
 
+    # The corpus's own search defaults (none unless it opts in) take part in the
+    # calibrated-floor logic below, which keys on the effective fusion/weights.
+    from .search_defaults import apply_search_defaults
+
+    apply_search_defaults(corpus, search_kw)
+    min_score = _drop_auto_floor_if_rescaled(min_score, search_kw)
+
     if isinstance(min_score, str):
         if min_score != "auto":
             raise ValueError(
