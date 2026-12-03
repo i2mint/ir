@@ -199,7 +199,9 @@ class _AtomicFiles(MutableMapping):
 
         self.rootdir = str(rootdir)
         os.makedirs(self.rootdir, exist_ok=True)
-        self._files = dol.Files(self.rootdir)
+        # Derived/generated data: a delete must delete, not copy into the OS trash
+        # (dol's default; slow on macOS and never emptied; see i2mint/ir#205).
+        self._files = dol.Files(self.rootdir, delete_func=os.remove)
 
     def __getitem__(self, k):
         return self._files[k]
