@@ -811,10 +811,9 @@ def search(
     asked = query  # the reranker judges against what the caller asked, not a rewrite
     # Corpus defaults fill what the caller left out (None); none are set by default.
     effective = {"fusion": fusion, "surface_weights": surface_weights}
-    if mode != "grep":
-        from .search_defaults import apply_search_defaults
+    from .search_defaults import apply_search_defaults
 
-        apply_search_defaults(corpus, effective)
+    apply_search_defaults(corpus, effective, mode=mode)
     fusion, surface_weights = effective["fusion"] or "rrf", effective["surface_weights"]
     if fusion not in FUSIONS:
         raise ValueError(f"unknown fusion {fusion!r}; expected one of {FUSIONS}")

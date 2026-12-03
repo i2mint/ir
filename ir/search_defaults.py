@@ -63,20 +63,26 @@ def corpus_search_defaults(corpus) -> dict[str, Any]:
     if isinstance(name, str):
         from . import registry
 
-        entry = registry.get(name)
+        try:
+            entry = registry.get(name)
+        except (OSError, ValueError):  # an unreadable registry must not break search
+            entry = None
         if entry:
             found.update(entry.get("search_defaults") or {})
     return found
 
 
 def apply_search_defaults(
-    corpus, given: MutableMapping[str, Any]
+    corpus, given: MutableMapping[str, Any], *, mode: str | None = None
 ) -> MutableMapping[str, Any]:
     """Fill, in place, each key of ``corpus``'s defaults that ``given`` leaves out.
 
     "Left out" means absent or ``None``; an explicit value (even a falsy one such as
-    ``{}``) always wins. Returns ``given``.
+    ``{}``) always wins. ``mode="grep"`` takes none of these keywords, so nothing is
+    filled for it. Returns ``given``.
     """
+    if mode == "grep" or all(given.get(k) is not None for k in SEARCH_DEFAULT_KEYS):
+        return given  # nothing to fill: skip the registry read
     for key, value in corpus_search_defaults(corpus).items():
         if given.get(key) is None:
             given[key] = value

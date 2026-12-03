@@ -79,6 +79,7 @@ from .rerank import (
 )
 from .retrieve import NoLedgerEntry
 from .retrieve import search as _search
+from .search_defaults import apply_search_defaults
 
 #: A selector: ranked hits → the committed subset (a pure ranking decision).
 Selector = Callable[[Sequence[SearchHit]], list[SearchHit]]
@@ -1283,9 +1284,7 @@ def discover(
 
     # The corpus's own search defaults (none unless it opts in) take part in the
     # calibrated-floor logic below, which keys on the effective fusion/weights.
-    from .search_defaults import apply_search_defaults
-
-    apply_search_defaults(corpus, search_kw)
+    apply_search_defaults(corpus, search_kw, mode=mode)
     min_score = _drop_auto_floor_if_rescaled(min_score, search_kw)
 
     if isinstance(min_score, str):
@@ -1360,6 +1359,7 @@ def _resolve_federated_floors(
     rerank: str | None = None,
     *,
     fusion: str | None = None,
+    search_kw: Mapping[str, Any] | None = None,
 ) -> dict[str, float | None]:
     """Per-source abstention floors for federated :func:`discover`.
 
@@ -1370,6 +1370,15 @@ def _resolve_federated_floors(
     """
     if min_score is None:
         return {}
+
+    def auto_floor(c):
+        # Each corpus's own search defaults decide the fusion its floor is keyed on,
+        # and whether weights rescale its scores (then no calibrated floor applies).
+        kw = apply_search_defaults(c, dict(search_kw or {"fusion": fusion}), mode=mode)
+        if _drop_auto_floor_if_rescaled("auto", kw) != "auto":
+            return None
+        return _resolve_auto_min_score(c, mode, rerank, fusion=kw.get("fusion"))
+
     if isinstance(min_score, (bool, int, float)):
         raise ValueError(
             "a single numeric min_score cannot apply across corpora — abstention "
@@ -1383,10 +1392,7 @@ def _resolve_federated_floors(
                 f"invalid min_score {min_score!r}; expected None, 'auto', or a "
                 f"{{name: floor_or_'auto'}} mapping for federated discover."
             )
-        return {
-            name: _resolve_auto_min_score(c, mode, rerank, fusion=fusion)
-            for name, c in resolved
-        }
+        return {name: auto_floor(c) for name, c in resolved}
     if isinstance(min_score, Mapping):
         by_name = dict(resolved)
         unknown = sorted(set(min_score) - set(by_name))
@@ -1400,9 +1406,7 @@ def _resolve_federated_floors(
             if spec is None:
                 floors[name] = None
             elif spec == "auto":
-                floors[name] = _resolve_auto_min_score(
-                    by_name[name], mode, rerank, fusion=fusion
-                )
+                floors[name] = auto_floor(by_name[name])
             elif isinstance(spec, bool) or not isinstance(spec, (int, float)):
                 raise ValueError(
                     f"invalid min_score for source {name!r}: {spec!r}; expected "
@@ -1536,6 +1540,7 @@ def _discover_federated(
         mode,
         _rerank_tag_of(search_kw),
         fusion=search_kw.get("fusion"),
+        search_kw=search_kw,
     )
 
     per_source: dict[str, dict] = {}

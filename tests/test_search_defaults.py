@@ -105,3 +105,33 @@ def test_search_uses_the_corpus_default_when_caller_passes_none(tmp_path, monkey
 
 def test_keys_are_the_documented_ones():
     assert SEARCH_DEFAULT_KEYS == ("fusion", "surface_weights")
+
+
+def test_discover_grep_ignores_defaults(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    corpus = _build(tmp_path)
+    corpus.store.set_search_defaults({"surface_weights": {"document": 2.0}})
+    result = ir.discover("notes", "deploy", mode="grep")
+    assert result is not None  # not a ValueError about surface_weights
+
+
+def test_federated_floor_follows_each_corpus_defaults(tmp_path, monkeypatch):
+    import warnings
+
+    _isolate(tmp_path, monkeypatch)
+    corpus = _build(tmp_path)
+    corpus.store.set_search_defaults({"surface_weights": {"document": 2.0}})
+    # Weights rescale the scores, so no calibrated floor applies: warn, like the
+    # single-corpus form does, instead of gating on a mis-scaled floor.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        ir.discover(["notes"], "deploy", mode="dense", min_score="auto")
+    assert any("rescale" in str(w.message) for w in caught)
+
+
+def test_unreadable_registry_does_not_break_search(tmp_path, monkeypatch):
+    _isolate(tmp_path, monkeypatch)
+    corpus = _build(tmp_path)
+    registry_file = ir.config.registry_path()
+    registry_file.write_text("{ not json")
+    assert corpus.search("deploy", k=1)
