@@ -5,19 +5,21 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-02 17:07 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c268337e9549e76c6a05f7a2b99a8ebc96aaeff6"><code>c268337</code></a> on branch <code>master</code>, for **ir 0.1.110** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 10:23 UTC** from commit <a href="https://github.com/i2mint/ir/commit/c69f429fccd1ef3383efd3bb3241fb24c8d14c6c"><code>c69f429</code></a> on branch <code>master</code>, for **ir 0.1.111** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.111) is behind the latest release on PyPI (0.1.112): `pip install ir` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/ir/commit/c268337e9549e76c6a05f7a2b99a8ebc96aaeff6"><code>c268337e9549e76c6a05f7a2b99a8ebc96aaeff6</code></a> |
+| Commit | <a href="https://github.com/i2mint/ir/commit/c69f429fccd1ef3383efd3bb3241fb24c8d14c6c"><code>c69f429fccd1ef3383efd3bb3241fb24c8d14c6c</code></a> |
 | Branch | <code>master</code> |
-| Tags at this commit | <code>0.1.110</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/i2mint/ir</code> |
 
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/ir</code> |
-| Run | <a href="https://github.com/i2mint/ir/actions/runs/46931387451">46931387451</a> |
+| Run | <a href="https://github.com/i2mint/ir/actions/runs/47085226858">47085226858</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>46ae9f59776bdd84c9ab3abb9a7c3915751438f6</code> (in the history of the built commit) |
+| Event commit | <code>c69f429fccd1ef3383efd3bb3241fb24c8d14c6c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.110/">0.1.110</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.112/">0.1.112</a>, newer than the documented version (0.1.111).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout c268337e9549e76c6a05f7a2b99a8ebc96aaeff6
+git checkout c69f429fccd1ef3383efd3bb3241fb24c8d14c6c
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
