@@ -324,6 +324,25 @@ ir sweep-select skills skills_eval.jsonl # tune the selector (max_k × rel) on y
 ir calibrate-min-score skills skills_eval.jsonl --persist  # calibrate the abstention floor
 ```
 
+## Finding things without naming corpora: `ir find`
+
+People and assistants ask "find X among my things". `ir find` answers that over named **scopes** instead of corpora, and keeps a record of every query so misses can be found and fixed:
+
+```bash
+ir find "spaced repetition flashcards"                 # the default scopes
+ir find "audio tagging" --scope repos,packages --json  # chosen scopes, JSON for tools
+ir feedback q-1a2b3c4d5e --wanted owner/repo           # that search missed: say what was wanted
+ir misses --since 7d                                   # failed searches, reformulations, feedback
+ir eval find shipped                                   # MRR / recall@k on a find case file
+```
+
+- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `research` (`reports`, `agent_work`), `skills` (`skills`, `agents`), `sessions` (`session_synopses`); `all` means every scope. `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error.
+- **One result per thing**: a package hit and its GitHub repository's hit (same local path, or the package checkout's git `origin`) merge into one result carrying both ids, the link and the local path.
+- **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`): query id, time, caller, session, query, scopes, corpora, hits, outcome (`hits`, `abstained`, `zero`, `error`), skipped scopes, latency. `ir feedback` appends the explicit signal; `ir misses` reports zero and abstained searches, reformulation chains (one caller asking again within `--window`) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
+- **Case file**: JSON lines of `{"query", "gold": [ids], "scope"?}`; `ir eval find shipped` runs ir's public examples, `ir eval find local` an install's own (`<data dir>/find_cases.jsonl`).
+
+In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `merge=`, `log=`) are keyword arguments.
+
 ## Keeping an index fresh
 
 `ir maintain` does the work that a corpus's policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.
