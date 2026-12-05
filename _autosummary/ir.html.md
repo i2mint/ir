@@ -2256,6 +2256,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`formulate`](ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
 | [`graph`](ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                   |
 | [`grep`](ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
+| [`improve`](ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                          |
 | [`index`](ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                     |
 | [`lexical_fts5`](ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
 | [`maintenance`](ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |

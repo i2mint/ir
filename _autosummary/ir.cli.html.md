@@ -30,6 +30,7 @@ ir find "spaced repetition flashcards"          # scoped federated search + quer
 ir find "audio tagging" --scope repos,packages --json
 ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
 ir misses --since 7d                            # failed searches, reformulations, feedback
+ir improve --apply                              # turn those misses into fixes, measured
 ir eval find shipped                            # score `ir find` on a find case file
 ```
 
@@ -45,6 +46,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`eval_select`](#ir.cli.eval_select)(name, cases, \*[, strategy, ...])      | Score a selector against a DiscoveryCase JSONL file (selection quality).              |
 | [`feedback`](#ir.cli.feedback)(query_id, \*[, wanted, wrong, ...])       | Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.    |
 | [`find`](#ir.cli.find)(query, \*[, scope, k, caller, session, ...])  | Find QUERY among your things: scoped, federated search, logged for improvement.       |
+| [`improve`](#ir.cli.improve)(\*[, since, apply, mode, desk, json])      | Turn logged search misses into fixes: ledger entries, find cases, proposals.          |
 | [`info`](#ir.cli.info)(name)                                         | Show a corpus's stored config, stats, policy, and any abstention floors.              |
 | [`ls`](#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
 | [`maintain`](#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
@@ -168,6 +170,22 @@ each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
 named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
 A failed search exits 1, after printing its result (with `--json`, as JSON).
+
+### ir.cli.improve(, since='7d', apply=False, mode=None, desk=False, json=False)
+
+Turn logged search misses into fixes: ledger entries, find cases, proposals.
+
+Replays each miss of the last `--since` (`ir misses`) with `ir find` and
+classifies it: fixed, ranked_low, stale_alias, index_gap, or unjudged (nobody said
+what was wanted). For ranked_low it tries synonym-ledger entries and keeps one only
+if the miss ranks higher and MRR and [recall@10](mailto:recall@10) on `ir eval find local` do not
+drop; each judged miss becomes a find case. Index gaps and stale aliases are
+written as proposals to `<data dir>/improve_proposals.jsonl`; `--desk` submits
+them to the equerry desk instead (only on the desk’s writer of record). Re-tests
+older ledger entries first and appends one metrics row per run. Dry run by
+default: `--apply` writes, holding the maintenance lock so no `ir maintain`
+rebuilds a corpus mid-run. `--mode` forces one ranking mode (default: each
+scope’s).
 
 ### ir.cli.info(name)
 

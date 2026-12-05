@@ -1,4 +1,4 @@
-> built 2026-12-05 17:09 UTC from e20e870 (master) · ir 0.1.114. Details: build_info.json
+> built 2026-12-05 18:00 UTC from cc3e648 (master) · ir 0.1.115. Details: build_info.json
 
 # index.html.md
 
@@ -44,18 +44,19 @@ Notes for the default (semantic) path:
 
 ## For agents: the agentic layer
 
-**Skills.** `ir` ships two [Agent Skills](https://agentskills.io):
+**Skills.** `ir` ships three [Agent Skills](https://agentskills.io):
 
 | Skill             | Use it to                                                                   | Real files                                                |
 |-------------------|-----------------------------------------------------------------------------|-----------------------------------------------------------|
 | `ir-search`       | search a user’s `ir` corpora and review the hits for real relevance         | `ir/data/skills/ir-search/` (ships with `pip install ir`) |
+| `search-improve`  | run `ir improve` and judge the search misses code cannot                    | `ir/data/skills/search-improve/` (ships with the package) |
 | `ir-dev-workflow` | work on `ir` itself: module map, tests, conventions, the ir/raglab boundary | `skills/ir-dev-workflow/` (repository only)               |
 ```bash
 gh skill install i2mint/ir ir-search --agent claude-code        # GitHub CLI with the `skill` command
 npx skills add i2mint/ir --skill ir-search                       # or the skills CLI
 ```
 
-The consumer skill also travels inside the installed package. Find it with `python -c "import ir, os; print(os.path.join(ir.__path__[0], 'data', 'skills'))"`, then link it with the [`skill`](https://github.com/thorwhalen/skill) package (`skill link-skills <that path>`) or copy the folder into `~/.claude/skills/`. In a clone of this repository, Claude Code finds both skills through the relative symlinks in `.claude/skills/` (on Windows, clone with `git config core.symlinks true` and symlink permission, or install the skills as above).
+The consumer skills also travel inside the installed package. Find them with `python -c "import ir, os; print(os.path.join(ir.__path__[0], 'data', 'skills'))"`, then link it with the [`skill`](https://github.com/thorwhalen/skill) package (`skill link-skills <that path>`) or copy the folder into `~/.claude/skills/`. In a clone of this repository, Claude Code finds all three through the relative symlinks in `.claude/skills/` (on Windows, clone with `git config core.symlinks true` and symlink permission, or install the skills as above).
 
 **Subagent and instructions.** `.claude/agents/ir-discover-agent.md` is a reviewing search subagent: it writes several queries, reads and grades the candidates, reformulates, and returns only the verified few. `.claude/CLAUDE.md` holds the project instructions a coding agent needs, including the ir/raglab boundary.
 
@@ -338,17 +339,26 @@ ir find "spaced repetition flashcards"                 # the default scopes
 ir find "audio tagging" --scope repos,packages --json  # chosen scopes, JSON for tools
 ir feedback q-1a2b3c4d5e --wanted owner/repo           # that search missed: say what was wanted
 ir misses --since 7d                                   # failed searches, reformulations, feedback
+ir improve --apply                                     # turn those misses into fixes, measured
 ir eval find shipped                                   # MRR / recall@k on a find case file
 ```
 
-- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical` where no embedding model is installed; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
+- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical`, which needs no model and answers in about a second where hybrid first loads one; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
 - **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
 - **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
 - **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
 - **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
 - **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir’s public examples, `ir eval find local` an install’s own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
+- **The improvement loop**: `ir improve` turns logged misses into fixes and measures each one. It replays every miss of the last `--since` with `find` and sorts it:
+  - `fixed`: the wanted item now ranks first;
+  - `ranked_low`: it is indexed but ranks lower. The loop tries a one-way synonym-ledger entry that adds the item’s name to that query, and keeps it only if the miss ranks higher, MRR and recall@10 on `ir eval find local` do not drop, and no case ranks worse (it keeps none until at least 3 cases are scored);
+  - `stale_alias` (no item by that name, a close name is indexed) and `index_gap` (no corpus holds it): a person must act, so these become proposals in `<data dir>/improve_proposals.jsonl`; on the machine that holds an [equerry](https://github.com/addaix/equerry) desk (a task inbox), `--desk` submits them there instead;
+  - `unjudged`: nobody said what was wanted; left to whoever runs the shipped `search-improve` skill.
 
-In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `merge=`, `log=`) are keyword arguments.
+  Each judged miss becomes a case, so a fix that is later lost reopens. A run re-tests older ledger entries first (its own the way they were admitted, so an entry is never admitted and demoted in turn) and appends one metrics row (`<data dir>/improve_metrics.jsonl`). It is a dry run by default; `--apply` writes, under the same lock as `ir maintain`. Misses come from the query log by default; `improve(source=...)` takes another source.
+- **Synonym ledger**: `find` also searches the query’s variants from the synonym ledger (`ir synonyms`), which `ir improve` fills and you can edit by hand, fused with the query itself and named in its note and the log. While the ledger is empty, or names none of the query’s words, nothing changes; `formulate=None` turns it off.
+
+In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `formulate=`, `merge=`, `log=`) are keyword arguments. `ir.improve.improve(apply=..., propose=...)` runs the loop.
 
 ## Keeping an index fresh
 
@@ -629,6 +639,7 @@ ir find "spaced repetition flashcards"          # scoped federated search + quer
 ir find "audio tagging" --scope repos,packages --json
 ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
 ir misses --since 7d                            # failed searches, reformulations, feedback
+ir improve --apply                              # turn those misses into fixes, measured
 ir eval find shipped                            # score `ir find` on a find case file
 ```
 
@@ -644,6 +655,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`eval_select`](_autosummary/ir.cli.html.md#ir.cli.eval_select)(name, cases, \*[, strategy, ...])      | Score a selector against a DiscoveryCase JSONL file (selection quality).              |
 | [`feedback`](_autosummary/ir.cli.html.md#ir.cli.feedback)(query_id, \*[, wanted, wrong, ...])       | Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.    |
 | [`find`](_autosummary/ir.cli.html.md#ir.cli.find)(query, \*[, scope, k, caller, session, ...])  | Find QUERY among your things: scoped, federated search, logged for improvement.       |
+| [`improve`](_autosummary/ir.cli.html.md#ir.cli.improve)(\*[, since, apply, mode, desk, json])      | Turn logged search misses into fixes: ledger entries, find cases, proposals.          |
 | [`info`](_autosummary/ir.cli.html.md#ir.cli.info)(name)                                         | Show a corpus's stored config, stats, policy, and any abstention floors.              |
 | [`ls`](_autosummary/ir.cli.html.md#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
 | [`maintain`](_autosummary/ir.cli.html.md#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
@@ -767,6 +779,22 @@ each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
 named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
 A failed search exits 1, after printing its result (with `--json`, as JSON).
+
+### ir.cli.improve(, since='7d', apply=False, mode=None, desk=False, json=False)
+
+Turn logged search misses into fixes: ledger entries, find cases, proposals.
+
+Replays each miss of the last `--since` (`ir misses`) with `ir find` and
+classifies it: fixed, ranked_low, stale_alias, index_gap, or unjudged (nobody said
+what was wanted). For ranked_low it tries synonym-ledger entries and keeps one only
+if the miss ranks higher and MRR and [recall@10](mailto:recall@10) on `ir eval find local` do not
+drop; each judged miss becomes a find case. Index gaps and stale aliases are
+written as proposals to `<data dir>/improve_proposals.jsonl`; `--desk` submits
+them to the equerry desk instead (only on the desk’s writer of record). Re-tests
+older ledger entries first and appends one metrics row per run. Dry run by
+default: `--apply` writes, holding the maintenance lock so no `ir maintain`
+rebuilds a corpus mid-run. `--mode` forces one ranking mode (default: each
+scope’s).
 
 ### ir.cli.info(name)
 
@@ -2757,7 +2785,8 @@ and need to be told when a search failed. [`find()`](_autosummary/ir.find.html.m
    output prints so a miss can be reported with `ir feedback`.
 
 Each step is a keyword seam with a working default: `open_corpus=` (which corpora
-are built), `search=` (the federated engine), `merge=` (what counts as the same
+are built), `search=` (the federated engine), `formulate=` (query variants: the
+synonym ledger, identity while it is empty), `merge=` (what counts as the same
 thing), `log=` (where records go; `None` logs nothing).
 
 [`evaluate_find()`](_autosummary/ir.find.html.md#ir.find.evaluate_find) scores `find` on a case file (`query`, optional `scope`,
@@ -2774,24 +2803,29 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`DFLT_BUDGET_S`](_autosummary/ir.find.html.md#ir.find.DFLT_BUDGET_S)          | no limit).                                                                            |
 | [`DFLT_MODE`](_autosummary/ir.find.html.md#ir.find.DFLT_MODE)              | Ranking mode for a corpus whose scope names none.                                     |
 | [`DFLT_DESCRIPTION_CHARS`](_autosummary/ir.find.html.md#ir.find.DFLT_DESCRIPTION_CHARS) | Longest one-line description printed per hit.                                         |
+| [`FRONTMATTER_HEAD_BYTES`](_autosummary/ir.find.html.md#ir.find.FRONTMATTER_HEAD_BYTES) | Bytes read from the head of a file to find its frontmatter.                           |
 | [`SHIPPED_CASES`](_autosummary/ir.find.html.md#ir.find.SHIPPED_CASES)          | public examples only.                                                                 |
 
 ### Functions
 
-| [`cases_path`](_autosummary/ir.find.html.md#ir.find.cases_path)(cases)                                 | `"shipped"` / `"local"` or a path, as a path.                                                                                                                     |
-|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`corpus_modes`](_autosummary/ir.find.html.md#ir.find.corpus_modes)(corpora, \*, scopes, kinds[, mode])  | `{corpus: mode}`: `mode` when given, else its scope's `mode`, else hybrid.                                                                                        |
-| [`drop_excluded`](_autosummary/ir.find.html.md#ir.find.drop_excluded)(hits, patterns)                     | Hits whose local path is not under an excluded pattern, and how many were dropped.                                                                                |
-| [`evaluate_find`](_autosummary/ir.find.html.md#ir.find.evaluate_find)(cases, \*[, k, find])               | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
-| [`federated_discover`](_autosummary/ir.find.html.md#ir.find.federated_discover)(corpora, query, \*, k, ...)    | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
-| [`find`](_autosummary/ir.find.html.md#ir.find.find)(query, \*[, scope, k, caller, session, ...]) | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
-| [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                  | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
-| [`identity_keys`](_autosummary/ir.find.html.md#ir.find.identity_keys)(hit)                                | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
-| [`load_find_cases`](_autosummary/ir.find.html.md#ir.find.load_find_cases)(cases)                            | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
-| [`local_cases_path`](_autosummary/ir.find.html.md#ir.find.local_cases_path)()                                | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
-| [`merge_same_thing`](_autosummary/ir.find.html.md#ir.find.merge_same_thing)(hits, \*[, keys])                | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
-| [`open_built_corpus`](_autosummary/ir.find.html.md#ir.find.open_built_corpus)(name)                           | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
-| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds)                | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
+| [`add_find_case`](_autosummary/ir.find.html.md#ir.find.add_find_case)(path, query, gold, \*[, scope, ...])   | Append a case (one target: `gold`'s aliases) unless `query` is one already.                                                                                       |
+|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`cases_path`](_autosummary/ir.find.html.md#ir.find.cases_path)(cases)                                    | `"shipped"` / `"local"` or a path, as a path.                                                                                                                     |
+| [`corpus_modes`](_autosummary/ir.find.html.md#ir.find.corpus_modes)(corpora, \*, scopes, kinds[, mode])     | `{corpus: mode}`: `mode` when given, else its scope's `mode`, else hybrid.                                                                                        |
+| [`drop_excluded`](_autosummary/ir.find.html.md#ir.find.drop_excluded)(hits, patterns)                        | Hits whose local path is not under an excluded pattern, and how many were dropped.                                                                                |
+| [`evaluate_find`](_autosummary/ir.find.html.md#ir.find.evaluate_find)(cases, \*[, k, find])                  | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
+| [`federated_discover`](_autosummary/ir.find.html.md#ir.find.federated_discover)(corpora, query, \*, k, ...)       | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
+| [`find`](_autosummary/ir.find.html.md#ir.find.find)(query, \*[, scope, k, caller, session, ...])    | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
+| [`frontmatter_description`](_autosummary/ir.find.html.md#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
+| [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
+| [`has_find_case`](_autosummary/ir.find.html.md#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
+| [`identity_keys`](_autosummary/ir.find.html.md#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`load_find_cases`](_autosummary/ir.find.html.md#ir.find.load_find_cases)(cases)                               | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
+| [`local_cases_path`](_autosummary/ir.find.html.md#ir.find.local_cases_path)()                                   | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
+| [`merge_same_thing`](_autosummary/ir.find.html.md#ir.find.merge_same_thing)(hits, \*[, keys])                   | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
+| [`open_built_corpus`](_autosummary/ir.find.html.md#ir.find.open_built_corpus)(name)                              | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
+| [`target_ranks`](_autosummary/ir.find.html.md#ir.find.target_ranks)(hits, gold)                             | The 1-based rank of the first result holding any alias of each target (or None).                                                                                  |
+| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds)                   | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
 
 ### Classes
 
@@ -2832,6 +2866,10 @@ few enough to read on a phone, enough to see a near miss.
 ### ir.find.DFLT_MODE *= 'hybrid'*
 
 Ranking mode for a corpus whose scope names none.
+
+### ir.find.FRONTMATTER_HEAD_BYTES *= 16384*
+
+Bytes read from the head of a file to find its frontmatter.
 
 ### *class* ir.find.FindCase(query, gold, scope=None, note='')
 
@@ -2883,6 +2921,16 @@ public examples only.
 * **Type:**
   The case file shipped with ir
 
+### ir.find.add_find_case(path, query, gold, , scope=None, note='')
+
+Append a case (one target: `gold`’s aliases) unless `query` is one already.
+
+The file holds people’s queries, so it is written private (see
+[`ir.querylog.JsonlLog`](_autosummary/ir.querylog.html.md#ir.querylog.JsonlLog)). Returns whether a case was added.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### ir.find.cases_path(cases)
 
 `"shipped"` / `"local"` or a path, as a path.
@@ -2915,6 +2963,9 @@ Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logge
 A result counts for a target when it carries any of the target’s aliases, so a
 package and its repository, merged or not, are one target found once. Scopes get
 no time budget unless `budget_s` is passed: an eval measures ranking, not load.
+Queries are not expanded from the synonym ledger unless `formulate` is passed,
+so the numbers do not depend on an install’s ledger. A case naming an unknown
+scope is listed as unscored, not raised.
 
 * **Return type:**
   [`FindEvalReport`](_autosummary/ir.find.html.md#ir.find.FindEvalReport)
@@ -2923,7 +2974,7 @@ no time budget unless `budget_s` is passed: an eval measures ranking, not load.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None, formulate=Ellipsis)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -2938,6 +2989,13 @@ the scope’s `budget_s`, else [`DFLT_BUDGET_S`](_autosummary/ir.find.html.md#ir
 over its budget is named in `timed_out` and not waited on. Hits whose local path
 matches `exclude` (default: `~/.config/ir/exclude`) are never shown.
 
+`formulate` turns the query into the queries actually searched (fused, the
+original first). The default expands it from the synonym ledger
+([`ir.synonyms.make_synonym_formulator()`](_autosummary/ir.synonyms.html.md#ir.synonyms.make_synonym_formulator), re-read on each call): the query
+alone while the ledger is empty or names none of its words, so the default changes
+nothing until an entry exists. `None` searches the query alone. Variants used are
+named in `note` and logged.
+
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is
 `result.query_id`. A log that cannot be written never costs the search: it warns
@@ -2945,6 +3003,31 @@ and `query_id` is `None`.
 
 * **Return type:**
   [`FindResult`](_autosummary/ir.find.html.md#ir.find.FindResult)
+
+### ir.find.frontmatter_description(text)
+
+The `description` of a Markdown file’s YAML frontmatter (`""` if none).
+
+Reads a plain, quoted, folded (`>-`) or literal (`|`) value, on one line or
+continued on indented lines, without a YAML parser. `text` must start at the
+top of the file: a chunk from the middle that opens with a `---` rule is not
+frontmatter, which is why [`to_find_hit()`](_autosummary/ir.find.html.md#ir.find.to_find_hit) reads the file itself first.
+
+```pycon
+>>> frontmatter_description("---\nname: x\ndescription: >-\n  Finds\n  things.\n---\nbody")
+'Finds things.'
+>>> frontmatter_description("---\ndescription: 'It''s here'\n---")
+"It's here"
+>>> frontmatter_description('---\ndescription: say "hi"\n---')
+'say "hi"'
+>>> frontmatter_description("---\ndescription: first line\n  and the second\n---")
+'first line and the second'
+>>> frontmatter_description("no frontmatter")
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.find.git_origin(path)
 
@@ -2955,6 +3038,13 @@ else’s repository.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.has_find_case(path, query, , scope=None)
+
+Whether the case file at `path` already holds `query` (in `scope`).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.find.identity_keys(hit)
 
@@ -3008,6 +3098,13 @@ store that exists but cannot be opened raises: it is broken, not absent, and
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.target_ranks(hits, gold)
+
+The 1-based rank of the first result holding any alias of each target (or None).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
 ### ir.find.to_find_hit(disclosure, , kinds)
 
@@ -5907,6 +6004,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
 | [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                   |
 | [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
+| [`improve`](_autosummary/ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                          |
 | [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                     |
 | [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
 | [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
@@ -5927,6 +6025,262 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`synonyms_eval`](_autosummary/ir.synonyms_eval.html.md#module-ir.synonyms_eval)     | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                   |
 | [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                           |
 | [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.    |
+
+
+# _autosummary/ir.improve.html.md
+
+# ir.improve
+
+`improve`: turn the query log’s misses into fixes, measured before and after.
+
+`ir find` logs every search and `ir feedback` / `ir misses` say which ones missed
+([`ir.querylog`](_autosummary/ir.querylog.html.md#module-ir.querylog)). [`improve()`](_autosummary/ir.improve.html.md#ir.improve.improve) is the maintenance run that acts on that report,
+between searches, the way [`ir.synonyms_eval.replay_ledger()`](_autosummary/ir.synonyms_eval.html.md#ir.synonyms_eval.replay_ledger) does for the ledger:
+it changes ir’s own data (the synonym ledger, the install’s find cases, a metrics
+file) and hands what only a person can fix to a `propose=` seam. It holds no
+per-query back-edge: `find` and `discover` stay single-shot (ir/raglab boundary).
+
+One run:
+
+1. **Re-test the ledger**: each entry with provenance is judged again, `improve`’s
+   own the way they were admitted (their miss in `find`), the others by
+   `synonyms-replay`; an entry that stopped helping is demoted.
+2. **Baseline**: score `find` on the case file (`ir eval find local`) with the
+   current ledger; a case that ranked worse than in the last run is a *regressed* miss.
+3. **Collect misses** from the query log: feedback naming the wanted id, failed
+   searches, reformulation chains ([`ir.querylog.misses()`](_autosummary/ir.querylog.html.md#ir.querylog.misses)).
+4. **Replay and classify** each miss with a wanted id:
+   - `fixed`: the wanted id now ranks at the top (fresher indexes fixed it);
+   - `ranked_low`: it is indexed but ranks lower;
+   - `stale_alias`: no corpus holds that name, but a close name is indexed (the name
+     the searcher had is out of date);
+   - `index_gap`: no corpus holds it, under that name or a close one.
+
+   A miss without a wanted id (no feedback) is `unjudged`: replayed and reported for
+   the agent running the `search-improve` skill to judge.
+5. **Fix what is reversible**: for `ranked_low`, try one-way ledger entries that add
+   the item’s name to a query word the item lacks (then to the whole query); keep one
+   only if the replay ranks the item higher and MRR and recall@k on the existing cases
+   do not drop. Add the miss as a case (the recurrence guard).
+6. **Propose the rest**: `index_gap` and `stale_alias` go to `propose=` (default:
+   ir’s own JSON-lines file; [`equerry_proposer()`](_autosummary/ir.improve.html.md#ir.improve.equerry_proposer) submits desk Items instead, on
+   the desk’s writer of record).
+7. **Measure**: append one metrics row (cases, MRR and recall@k before and after,
+   zero-result rate, entries, cases, proposals).
+
+It never imports `raglab`, and optional packages (`equerry`) only lazily, inside
+the proposer that needs them.
+
+Nothing is written without `apply=True` (`ir improve --apply`); a dry run does
+the same measuring and says what it would write.
+
+```pycon
+>>> name_of("acme/widgetlib"), name_of("some-skill@parent"), name_of("some-agent.md")
+('widgetlib', 'some-skill', 'some-agent')
+>>> gap_words("svg avatars from a seed", "widgetlib renders svg widget thumbnails")
+['avatars', 'seed']
+```
+
+### Module Attributes
+
+| [`FIXED`](_autosummary/ir.improve.html.md#ir.improve.FIXED)       | Miss classes.   |
+|--------------------------------------------------------------|-----------------|
+| [`RANKED_LOW`](_autosummary/ir.improve.html.md#ir.improve.RANKED_LOW)  | Miss classes.   |
+| [`STALE_ALIAS`](_autosummary/ir.improve.html.md#ir.improve.STALE_ALIAS) | Miss classes.   |
+| [`INDEX_GAP`](_autosummary/ir.improve.html.md#ir.improve.INDEX_GAP)   | Miss classes.   |
+| [`UNJUDGED`](_autosummary/ir.improve.html.md#ir.improve.UNJUDGED)    | Miss classes.   |
+
+### Functions
+
+| [`improve`](_autosummary/ir.improve.html.md#ir.improve.improve)(\*[, since, window, apply, k, mode, ...])   | One improvement run over the misses of the last `since` (see the module doc).                                                                 |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`collect_misses`](_autosummary/ir.improve.html.md#ir.improve.collect_misses)(report, \*[, max_misses])            | The misses of a [`MissReport`](_autosummary/ir.querylog.html.md#ir.querylog.MissReport), feedback first, each search once.         |
+| [`regressed_misses`](_autosummary/ir.improve.html.md#ir.improve.regressed_misses)(before, previous_ranks)            | Cases that rank worse than in the last run: their fix was lost.                                                                               |
+| [`gap_words`](_autosummary/ir.improve.html.md#ir.improve.gap_words)(query, item_text)                         | The query's content words that the wanted item's text lacks, in query order.                                                                  |
+| [`name_of`](_autosummary/ir.improve.html.md#ir.improve.name_of)(artifact_id)                                | The plain name of an artifact id: no owner, `@parent`, folder or extension.                                                                   |
+| [`log_source`](_autosummary/ir.improve.html.md#ir.improve.log_source)([log, window, max_misses])               | The default miss source: [`ir.querylog.misses()`](_autosummary/ir.querylog.html.md#ir.querylog.misses) over `log` (the install's). |
+| [`proposals_path`](_autosummary/ir.improve.html.md#ir.improve.proposals_path)()                                    | Proposals in ir's own words: `$IR_IMPROVE_PROPOSALS` or `<data dir>/improve_proposals.jsonl`.                                                 |
+| [`desk_item`](_autosummary/ir.improve.html.md#ir.improve.desk_item)(proposal, \*[, raised_by])                | A proposal as a desk Item (the `equerry` contract's fields), not yet validated.                                                               |
+| [`proposal_of`](_autosummary/ir.improve.html.md#ir.improve.proposal_of)(verdict)                                | The proposal a verdict implies, in ir's own words (a plain dict).                                                                             |
+| [`jsonl_proposer`](_autosummary/ir.improve.html.md#ir.improve.jsonl_proposer)(path)                                | A proposer that appends each proposal as one JSON line to `path`.                                                                             |
+| [`equerry_proposer`](_autosummary/ir.improve.html.md#ir.improve.equerry_proposer)(\*[, rootdir, machine])            | A proposer that submits each proposal to the `equerry` desk as an Item.                                                                       |
+| [`default_proposer`](_autosummary/ir.improve.html.md#ir.improve.default_proposer)()                                  | ir's own JSON-lines file of proposals ([`proposals_path()`](_autosummary/ir.improve.html.md#ir.improve.proposals_path)).                                    |
+| [`metrics_path`](_autosummary/ir.improve.html.md#ir.improve.metrics_path)()                                      | One JSON line per run: `$IR_IMPROVE_METRICS` or `<data dir>/improve_metrics.jsonl`.                                                           |
+
+### Classes
+
+| [`Miss`](_autosummary/ir.improve.html.md#ir.improve.Miss)(query, signal[, wanted, scope, ...])        | One search that missed: what was asked, and what was wanted when someone said.        |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`Verdict`](_autosummary/ir.improve.html.md#ir.improve.Verdict)(miss, kind[, rank, rank_after, ...])     | What a replay found for one miss, and what was done about it.                         |
+| [`ImproveReport`](_autosummary/ir.improve.html.md#ir.improve.ImproveReport)(verdicts, before, after, row, ...) | One run: each miss's verdict, the case-file scores before and after, the metrics row. |
+| [`MissBatch`](_autosummary/ir.improve.html.md#ir.improve.MissBatch)(misses[, n_searches, n_zero])          | Misses to handle, with the window's search counts when the source knows them.         |
+
+### ir.improve.FIXED *= 'fixed'*
+
+Miss classes.
+
+### ir.improve.INDEX_GAP *= 'index_gap'*
+
+Miss classes.
+
+### *class* ir.improve.ImproveReport(verdicts, before, after, row, applied, notes=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One run: each miss’s verdict, the case-file scores before and after, the metrics row.
+
+### *class* ir.improve.Miss(query, signal, wanted=(), scope=None, query_ids=(), likely=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One search that missed: what was asked, and what was wanted when someone said.
+
+`signal`: `feedback` | `failed` | `chain` | `regressed`. `wanted`: ids of
+the one thing wanted (aliases), empty when nobody said. `likely`: for a chain,
+the last search’s top hit (the probable answer, unconfirmed).
+
+### *class* ir.improve.MissBatch(misses, n_searches=None, n_zero=0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Misses to handle, with the window’s search counts when the source knows them.
+
+### ir.improve.RANKED_LOW *= 'ranked_low'*
+
+Miss classes.
+
+### ir.improve.STALE_ALIAS *= 'stale_alias'*
+
+Miss classes.
+
+### ir.improve.UNJUDGED *= 'unjudged'*
+
+Miss classes.
+
+### *class* ir.improve.Verdict(miss, kind, rank=None, rank_after=None, located=(), candidates=(), mentions=(), entry=None, trials=(), case_added=False, proposal=None, detail='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What a replay found for one miss, and what was done about it.
+
+### ir.improve.collect_misses(report, , max_misses=50)
+
+The misses of a [`MissReport`](_autosummary/ir.querylog.html.md#ir.querylog.MissReport), feedback first, each search once.
+
+Feedback with `wanted` ids gives one miss per wanted id; a chain gives one miss
+(its first query, the last search’s top hit as `likely`); a failed search gives
+one miss unless feedback or a chain already covers it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Miss`](_autosummary/ir.improve.html.md#ir.improve.Miss)]
+
+### ir.improve.default_proposer()
+
+ir’s own JSON-lines file of proposals ([`proposals_path()`](_autosummary/ir.improve.html.md#ir.improve.proposals_path)).
+
+A desk reads that file through its own adapter, or a run on the desk’s writer of
+record passes `propose=equerry_proposer()` (`ir improve --desk`): only that
+machine may submit desk Items.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### ir.improve.desk_item(proposal, , raised_by='ir-improve')
+
+A proposal as a desk Item (the `equerry` contract’s fields), not yet validated.
+
+The `dedupe_key` names the kind and the wanted id, so a miss that recurs every
+week merges into the open item instead of adding another; the query ids and the
+evidence ride in `ext.ir`.
+
+```pycon
+>>> item = desk_item({"kind": "index_gap", "wanted": "acme/widget", "query": "q"})
+>>> item["dedupe_key"].startswith("ir-improve:index_gap:"), item["labels"]
+(True, ['search-miss', 'index_gap'])
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.improve.equerry_proposer(, rootdir=None, machine=None)
+
+A proposer that submits each proposal to the `equerry` desk as an Item.
+
+Uses equerry’s own verb (`equerry.verbs.submit`), which validates the Item
+against equerry’s schema and merges a recurring proposal into its open item.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### ir.improve.gap_words(query, item_text)
+
+The query’s content words that the wanted item’s text lacks, in query order.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.improve.improve(\*, since='7d', window='5m', apply=False, k=10, mode=None, log=None, source=None, ledger=None, cases=None, metrics=None, propose=None, replay=True, fixed_rank=1, max_misses=50, max_word_trials=0, min_cases=3, scopes=None, open_corpus=<function open_built_corpus>, now=None, \*\*find_kw)
+
+One improvement run over the misses of the last `since` (see the module doc).
+
+`apply=False` (default) measures and reports without writing. `source` gives the
+misses (default: [`log_source()`](_autosummary/ir.improve.html.md#ir.improve.log_source) over `log`, the install’s query log);
+`ledger`, `cases` (default: the install’s `find_cases.jsonl`), `metrics`
+and `propose` (default: [`default_proposer()`](_autosummary/ir.improve.html.md#ir.improve.default_proposer)) are where it reads and
+writes; `scopes`, `open_corpus`, `mode` and `find_kw` go to every `find`
+it runs.
+
+* **Return type:**
+  [`ImproveReport`](_autosummary/ir.improve.html.md#ir.improve.ImproveReport)
+
+### ir.improve.jsonl_proposer(path)
+
+A proposer that appends each proposal as one JSON line to `path`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### ir.improve.log_source(log=None, , window='5m', max_misses=50)
+
+The default miss source: [`ir.querylog.misses()`](_autosummary/ir.querylog.html.md#ir.querylog.misses) over `log` (the install’s).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`MissBatch`](_autosummary/ir.improve.html.md#ir.improve.MissBatch)]
+
+### ir.improve.metrics_path()
+
+One JSON line per run: `$IR_IMPROVE_METRICS` or `<data dir>/improve_metrics.jsonl`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.improve.name_of(artifact_id)
+
+The plain name of an artifact id: no owner, `@parent`, folder or extension.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.improve.proposal_of(verdict)
+
+The proposal a verdict implies, in ir’s own words (a plain dict).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.improve.proposals_path()
+
+Proposals in ir’s own words: `$IR_IMPROVE_PROPOSALS` or `<data dir>/improve_proposals.jsonl`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.improve.regressed_misses(before, previous_ranks)
+
+Cases that rank worse than in the last run: their fix was lost.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Miss`](_autosummary/ir.improve.html.md#ir.improve.Miss)]
 
 
 # _autosummary/ir.index.html.md
@@ -6288,8 +6642,9 @@ agent layer.
 
 ### Functions
 
-| [`lexical_miss`](_autosummary/ir.miss.html.md#ir.miss.lexical_miss)(hits, \*[, required, candidates])   | Miss signals for the committed `hits`; `{"miss": bool, ...}`.   |
-|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`lexical_miss`](_autosummary/ir.miss.html.md#ir.miss.lexical_miss)(hits, \*[, required, candidates])   | Miss signals for the committed `hits`; `{"miss": bool, ...}`.                         |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`mentions_term`](_autosummary/ir.miss.html.md#ir.miss.mentions_term)(haystack, term)                    | Whole-word, case-insensitive containment (a multi-word term must appear as a phrase). |
 
 ### ir.miss.lexical_miss(hits, , required=(), candidates=None)
 
@@ -6309,6 +6664,15 @@ True
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.miss.mentions_term(haystack, term)
+
+Whole-word, case-insensitive containment (a multi-word term must appear as a phrase).
+
+`haystack` must already be case-folded.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 
 # _autosummary/ir.policy.html.md
@@ -9278,13 +9642,15 @@ One ledger line: equivalent `terms` (or `oneway` from the first).
 the ledger line this entry was read from (`""` if built in code); lets
 [`update_entries()`](_autosummary/ir.synonyms.html.md#ir.synonyms.update_entries) patch exactly that line and leave the rest verbatim.
 
-### ir.synonyms.add_synonyms(terms, , note='', oneway=False, corpus=None, provenance=None, path=None)
+### ir.synonyms.add_synonyms(terms, , note='', oneway=False, corpus=None, provenance=None, path=None, verified=0)
 
 Append one entry to the ledger (creating it) and return it.
 
 `provenance` records the miss that prompted the entry
 (`{"miss_query": ..., "found_ids": [...]}`, optionally `"fix_query"`) so a
-later replay can verify the entry still helps.
+later replay can verify the entry still helps. `verified` counts wins already
+measured (`ir improve` keeps an entry only after one), so a later replay that
+sees no effect does not demote it.
 
 Add an entry only after a verified find that the corpus-specific word made
 possible; general-language synonyms are the searcher’s job, not the ledger’s.
@@ -9767,18 +10133,16 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-05 17:09 UTC** from commit <a href="https://github.com/i2mint/ir/commit/e20e870add2a4d3d306b775ec00a6f5c0c8ea71d"><code>e20e870</code></a> on branch <code>master</code>, for **ir 0.1.114** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 18:00 UTC** from commit <a href="https://github.com/i2mint/ir/commit/cc3e6486695ede664e316714f657125a8313599c"><code>cc3e648</code></a> on branch <code>master</code>, for **ir 0.1.115** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.114) is behind the latest release on PyPI (0.1.115): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/e20e870add2a4d3d306b775ec00a6f5c0c8ea71d"><code>e20e870add2a4d3d306b775ec00a6f5c0c8ea71d</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/cc3e6486695ede664e316714f657125a8313599c"><code>cc3e6486695ede664e316714f657125a8313599c</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -9789,9 +10153,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47546010620">47546010620</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47550943074">47550943074</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>e20e870add2a4d3d306b775ec00a6f5c0c8ea71d</code> (in the history of the built commit) |
+| Event commit | <code>cc3e6486695ede664e316714f657125a8313599c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9816,13 +10180,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.115/">0.1.115</a>, newer than the documented version (0.1.114).
+Latest release: <a href="https://pypi.org/project/ir/0.1.115/">0.1.115</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e20e870add2a4d3d306b775ec00a6f5c0c8ea71d
+git checkout cc3e6486695ede664e316714f657125a8313599c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
@@ -9853,6 +10217,16 @@ gh skill install i2mint/ir ir-search --agent claude-code
 ```
 
 Source: [`ir/data/skills/ir-search`](https://github.com/i2mint/ir/tree/HEAD/ir/data/skills/ir-search) (bundled with the pip package).
+
+### `search-improve`
+
+Run ir’s search-improvement loop and judge what its code cannot: turn the searches that missed (zero results, reformulation chains, `ir feedback`) into synonym-ledger entries, find cases, and proposals for the owner, measured with `ir eval find` before and after. Use when asked to “improve search”, “work through the search misses”, “why did search miss X”, “run ir improve”, “review the weekly search report”, “add a synonym for”, “the search keeps failing on”, or when `ir improve` lists unjudged misses. Covers reading `ir improve` output, deciding what a chain or a zero-result search was looking for, writing a ledger entry by hand when the automatic ones fail, and when a miss belongs to the owner (an index gap, a stale name) rather than to the ledger.
+
+```bash
+gh skill install i2mint/ir search-improve --agent claude-code
+```
+
+Source: [`ir/data/skills/search-improve`](https://github.com/i2mint/ir/tree/HEAD/ir/data/skills/search-improve) (bundled with the pip package).
 
 ### `ir-dev-workflow`
 

@@ -25,8 +25,9 @@ agent layer.
 
 ### Functions
 
-| [`lexical_miss`](#ir.miss.lexical_miss)(hits, \*[, required, candidates])   | Miss signals for the committed `hits`; `{"miss": bool, ...}`.   |
-|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`lexical_miss`](#ir.miss.lexical_miss)(hits, \*[, required, candidates])   | Miss signals for the committed `hits`; `{"miss": bool, ...}`.                         |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`mentions_term`](#ir.miss.mentions_term)(haystack, term)                    | Whole-word, case-insensitive containment (a multi-word term must appear as a phrase). |
 
 ### ir.miss.lexical_miss(hits, , required=(), candidates=None)
 
@@ -46,3 +47,12 @@ True
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.miss.mentions_term(haystack, term)
+
+Whole-word, case-insensitive containment (a multi-word term must appear as a phrase).
+
+`haystack` must already be case-folded.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

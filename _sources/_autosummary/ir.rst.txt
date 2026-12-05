@@ -107,6 +107,7 @@
    formulate
    graph
    grep
+   improve
    index
    lexical_fts5
    maintenance

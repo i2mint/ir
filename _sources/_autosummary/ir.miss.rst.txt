@@ -9,4 +9,5 @@ ir.miss
    .. autosummary::
    
       lexical_miss
+      mentions_term
    

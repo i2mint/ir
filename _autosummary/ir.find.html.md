@@ -15,7 +15,8 @@ and need to be told when a search failed. [`find()`](#ir.find.find) is that faca
    output prints so a miss can be reported with `ir feedback`.
 
 Each step is a keyword seam with a working default: `open_corpus=` (which corpora
-are built), `search=` (the federated engine), `merge=` (what counts as the same
+are built), `search=` (the federated engine), `formulate=` (query variants: the
+synonym ledger, identity while it is empty), `merge=` (what counts as the same
 thing), `log=` (where records go; `None` logs nothing).
 
 [`evaluate_find()`](#ir.find.evaluate_find) scores `find` on a case file (`query`, optional `scope`,
@@ -32,24 +33,29 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`DFLT_BUDGET_S`](#ir.find.DFLT_BUDGET_S)          | no limit).                                                                            |
 | [`DFLT_MODE`](#ir.find.DFLT_MODE)              | Ranking mode for a corpus whose scope names none.                                     |
 | [`DFLT_DESCRIPTION_CHARS`](#ir.find.DFLT_DESCRIPTION_CHARS) | Longest one-line description printed per hit.                                         |
+| [`FRONTMATTER_HEAD_BYTES`](#ir.find.FRONTMATTER_HEAD_BYTES) | Bytes read from the head of a file to find its frontmatter.                           |
 | [`SHIPPED_CASES`](#ir.find.SHIPPED_CASES)          | public examples only.                                                                 |
 
 ### Functions
 
-| [`cases_path`](#ir.find.cases_path)(cases)                                 | `"shipped"` / `"local"` or a path, as a path.                                                                                                                     |
-|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`corpus_modes`](#ir.find.corpus_modes)(corpora, \*, scopes, kinds[, mode])  | `{corpus: mode}`: `mode` when given, else its scope's `mode`, else hybrid.                                                                                        |
-| [`drop_excluded`](#ir.find.drop_excluded)(hits, patterns)                     | Hits whose local path is not under an excluded pattern, and how many were dropped.                                                                                |
-| [`evaluate_find`](#ir.find.evaluate_find)(cases, \*[, k, find])               | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
-| [`federated_discover`](#ir.find.federated_discover)(corpora, query, \*, k, ...)    | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
-| [`find`](#ir.find.find)(query, \*[, scope, k, caller, session, ...]) | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
-| [`git_origin`](#ir.find.git_origin)(path)                                  | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
-| [`identity_keys`](#ir.find.identity_keys)(hit)                                | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
-| [`load_find_cases`](#ir.find.load_find_cases)(cases)                            | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
-| [`local_cases_path`](#ir.find.local_cases_path)()                                | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
-| [`merge_same_thing`](#ir.find.merge_same_thing)(hits, \*[, keys])                | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
-| [`open_built_corpus`](#ir.find.open_built_corpus)(name)                           | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
-| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds)                | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
+| [`add_find_case`](#ir.find.add_find_case)(path, query, gold, \*[, scope, ...])   | Append a case (one target: `gold`'s aliases) unless `query` is one already.                                                                                       |
+|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`cases_path`](#ir.find.cases_path)(cases)                                    | `"shipped"` / `"local"` or a path, as a path.                                                                                                                     |
+| [`corpus_modes`](#ir.find.corpus_modes)(corpora, \*, scopes, kinds[, mode])     | `{corpus: mode}`: `mode` when given, else its scope's `mode`, else hybrid.                                                                                        |
+| [`drop_excluded`](#ir.find.drop_excluded)(hits, patterns)                        | Hits whose local path is not under an excluded pattern, and how many were dropped.                                                                                |
+| [`evaluate_find`](#ir.find.evaluate_find)(cases, \*[, k, find])                  | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
+| [`federated_discover`](#ir.find.federated_discover)(corpora, query, \*, k, ...)       | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
+| [`find`](#ir.find.find)(query, \*[, scope, k, caller, session, ...])    | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
+| [`frontmatter_description`](#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
+| [`git_origin`](#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
+| [`has_find_case`](#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
+| [`identity_keys`](#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`load_find_cases`](#ir.find.load_find_cases)(cases)                               | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
+| [`local_cases_path`](#ir.find.local_cases_path)()                                   | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
+| [`merge_same_thing`](#ir.find.merge_same_thing)(hits, \*[, keys])                   | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
+| [`open_built_corpus`](#ir.find.open_built_corpus)(name)                              | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
+| [`target_ranks`](#ir.find.target_ranks)(hits, gold)                             | The 1-based rank of the first result holding any alias of each target (or None).                                                                                  |
+| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds)                   | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
 
 ### Classes
 
@@ -90,6 +96,10 @@ few enough to read on a phone, enough to see a near miss.
 ### ir.find.DFLT_MODE *= 'hybrid'*
 
 Ranking mode for a corpus whose scope names none.
+
+### ir.find.FRONTMATTER_HEAD_BYTES *= 16384*
+
+Bytes read from the head of a file to find its frontmatter.
 
 ### *class* ir.find.FindCase(query, gold, scope=None, note='')
 
@@ -141,6 +151,16 @@ public examples only.
 * **Type:**
   The case file shipped with ir
 
+### ir.find.add_find_case(path, query, gold, , scope=None, note='')
+
+Append a case (one target: `gold`’s aliases) unless `query` is one already.
+
+The file holds people’s queries, so it is written private (see
+[`ir.querylog.JsonlLog`](ir.querylog.html.md#ir.querylog.JsonlLog)). Returns whether a case was added.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### ir.find.cases_path(cases)
 
 `"shipped"` / `"local"` or a path, as a path.
@@ -173,6 +193,9 @@ Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logge
 A result counts for a target when it carries any of the target’s aliases, so a
 package and its repository, merged or not, are one target found once. Scopes get
 no time budget unless `budget_s` is passed: an eval measures ranking, not load.
+Queries are not expanded from the synonym ledger unless `formulate` is passed,
+so the numbers do not depend on an install’s ledger. A case naming an unknown
+scope is listed as unscored, not raised.
 
 * **Return type:**
   [`FindEvalReport`](#ir.find.FindEvalReport)
@@ -181,7 +204,7 @@ no time budget unless `budget_s` is passed: an eval measures ranking, not load.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None, formulate=Ellipsis)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -196,6 +219,13 @@ the scope’s `budget_s`, else [`DFLT_BUDGET_S`](#ir.find.DFLT_BUDGET_S); `0`: n
 over its budget is named in `timed_out` and not waited on. Hits whose local path
 matches `exclude` (default: `~/.config/ir/exclude`) are never shown.
 
+`formulate` turns the query into the queries actually searched (fused, the
+original first). The default expands it from the synonym ledger
+([`ir.synonyms.make_synonym_formulator()`](ir.synonyms.html.md#ir.synonyms.make_synonym_formulator), re-read on each call): the query
+alone while the ledger is empty or names none of its words, so the default changes
+nothing until an entry exists. `None` searches the query alone. Variants used are
+named in `note` and logged.
+
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is
 `result.query_id`. A log that cannot be written never costs the search: it warns
@@ -203,6 +233,31 @@ and `query_id` is `None`.
 
 * **Return type:**
   [`FindResult`](#ir.find.FindResult)
+
+### ir.find.frontmatter_description(text)
+
+The `description` of a Markdown file’s YAML frontmatter (`""` if none).
+
+Reads a plain, quoted, folded (`>-`) or literal (`|`) value, on one line or
+continued on indented lines, without a YAML parser. `text` must start at the
+top of the file: a chunk from the middle that opens with a `---` rule is not
+frontmatter, which is why [`to_find_hit()`](#ir.find.to_find_hit) reads the file itself first.
+
+```pycon
+>>> frontmatter_description("---\nname: x\ndescription: >-\n  Finds\n  things.\n---\nbody")
+'Finds things.'
+>>> frontmatter_description("---\ndescription: 'It''s here'\n---")
+"It's here"
+>>> frontmatter_description('---\ndescription: say "hi"\n---')
+'say "hi"'
+>>> frontmatter_description("---\ndescription: first line\n  and the second\n---")
+'first line and the second'
+>>> frontmatter_description("no frontmatter")
+''
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.find.git_origin(path)
 
@@ -213,6 +268,13 @@ else’s repository.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.has_find_case(path, query, , scope=None)
+
+Whether the case file at `path` already holds `query` (in `scope`).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.find.identity_keys(hit)
 
@@ -266,6 +328,13 @@ store that exists but cannot be opened raises: it is broken, not absent, and
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.target_ranks(hits, gold)
+
+The 1-based rank of the first result holding any alias of each target (or None).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
 ### ir.find.to_find_hit(disclosure, , kinds)
 

@@ -21,6 +21,16 @@ gh skill install i2mint/ir ir-search --agent claude-code
 
 Source: [`ir/data/skills/ir-search`](https://github.com/i2mint/ir/tree/HEAD/ir/data/skills/ir-search) (bundled with the pip package).
 
+### `search-improve`
+
+Run ir's search-improvement loop and judge what its code cannot: turn the searches that missed (zero results, reformulation chains, `ir feedback`) into synonym-ledger entries, find cases, and proposals for the owner, measured with `ir eval find` before and after. Use when asked to "improve search", "work through the search misses", "why did search miss X", "run ir improve", "review the weekly search report", "add a synonym for", "the search keeps failing on", or when `ir improve` lists unjudged misses. Covers reading `ir improve` output, deciding what a chain or a zero-result search was looking for, writing a ledger entry by hand when the automatic ones fail, and when a miss belongs to the owner (an index gap, a stale name) rather than to the ledger.
+
+```bash
+gh skill install i2mint/ir search-improve --agent claude-code
+```
+
+Source: [`ir/data/skills/search-improve`](https://github.com/i2mint/ir/tree/HEAD/ir/data/skills/search-improve) (bundled with the pip package).
+
 ### `ir-dev-workflow`
 
 How to work ON the `ir` package (i2mint/ir): the module map, the hermetic test recipe, the CLI grammar golden, the lint and doc rules CI enforces, the ir-vs-raglab boundary every change must respect, and how a merge publishes. Use when contributing to, fixing, reviewing, or extending `ir` itself: "add a search option to ir", "fix this ir test", "where does fusion happen in ir", "update the ir CLI", "review this ir PR", "does this belong in ir or raglab". Not for USING ir to search corpora (that is the `ir-search` skill).

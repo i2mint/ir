@@ -17,6 +17,7 @@
 - [ir.formulate](ir.formulate.html.md): Query formulation — the Formulator seam (ir_09 §3).
 - [ir.graph](ir.graph.html.md): The semantic link graph — typed edges between artifacts (report 12).
 - [ir.grep](ir.grep.html.md): The grep Retriever leaf: an index-free first stage over a corpus’s raw files.
+- [ir.improve](ir.improve.html.md): &#96;improve&#96;: turn the query log’s misses into fixes, measured before and after.
 - [ir.index](ir.index.html.md): The indexing pipeline and incremental maintenance.
 - [ir.lexical_fts5](ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (&#96;search(lexical="fts5")&#96;).
 - [ir.maintenance](ir.maintenance.html.md): Idempotent background-work runner — &#96;ir maintain&#96; (issue #58).

@@ -1,0 +1,43 @@
+ir.improve
+==========
+
+.. automodule:: ir.improve
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      FIXED
+      RANKED_LOW
+      STALE_ALIAS
+      INDEX_GAP
+      UNJUDGED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      improve
+      collect_misses
+      regressed_misses
+      gap_words
+      name_of
+      log_source
+      proposals_path
+      desk_item
+      proposal_of
+      jsonl_proposer
+      equerry_proposer
+      default_proposer
+      metrics_path
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Miss
+      Verdict
+      ImproveReport
+      MissBatch
+   

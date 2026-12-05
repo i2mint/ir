@@ -95,6 +95,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.formulate.html">ir.formulate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.improve.html">ir.improve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.index.html">ir.index</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.lexical_fts5.html">ir.lexical_fts5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.maintenance.html">ir.maintenance</a></li>
@@ -173,7 +174,8 @@
 </span><span id="line-22"><span class="n">ir</span> <span class="n">find</span> <span class="s2">"audio tagging"</span> <span class="o">--</span><span class="n">scope</span> <span class="n">repos</span><span class="p">,</span><span class="n">packages</span> <span class="o">--</span><span class="n">json</span>
 </span><span id="line-23"><span class="n">ir</span> <span class="n">feedback</span> <span class="n">q</span><span class="o">-</span><span class="mi">1</span><span class="n">a2b3c4d5e</span> <span class="o">--</span><span class="n">wanted</span> <span class="n">owner</span><span class="o">/</span><span class="n">repo</span>    <span class="c1"># that search missed: say what was wanted</span>
 </span><span id="line-24"><span class="n">ir</span> <span class="n">misses</span> <span class="o">--</span><span class="n">since</span> <span class="mi">7</span><span class="n">d</span>                            <span class="c1"># failed searches, reformulations, feedback</span>
-</span><span id="line-25"><span class="n">ir</span> <span class="nb">eval</span> <span class="n">find</span> <span class="n">shipped</span>                            <span class="c1"># score `ir find` on a find case file</span>
+</span><span id="line-25"><span class="n">ir</span> <span class="n">improve</span> <span class="o">--</span><span class="n">apply</span>                              <span class="c1"># turn those misses into fixes, measured</span>
+</span><span id="line-26"><span class="n">ir</span> <span class="nb">eval</span> <span class="n">find</span> <span class="n">shipped</span>                            <span class="c1"># score `ir find` on a find case file</span>
 </span></code></pre></div>
 </div>
 <p class="rubric">Functions</p>
@@ -206,40 +208,43 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.find" title="ir.cli.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>(query, *[, scope, k, caller, session, ...])</p></td>
 <td><p>Find QUERY among your things: scoped, federated search, logged for improvement.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.info" title="ir.cli.info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">info</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.improve" title="ir.cli.improve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">improve</span></code></a>(*[, since, apply, mode, desk, json])</p></td>
+<td><p>Turn logged search misses into fixes: ledger entries, find cases, proposals.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.info" title="ir.cli.info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">info</span></code></a>(name)</p></td>
 <td><p>Show a corpus's stored config, stats, policy, and any abstention floors.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.ls" title="ir.cli.ls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ls</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.ls" title="ir.cli.ls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ls</span></code></a>()</p></td>
 <td><p>List registered corpora with their kind, embedder, and record count.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.maintain" title="ir.cli.maintain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintain</span></code></a>([name, all, dry_run])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.maintain" title="ir.cli.maintain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintain</span></code></a>([name, all, dry_run])</p></td>
 <td><p>Run due background work: incremental reindex, synopsis in its downtime window.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.misses" title="ir.cli.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>(*[, since, window, json])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.misses" title="ir.cli.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>(*[, since, window, json])</p></td>
 <td><p>Report the searches that missed: failed, reformulated, or flagged with feedback.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
 <td><p>Register a named corpus.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
 <td><p>Unregister a corpus (does not delete its built data).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
 <td><p>Install, inspect, and operate the job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
 <td><p>Search a built corpus and print the top-k hits.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
 <td><p>Sweep selector knobs (max_k × rel) against a case file; print the grid + best.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
 <td><p>Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
 <td><p>Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
 <td><p>Replay the synonym ledger's entries against corpus NAME and say which still help.</p></td>
 </tr>
 </tbody>
@@ -354,6 +359,22 @@ each scope’s own mode, else hybrid). <code class="docutils literal notranslate
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
 named, not waited on. Hits under <code class="docutils literal notranslate"><span class="pre">~/.config/ir/exclude</span></code> are never shown. Report a miss with <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">feedback</span> <span class="pre">QUERY_ID</span></code>.
 A failed search exits 1, after printing its result (with <code class="docutils literal notranslate"><span class="pre">--json</span></code>, as JSON).</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.improve">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">improve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'7d'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">desk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">json</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#improve"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.improve" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.improve'">¶</a></dt>
+<dd><p>Turn logged search misses into fixes: ledger entries, find cases, proposals.</p>
+<p>Replays each miss of the last <code class="docutils literal notranslate"><span class="pre">--since</span></code> (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">misses</span></code>) with <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code> and
+classifies it: fixed, ranked_low, stale_alias, index_gap, or unjudged (nobody said
+what was wanted). For ranked_low it tries synonym-ledger entries and keeps one only
+if the miss ranks higher and MRR and <a class="reference external" href="mailto:recall%4010" rel="nofollow noopener">recall<span>@</span>10<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> on <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">eval</span> <span class="pre">find</span> <span class="pre">local</span></code> do not
+drop; each judged miss becomes a find case. Index gaps and stale aliases are
+written as proposals to <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/improve_proposals.jsonl</span></code>; <code class="docutils literal notranslate"><span class="pre">--desk</span></code> submits
+them to the equerry desk instead (only on the desk’s writer of record). Re-tests
+older ledger entries first and appends one metrics row per run. Dry run by
+default: <code class="docutils literal notranslate"><span class="pre">--apply</span></code> writes, holding the maintenance lock so no <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>
+rebuilds a corpus mid-run. <code class="docutils literal notranslate"><span class="pre">--mode</span></code> forces one ranking mode (default: each
+scope’s).</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.info">
@@ -496,6 +517,7 @@ expanding searches.</p>
 <li><a :data-current="activeSection === '#ir.cli.eval_select'" class="reference internal" href="#ir.cli.eval_select"><code class="docutils literal notranslate"><span class="pre">eval_select()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.feedback'" class="reference internal" href="#ir.cli.feedback"><code class="docutils literal notranslate"><span class="pre">feedback()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.find'" class="reference internal" href="#ir.cli.find"><code class="docutils literal notranslate"><span class="pre">find()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.cli.improve'" class="reference internal" href="#ir.cli.improve"><code class="docutils literal notranslate"><span class="pre">improve()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.info'" class="reference internal" href="#ir.cli.info"><code class="docutils literal notranslate"><span class="pre">info()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.ls'" class="reference internal" href="#ir.cli.ls"><code class="docutils literal notranslate"><span class="pre">ls()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.maintain'" class="reference internal" href="#ir.cli.maintain"><code class="docutils literal notranslate"><span class="pre">maintain()</span></code></a></li>
@@ -521,7 +543,7 @@ expanding searches.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=c5e348cc"></script>
+<script src="../_static/documentation_options.js?v=619bccd5"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

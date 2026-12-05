@@ -104,13 +104,15 @@ One ledger line: equivalent `terms` (or `oneway` from the first).
 the ledger line this entry was read from (`""` if built in code); lets
 [`update_entries()`](#ir.synonyms.update_entries) patch exactly that line and leave the rest verbatim.
 
-### ir.synonyms.add_synonyms(terms, , note='', oneway=False, corpus=None, provenance=None, path=None)
+### ir.synonyms.add_synonyms(terms, , note='', oneway=False, corpus=None, provenance=None, path=None, verified=0)
 
 Append one entry to the ledger (creating it) and return it.
 
 `provenance` records the miss that prompted the entry
 (`{"miss_query": ..., "found_ids": [...]}`, optionally `"fix_query"`) so a
-later replay can verify the entry still helps.
+later replay can verify the entry still helps. `verified` counts wins already
+measured (`ir improve` keeps an entry only after one), so a later replay that
+sees no effect does not demote it.
 
 Add an entry only after a verified find that the corpus-specific word made
 possible; general-language synonyms are the searcher’s job, not the ledger’s.

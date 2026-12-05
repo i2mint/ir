@@ -17,6 +17,7 @@ ir.cli
       eval_select
       feedback
       find
+      improve
       info
       ls
       maintain

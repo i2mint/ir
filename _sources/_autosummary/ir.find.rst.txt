@@ -15,24 +15,29 @@ ir.find
       DFLT_BUDGET_S
       DFLT_MODE
       DFLT_DESCRIPTION_CHARS
+      FRONTMATTER_HEAD_BYTES
       SHIPPED_CASES
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      add_find_case
       cases_path
       corpus_modes
       drop_excluded
       evaluate_find
       federated_discover
       find
+      frontmatter_description
       git_origin
+      has_find_case
       identity_keys
       load_find_cases
       local_cases_path
       merge_same_thing
       open_built_corpus
+      target_ranks
       to_find_hit
    
    .. rubric:: Classes
