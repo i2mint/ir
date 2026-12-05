@@ -36,13 +36,13 @@ Each miss gets one class:
 | `fixed` | the wanted item now ranks first | added the case (a recurrence guard) | nothing |
 | `ranked_low` | indexed, ranks lower | tried ledger entries (query words the item lacks, then the whole query, each mapped to the item's name); kept the best one that raised the item without lowering `ir eval find local` | if none was kept, write one by hand (section 3) |
 | `stale_alias` | no item by that name; a close name is indexed | proposed it to the owner's desk | confirm the rename; if certain, add `old name -> new name` to the ledger |
-| `index_gap` | no corpus holds it | proposed it to the owner's desk | say which scope or corpus should hold it (`gap-to-issue` if ir's own coverage is the gap) |
+| `index_gap` | no corpus holds it | proposed it to the owner's desk | say which scope or corpus should hold it (file an issue on ir if ir's own coverage is the gap) |
 | `unjudged` | nobody said what was wanted | replayed it | judge it (section 2) |
 
 `--apply` is safe to run unattended: every write is one line in a JSON-lines file
 (`~/.config/ir/synonyms.jsonl`, `<data dir>/find_cases.jsonl`,
 `<data dir>/improve_metrics.jsonl`), and a ledger entry is kept only after the
-measured check. The weekly scheduled run does exactly this; you are needed for
+measured check. These files hold people's queries (a ledger entry's provenance names the query that missed): they are created private, and must never be committed (keep `~/.config/ir` out of a dotfiles repository). A scheduled run does exactly this; you are needed for
 the rows it could not judge.
 
 ## 2. Judge an unjudged miss

@@ -22,7 +22,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Changed
 
-- `ir find` ranks lexically unless a scope names a mode (was hybrid): on 19 find cases (5 shipped, 14 from one install) lexical scored MRR 0.79 against hybrid's 0.80 with equal recall@10, and `ir eval find` ran 4 to 17 times faster ([#218](https://github.com/i2mint/ir/issues/218))
+- `ir find` ranks lexically unless a scope names a mode (was hybrid): on the 5 shipped find cases hybrid ranks better (MRR 0.90 vs 0.73, recall@10 equal) but took 17 times longer; on one install's 14 own cases lexical ranked better (0.82 vs 0.76) in a quarter of the time ([#218](https://github.com/i2mint/ir/issues/218))
 - `ir find` shows a Markdown hit's frontmatter `description` (agents, skills) instead of the line its matched chunk starts with ([#218](https://github.com/i2mint/ir/issues/218))
 
 - A corpus folds its queries with the normalizer its strategy applied to the indexed text (`Fields(normalize=...)`), in every mode: `ir.build` records it (a `"module:attr"` reference is persisted and reopened by `open_corpus`; a callable warns on reopening, and `open_corpus(query_normalize=...)` hands it back). Folded text is no longer missed by an unfolded query ([#146](https://github.com/i2mint/ir/issues/146))

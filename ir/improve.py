@@ -37,8 +37,8 @@ One run:
 Nothing is written without ``apply=True`` (``ir improve --apply``); a dry run does
 the same measuring and says what it would write.
 
->>> name_of("acme/widgetlib"), name_of("ge-write-issue@ge"), name_of("design-critic.md")
-('widgetlib', 'ge-write-issue', 'design-critic')
+>>> name_of("acme/widgetlib"), name_of("some-skill@parent"), name_of("some-agent.md")
+('widgetlib', 'some-skill', 'some-agent')
 >>> gap_words("svg avatars from a seed", "widgetlib renders svg widget thumbnails")
 ['avatars', 'seed']
 """
@@ -628,9 +628,9 @@ def add_case(
         record["scope"] = scope
     if note:
         record["note"] = note
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    from .querylog import JsonlLog
+
+    JsonlLog(p).append(record)  # holds a person's query: private folder, private file
     return True
 
 

@@ -62,7 +62,7 @@ LINK_KEYS = ("url", "html_url", "link")
 DFLT_BUDGET_S = 30.0
 
 #: Ranking mode for a corpus whose scope names none. Lexical: on the find case files
-#: (2026-12-05, 19 cases) it ranked as well as hybrid (MRR 0.79 vs 0.80, recall@10
+#: (2026-12-05, 19 cases, 5 shipped) it ranked as well as hybrid (MRR 0.79 vs 0.80, recall@10
 #: equal) in a quarter of the time or less, with no model to load; a scope that wants
 #: dense or hybrid says so (``mode`` in ``scopes.toml``), and ``--mode`` forces one.
 DFLT_MODE = "lexical"

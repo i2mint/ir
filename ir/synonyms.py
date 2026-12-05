@@ -183,8 +183,10 @@ def add_synonyms(
         verified=int(verified),
     )
     p = Path(path) if path else ledger_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "a", encoding="utf-8") as f:
+    p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Provenance holds the query that missed: a new ledger is private to its owner.
+    fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
         f.write(e.to_json() + "\n")
     return e
 
