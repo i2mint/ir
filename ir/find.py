@@ -13,7 +13,8 @@ and need to be told when a search failed. :func:`find` is that facade:
    output prints so a miss can be reported with ``ir feedback``.
 
 Each step is a keyword seam with a working default: ``open_corpus=`` (which corpora
-are built), ``search=`` (the federated engine), ``merge=`` (what counts as the same
+are built), ``search=`` (the federated engine), ``formulate=`` (query variants: the
+synonym ledger, identity while it is empty), ``merge=`` (what counts as the same
 thing), ``log=`` (where records go; ``None`` logs nothing).
 
 :func:`evaluate_find` scores ``find`` on a case file (``query``, optional ``scope``,
@@ -60,8 +61,11 @@ LINK_KEYS = ("url", "html_url", "link")
 #: (a large index, a model still loading) is named, not waited on.
 DFLT_BUDGET_S = 30.0
 
-#: Ranking mode for a corpus whose scope names none.
-DFLT_MODE = "hybrid"
+#: Ranking mode for a corpus whose scope names none. Lexical: on the find case files
+#: (2026-12-05, 19 cases) it ranked as well as hybrid (MRR 0.79 vs 0.80, recall@10
+#: equal) in a quarter of the time or less, with no model to load; a scope that wants
+#: dense or hybrid says so (``mode`` in ``scopes.toml``), and ``--mode`` forces one.
+DFLT_MODE = "lexical"
 
 #: Longest one-line description printed per hit.
 DFLT_DESCRIPTION_CHARS = 110
@@ -375,14 +379,70 @@ def _one_line(
     return ""
 
 
+#: Bytes read from the head of a file to find its frontmatter.
+FRONTMATTER_HEAD_BYTES = 16_384
+
+_FM_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$")
+
+
+def frontmatter_description(text: str) -> str:
+    r"""The ``description`` of a Markdown file's YAML frontmatter (``""`` if none).
+
+    Handles a plain, quoted, or folded (``>-``, ``|``) value without a YAML parser.
+
+    >>> frontmatter_description("---\nname: x\ndescription: >-\n  Finds\n  things.\n---\nbody")
+    'Finds things.'
+    >>> frontmatter_description("---\ndescription: 'Says hi'\n---")
+    'Says hi'
+    >>> frontmatter_description("no frontmatter")
+    ''
+    """
+    lines = (text or "").lstrip("\ufeff").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ""
+    value: list[str] | None = None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if value is not None:
+            if line[:1] in (" ", "\t") or not line.strip():
+                value.append(line.strip())
+                continue
+            break
+        m = _FM_KEY.match(line)
+        if m and m.group(1) == "description":
+            first = m.group(2).strip()
+            if first in ("", ">", ">-", "|", "|-", ">+", "|+"):
+                value = []
+            else:
+                return first.strip("'\"")
+    return " ".join(w for w in (value or []) if w).strip("'\"")
+
+
+def _file_description(path: str | None) -> str:
+    """The frontmatter description of a local Markdown file (``""`` if unreadable)."""
+    if not path or not str(path).endswith(".md"):
+        return ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return frontmatter_description(f.read(FRONTMATTER_HEAD_BYTES))
+    except OSError:
+        return ""
+
+
 def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
     """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus)."""
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
     local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
     link = next((meta[k] for k in LINK_KEYS if meta.get(k)), None)
-    description = meta.get("description") or _one_line(
-        disclosure.summary, skip=[disclosure.artifact_id, disclosure.name]
+    # An agent or skill file says what it is in its frontmatter; the matched chunk
+    # is only where the query's words were.
+    description = (
+        meta.get("description")
+        or frontmatter_description(disclosure.summary or "")
+        or _file_description(local)
+        or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
     return FindHit(
         id=disclosure.artifact_id,
@@ -408,7 +468,7 @@ def corpus_modes(
     kinds: Mapping[str, str],
     mode: str | None = None,
 ) -> dict[str, str]:
-    """``{corpus: mode}``: ``mode`` when given, else its scope's ``mode``, else hybrid."""
+    """``{corpus: mode}``: ``mode`` when given, else its scope's ``mode``, else :data:`DFLT_MODE`."""
     return {
         c: mode or getattr(scopes.get(kinds.get(c, "")), "mode", None) or DFLT_MODE
         for c in corpora
@@ -573,12 +633,13 @@ def find(
     fetch_factor: int = DFLT_FETCH_FACTOR,
     budget_s: float | None = None,
     exclude: Iterable[str] | None = None,
+    formulate: Callable[[str], Any] | None = ...,
 ) -> FindResult:
     """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
 
     Scopes not built here are skipped and named in the result, never an error; a
     corpus whose store cannot be opened is reported as broken. ``mode`` forces one
-    ranking mode; by default each corpus uses its scope's ``mode`` (else hybrid), and
+    ranking mode; by default each corpus uses its scope's ``mode`` (else lexical), and
     corpora searched in different modes are rank-fused. When a dense embedder cannot
     load here, those corpora fall back to lexical and ``note`` says so.
 
@@ -586,6 +647,13 @@ def find(
     the scope's ``budget_s``, else :data:`DFLT_BUDGET_S`; ``0``: no limit). A scope
     over its budget is named in ``timed_out`` and not waited on. Hits whose local path
     matches ``exclude`` (default: ``~/.config/ir/exclude``) are never shown.
+
+    ``formulate`` turns the query into the queries actually searched (fused, the
+    original first). The default expands it from the synonym ledger
+    (:func:`ir.synonyms.make_synonym_formulator`, re-read on each call): the query
+    alone while the ledger is empty or names none of its words, so the default changes
+    nothing until an entry exists. ``None`` searches the query alone. Variants used are
+    named in ``note`` and logged.
 
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
@@ -631,6 +699,9 @@ def find(
     outcome, notes, error, per_source = "zero", [], None, {}
     timed_out: list[str] = []
     n_excluded = 0
+    variants = _variants(query, formulate)
+    if len(variants) > 1:
+        search = _with_variants(search, variants)
     if opened:
         fetch_k = max(k * fetch_factor, k)
         try:
@@ -660,6 +731,10 @@ def find(
             + "; ".join(f"{n} ({why})" for n, why in broken.items())
         )
 
+    if len(variants) > 1:
+        notes.append(
+            "query variants also searched: " + "; ".join(map(repr, variants[1:]))
+        )
     note = " | ".join(notes)
     used = sorted(set(modes.values()))
     mode_name = (
@@ -695,6 +770,7 @@ def find(
         n_excluded=n_excluded or None,
         note=note or None,
         error=error,
+        variants=variants[1:] or None,
     )
     return FindResult(
         query=query,
@@ -722,6 +798,43 @@ def _budget(explicit: float | None, scope_budget: float | None) -> float | None:
         if b is not None:
             return None if b <= 0 else float(b)
     return None
+
+
+def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
+    """The queries to search: ``query`` first, then its distinct variants.
+
+    ``formulate=...`` is the synonym ledger. A formulator that fails costs the
+    variants, never the search.
+    """
+    if formulate is ...:
+        from .synonyms import make_synonym_formulator
+
+        formulate = make_synonym_formulator()
+    if formulate is None:
+        return [query]
+    try:
+        produced = formulate(query)
+    except Exception as e:  # never let query expansion cost the answer
+        import sys
+
+        print(f"ir: query not expanded ({type(e).__name__}: {e})", file=sys.stderr)
+        return [query]
+    produced = [produced] if isinstance(produced, str) else list(produced or ())
+    out = [query]
+    for q in produced:
+        if isinstance(q, str) and q.strip() and q not in out:
+            out.append(q)
+    return out
+
+
+def _with_variants(search: Callable[..., Any], variants: Sequence[str]):
+    """``search`` that runs every variant (formulated once, per find, not per corpus)."""
+    fixed = list(variants)
+
+    def search_variants(corpora, query, **kw):
+        return search(corpora, query, formulate=lambda _q: fixed, **kw)
+
+    return search_variants
 
 
 def _per_source(result: Any) -> dict[str, dict]:

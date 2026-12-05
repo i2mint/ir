@@ -35,7 +35,8 @@ one before non-trivial work. GitHub issues are the running journal (epic #38).
 | `select` | `select` / `disclose` / `discover`, abstention floors (`min_score="auto"`). |
 | `expand`, `graph`, `traverse` | Context expansion, the typed link graph (`CorpusGraph`, reverse index), and the walk operator with its policies. |
 | `formulate`, `synopsis` | Injectable LLM seams (identity / lazy `aix` defaults). |
-| `find`, `scopes`, `querylog` | The people/assistant facade (`ir find`): named scopes, per-scope budgets, package/repo merge; the query log, `feedback`, `misses`; find case-file eval. |
+| `find`, `scopes`, `querylog` | The people/assistant facade (`ir find`): named scopes, per-scope budgets, package/repo merge, ledger expansion (`formulate=`); the query log, `feedback`, `misses`; find case-file eval. |
+| `improve` | `ir improve`: the maintenance run over the query log's misses (classify, guarded ledger entries, cases, desk proposals through `equerry` when installed, metrics). A run between searches, not a back-edge. |
 | `eval`, `eval_gen` | Retrieval and selection metrics, calibration, `compare_indexings`; LLM case generation. |
 | `registry`, `policy`, `maintenance`, `schedule`, `coverage` | Named corpora, background work, the OS job, the coverage diagnostic. |
 | `cli`, `__main__`, `tools` | The `ir` CLI (dispatched by `cw`) and agent-callable functions. |

@@ -27,6 +27,7 @@ Commands operate on **named** corpora from the registry (see
     ir find "audio tagging" --scope repos,packages --json
     ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
     ir misses --since 7d                            # failed searches, reformulations, feedback
+    ir improve --apply                              # turn those misses into fixes, measured
     ir eval find shipped                            # score `ir find` on a find case file
 """
 
@@ -456,7 +457,7 @@ def find(
     link, local_path, source, score per hit). ``--caller`` names who asked (default
     ``$IR_CALLER`` or ``cli``); ``--session`` the session (default ``$IR_SESSION`` or
     Claude Code's). ``--mode`` forces dense | lexical | hybrid for every corpus (default:
-    each scope's own mode, else hybrid). ``--budget 10`` is how many seconds to wait
+    each scope's own mode, else lexical). ``--budget 10`` is how many seconds to wait
     for each scope (default: the scope's, else 30; 0: no limit); a scope over budget is
     named, not waited on. Hits under ``~/.config/ir/exclude`` are never shown. Report a miss with ``ir feedback QUERY_ID``.
     A failed search exits 1, after printing its result (with ``--json``, as JSON).
@@ -527,6 +528,31 @@ def misses(*, since="7d", window="5m", json=False):
         report = _misses(since=since, window=window)
     except ValueError as error:
         raise SystemExit(f"ir misses: {error}") from None
+    if json:
+        import json as _json
+
+        return _json.dumps(report.to_dict(), indent=2, ensure_ascii=False, default=str)
+    return str(report)
+
+
+def improve(*, since="7d", apply=False, mode=None, json=False):
+    """Turn logged search misses into fixes: ledger entries, find cases, proposals.
+
+    Replays each miss of the last ``--since`` (``ir misses``) with ``ir find`` and
+    classifies it: fixed, ranked_low, stale_alias, index_gap, or unjudged (nobody said
+    what was wanted). For ranked_low it tries synonym-ledger entries and keeps one only
+    if the miss ranks higher and MRR and recall@10 on ``ir eval find local`` do not
+    drop; each judged miss becomes a find case. Index gaps and stale aliases go to the
+    desk (``equerry``, when installed) as proposals. Re-tests older ledger entries
+    first and appends one metrics row per run. Dry run by default: ``--apply`` writes.
+    ``--mode`` forces one ranking mode (default: each scope's).
+    """
+    from .improve import improve as _improve
+
+    try:
+        report = _improve(since=since, apply=bool(apply), mode=mode)
+    except ValueError as error:
+        raise SystemExit(f"ir improve: {error}") from None
     if json:
         import json as _json
 
@@ -1031,4 +1057,5 @@ COMMANDS = [
     find,
     feedback,
     misses,
+    improve,
 ]

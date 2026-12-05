@@ -18,7 +18,7 @@ searches::
 
     [scopes.notes]
     corpora = ["notes"]
-    mode = "lexical"            # optional: this scope's ranking mode (default hybrid)
+    mode = "hybrid"             # optional: this scope's ranking mode (default lexical)
     budget_s = 10               # optional: seconds to wait for it (default 30; 0: no limit)
 
 ``all`` means every *defined* scope (a built corpus that no scope names is not
@@ -53,8 +53,8 @@ _MODES = ("dense", "lexical", "hybrid")
 class Scope:
     """A named set of corpora (``corpora`` in priority order, used for rank ties).
 
-    ``mode`` is the ranking mode for its corpora (``None``: the caller's, else hybrid),
-    e.g. ``"lexical"`` for a scope served where no embedding model is installed.
+    ``mode`` is the ranking mode for its corpora (``None``: the caller's, else lexical),
+    e.g. ``"hybrid"`` for a scope of prose where a paraphrase must still match.
     """
 
     name: str
