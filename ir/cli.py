@@ -442,20 +442,23 @@ def find(
     caller=None,
     session=None,
     mode=None,
+    budget=None,
     json=False,
 ):
     """Find QUERY among your things: scoped, federated search, logged for improvement.
 
     ``--scope repos,packages`` picks named scopes (``all``: every scope); without it,
     the configured default scopes (``~/.config/ir/scopes.toml``; shipped: repos,
-    packages, research, skills, sessions). A scope not built on this machine is skipped
+    packages, skills; ``research`` and ``sessions`` on request). A scope not built on this machine is skipped
     and named, never an error. A package and its GitHub repository come back as one
     result. Prints one line per result (kind, ids, description, then link and local
     path) and the query id; ``--json`` prints the same as JSON (id, ids, kind, title,
     link, local_path, source, score per hit). ``--caller`` names who asked (default
     ``$IR_CALLER`` or ``cli``); ``--session`` the session (default ``$IR_SESSION`` or
     Claude Code's). ``--mode`` forces dense | lexical | hybrid for every corpus (default:
-    each scope's own mode, else hybrid). Report a miss with ``ir feedback QUERY_ID``.
+    each scope's own mode, else hybrid). ``--budget 10`` is how many seconds to wait
+    for each scope (default: the scope's, else 30; 0: no limit); a scope over budget is
+    named, not waited on. Hits under ``~/.config/ir/exclude`` are never shown. Report a miss with ``ir feedback QUERY_ID``.
     A failed search exits 1, after printing its result (with ``--json``, as JSON).
     """
     import json as _json
@@ -464,7 +467,13 @@ def find(
 
     try:
         result = _find(
-            query, scope=scope, k=int(k), caller=caller, session=session, mode=mode
+            query,
+            scope=scope,
+            k=int(k),
+            caller=caller,
+            session=session,
+            mode=mode,
+            budget_s=None if budget is None else float(budget),
         )
     except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
         if json:

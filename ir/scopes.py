@@ -19,6 +19,7 @@ searches::
     [scopes.notes]
     corpora = ["notes"]
     mode = "lexical"            # optional: this scope's ranking mode (default hybrid)
+    budget_s = 10               # optional: seconds to wait for it (default 30; 0: no limit)
 
 ``all`` means every *defined* scope (a built corpus that no scope names is not
 searched: name it in a scope). A scope whose corpora are not built on this machine is
@@ -60,12 +61,17 @@ class Scope:
     corpora: tuple[str, ...]
     description: str = ""
     mode: str | None = None
+    budget_s: float | None = None
 
 
 def _scope(
-    name: str, corpora: Sequence[str], description: str = "", mode: str | None = None
+    name: str,
+    corpora: Sequence[str],
+    description: str = "",
+    mode: str | None = None,
+    budget_s: float | None = None,
 ) -> Scope:
-    return Scope(name, tuple(corpora), description, mode)
+    return Scope(name, tuple(corpora), description, mode, budget_s)
 
 
 #: Shipped scopes. Corpus names are the ones ir's presets and its known record
@@ -76,15 +82,22 @@ DFLT_SCOPES: Mapping[str, Scope] = {
     for s in (
         _scope("repos", ["gh_repos"], "GitHub repositories, cloned or not (ghir)"),
         _scope("packages", ["packages"], "local packages and repos on disk"),
+        # Large text corpora: lexical, so they answer in seconds without a model.
         _scope(
             "research",
             ["reports", "agent_work"],
             "reports and research notes",
+            "lexical",
         ),
         _scope("skills", ["skills", "agents"], "agent skills and subagents"),
-        _scope("sessions", ["session_synopses"], "past agent sessions"),
+        _scope("sessions", ["session_synopses"], "past agent sessions", "lexical"),
     )
 }
+
+#: The scopes a scope-less ``find`` searches when the config sets no ``default``: the
+#: small, fast ones. Research and sessions are large and hold working notes; ask for
+#: them by name (``--scope research``).
+DFLT_DEFAULT_SCOPES = ("repos", "packages", "skills")
 
 
 def scopes_path() -> Path:
@@ -127,8 +140,13 @@ def _parse(config: Mapping[str, Any], *, origin: str) -> dict[str, Scope]:
         mode = spec.get("mode")
         if mode is not None and mode not in _MODES:
             raise ValueError(f"{origin}: [scopes.{name}] mode must be one of {_MODES}")
+        budget = spec.get("budget_s")
+        if budget is not None and (
+            isinstance(budget, bool) or not isinstance(budget, (int, float))
+        ):
+            raise ValueError(f"{origin}: [scopes.{name}] budget_s must be a number")
         out[name] = _scope(
-            name, [str(c) for c in corpora], spec.get("description", ""), mode
+            name, [str(c) for c in corpora], spec.get("description", ""), mode, budget
         )
     return out
 
@@ -151,7 +169,11 @@ def load_scopes(*, path: str | Path | None = ...) -> dict[str, Scope]:
 def default_scope_names(
     *, scopes: Mapping[str, Scope] | None = None, path: str | Path | None = ...
 ) -> list[str]:
-    """The scopes a scope-less ``find`` searches: the config's ``default``, else all."""
+    """The scopes a scope-less ``find`` searches.
+
+    The config's ``default``; else the shipped :data:`DFLT_DEFAULT_SCOPES` that are
+    defined; else every scope.
+    """
     scopes = load_scopes(path=path) if scopes is None else scopes
     configured = load_config(path).get("default")
     if configured is not None and (
@@ -163,7 +185,7 @@ def default_scope_names(
         if unknown:
             raise ValueError(f"scopes config 'default' names unknown scopes {unknown}")
         return list(configured)
-    return list(scopes)
+    return [s for s in DFLT_DEFAULT_SCOPES if s in scopes] or list(scopes)
 
 
 def split_names(names: str | Iterable[str] | None) -> list[str]:

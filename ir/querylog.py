@@ -9,7 +9,7 @@ and reports: deciding what to change belongs to the loop that consumes the repor
 Record kinds, one JSON object per line:
 
 - ``find``: ``query_id, ts, caller, session, query, scopes, corpora, k, mode, hits
-  [{source, id, score}], outcome (hits | abstained | zero | error), skipped_scopes,
+  [{source, id, score}], outcome (hits | abstained | zero | timeout | error), skipped_scopes,
   skipped_corpora, latency_ms`` (and ``error`` when the outcome is one);
 - ``feedback``: ``query_id, ts, caller, wanted, wrong, found_elsewhere``.
 
@@ -41,7 +41,7 @@ from typing import Any, Protocol
 DFLT_CHAIN_WINDOW_S = 300
 
 #: Outcomes that count as a miss by themselves (no feedback needed).
-MISS_OUTCOMES = ("zero", "abstained", "error")
+MISS_OUTCOMES = ("zero", "abstained", "timeout", "error")
 
 
 class QueryLog(Protocol):

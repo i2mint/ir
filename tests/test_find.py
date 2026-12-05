@@ -49,14 +49,24 @@ def world(tmp_path, monkeypatch):
         },
     ]
     pkgs = [
-        {"id": "widgetlib", "text": "widgetlib renders svg widget thumbnails", "path": str(pkg)},
-        {"id": "cooking", "text": "cooking helpers: recipes and oven timers", "path": None},
+        {
+            "id": "widgetlib",
+            "text": "widgetlib renders svg widget thumbnails",
+            "path": str(pkg),
+        },
+        {
+            "id": "cooking",
+            "text": "cooking helpers: recipes and oven timers",
+            "path": None,
+        },
     ]
     for name, records, keys in (
         ("t_repos", repos, REPO_FIELDS),
         ("t_pkgs", pkgs, ["path"]),
     ):
-        ir.registry.register(name, "records", fetcher="unused:records", metadata_keys=keys)
+        ir.registry.register(
+            name, "records", fetcher="unused:records", metadata_keys=keys
+        )
         ir.build(
             ir.CorpusSource.from_records(
                 name=name, fetcher=lambda r=records: r, metadata_keys=keys
@@ -73,7 +83,9 @@ def world(tmp_path, monkeypatch):
 
 def test_find_merges_a_package_with_its_repository(world):
     result = find(
-        "svg widget thumbnails", scope="repos,packages", scopes=world["scopes"],
+        "svg widget thumbnails",
+        scope="repos,packages",
+        scopes=world["scopes"],
         log=world["log"],
     )
     top = result.hits[0]
@@ -86,7 +98,9 @@ def test_find_merges_a_package_with_its_repository(world):
 
 
 def test_unbuilt_scope_is_skipped_and_named_not_an_error(world):
-    result = find("cake", scope="repos,ghosts", scopes=world["scopes"], log=world["log"])
+    result = find(
+        "cake", scope="repos,ghosts", scopes=world["scopes"], log=world["log"]
+    )
     assert result.skipped_scopes == ["ghosts"]
     assert result.skipped_corpora == ["never_built"]
     assert result.scopes == ["repos"]
@@ -103,8 +117,13 @@ def test_nothing_built_is_a_logged_zero(world):
 
 def test_find_writes_one_query_log_record(world):
     result = find(
-        "oven recipes", scope="repos,packages", scopes=world["scopes"],
-        log=world["log"], caller="tester", session="s1", k=3,
+        "oven recipes",
+        scope="repos,packages",
+        scopes=world["scopes"],
+        log=world["log"],
+        caller="tester",
+        session="s1",
+        k=3,
     )
     [rec] = list(world["log"])
     assert rec["query_id"] == result.query_id
@@ -156,7 +175,10 @@ def test_broken_index_is_an_error_not_a_lexical_fallback(world):
         raise EmbedderMismatch("index built with another model")
 
     result = find(
-        "cake", scope="repos", scopes=world["scopes"], log=world["log"],
+        "cake",
+        scope="repos",
+        scopes=world["scopes"],
+        log=world["log"],
         search=mismatched,
     )
     assert result.outcome == "error" and "EmbedderMismatch" in result.error
@@ -195,11 +217,16 @@ def test_a_broken_corpus_is_named_and_the_rest_searched(world):
         return open_built_corpus(name)
 
     result = find(
-        "cake", scope="repos,packages", scopes=world["scopes"], log=world["log"],
+        "cake",
+        scope="repos,packages",
+        scopes=world["scopes"],
+        log=world["log"],
         open_corpus=opener,
     )
     assert result.corpora == ["t_repos"] and "broken" in result.note
-    assert list(world["log"])[0]["broken_corpora"] == {"t_pkgs": "OSError: corrupt store"}
+    assert list(world["log"])[0]["broken_corpora"] == {
+        "t_pkgs": "OSError: corrupt store"
+    }
 
 
 def test_a_scope_mode_applies_to_its_corpora_and_modes_are_fused(world):
@@ -213,15 +240,20 @@ def test_a_scope_mode_applies_to_its_corpora_and_modes_are_fused(world):
 
     scopes = {**world["scopes"], "repos": Scope("repos", ("t_repos",), mode="lexical")}
     result = find(
-        "svg widget thumbnails", scope="repos,packages", scopes=scopes,
-        log=world["log"], search=spy,
+        "svg widget thumbnails",
+        scope="repos,packages",
+        scopes=scopes,
+        log=world["log"],
+        search=spy,
     )
     assert seen == {"lexical": ["t_repos"], "hybrid": ["t_pkgs"]}
     assert result.mode == "mixed"
     assert set(result.hits[0].ids) == {"widgetlib", "acme/widgetlib"}
     rec = list(world["log"])[0]
     assert rec["modes"] == {"t_repos": "lexical", "t_pkgs": "hybrid"}
-    forced = find("cake", scope="repos", scopes=scopes, log=None, mode="hybrid", search=spy)
+    forced = find(
+        "cake", scope="repos", scopes=scopes, log=None, mode="hybrid", search=spy
+    )
     assert forced.mode == "hybrid"
 
 
@@ -233,8 +265,12 @@ def test_injected_scopes_ignore_the_disk_default(world):
 
 
 def test_logged_hits_keep_merged_ids(world):
-    find("svg widget thumbnails", scope="repos,packages", scopes=world["scopes"],
-         log=world["log"])
+    find(
+        "svg widget thumbnails",
+        scope="repos,packages",
+        scopes=world["scopes"],
+        log=world["log"],
+    )
     top = list(world["log"])[0]["hits"][0]
     assert set(top["ids"]) == {"widgetlib", "acme/widgetlib"} and "+" in top["kind"]
 
@@ -331,7 +367,9 @@ def test_feedback_needs_a_known_query_and_a_signal(world):
         log_feedback(log, "q-unknown", wanted=["x"])
     with pytest.raises(ValueError):
         log_feedback(log, result.query_id)
-    rec = log_feedback(log, result.query_id, wanted=["acme/bakery"], found_elsewhere="by hand")
+    rec = log_feedback(
+        log, result.query_id, wanted=["acme/bakery"], found_elsewhere="by hand"
+    )
     assert rec["kind"] == "feedback" and rec["wanted"] == ["acme/bakery"]
 
 
@@ -339,10 +377,35 @@ def test_misses_reports_failed_chains_and_feedback():
     from ir.querylog import log_find
 
     log = MemoryLog()
-    a = log_find(log, query="acme", caller="bot", session="s", hits=[], outcome="zero", now=1000)
-    log_find(log, query="acme corp", caller="bot", session="s", hits=[{"id": "x"}], outcome="hits", now=1100)
-    log_find(log, query="later", caller="bot", session="s", hits=[{"id": "y"}], outcome="hits", now=5000)
-    log_find(log, query="other person", caller="human", hits=[{"id": "z"}], outcome="hits", now=1050)
+    a = log_find(
+        log, query="acme", caller="bot", session="s", hits=[], outcome="zero", now=1000
+    )
+    log_find(
+        log,
+        query="acme corp",
+        caller="bot",
+        session="s",
+        hits=[{"id": "x"}],
+        outcome="hits",
+        now=1100,
+    )
+    log_find(
+        log,
+        query="later",
+        caller="bot",
+        session="s",
+        hits=[{"id": "y"}],
+        outcome="hits",
+        now=5000,
+    )
+    log_find(
+        log,
+        query="other person",
+        caller="human",
+        hits=[{"id": "z"}],
+        outcome="hits",
+        now=1050,
+    )
     log_feedback(log, a["query_id"], wrong=["x"], now=1200)
     report = misses(log, since="1d", window="5m", now=6000)
     assert [r["query"] for r in report.failed] == ["acme"]
@@ -357,11 +420,34 @@ def test_unrelated_successful_searches_are_not_a_chain():
     from ir.querylog import log_find
 
     log = MemoryLog()
-    log_find(log, query="weather api", caller="cli", hits=[{"id": "a"}], outcome="hits", now=100)
-    log_find(log, query="pdf merge tool", caller="cli", hits=[{"id": "b"}], outcome="hits", now=130)
-    log_find(log, query="pdf merging library", caller="cli", hits=[{"id": "c"}], outcome="hits", now=160)
+    log_find(
+        log,
+        query="weather api",
+        caller="cli",
+        hits=[{"id": "a"}],
+        outcome="hits",
+        now=100,
+    )
+    log_find(
+        log,
+        query="pdf merge tool",
+        caller="cli",
+        hits=[{"id": "b"}],
+        outcome="hits",
+        now=130,
+    )
+    log_find(
+        log,
+        query="pdf merging library",
+        caller="cli",
+        hits=[{"id": "c"}],
+        outcome="hits",
+        now=160,
+    )
     chains = misses(log, since="1d", now=200).chains
-    assert [[r["query"] for r in c] for c in chains] == [["pdf merge tool", "pdf merging library"]]
+    assert [[r["query"] for r in c] for c in chains] == [
+        ["pdf merge tool", "pdf merging library"]
+    ]
 
 
 def test_a_bare_window_is_seconds_and_a_generator_log_works():
@@ -403,7 +489,9 @@ def test_jsonl_log_round_trips_and_skips_torn_lines(tmp_path):
 
 def test_evaluate_find_counts_a_merged_result_for_every_gold_id(world):
     cases = [
-        FindCase("svg widget thumbnails", ("acme/widgetlib", "widgetlib"), "repos,packages"),
+        FindCase(
+            "svg widget thumbnails", ("acme/widgetlib", "widgetlib"), "repos,packages"
+        ),
         FindCase("cake recipes oven", ("acme/bakery",), "repos"),
     ]
     report = evaluate_find(cases, k=3, scopes=world["scopes"])
@@ -415,7 +503,9 @@ def test_evaluate_find_counts_a_merged_result_for_every_gold_id(world):
 def test_alias_targets_score_once_and_unbuilt_cases_are_unscored(world):
     cases = [
         FindCase("cake recipes oven", (("acme/bakery", "bakery"),), "repos"),
-        FindCase("svg widget thumbnails", (("acme/widgetlib", "widgetlib"),), "packages"),
+        FindCase(
+            "svg widget thumbnails", (("acme/widgetlib", "widgetlib"),), "packages"
+        ),
         FindCase("cake", (("x",),), "ghosts"),
         FindCase("nothing expected", (), "repos"),
     ]
@@ -462,7 +552,9 @@ def test_cli_find_json_feedback_misses_and_eval(cli_world):
         cli.feedback("q-nope", wanted="x")
     assert qid in cli.misses(since="1d")
     cases = cli_world["tmp"] / "cases.jsonl"
-    cases.write_text(json.dumps({"query": "cake recipes", "gold": ["acme/bakery"]}) + "\n")
+    cases.write_text(
+        json.dumps({"query": "cake recipes", "gold": ["acme/bakery"]}) + "\n"
+    )
     assert "MRR=1.000" in cli.eval("find", str(cases), k=3)
 
 
@@ -501,3 +593,141 @@ def test_discover_log_flag_keeps_dash_l_for_lexical():
 
     args = mk_parser().parse_args(["discover", "n", "q", "-l", "fts5", "--log"])
     assert (args.lexical, args.log) == ("fts5", True)
+
+
+# --------------------------------------------------------------------------- #
+# Time budgets, exclusion, shipped defaults
+# --------------------------------------------------------------------------- #
+
+
+def _slow_for(slow_corpora, delay):
+    """An engine that sleeps on the named corpora and answers the rest at once."""
+    import time as _time
+
+    from ir.find import federated_discover
+
+    def engine(corpora, query, *, k, mode):
+        if {c.name for c in corpora} & set(slow_corpora):
+            _time.sleep(delay)
+        return federated_discover(corpora, query, k=k, mode=mode)
+
+    return engine
+
+
+def test_a_scope_over_budget_is_named_not_waited_on(world):
+    import time as _time
+
+    t0 = _time.monotonic()
+    result = find(
+        "cake",
+        scope="repos,packages",
+        scopes=world["scopes"],
+        log=world["log"],
+        search=_slow_for(["t_pkgs"], 5),
+        budget_s=1.5,
+    )
+    assert _time.monotonic() - t0 < 4.5
+    assert result.timed_out == ["packages"] and result.outcome == "hits"
+    assert "over time budget" in result.note
+    assert list(world["log"])[0]["timed_out"] == ["packages"]
+
+
+def test_every_scope_over_budget_is_a_timeout_miss(world):
+    result = find(
+        "cake",
+        scope="repos",
+        scopes=world["scopes"],
+        log=world["log"],
+        search=_slow_for(["t_repos"], 3),
+        budget_s=0.5,
+    )
+    assert result.outcome == "timeout" and result.hits == []
+    assert misses(world["log"], since="1d").failed[0]["outcome"] == "timeout"
+
+
+def test_a_scope_budget_applies_and_zero_means_no_limit(world):
+    scopes = {**world["scopes"], "repos": Scope("repos", ("t_repos",), budget_s=0.3)}
+    slow = _slow_for(["t_repos"], 1)
+    assert find("cake", scope="repos", scopes=scopes, log=None, search=slow).timed_out
+    assert not find(
+        "cake", scope="repos", scopes=scopes, log=None, search=slow, budget_s=0
+    ).timed_out
+
+
+def test_one_failing_scope_does_not_cost_the_others(world):
+    from ir.find import federated_discover
+
+    def engine(corpora, query, *, k, mode):
+        if corpora[0].name == "t_pkgs":
+            raise RuntimeError("pkgs down")
+        return federated_discover(corpora, query, k=k, mode=mode)
+
+    result = find(
+        "cake", scope="repos,packages", scopes=world["scopes"], log=None, search=engine
+    )
+    assert result.outcome == "hits" and "packages failed" in result.note
+
+
+def test_excluded_paths_are_never_shown(world):
+    result = find(
+        "svg widget thumbnails",
+        scope="packages",
+        scopes=world["scopes"],
+        log=world["log"],
+        exclude=[str(world["pkg"])],
+    )
+    assert "widgetlib" not in [i for h in result.hits for i in h.ids]
+    assert list(world["log"])[0]["n_excluded"] == 1
+
+
+def test_exclude_defaults_to_the_install_exclude_file(world):
+    (world["tmp"] / "config").mkdir(exist_ok=True)
+    (world["tmp"] / "config" / "exclude").write_text(f"{world['pkg']}\n")
+    result = find(
+        "svg widget thumbnails", scope="packages", scopes=world["scopes"], log=None
+    )
+    assert "widgetlib" not in [i for h in result.hits for i in h.ids]
+
+
+def test_shipped_default_scopes_leave_the_large_corpora_out():
+    from ir.scopes import default_scope_names
+
+    shipped = load_scopes(path=None)
+    assert default_scope_names(scopes=shipped, path=None) == [
+        "repos",
+        "packages",
+        "skills",
+    ]
+    assert shipped["research"].mode == "lexical"
+
+
+def test_the_first_load_of_an_embedder_runs_alone(world, monkeypatch):
+    """Two scopes on one model: the first search (the model load) is not concurrent."""
+    import threading
+    import time as _time
+
+    from ir import find as find_module
+    from ir.find import federated_discover
+
+    monkeypatch.setattr(find_module, "_WARM", set())
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def engine(corpora, query, *, k, mode):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        _time.sleep(0.3)
+        with lock:
+            active[0] -= 1
+        return federated_discover(corpora, query, k=k, mode=mode)
+
+    result = find(
+        "cake",
+        scope="repos,packages",
+        scopes=world["scopes"],
+        log=None,
+        search=engine,
+        mode="hybrid",
+    )
+    assert result.outcome == "hits" and peak[0] == 1
+    assert find_module._WARM  # later searches on this model run in parallel

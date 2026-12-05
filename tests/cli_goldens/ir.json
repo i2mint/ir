@@ -253,7 +253,7 @@
     "--help"
    ],
    "rc": 0,
-   "usage": "PROG find [-h] [--scope SCOPE] [-k K] [-c CALLER] [--session SESSION] [-m MODE] [-j] query"
+   "usage": "PROG find [-h] [--scope SCOPE] [-k K] [-c CALLER] [--session SESSION] [-m MODE] [-b BUDGET] [-j] query"
   },
   {
    "argv": [
@@ -276,7 +276,7 @@
     "find"
    ],
    "rc": 2,
-   "usage": "PROG find [-h] [--scope SCOPE] [-k K] [-c CALLER] [--session SESSION] [-m MODE] [-j] query"
+   "usage": "PROG find [-h] [--scope SCOPE] [-k K] [-c CALLER] [--session SESSION] [-m MODE] [-b BUDGET] [-j] query"
   }
  ]
 }

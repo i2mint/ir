@@ -25,12 +25,14 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .config import excluded_patterns
 from .scopes import (
     Scope,
     corpus_kinds,
@@ -52,6 +54,11 @@ LOCAL_PATH_KEYS = ("local_path", "path", "skill_path")
 
 #: Metadata keys naming a web link for a hit.
 LINK_KEYS = ("url", "html_url", "link")
+
+#: Seconds ``find`` waits for a scope before reporting it over budget (``0``: no limit).
+#: A person asking "where is X" needs an answer in seconds; a scope that is slow here
+#: (a large index, a model still loading) is named, not waited on.
+DFLT_BUDGET_S = 30.0
 
 #: Ranking mode for a corpus whose scope names none.
 DFLT_MODE = "hybrid"
@@ -117,9 +124,11 @@ class FindResult:
     latency_ms: float = 0.0
     note: str = ""
     error: str | None = None
+    timed_out: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
+            "timed_out": self.timed_out,
             "query_id": self.query_id,
             "query": self.query,
             "outcome": self.outcome,
@@ -148,6 +157,7 @@ class FindResult:
                 {
                     "zero": "(nothing found)",
                     "abstained": "(nothing relevant enough to show)",
+                    "timeout": "(no scope answered within its time budget)",
                     "error": f"(search failed: {self.error})",
                 }.get(self.outcome, "(nothing found)")
             )
@@ -419,33 +429,131 @@ def _fuse_results(results: Sequence[Any], *, k: int, rrf_k: int = 60) -> list[An
     return [d for _, d in fused[:k]]
 
 
-def _search_groups(search, opened, modes, query, *, k):
-    """Run the engine once per mode; an unavailable embedder drops that group to lexical.
+#: Embedders whose model this process has already loaded (see :func:`_first_load`).
+_WARM: set = set()
+_LOAD_LOCK = threading.Lock()
 
-    Returns ``(results, used_modes, notes)``. A broken index (``EmbedderMismatch``)
-    is not caught: it is an error, not a missing model.
+
+def _first_load(search, corpora, query, *, k, mode):
+    """Run ``search``; the first use of an embedder in this process runs alone.
+
+    Two threads loading one model at once can break it (torch: "Cannot copy out of
+    meta tensor"). So the first search that needs an embedder holds a lock while it
+    loads; the others wait for it, then search in parallel on the loaded model.
     """
+    if mode == "lexical":
+        return search(corpora, query, k=k, mode=mode)
+    ids = {getattr(c, "embedder_id", None) for c in corpora}
+    if ids <= _WARM:
+        return search(corpora, query, k=k, mode=mode)
+    with _LOAD_LOCK:
+        if not ids <= _WARM:
+            result = search(corpora, query, k=k, mode=mode)
+            _WARM.update(ids)
+            return result
+    return search(corpora, query, k=k, mode=mode)
+
+
+def _search_task(search, corpora, names, query, *, k, mode):
+    """One engine call; an unavailable embedder drops it to lexical (and says so)."""
     from .embed import EmbedderUnavailable
 
-    by_mode: dict[str, list[str]] = {}
-    for name in opened:
-        by_mode.setdefault(modes[name], []).append(name)
-    results, used, notes = [], {}, []
-    for m, names in by_mode.items():
-        corpora = [opened[n] for n in names]
+    try:
+        return _first_load(search, corpora, query, k=k, mode=mode), mode, None
+    except EmbedderUnavailable as e:
+        if mode == "lexical":
+            raise
+        note = (
+            f"{', '.join(names)}: dense search unavailable here, lexical only "
+            f"({_one_line(str(e))})"
+        )
+        return search(corpora, query, k=k, mode="lexical"), "lexical", note
+
+
+def _search_groups(search, opened, modes, query, *, k, groups, budgets):
+    """Search each (scope, mode) group in parallel; stop waiting at its scope's budget.
+
+    ``groups`` is ``{scope: [corpus names]}`` (each corpus in its first scope),
+    ``budgets`` ``{scope: seconds or None}``. A group still running at its deadline is
+    reported in ``timed_out`` and left behind (a daemon thread), never waited on. A
+    group that fails is noted and the others are kept; if every group failed, the first
+    error is raised. A broken index (``EmbedderMismatch``) is an error, not a missing
+    model. Returns ``(results, used_modes, notes, timed_out)``.
+    """
+    tasks = []
+    for scope_name, names in groups.items():
+        by_mode: dict[str, list[str]] = {}
+        for n in names:
+            by_mode.setdefault(modes[n], []).append(n)
+        tasks.extend((scope_name, m, ns) for m, ns in by_mode.items())
+
+    outcomes: dict[int, tuple] = {}
+
+    def run(i, m, ns):
         try:
-            results.append(search(corpora, query, k=k, mode=m))
-            used.update(dict.fromkeys(names, m))
-        except EmbedderUnavailable as e:
-            if m == "lexical":
-                raise
-            results.append(search(corpora, query, k=k, mode="lexical"))
-            used.update(dict.fromkeys(names, "lexical"))
-            notes.append(
-                f"{', '.join(names)}: dense search unavailable here, lexical only "
-                f"({_one_line(str(e))})"
-            )
-    return results, used, notes
+            corpora = [opened[n] for n in ns]
+            outcomes[i] = ("ok", _search_task(search, corpora, ns, query, k=k, mode=m))
+        except Exception as e:  # handed to the caller below
+            outcomes[i] = ("error", e)
+
+    started = time.monotonic()
+    threads = []
+    for i, (_scope, m, ns) in enumerate(tasks):
+        t = threading.Thread(target=run, args=(i, m, ns), daemon=True)
+        t.start()
+        threads.append(t)
+
+    results, used, notes, timed_out, errors = [], {}, [], [], []
+    for i, ((scope_name, _m, ns), t) in enumerate(zip(tasks, threads, strict=True)):
+        budget = budgets.get(scope_name)
+        timeout = (
+            None if budget is None else max(0.0, started + budget - time.monotonic())
+        )
+        t.join(timeout)
+        if i not in outcomes:
+            if scope_name not in timed_out:
+                timed_out.append(scope_name)
+            continue
+        status, value = outcomes[i]
+        if status == "error":
+            errors.append((scope_name, value))
+            continue
+        result, used_mode, note = value
+        results.append(result)
+        used.update(dict.fromkeys(ns, used_mode))
+        if note:
+            notes.append(note)
+    if timed_out:
+        notes.append(
+            "over time budget, not waited on: "
+            + ", ".join(f"{s} ({budgets[s]:g}s)" for s in timed_out)
+        )
+    if errors and not results and not timed_out:
+        raise errors[0][1]
+    for scope_name, e in errors:
+        notes.append(f"{scope_name} failed: {type(e).__name__}: {_one_line(str(e))}")
+    return results, used, notes, timed_out
+
+
+def drop_excluded(
+    hits: Sequence[FindHit], patterns: Sequence[str]
+) -> tuple[list[FindHit], int]:
+    """Hits whose local path is not under an excluded pattern, and how many were dropped.
+
+    Patterns are ``fnmatch`` patterns over the path, absolute or relative to the
+    projects folder (``~/.config/ir/exclude``, :func:`ir.config.excluded_patterns`):
+    what must never be indexed must not be shown either, even from a stale index.
+    """
+    if not patterns:
+        return list(hits), 0
+    from .sources import _is_excluded
+
+    kept = [
+        h
+        for h in hits
+        if not (h.local_path and _is_excluded(Path(h.local_path), patterns))
+    ]
+    return kept, len(hits) - len(kept)
 
 
 def find(
@@ -463,6 +571,8 @@ def find(
     search: Callable[..., Any] = federated_discover,
     merge: Callable[[Sequence[FindHit]], list[FindHit]] | None = merge_same_thing,
     fetch_factor: int = DFLT_FETCH_FACTOR,
+    budget_s: float | None = None,
+    exclude: Iterable[str] | None = None,
 ) -> FindResult:
     """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
 
@@ -471,6 +581,11 @@ def find(
     ranking mode; by default each corpus uses its scope's ``mode`` (else hybrid), and
     corpora searched in different modes are rank-fused. When a dense embedder cannot
     load here, those corpora fall back to lexical and ``note`` says so.
+
+    Scopes are searched in parallel, each within a time budget (``budget_s``; default:
+    the scope's ``budget_s``, else :data:`DFLT_BUDGET_S`; ``0``: no limit). A scope
+    over its budget is named in ``timed_out`` and not waited on. Hits whose local path
+    matches ``exclude`` (default: ``~/.config/ir/exclude``) are never shown.
 
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
@@ -504,22 +619,35 @@ def find(
     skipped_scopes = [s for s in scope_names if s not in searched_scopes]
     modes = corpus_modes(opened, scopes=scopes, kinds=kinds, mode=mode)
 
+    groups: dict[str, list[str]] = {}
+    for name in opened:
+        groups.setdefault(kinds[name], []).append(name)
+    budgets = {
+        s: _budget(budget_s, getattr(scopes[s], "budget_s", None)) for s in groups
+    }
+    patterns = list(excluded_patterns() if exclude is None else exclude)
+
     hits: list[FindHit] = []
     outcome, notes, error, per_source = "zero", [], None, {}
+    timed_out: list[str] = []
+    n_excluded = 0
     if opened:
         fetch_k = max(k * fetch_factor, k)
         try:
-            results, modes, notes = _search_groups(
-                search, opened, modes, query, k=fetch_k
+            results, modes, notes, timed_out = _search_groups(
+                search, opened, modes, query, k=fetch_k, groups=groups, budgets=budgets
             )
             for r in results:
                 per_source.update(_per_source(r))
             raw = [
                 to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
             ]
+            raw, n_excluded = drop_excluded(raw, patterns)
             hits = (merge(raw) if merge else raw)[:k]
             if hits:
                 outcome = "hits"
+            elif timed_out:
+                outcome = "timeout"
             elif any(r.abstained and r.n_retrieved for r in results):
                 outcome = "abstained"
         except Exception as e:  # the facade reports a failure; it does not raise it
@@ -563,6 +691,8 @@ def find(
         modes=modes if len(used) > 1 else None,
         per_source=per_source or None,
         broken_corpora=broken or None,
+        timed_out=timed_out or None,
+        n_excluded=n_excluded or None,
         note=note or None,
         error=error,
     )
@@ -579,7 +709,19 @@ def find(
         latency_ms=(time.perf_counter() - started) * 1000,
         note=note,
         error=error,
+        timed_out=timed_out,
     )
+
+
+def _budget(explicit: float | None, scope_budget: float | None) -> float | None:
+    """Seconds to wait for a scope: the call's, else the scope's, else the default.
+
+    ``0`` (or less) means no limit.
+    """
+    for b in (explicit, scope_budget, DFLT_BUDGET_S):
+        if b is not None:
+            return None if b <= 0 else float(b)
+    return None
 
 
 def _per_source(result: Any) -> dict[str, dict]:
@@ -758,8 +900,10 @@ def evaluate_find(
     """Score ``find`` on ``cases`` (MRR, recall@1, recall@k over targets); nothing is logged.
 
     A result counts for a target when it carries any of the target's aliases, so a
-    package and its repository, merged or not, are one target found once.
+    package and its repository, merged or not, are one target found once. Scopes get
+    no time budget unless ``budget_s`` is passed: an eval measures ranking, not load.
     """
+    find_kw.setdefault("budget_s", 0)
     case_list = (
         load_find_cases(cases) if isinstance(cases, (str, Path)) else list(cases)
     )
