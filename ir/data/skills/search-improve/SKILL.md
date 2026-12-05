@@ -34,9 +34,9 @@ Each miss gets one class:
 | class | meaning | what the code did | what you do |
 |---|---|---|---|
 | `fixed` | the wanted item now ranks first | added the case (a recurrence guard) | nothing |
-| `ranked_low` | indexed, ranks lower | tried ledger entries (query words the item lacks, then the whole query, each mapped to the item's name); kept the best one that raised the item without lowering `ir eval find local` | if none was kept, write one by hand (section 3) |
-| `stale_alias` | no item by that name; a close name is indexed | proposed it to the owner's desk | confirm the rename; if certain, add `old name -> new name` to the ledger |
-| `index_gap` | no corpus holds it | proposed it to the owner's desk | say which scope or corpus should hold it (file an issue on ir if ir's own coverage is the gap) |
+| `ranked_low` | indexed, ranks lower | tried a ledger entry mapping the query to itself plus the item's name; kept it if it raised the item and no case of `ir eval find local` ranked worse | if none was kept, write one by hand (section 3) |
+| `stale_alias` | no item by that name; a close name is indexed | wrote a proposal for the owner | confirm the rename; if certain, add `old name -> new name` to the ledger |
+| `index_gap` | no corpus holds it | wrote a proposal for the owner | say which scope or corpus should hold it (file an issue on ir if ir's own coverage is the gap) |
 | `unjudged` | nobody said what was wanted | replayed it | judge it (section 2) |
 
 `--apply` is safe to run unattended: every write is one line in a JSON-lines file
@@ -66,7 +66,7 @@ A zero-result search or a reformulation chain has no wanted id. Decide it:
 
 When no automatic entry was kept, look at the `trials` in `ir improve --json`:
 each says which terms were tried and why they were refused ("the miss did not rank
-higher", "the cases dropped"). A good entry maps **the corpus's private vocabulary**
+higher", "the cases dropped"). The loop writes whole-query entries only; a word entry (`improve(max_word_trials=3)`, or by hand) widens every query holding that word, so check it against more than the cases. A good entry maps **the corpus's private vocabulary**
 (a project nickname, a renamed package, in-house jargon) to the word the item uses.
 General-language synonyms are the searcher's job, not the ledger's.
 
@@ -79,8 +79,9 @@ ir synonyms-replay <corpus> # helps / no_effect / hurts per entry; --apply demot
 
 ## 4. The owner's part
 
-Index gaps and stale aliases are written to the desk (equerry, when installed;
-else `<data dir>/improve_proposals.jsonl`). Do not fix another repository, a memory
+Index gaps and stale aliases are written to `<data dir>/improve_proposals.jsonl`;
+on the machine that holds the owner's equerry desk, `ir improve --apply --desk`
+submits them there instead. Do not fix another repository, a memory
 note or a registry yourself from this loop: name the file and the line in the
 proposal and let the owner decide. A recurring miss merges into its open desk item
 instead of adding another.

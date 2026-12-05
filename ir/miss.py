@@ -33,10 +33,16 @@ from .base import SearchHit
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 
-def _mentions(haystack: str, term: str) -> bool:
-    """Whole-word, case-insensitive containment (a multi-word term must appear as a phrase)."""
+def mentions_term(haystack: str, term: str) -> bool:
+    """Whole-word, case-insensitive containment (a multi-word term must appear as a phrase).
+
+    ``haystack`` must already be case-folded.
+    """
     words = [re.escape(w) for w in term.casefold().split()]
     return re.search(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", haystack) is not None
+
+
+_mentions = mentions_term
 
 
 def _text_of(hits: Iterable[SearchHit]) -> str:

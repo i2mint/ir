@@ -284,7 +284,7 @@
     "--help"
    ],
    "rc": 0,
-   "usage": "PROG improve [-h] [-s SINCE] [-a] [-m MODE] [-j]"
+   "usage": "PROG improve [-h] [-s SINCE] [-a] [-m MODE] [-d] [-j]"
   }
  ]
 }

@@ -163,8 +163,9 @@ def test_dense_failure_falls_back_to_lexical_and_says_so(world):
 
         return federated_discover(corpora, query, k=k, mode=mode)
 
-    scopes = {**world["scopes"], "repos": Scope("repos", ("t_repos",), mode="hybrid")}
-    result = find("cake", scope="repos", scopes=scopes, log=world["log"], search=flaky)
+    result = find(
+        "cake", scope="repos", scopes=world["scopes"], log=world["log"], search=flaky
+    )
     assert calls == ["hybrid", "lexical"]
     assert result.mode == "lexical" and "lexical only" in result.note
     assert list(world["log"])[0]["mode"] == "lexical"
@@ -238,7 +239,7 @@ def test_a_scope_mode_applies_to_its_corpora_and_modes_are_fused(world):
         seen[mode] = [c.name for c in corpora]
         return federated_discover(corpora, query, k=k, mode=mode)
 
-    scopes = {**world["scopes"], "repos": Scope("repos", ("t_repos",), mode="hybrid")}
+    scopes = {**world["scopes"], "repos": Scope("repos", ("t_repos",), mode="lexical")}
     result = find(
         "svg widget thumbnails",
         scope="repos,packages",
@@ -246,11 +247,11 @@ def test_a_scope_mode_applies_to_its_corpora_and_modes_are_fused(world):
         log=world["log"],
         search=spy,
     )
-    assert seen == {"hybrid": ["t_repos"], "lexical": ["t_pkgs"]}
+    assert seen == {"lexical": ["t_repos"], "hybrid": ["t_pkgs"]}
     assert result.mode == "mixed"
     assert set(result.hits[0].ids) == {"widgetlib", "acme/widgetlib"}
     rec = list(world["log"])[0]
-    assert rec["modes"] == {"t_repos": "hybrid", "t_pkgs": "lexical"}
+    assert rec["modes"] == {"t_repos": "lexical", "t_pkgs": "hybrid"}
     forced = find(
         "cake", scope="repos", scopes=scopes, log=None, mode="hybrid", search=spy
     )
@@ -734,24 +735,20 @@ def test_the_first_load_of_an_embedder_runs_alone(world, monkeypatch):
     assert find_module._WARM  # later searches on this model run in parallel
 
 
-def test_default_mode_is_lexical(world):
-    result = find("cake", scope="repos", scopes=world["scopes"], log=None)
-    assert result.mode == "lexical"
-
-
 def test_the_ledger_expands_find_only_once_it_names_a_query_word(world):
     from ir.synonyms import add_synonyms
 
     ledger = world["tmp"] / "config" / "synonyms.jsonl"
-    plain = find("pastry", scope="repos", scopes=world["scopes"], log=world["log"])
+    scopes = {"repos": Scope("repos", ("t_repos",), mode="lexical")}
+    plain = find("pastry", scope="repos", scopes=scopes, log=world["log"])
     assert "variants" not in plain.note and plain.outcome == "zero"
     add_synonyms(["pastry", "cake"], oneway=True, path=ledger)
-    expanded = find("pastry", scope="repos", scopes=world["scopes"], log=world["log"])
+    expanded = find("pastry", scope="repos", scopes=scopes, log=world["log"])
     assert expanded.hits[0].id == "acme/bakery"
     assert "'cake'" in expanded.note
     assert list(world["log"])[-1]["variants"] == ["cake"]
     off = find(
-        "pastry", scope="repos", scopes=world["scopes"], log=None, formulate=None
+        "pastry", scope="repos", scopes=scopes, log=None, formulate=None
     )
     assert off.outcome == "zero"
 

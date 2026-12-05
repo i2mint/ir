@@ -61,11 +61,8 @@ LINK_KEYS = ("url", "html_url", "link")
 #: (a large index, a model still loading) is named, not waited on.
 DFLT_BUDGET_S = 30.0
 
-#: Ranking mode for a corpus whose scope names none. Lexical: on the find case files
-#: (2026-12-05, 19 cases, 5 shipped) it ranked as well as hybrid (MRR 0.79 vs 0.80, recall@10
-#: equal) in a quarter of the time or less, with no model to load; a scope that wants
-#: dense or hybrid says so (``mode`` in ``scopes.toml``), and ``--mode`` forces one.
-DFLT_MODE = "lexical"
+#: Ranking mode for a corpus whose scope names none.
+DFLT_MODE = "hybrid"
 
 #: Longest one-line description printed per hit.
 DFLT_DESCRIPTION_CHARS = 110
@@ -385,15 +382,32 @@ FRONTMATTER_HEAD_BYTES = 16_384
 _FM_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$")
 
 
+def _unquote(value: str) -> str:
+    """``value`` without one matched pair of YAML quotes (``''`` inside single quotes is ``'``)."""
+    v = value.strip()
+    if len(v) >= 2 and v[0] == v[-1] == "'":
+        return v[1:-1].replace("''", "'")
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        return v[1:-1]
+    return v
+
+
 def frontmatter_description(text: str) -> str:
     r"""The ``description`` of a Markdown file's YAML frontmatter (``""`` if none).
 
-    Handles a plain, quoted, or folded (``>-``, ``|``) value without a YAML parser.
+    Reads a plain, quoted, folded (``>-``) or literal (``|``) value, on one line or
+    continued on indented lines, without a YAML parser. ``text`` must start at the
+    top of the file: a chunk from the middle that opens with a ``---`` rule is not
+    frontmatter, which is why :func:`to_find_hit` reads the file itself first.
 
     >>> frontmatter_description("---\nname: x\ndescription: >-\n  Finds\n  things.\n---\nbody")
     'Finds things.'
-    >>> frontmatter_description("---\ndescription: 'Says hi'\n---")
-    'Says hi'
+    >>> frontmatter_description("---\ndescription: 'It''s here'\n---")
+    "It's here"
+    >>> frontmatter_description('---\ndescription: say "hi"\n---')
+    'say "hi"'
+    >>> frontmatter_description("---\ndescription: first line\n  and the second\n---")
+    'first line and the second'
     >>> frontmatter_description("no frontmatter")
     ''
     """
@@ -412,16 +426,13 @@ def frontmatter_description(text: str) -> str:
         m = _FM_KEY.match(line)
         if m and m.group(1) == "description":
             first = m.group(2).strip()
-            if first in ("", ">", ">-", "|", "|-", ">+", "|+"):
-                value = []
-            else:
-                return first.strip("'\"")
-    return " ".join(w for w in (value or []) if w).strip("'\"")
+            value = [] if first in ("", ">", ">-", "|", "|-", ">+", "|+") else [first]
+    return _unquote(" ".join(w for w in (value or []) if w))
 
 
 def _file_description(path: str | None) -> str:
     """The frontmatter description of a local Markdown file (``""`` if unreadable)."""
-    if not path or not str(path).endswith(".md"):
+    if not path or not str(path).lower().endswith(".md"):
         return ""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -440,7 +451,6 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
     # is only where the query's words were.
     description = (
         meta.get("description")
-        or frontmatter_description(disclosure.summary or "")
         or _file_description(local)
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
@@ -468,7 +478,7 @@ def corpus_modes(
     kinds: Mapping[str, str],
     mode: str | None = None,
 ) -> dict[str, str]:
-    """``{corpus: mode}``: ``mode`` when given, else its scope's ``mode``, else :data:`DFLT_MODE`."""
+    """``{corpus: mode}``: ``mode`` when given, else its scope's ``mode``, else hybrid."""
     return {
         c: mode or getattr(scopes.get(kinds.get(c, "")), "mode", None) or DFLT_MODE
         for c in corpora
@@ -639,7 +649,7 @@ def find(
 
     Scopes not built here are skipped and named in the result, never an error; a
     corpus whose store cannot be opened is reported as broken. ``mode`` forces one
-    ranking mode; by default each corpus uses its scope's ``mode`` (else lexical), and
+    ranking mode; by default each corpus uses its scope's ``mode`` (else hybrid), and
     corpora searched in different modes are rank-fused. When a dense embedder cannot
     load here, those corpora fall back to lexical and ``note`` says so.
 
@@ -828,11 +838,20 @@ def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
 
 
 def _with_variants(search: Callable[..., Any], variants: Sequence[str]):
-    """``search`` that runs every variant (formulated once, per find, not per corpus)."""
+    """``search`` that runs every variant (formulated once, per find, not per corpus).
+
+    The variants reach the engine as ``formulate=`` (the default engine fuses them).
+    An engine that takes no ``formulate`` keyword searches the query alone.
+    """
     fixed = list(variants)
 
     def search_variants(corpora, query, **kw):
-        return search(corpora, query, formulate=lambda _q: fixed, **kw)
+        try:
+            return search(corpora, query, formulate=lambda _q: fixed, **kw)
+        except TypeError as e:
+            if "formulate" not in str(e):
+                raise
+            return search(corpora, query, **kw)
 
     return search_variants
 
@@ -948,6 +967,41 @@ def load_find_cases(cases: str | Path) -> list[FindCase]:
     return out
 
 
+def has_find_case(path: str | Path, query: str, *, scope: str | None = None) -> bool:
+    """Whether the case file at ``path`` already holds ``query`` (in ``scope``)."""
+    p = Path(path)
+    return p.is_file() and any(
+        c.query == query and (c.scope or None) == (scope or None)
+        for c in load_find_cases(p)
+    )
+
+
+def add_find_case(
+    path: str | Path,
+    query: str,
+    gold: Sequence[str],
+    *,
+    scope: str | None = None,
+    note: str = "",
+) -> bool:
+    """Append a case (one target: ``gold``'s aliases) unless ``query`` is one already.
+
+    The file holds people's queries, so it is written private (see
+    :class:`ir.querylog.JsonlLog`). Returns whether a case was added.
+    """
+    if has_find_case(path, query, scope=scope):
+        return False
+    from .querylog import JsonlLog
+
+    record: dict = {"query": query, "gold": [list(dict.fromkeys(gold))]}
+    if scope:
+        record["scope"] = scope
+    if note:
+        record["note"] = note
+    JsonlLog(Path(path)).append(record)
+    return True
+
+
 @dataclass(frozen=True)
 class FindEvalReport:
     """MRR and recall@k of ``find`` over the scored cases, with each case's first rank.
@@ -991,7 +1045,7 @@ class FindEvalReport:
         return "\n".join(lines)
 
 
-def _target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> list:
+def target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> list:
     """The 1-based rank of the first result holding any alias of each target (or None)."""
     ranks = []
     for aliases in gold:
@@ -1001,6 +1055,24 @@ def _target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> lis
         )
         ranks.append(rank)
     return ranks
+
+
+_target_ranks = target_ranks  # the name before it was public
+
+
+def _unscored_row(case: FindCase, gold, why: str) -> dict:
+    return {
+        "query": case.query,
+        "scope": case.scope,
+        "gold": [list(t) for t in gold],
+        "rank": None,
+        "target_ranks": [None] * len(gold),
+        "top": [],
+        "skipped": [],
+        "scored": False,
+        "unscored": why,
+        "error": why,
+    }
 
 
 def evaluate_find(
@@ -1015,8 +1087,13 @@ def evaluate_find(
     A result counts for a target when it carries any of the target's aliases, so a
     package and its repository, merged or not, are one target found once. Scopes get
     no time budget unless ``budget_s`` is passed: an eval measures ranking, not load.
+    Queries are not expanded from the synonym ledger unless ``formulate`` is passed,
+    so the numbers do not depend on an install's ledger. A case naming an unknown
+    scope is listed as unscored, not raised.
     """
     find_kw.setdefault("budget_s", 0)
+    # The ledger is an install's own data: an eval expands queries only when asked.
+    find_kw.setdefault("formulate", None)
     case_list = (
         load_find_cases(cases) if isinstance(cases, (str, Path)) else list(cases)
     )
@@ -1029,8 +1106,12 @@ def evaluate_find(
             if case.gold and isinstance(case.gold[0], str)
             else case.gold
         )
-        result = find(case.query, scope=case.scope, k=k, log=None, **find_kw)
-        ranks = _target_ranks(result.hits, gold)
+        try:
+            result = find(case.query, scope=case.scope, k=k, log=None, **find_kw)
+        except ValueError as e:  # a case naming a scope this install does not have
+            rows.append(_unscored_row(case, gold, f"error: {e}"))
+            continue
+        ranks = target_ranks(result.hits, gold)
         found = [r for r in ranks if r]
         unscored = (
             "no gold"

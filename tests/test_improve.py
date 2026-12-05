@@ -12,6 +12,7 @@ import pytest
 
 import ir
 import ir.find
+from ir.find import add_find_case as add_case
 from ir.find import find
 from ir.improve import (
     FIXED,
@@ -20,7 +21,6 @@ from ir.improve import (
     STALE_ALIAS,
     UNJUDGED,
     Miss,
-    add_case,
     collect_misses,
     desk_item,
     improve,
@@ -60,6 +60,7 @@ def world(tmp_path, monkeypatch):
     }
     add_case(files["cases"], "cake recipes", ["acme/bakery"], scope="repos")
     add_case(files["cases"], "espresso timers", ["acme/coffee"], scope="repos")
+    add_case(files["cases"], "svg widget thumbnails", ["acme/widgetlib"], scope="repos")
 
     def run(log, **kw):
         return improve(
@@ -251,3 +252,111 @@ def test_equerry_proposer_puts_one_item_per_recurring_proposal(tmp_path):
     again = propose({**proposal, "query_ids": ["q-1", "q-2"]})
     assert first["created"] and not again["created"]
     assert again["desk_item"] == first["desk_item"]
+
+
+def test_a_second_run_rejudges_its_entry_and_adds_no_duplicate(world):
+    log = MemoryLog()
+    _searched(world, log, "emblem maker", wanted="acme/sigils")
+    world["run"](log, apply=True)
+    report = world["run"](log, apply=True)  # same miss, same log
+    lines = [x for x in open(world["ledger"]).read().splitlines() if x.strip()]
+    assert len(lines) == 1
+    assert report.row["ledger_replay"] == {"helps": 1}
+    assert json.loads(lines[0])["verified"] == 2  # admitted once, won its re-test once
+
+
+def test_a_demoted_entry_admitted_again_is_reactivated_not_duplicated(world):
+    from ir.improve import _record_entry
+    from ir.synonyms import DEMOTED, SynonymEntry, add_synonyms
+
+    add_synonyms(["emblem", "emblem sigils"], oneway=True, path=world["ledger"])
+    (old,) = load_synonyms(world["ledger"])
+    from ir.synonyms import update_entries
+    from dataclasses import replace
+
+    update_entries([(old, replace(old, status=DEMOTED))], world["ledger"])
+    assert load_synonyms(world["ledger"]) == []
+    _record_entry(
+        SynonymEntry(("emblem", "emblem sigils"), oneway=True), world["ledger"]
+    )
+    assert len(open(world["ledger"]).read().strip().splitlines()) == 1
+    assert [e.terms for e in load_synonyms(world["ledger"])] == [
+        ("emblem", "emblem sigils")
+    ]
+
+
+def test_a_miss_source_is_a_seam(world):
+    from ir.improve import MissBatch
+
+    def source(*, since, now):
+        return MissBatch(
+            [Miss("emblem maker", "session", wanted=("acme/sigils",), scope="repos")]
+        )
+
+    report = improve(
+        source=source,
+        scopes=world["scopes"],
+        ledger=str(world["ledger"]),
+        cases=str(world["cases"]),
+        metrics=str(world["metrics"]),
+    )
+    (v,) = report.verdicts
+    assert v.kind == RANKED_LOW and v.miss.signal == "session"
+    assert report.row["n_searches"] == 0
+
+
+def test_proposals_default_to_irs_own_file_and_survive_a_failing_proposer(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("IR_IMPROVE_PROPOSALS", str(tmp_path / "proposals.jsonl"))
+    log = MemoryLog()
+    _searched(world, log, "ghost hunting gear", wanted="acme/ghostbox")
+
+    def refusing(proposal):
+        raise PermissionError("desk is read-only")
+
+    report = improve(
+        log=log,
+        scopes=world["scopes"],
+        propose=refusing,
+        apply=True,
+        **{k: str(world[k]) for k in ("ledger", "cases", "metrics")},
+    )
+    kept = [json.loads(x) for x in open(tmp_path / "proposals.jsonl")]
+    assert [p["kind"] for p in kept] == [INDEX_GAP]
+    assert any("proposer failed" in n for n in report.notes)
+
+
+def test_too_few_cases_keep_no_entry(world):
+    world["cases"].write_text("")
+    log = MemoryLog()
+    _searched(world, log, "emblem maker", wanted="acme/sigils")
+    report = world["run"](log, apply=True)
+    (v,) = report.verdicts
+    assert v.kind == RANKED_LOW and v.entry is None
+    assert not world["ledger"].exists()
+    assert any("no ledger entries kept" in n for n in report.notes)
+
+
+def test_an_unknown_scope_in_the_log_or_cases_does_not_end_the_run(world):
+    from ir.querylog import log_find
+
+    add_case(world["cases"], "old query", ["acme/bakery"], scope="oldscope")
+    log = MemoryLog()
+    log_find(log, query="x", hits=[], outcome="zero", scopes=["oldscope"])
+    _searched(world, log, "emblem maker", wanted="acme/sigils")
+    report = world["run"](log)
+    kinds = {v.kind for v in report.verdicts}
+    assert "error" in kinds and RANKED_LOW in kinds
+    assert any("oldscope" in (r.get("unscored") or "") for r in report.before.rows)
+
+
+def test_names_locate_only_when_unambiguous(world):
+    from ir.improve import _Corpora
+
+    corpora = _Corpora(world["scopes"], ir.find.open_built_corpus)
+    assert corpora.locate(["acme/sigils"]) == [("t_repos", "acme/sigils")]
+    assert corpora.locate(["sigils"]) == [("t_repos", "acme/sigils")]
+    assert corpora.locate(["other/sigils"]) == []  # another owner's sigils
+    assert corpora.close_names("acme/ir") == []  # too short to judge a rename
+    assert corpora.close_names("acme/widgetlab") == ["acme/widgetlib"]
