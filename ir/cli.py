@@ -27,6 +27,7 @@ Commands operate on **named** corpora from the registry (see
     ir find "audio tagging" --scope repos,packages --json
     ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
     ir misses --since 7d                            # failed searches, reformulations, feedback
+    ir improve --apply                              # turn those misses into fixes, measured
     ir eval find shipped                            # score `ir find` on a find case file
 """
 
@@ -534,6 +535,53 @@ def misses(*, since="7d", window="5m", json=False):
     return str(report)
 
 
+def improve(*, since="7d", apply=False, mode=None, desk=False, json=False):
+    """Turn logged search misses into fixes: ledger entries, find cases, proposals.
+
+    Replays each miss of the last ``--since`` (``ir misses``) with ``ir find`` and
+    classifies it: fixed, ranked_low, stale_alias, index_gap, or unjudged (nobody said
+    what was wanted). For ranked_low it tries synonym-ledger entries and keeps one only
+    if the miss ranks higher and MRR and recall@10 on ``ir eval find local`` do not
+    drop; each judged miss becomes a find case. Index gaps and stale aliases are
+    written as proposals to ``<data dir>/improve_proposals.jsonl``; ``--desk`` submits
+    them to the equerry desk instead (only on the desk's writer of record). Re-tests
+    older ledger entries first and appends one metrics row per run. Dry run by
+    default: ``--apply`` writes, holding the maintenance lock so no ``ir maintain``
+    rebuilds a corpus mid-run. ``--mode`` forces one ranking mode (default: each
+    scope's).
+    """
+    from .improve import improve as _improve
+
+    propose = None
+    if desk:
+        from .improve import equerry_proposer
+
+        try:
+            propose = equerry_proposer()
+        except ImportError:
+            raise SystemExit("ir improve --desk: equerry is not installed") from None
+    try:
+        if apply:
+            from .maintenance import MaintenanceBusy, single_run
+
+            try:
+                with single_run():
+                    report = _improve(
+                        since=since, apply=True, mode=mode, propose=propose
+                    )
+            except MaintenanceBusy as busy:
+                raise SystemExit(f"ir improve: {busy}") from None
+        else:
+            report = _improve(since=since, apply=False, mode=mode, propose=propose)
+    except ValueError as error:
+        raise SystemExit(f"ir improve: {error}") from None
+    if json:
+        import json as _json
+
+        return _json.dumps(report.to_dict(), indent=2, ensure_ascii=False, default=str)
+    return str(report)
+
+
 def coverage(name="reports"):
     """Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector).
 
@@ -1031,4 +1079,5 @@ COMMANDS = [
     find,
     feedback,
     misses,
+    improve,
 ]

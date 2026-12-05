@@ -38,11 +38,12 @@ Notes for the default (semantic) path:
 
 ## For agents: the agentic layer
 
-**Skills.** `ir` ships two [Agent Skills](https://agentskills.io):
+**Skills.** `ir` ships three [Agent Skills](https://agentskills.io):
 
 | Skill | Use it to | Real files |
 |---|---|---|
 | `ir-search` | search a user's `ir` corpora and review the hits for real relevance | `ir/data/skills/ir-search/` (ships with `pip install ir`) |
+| `search-improve` | run `ir improve` and judge the search misses code cannot | `ir/data/skills/search-improve/` (ships with the package) |
 | `ir-dev-workflow` | work on `ir` itself: module map, tests, conventions, the ir/raglab boundary | `skills/ir-dev-workflow/` (repository only) |
 
 ```bash
@@ -50,7 +51,7 @@ gh skill install i2mint/ir ir-search --agent claude-code        # GitHub CLI wit
 npx skills add i2mint/ir --skill ir-search                       # or the skills CLI
 ```
 
-The consumer skill also travels inside the installed package. Find it with `python -c "import ir, os; print(os.path.join(ir.__path__[0], 'data', 'skills'))"`, then link it with the [`skill`](https://github.com/thorwhalen/skill) package (`skill link-skills <that path>`) or copy the folder into `~/.claude/skills/`. In a clone of this repository, Claude Code finds both skills through the relative symlinks in `.claude/skills/` (on Windows, clone with `git config core.symlinks true` and symlink permission, or install the skills as above).
+The consumer skills also travel inside the installed package. Find them with `python -c "import ir, os; print(os.path.join(ir.__path__[0], 'data', 'skills'))"`, then link it with the [`skill`](https://github.com/thorwhalen/skill) package (`skill link-skills <that path>`) or copy the folder into `~/.claude/skills/`. In a clone of this repository, Claude Code finds all three through the relative symlinks in `.claude/skills/` (on Windows, clone with `git config core.symlinks true` and symlink permission, or install the skills as above).
 
 **Subagent and instructions.** `.claude/agents/ir-discover-agent.md` is a reviewing search subagent: it writes several queries, reads and grades the candidates, reformulates, and returns only the verified few. `.claude/CLAUDE.md` holds the project instructions a coding agent needs, including the ir/raglab boundary.
 
@@ -333,17 +334,27 @@ ir find "spaced repetition flashcards"                 # the default scopes
 ir find "audio tagging" --scope repos,packages --json  # chosen scopes, JSON for tools
 ir feedback q-1a2b3c4d5e --wanted owner/repo           # that search missed: say what was wanted
 ir misses --since 7d                                   # failed searches, reformulations, feedback
+ir improve --apply                                     # turn those misses into fixes, measured
 ir eval find shipped                                   # MRR / recall@k on a find case file
 ```
 
-- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical` where no embedding model is installed; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
+- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical`, which needs no model and answers in about a second where hybrid first loads one; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
 - **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope's `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
 - **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
 - **One result per thing**: a package hit and its GitHub repository's hit (same local path, or the package checkout's git `origin`) merge into one result carrying both ids, the link and the local path.
 - **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source's retrieved count and top score, skipped scopes, latency. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
 - **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir's public examples, `ir eval find local` an install's own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
 
-In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `merge=`, `log=`) are keyword arguments.
+- **The improvement loop**: `ir improve` turns logged misses into fixes and measures each one. It replays every miss of the last `--since` with `find` and sorts it:
+  - `fixed`: the wanted item now ranks first;
+  - `ranked_low`: it is indexed but ranks lower. The loop tries a one-way synonym-ledger entry that adds the item's name to that query, and keeps it only if the miss ranks higher, MRR and recall@10 on `ir eval find local` do not drop, and no case ranks worse (it keeps none until at least 3 cases are scored);
+  - `stale_alias` (no item by that name, a close name is indexed) and `index_gap` (no corpus holds it): a person must act, so these become proposals in `<data dir>/improve_proposals.jsonl`; on the machine that holds an [equerry](https://github.com/addaix/equerry) desk (a task inbox), `--desk` submits them there instead;
+  - `unjudged`: nobody said what was wanted; left to whoever runs the shipped `search-improve` skill.
+
+  Each judged miss becomes a case, so a fix that is later lost reopens. A run re-tests older ledger entries first (its own the way they were admitted, so an entry is never admitted and demoted in turn) and appends one metrics row (`<data dir>/improve_metrics.jsonl`). It is a dry run by default; `--apply` writes, under the same lock as `ir maintain`. Misses come from the query log by default; `improve(source=...)` takes another source.
+- **Synonym ledger**: `find` also searches the query's variants from the synonym ledger (`ir synonyms`), which `ir improve` fills and you can edit by hand, fused with the query itself and named in its note and the log. While the ledger is empty, or names none of the query's words, nothing changes; `formulate=None` turns it off.
+
+In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `formulate=`, `merge=`, `log=`) are keyword arguments. `ir.improve.improve(apply=..., propose=...)` runs the loop.
 
 ## Keeping an index fresh
 

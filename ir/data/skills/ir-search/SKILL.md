@@ -99,8 +99,8 @@ and judge relevance yourself before reporting — a title/score is not relevance
 
 `ir find` prints a query id on its last line. When the person says the answer was
 something else, record it: `ir feedback <query id> --wanted <id>` (or `--wrong <id>`,
-`--found-elsewhere "<where>"`). `ir misses` lists what failed, for whoever improves
-the index.
+`--found-elsewhere "<where>"`). `ir misses` lists what failed; `ir improve` turns
+those misses into ledger entries, cases and proposals (the `search-improve` skill).
 
 ## Gotchas (these bit us; encode them)
 

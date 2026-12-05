@@ -733,3 +733,48 @@ def test_the_first_load_of_an_embedder_runs_alone(world, monkeypatch):
     )
     assert result.outcome == "hits" and peak[0] == 1
     assert find_module._WARM  # later searches on this model run in parallel
+
+
+def test_the_ledger_expands_find_only_once_it_names_a_query_word(world):
+    from ir.synonyms import add_synonyms
+
+    ledger = world["tmp"] / "config" / "synonyms.jsonl"
+    scopes = {"repos": Scope("repos", ("t_repos",), mode="lexical")}
+    plain = find("pastry", scope="repos", scopes=scopes, log=world["log"])
+    assert "variants" not in plain.note and plain.outcome == "zero"
+    add_synonyms(["pastry", "cake"], oneway=True, path=ledger)
+    expanded = find("pastry", scope="repos", scopes=scopes, log=world["log"])
+    assert expanded.hits[0].id == "acme/bakery"
+    assert "'cake'" in expanded.note
+    assert list(world["log"])[-1]["variants"] == ["cake"]
+    off = find(
+        "pastry", scope="repos", scopes=scopes, log=None, formulate=None
+    )
+    assert off.outcome == "zero"
+
+
+def test_a_markdown_hit_shows_its_frontmatter_description(world, tmp_path):
+    agent = tmp_path / "reviewer.md"
+    agent.write_text(
+        "---\nname: reviewer\ndescription: >-\n  Reviews a built page from\n"
+        "  phone and desktop screenshots.\n---\n\nStray body line about pixels.\n"
+    )
+    records = [
+        {
+            "id": "reviewer.md",
+            "text": "Stray body line about pixels.",
+            "path": str(agent),
+        }
+    ]
+    ir.registry.register(
+        "t_agents", "records", fetcher="unused:records", metadata_keys=["path"]
+    )
+    ir.build(
+        ir.CorpusSource.from_records(
+            name="t_agents", fetcher=lambda: records, metadata_keys=["path"]
+        ),
+        embedder="light",
+    )
+    scopes = {"agents": Scope("agents", ("t_agents",))}
+    hit = find("pixels", scope="agents", scopes=scopes, log=None).hits[0]
+    assert hit.description == "Reviews a built page from phone and desktop screenshots."

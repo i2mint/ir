@@ -157,12 +157,15 @@ def add_synonyms(
     corpus: str | None = None,
     provenance: Mapping[str, object] | None = None,
     path: str | Path | None = None,
+    verified: int = 0,
 ) -> SynonymEntry:
     """Append one entry to the ledger (creating it) and return it.
 
     ``provenance`` records the miss that prompted the entry
     (``{"miss_query": ..., "found_ids": [...]}``, optionally ``"fix_query"``) so a
-    later replay can verify the entry still helps.
+    later replay can verify the entry still helps. ``verified`` counts wins already
+    measured (``ir improve`` keeps an entry only after one), so a later replay that
+    sees no effect does not demote it.
 
     Add an entry only after a verified find that the corpus-specific word made
     possible; general-language synonyms are the searcher's job, not the ledger's.
@@ -177,10 +180,13 @@ def add_synonyms(
         added=date.today().isoformat(),
         corpus=corpus,
         provenance=dict(provenance) if provenance else None,
+        verified=int(verified),
     )
     p = Path(path) if path else ledger_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "a", encoding="utf-8") as f:
+    p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Provenance holds the query that missed: a new ledger is private to its owner.
+    fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
         f.write(e.to_json() + "\n")
     return e
 

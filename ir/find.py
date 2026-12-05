@@ -13,7 +13,8 @@ and need to be told when a search failed. :func:`find` is that facade:
    output prints so a miss can be reported with ``ir feedback``.
 
 Each step is a keyword seam with a working default: ``open_corpus=`` (which corpora
-are built), ``search=`` (the federated engine), ``merge=`` (what counts as the same
+are built), ``search=`` (the federated engine), ``formulate=`` (query variants: the
+synonym ledger, identity while it is empty), ``merge=`` (what counts as the same
 thing), ``log=`` (where records go; ``None`` logs nothing).
 
 :func:`evaluate_find` scores ``find`` on a case file (``query``, optional ``scope``,
@@ -375,14 +376,83 @@ def _one_line(
     return ""
 
 
+#: Bytes read from the head of a file to find its frontmatter.
+FRONTMATTER_HEAD_BYTES = 16_384
+
+_FM_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$")
+
+
+def _unquote(value: str) -> str:
+    """``value`` without one matched pair of YAML quotes (``''`` inside single quotes is ``'``)."""
+    v = value.strip()
+    if len(v) >= 2 and v[0] == v[-1] == "'":
+        return v[1:-1].replace("''", "'")
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        return v[1:-1]
+    return v
+
+
+def frontmatter_description(text: str) -> str:
+    r"""The ``description`` of a Markdown file's YAML frontmatter (``""`` if none).
+
+    Reads a plain, quoted, folded (``>-``) or literal (``|``) value, on one line or
+    continued on indented lines, without a YAML parser. ``text`` must start at the
+    top of the file: a chunk from the middle that opens with a ``---`` rule is not
+    frontmatter, which is why :func:`to_find_hit` reads the file itself first.
+
+    >>> frontmatter_description("---\nname: x\ndescription: >-\n  Finds\n  things.\n---\nbody")
+    'Finds things.'
+    >>> frontmatter_description("---\ndescription: 'It''s here'\n---")
+    "It's here"
+    >>> frontmatter_description('---\ndescription: say "hi"\n---')
+    'say "hi"'
+    >>> frontmatter_description("---\ndescription: first line\n  and the second\n---")
+    'first line and the second'
+    >>> frontmatter_description("no frontmatter")
+    ''
+    """
+    lines = (text or "").lstrip("\ufeff").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ""
+    value: list[str] | None = None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if value is not None:
+            if line[:1] in (" ", "\t") or not line.strip():
+                value.append(line.strip())
+                continue
+            break
+        m = _FM_KEY.match(line)
+        if m and m.group(1) == "description":
+            first = m.group(2).strip()
+            value = [] if first in ("", ">", ">-", "|", "|-", ">+", "|+") else [first]
+    return _unquote(" ".join(w for w in (value or []) if w))
+
+
+def _file_description(path: str | None) -> str:
+    """The frontmatter description of a local Markdown file (``""`` if unreadable)."""
+    if not path or not str(path).lower().endswith(".md"):
+        return ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return frontmatter_description(f.read(FRONTMATTER_HEAD_BYTES))
+    except OSError:
+        return ""
+
+
 def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
     """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus)."""
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
     local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
     link = next((meta[k] for k in LINK_KEYS if meta.get(k)), None)
-    description = meta.get("description") or _one_line(
-        disclosure.summary, skip=[disclosure.artifact_id, disclosure.name]
+    # An agent or skill file says what it is in its frontmatter; the matched chunk
+    # is only where the query's words were.
+    description = (
+        meta.get("description")
+        or _file_description(local)
+        or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
     return FindHit(
         id=disclosure.artifact_id,
@@ -573,6 +643,7 @@ def find(
     fetch_factor: int = DFLT_FETCH_FACTOR,
     budget_s: float | None = None,
     exclude: Iterable[str] | None = None,
+    formulate: Callable[[str], Any] | None = ...,
 ) -> FindResult:
     """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
 
@@ -586,6 +657,13 @@ def find(
     the scope's ``budget_s``, else :data:`DFLT_BUDGET_S`; ``0``: no limit). A scope
     over its budget is named in ``timed_out`` and not waited on. Hits whose local path
     matches ``exclude`` (default: ``~/.config/ir/exclude``) are never shown.
+
+    ``formulate`` turns the query into the queries actually searched (fused, the
+    original first). The default expands it from the synonym ledger
+    (:func:`ir.synonyms.make_synonym_formulator`, re-read on each call): the query
+    alone while the ledger is empty or names none of its words, so the default changes
+    nothing until an entry exists. ``None`` searches the query alone. Variants used are
+    named in ``note`` and logged.
 
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
@@ -631,6 +709,9 @@ def find(
     outcome, notes, error, per_source = "zero", [], None, {}
     timed_out: list[str] = []
     n_excluded = 0
+    variants = _variants(query, formulate)
+    if len(variants) > 1:
+        search = _with_variants(search, variants)
     if opened:
         fetch_k = max(k * fetch_factor, k)
         try:
@@ -660,6 +741,10 @@ def find(
             + "; ".join(f"{n} ({why})" for n, why in broken.items())
         )
 
+    if len(variants) > 1:
+        notes.append(
+            "query variants also searched: " + "; ".join(map(repr, variants[1:]))
+        )
     note = " | ".join(notes)
     used = sorted(set(modes.values()))
     mode_name = (
@@ -695,6 +780,7 @@ def find(
         n_excluded=n_excluded or None,
         note=note or None,
         error=error,
+        variants=variants[1:] or None,
     )
     return FindResult(
         query=query,
@@ -722,6 +808,52 @@ def _budget(explicit: float | None, scope_budget: float | None) -> float | None:
         if b is not None:
             return None if b <= 0 else float(b)
     return None
+
+
+def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
+    """The queries to search: ``query`` first, then its distinct variants.
+
+    ``formulate=...`` is the synonym ledger. A formulator that fails costs the
+    variants, never the search.
+    """
+    if formulate is ...:
+        from .synonyms import make_synonym_formulator
+
+        formulate = make_synonym_formulator()
+    if formulate is None:
+        return [query]
+    try:
+        produced = formulate(query)
+    except Exception as e:  # never let query expansion cost the answer
+        import sys
+
+        print(f"ir: query not expanded ({type(e).__name__}: {e})", file=sys.stderr)
+        return [query]
+    produced = [produced] if isinstance(produced, str) else list(produced or ())
+    out = [query]
+    for q in produced:
+        if isinstance(q, str) and q.strip() and q not in out:
+            out.append(q)
+    return out
+
+
+def _with_variants(search: Callable[..., Any], variants: Sequence[str]):
+    """``search`` that runs every variant (formulated once, per find, not per corpus).
+
+    The variants reach the engine as ``formulate=`` (the default engine fuses them).
+    An engine that takes no ``formulate`` keyword searches the query alone.
+    """
+    fixed = list(variants)
+
+    def search_variants(corpora, query, **kw):
+        try:
+            return search(corpora, query, formulate=lambda _q: fixed, **kw)
+        except TypeError as e:
+            if "formulate" not in str(e):
+                raise
+            return search(corpora, query, **kw)
+
+    return search_variants
 
 
 def _per_source(result: Any) -> dict[str, dict]:
@@ -835,6 +967,41 @@ def load_find_cases(cases: str | Path) -> list[FindCase]:
     return out
 
 
+def has_find_case(path: str | Path, query: str, *, scope: str | None = None) -> bool:
+    """Whether the case file at ``path`` already holds ``query`` (in ``scope``)."""
+    p = Path(path)
+    return p.is_file() and any(
+        c.query == query and (c.scope or None) == (scope or None)
+        for c in load_find_cases(p)
+    )
+
+
+def add_find_case(
+    path: str | Path,
+    query: str,
+    gold: Sequence[str],
+    *,
+    scope: str | None = None,
+    note: str = "",
+) -> bool:
+    """Append a case (one target: ``gold``'s aliases) unless ``query`` is one already.
+
+    The file holds people's queries, so it is written private (see
+    :class:`ir.querylog.JsonlLog`). Returns whether a case was added.
+    """
+    if has_find_case(path, query, scope=scope):
+        return False
+    from .querylog import JsonlLog
+
+    record: dict = {"query": query, "gold": [list(dict.fromkeys(gold))]}
+    if scope:
+        record["scope"] = scope
+    if note:
+        record["note"] = note
+    JsonlLog(Path(path)).append(record)
+    return True
+
+
 @dataclass(frozen=True)
 class FindEvalReport:
     """MRR and recall@k of ``find`` over the scored cases, with each case's first rank.
@@ -878,7 +1045,7 @@ class FindEvalReport:
         return "\n".join(lines)
 
 
-def _target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> list:
+def target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> list:
     """The 1-based rank of the first result holding any alias of each target (or None)."""
     ranks = []
     for aliases in gold:
@@ -888,6 +1055,24 @@ def _target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> lis
         )
         ranks.append(rank)
     return ranks
+
+
+_target_ranks = target_ranks  # the name before it was public
+
+
+def _unscored_row(case: FindCase, gold, why: str) -> dict:
+    return {
+        "query": case.query,
+        "scope": case.scope,
+        "gold": [list(t) for t in gold],
+        "rank": None,
+        "target_ranks": [None] * len(gold),
+        "top": [],
+        "skipped": [],
+        "scored": False,
+        "unscored": why,
+        "error": why,
+    }
 
 
 def evaluate_find(
@@ -902,8 +1087,13 @@ def evaluate_find(
     A result counts for a target when it carries any of the target's aliases, so a
     package and its repository, merged or not, are one target found once. Scopes get
     no time budget unless ``budget_s`` is passed: an eval measures ranking, not load.
+    Queries are not expanded from the synonym ledger unless ``formulate`` is passed,
+    so the numbers do not depend on an install's ledger. A case naming an unknown
+    scope is listed as unscored, not raised.
     """
     find_kw.setdefault("budget_s", 0)
+    # The ledger is an install's own data: an eval expands queries only when asked.
+    find_kw.setdefault("formulate", None)
     case_list = (
         load_find_cases(cases) if isinstance(cases, (str, Path)) else list(cases)
     )
@@ -916,8 +1106,12 @@ def evaluate_find(
             if case.gold and isinstance(case.gold[0], str)
             else case.gold
         )
-        result = find(case.query, scope=case.scope, k=k, log=None, **find_kw)
-        ranks = _target_ranks(result.hits, gold)
+        try:
+            result = find(case.query, scope=case.scope, k=k, log=None, **find_kw)
+        except ValueError as e:  # a case naming a scope this install does not have
+            rows.append(_unscored_row(case, gold, f"error: {e}"))
+            continue
+        ranks = target_ranks(result.hits, gold)
         found = [r for r in ranks if r]
         unscored = (
             "no gold"

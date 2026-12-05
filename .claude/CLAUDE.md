@@ -39,6 +39,11 @@ local `$PP/t/raglab`), **on top of ir**. The split (epic #38, decided 2026-06-11
 2. **ir gains a `sufficient` *signal*, never a `refinement` directive or a loop.**
    The back-edge is what makes a system an agent; it must not live in ir.
 
+**Offline maintenance runs over ir's own data are allowed** (`ir synonyms-replay`,
+`ir improve`): they read the query log and rewrite ir's ledger, cases and metrics
+between searches. Nothing in them is called per query from `find` or `discover`,
+so they are not a back-edge.
+
 **Dependency direction is one-way: `raglab` imports `ir`; `ir` must NEVER import
 `raglab`.** This keeps ir installable-light and offline-by-default.
 

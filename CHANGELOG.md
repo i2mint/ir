@@ -10,6 +10,9 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
+- `ir improve [--since 7d] [--apply]`: the search-improvement loop. Replays logged misses with `ir find`, classifies them (fixed, ranked low, stale alias, index gap, unjudged), keeps synonym-ledger entries only when the miss ranks higher and `ir eval find local` does not drop, adds the misses as cases, writes index gaps and stale aliases as proposals to a JSON-lines file (`--desk`: to an equerry desk), re-tests older entries, and appends a metrics row per run. Shipped skill `search-improve` ([#218](https://github.com/i2mint/ir/issues/218))
+- `find(formulate=...)`: `ir find` searches the synonym ledger's variants of the query too (identity while the ledger is empty) and names them; `add_synonyms(verified=...)` ([#218](https://github.com/i2mint/ir/issues/218))
+
 - `ir find QUERY [--scope a,b] [-k 8] [--caller NAME] [--json]`: scoped, federated search for people and assistants over named scopes (`~/.config/ir/scopes.toml`, defaults shipped); unbuilt scopes are skipped and named; a package and its repository merge into one result; every query is logged. `ir feedback`, `ir misses`, `ir discover --log`, and `ir eval find CASES` (a find case file, MRR / recall@k) ([#213](https://github.com/i2mint/ir/issues/213))
 
 - `ir.search(corpus, pattern, mode="grep")`: grep the files a corpus indexed, live, under its artifact ids (file-backed corpora; `k`, `filter` and `grep={...}` options apply). `ir.corpus_paths(corpus)` gives the `{artifact_id: file}` map, and `grep_hits(paths=...)` takes one in place of `roots` ([#152](https://github.com/i2mint/ir/issues/152))
@@ -18,6 +21,9 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir schedule` — install, inspect and operate the OS job that runs `ir maintain` (launchd on macOS, cron elsewhere) ([#75](https://github.com/i2mint/ir/issues/75))
 
 ### Changed
+
+- `ir find` expands each query from the synonym ledger by default (identity while the ledger is empty or names none of its words; `formulate=None` turns it off). `ir eval find` does not, unless given `formulate=`, so its numbers stay reproducible ([#218](https://github.com/i2mint/ir/issues/218))
+- `ir find` shows a Markdown hit's frontmatter `description` (agents, skills) instead of the line its matched chunk starts with ([#218](https://github.com/i2mint/ir/issues/218))
 
 - A corpus folds its queries with the normalizer its strategy applied to the indexed text (`Fields(normalize=...)`), in every mode: `ir.build` records it (a `"module:attr"` reference is persisted and reopened by `open_corpus`; a callable warns on reopening, and `open_corpus(query_normalize=...)` hands it back). Folded text is no longer missed by an unfolded query ([#146](https://github.com/i2mint/ir/issues/146))
 - Lexical and hybrid search use vd's `bm25s` engine when the `bm25s` package is installed (the new `ir[bm25s]` extra): the same top-50 as the pure-Python engine, scores equal to float32 rounding, lexical queries 5x to 16x faster. `ir.retrieve.BM25_ENGINE = "python"` restores bit-identical scores ([#171](https://github.com/i2mint/ir/issues/171))
