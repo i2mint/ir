@@ -1,6 +1,6 @@
-{"__meta__": {"about": "Cases for `ir eval find shipped`: public i2mint repositories only. An install keeps its own cases in <data dir>/find_cases.jsonl (`ir eval find local`). gold: ids in order; a package and its repository count as one merged result."}}
-{"query": "a dict-like interface over files, S3 and databases", "scope": "repos,packages", "gold": ["i2mint/dol", "dol"]}
-{"query": "retrieval engine for agents: retrieve, select, disclose", "scope": "repos,packages", "gold": ["i2mint/ir", "ir"]}
-{"query": "search my GitHub repositories offline, cloned or not", "scope": "repos,packages", "gold": ["i2mint/ghir", "ghir"]}
-{"query": "one interface over many vector database backends", "scope": "repos,packages", "gold": ["i2mint/vd", "vd"]}
-{"query": "compose functions into a DAG of callables", "scope": "repos,packages", "gold": ["i2mint/meshed", "meshed"]}
+{"__meta__": {"about": "Cases for `ir eval find shipped`: public i2mint repositories only. An install keeps its own cases in <data dir>/find_cases.jsonl (`ir eval find local`). gold: targets in order; a target is an id, or a list of aliases of one thing (a repository and its package)."}}
+{"query": "a dict-like interface over files, S3 and databases", "scope": "repos,packages", "gold": [["i2mint/dol", "dol"]]}
+{"query": "retrieval engine for agents: retrieve, select, disclose", "scope": "repos,packages", "gold": [["i2mint/ir", "ir"]]}
+{"query": "search my GitHub repositories offline, cloned or not", "scope": "repos,packages", "gold": [["i2mint/ghir", "ghir"]]}
+{"query": "one interface over many vector database backends", "scope": "repos,packages", "gold": [["i2mint/vd", "vd"]]}
+{"query": "compose functions into a DAG of callables", "scope": "repos,packages", "gold": [["i2mint/meshed", "meshed"]]}

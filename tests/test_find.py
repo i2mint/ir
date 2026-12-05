@@ -12,7 +12,7 @@ import pytest
 
 import ir
 from ir import cli
-from ir.embed import EmbedderError
+from ir.embed import EmbedderMismatch, EmbedderUnavailable
 from ir.find import FindCase, evaluate_find, find, merge_same_thing, FindHit
 from ir.querylog import JsonlLog, MemoryLog, log_feedback, misses
 from ir.scopes import Scope, load_scopes, resolve_scopes
@@ -138,25 +138,129 @@ def test_dense_failure_falls_back_to_lexical_and_says_so(world):
     def flaky(corpora, query, *, k, mode):
         calls.append(mode)
         if mode != "lexical":
-            raise EmbedderError("model not installed")
+            raise EmbedderUnavailable("model not installed")
         from ir.find import federated_discover
 
         return federated_discover(corpora, query, k=k, mode=mode)
 
-    result = find("cake", scope="repos", scopes=world["scopes"], log=world["log"], search=flaky)
+    result = find(
+        "cake", scope="repos", scopes=world["scopes"], log=world["log"], search=flaky
+    )
     assert calls == ["hybrid", "lexical"]
     assert result.mode == "lexical" and "lexical only" in result.note
     assert list(world["log"])[0]["mode"] == "lexical"
 
 
-def test_engine_error_is_logged_then_raised(world):
+def test_broken_index_is_an_error_not_a_lexical_fallback(world):
+    def mismatched(corpora, query, *, k, mode):
+        raise EmbedderMismatch("index built with another model")
+
+    result = find(
+        "cake", scope="repos", scopes=world["scopes"], log=world["log"],
+        search=mismatched,
+    )
+    assert result.outcome == "error" and "EmbedderMismatch" in result.error
+    assert list(world["log"])[0]["outcome"] == "error"
+
+
+def test_engine_error_is_logged_and_returned(world):
     def broken(*a, **kw):
         raise RuntimeError("boom")
 
-    with pytest.raises(RuntimeError):
-        find("cake", scope="repos", scopes=world["scopes"], log=world["log"], search=broken)
+    result = find(
+        "cake", scope="repos", scopes=world["scopes"], log=world["log"], search=broken
+    )
+    assert result.outcome == "error" and "boom" in result.error
+    assert "search failed" in str(result)
     [rec] = list(world["log"])
     assert rec["outcome"] == "error" and "boom" in rec["error"]
+
+
+def test_a_log_that_cannot_be_written_never_costs_the_search(world, capsys):
+    class ReadOnly(MemoryLog):
+        def append(self, record):
+            raise PermissionError("read-only")
+
+    result = find("cake", scope="repos", scopes=world["scopes"], log=ReadOnly())
+    assert result.outcome == "hits" and result.query_id is None
+    assert "not logged" in capsys.readouterr().err
+
+
+def test_a_broken_corpus_is_named_and_the_rest_searched(world):
+    from ir.find import open_built_corpus
+
+    def opener(name):
+        if name == "t_pkgs":
+            raise OSError("corrupt store")
+        return open_built_corpus(name)
+
+    result = find(
+        "cake", scope="repos,packages", scopes=world["scopes"], log=world["log"],
+        open_corpus=opener,
+    )
+    assert result.corpora == ["t_repos"] and "broken" in result.note
+    assert list(world["log"])[0]["broken_corpora"] == {"t_pkgs": "OSError: corrupt store"}
+
+
+def test_a_scope_mode_applies_to_its_corpora_and_modes_are_fused(world):
+    seen = {}
+
+    def spy(corpora, query, *, k, mode):
+        from ir.find import federated_discover
+
+        seen[mode] = [c.name for c in corpora]
+        return federated_discover(corpora, query, k=k, mode=mode)
+
+    scopes = {**world["scopes"], "repos": Scope("repos", ("t_repos",), mode="lexical")}
+    result = find(
+        "svg widget thumbnails", scope="repos,packages", scopes=scopes,
+        log=world["log"], search=spy,
+    )
+    assert seen == {"lexical": ["t_repos"], "hybrid": ["t_pkgs"]}
+    assert result.mode == "mixed"
+    assert set(result.hits[0].ids) == {"widgetlib", "acme/widgetlib"}
+    rec = list(world["log"])[0]
+    assert rec["modes"] == {"t_repos": "lexical", "t_pkgs": "hybrid"}
+    forced = find("cake", scope="repos", scopes=scopes, log=None, mode="hybrid", search=spy)
+    assert forced.mode == "hybrid"
+
+
+def test_injected_scopes_ignore_the_disk_default(world):
+    pytest.importorskip("tomllib" if _has_tomllib() else "tomli")
+    (world["tmp"] / "scopes.toml").write_text('default = ["not_in_mapping"]\n')
+    result = find("cake", scopes={"repos": world["scopes"]["repos"]}, log=None)
+    assert result.scopes == ["repos"]
+
+
+def test_logged_hits_keep_merged_ids(world):
+    find("svg widget thumbnails", scope="repos,packages", scopes=world["scopes"],
+         log=world["log"])
+    top = list(world["log"])[0]["hits"][0]
+    assert set(top["ids"]) == {"widgetlib", "acme/widgetlib"} and "+" in top["kind"]
+
+
+def test_git_origin_reads_the_origin_remote_only_and_follows_worktrees(tmp_path):
+    from ir.find import git_origin
+
+    repo = tmp_path / "pkg"
+    (repo / ".git").mkdir(parents=True)
+    (repo / ".git" / "config").write_text(
+        '[remote "upstream"]\n\turl = https://github.com/other/dol\n'
+        '[remote "origin"]\n\turl = git@gitlab.com:me/dol.git\n'
+    )
+    assert git_origin(repo) is None
+    (repo / ".git" / "config").write_text(
+        '[remote "upstream"]\n\turl = https://github.com/other/dol\n'
+        '[remote "origin"]\n\turl = git@github.com:Me/Dol.git\n'
+    )
+    assert git_origin(repo) == "me/dol"
+    wt_git = repo / ".git" / "worktrees" / "feature"
+    wt_git.mkdir(parents=True)
+    (wt_git / "commondir").write_text("../..\n")
+    worktree = tmp_path / "feature"
+    worktree.mkdir()
+    (worktree / ".git").write_text(f"gitdir: {wt_git}\n")
+    assert git_origin(worktree) == "me/dol"
 
 
 def test_merge_keeps_unrelated_hits_apart():
@@ -196,6 +300,15 @@ def test_scopes_toml_rejects_a_scope_without_corpora(world):
     (world["tmp"] / "scopes.toml").write_text("[scopes.bad]\ndescription = 'x'\n")
     with pytest.raises(ValueError, match="needs corpora"):
         load_scopes()
+
+
+def test_scopes_default_must_be_a_list(world):
+    pytest.importorskip("tomllib" if _has_tomllib() else "tomli")
+    from ir.scopes import default_scope_names
+
+    (world["tmp"] / "scopes.toml").write_text('default = "repos"\n')
+    with pytest.raises(ValueError, match="must be a list"):
+        default_scope_names()
 
 
 def _has_tomllib():
@@ -240,6 +353,29 @@ def test_misses_reports_failed_chains_and_feedback():
     assert "reformulation chains (1)" in text and "wrong x" in text
 
 
+def test_unrelated_successful_searches_are_not_a_chain():
+    from ir.querylog import log_find
+
+    log = MemoryLog()
+    log_find(log, query="weather api", caller="cli", hits=[{"id": "a"}], outcome="hits", now=100)
+    log_find(log, query="pdf merge tool", caller="cli", hits=[{"id": "b"}], outcome="hits", now=130)
+    log_find(log, query="pdf merging library", caller="cli", hits=[{"id": "c"}], outcome="hits", now=160)
+    chains = misses(log, since="1d", now=200).chains
+    assert [[r["query"] for r in c] for c in chains] == [["pdf merge tool", "pdf merging library"]]
+
+
+def test_a_bare_window_is_seconds_and_a_generator_log_works():
+    from ir.querylog import log_find
+
+    log = MemoryLog()
+    a = log_find(log, query="acme", caller="c", hits=[], outcome="zero", now=0)
+    log_find(log, query="acme inc", caller="c", hits=[], outcome="zero", now=400)
+    log_feedback(log, a["query_id"], wanted=["x"], now=90_000)
+    assert misses(iter(list(log)), since="1d", window="300", now=90_100).chains == []
+    report = misses(iter(list(log)), since="1h", window=500, now=90_100)
+    assert report.feedback[0]["search"]["query"] == "acme"  # older than --since
+
+
 def test_misses_window_excludes_old_records():
     from ir.querylog import log_find
 
@@ -249,12 +385,15 @@ def test_misses_window_excludes_old_records():
 
 
 def test_jsonl_log_round_trips_and_skips_torn_lines(tmp_path):
-    log = JsonlLog(tmp_path / "q.jsonl")
+    import stat
+
+    log = JsonlLog(tmp_path / "private" / "q.jsonl")
     log.append({"kind": "find", "query_id": "q-1"})
-    with (tmp_path / "q.jsonl").open("a") as f:
-        f.write('{"torn": \n')
+    with log.path.open("a") as f:
+        f.write('{"torn": ')  # a writer killed mid-line, no newline
     log.append({"kind": "find", "query_id": "q-2"})
     assert [r["query_id"] for r in log] == ["q-1", "q-2"]
+    assert stat.S_IMODE(log.path.stat().st_mode) == 0o600
 
 
 # --------------------------------------------------------------------------- #
@@ -273,11 +412,29 @@ def test_evaluate_find_counts_a_merged_result_for_every_gold_id(world):
     assert list(world["log"]) == []  # evaluation never logs
 
 
+def test_alias_targets_score_once_and_unbuilt_cases_are_unscored(world):
+    cases = [
+        FindCase("cake recipes oven", (("acme/bakery", "bakery"),), "repos"),
+        FindCase("svg widget thumbnails", (("acme/widgetlib", "widgetlib"),), "packages"),
+        FindCase("cake", (("x",),), "ghosts"),
+        FindCase("nothing expected", (), "repos"),
+    ]
+    report = evaluate_find(cases, k=3, scopes=world["scopes"])
+    assert report.n_scored == 2
+    assert report.mrr == 1.0 and report.recall_at_1 == 1.0
+    assert [r["unscored"] for r in report.rows][2:] == [
+        "not built here: ghosts",
+        "no gold",
+    ]
+
+
 def test_shipped_case_file_loads_and_holds_public_ids_only():
     from ir.find import load_find_cases
 
     cases = load_find_cases("shipped")
-    assert cases and all(g.startswith("i2mint/") or "/" not in g for c in cases for g in c.gold)
+    ids = [i for c in cases for t in c.gold for i in t]
+    assert cases and all(len(t) == 2 for c in cases for t in c.gold)
+    assert all(i.startswith("i2mint/") or "/" not in i for i in ids)
 
 
 # --------------------------------------------------------------------------- #
@@ -307,6 +464,21 @@ def test_cli_find_json_feedback_misses_and_eval(cli_world):
     cases = cli_world["tmp"] / "cases.jsonl"
     cases.write_text(json.dumps({"query": "cake recipes", "gold": ["acme/bakery"]}) + "\n")
     assert "MRR=1.000" in cli.eval("find", str(cases), k=3)
+
+
+def test_cli_find_error_prints_json_and_exits_nonzero(cli_world, monkeypatch, capsys):
+    def broken(*a, **kw):
+        raise RuntimeError("boom")
+
+    import ir.find  # the engine default is bound at definition: swap it there
+
+    defaults = {**ir.find.find.__kwdefaults__, "search": broken}
+    monkeypatch.setattr(ir.find.find, "__kwdefaults__", defaults)
+    with pytest.raises(SystemExit) as exit_:
+        cli.find("cake", json=True)
+    assert exit_.value.code == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["outcome"] == "error" and out["query_id"]
 
 
 def test_cli_find_unknown_scope_is_a_clean_exit(cli_world):

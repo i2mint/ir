@@ -24,6 +24,7 @@ indexes is measured before and after. ``ir eval find CASES`` runs it.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -51,6 +52,9 @@ LOCAL_PATH_KEYS = ("local_path", "path", "skill_path")
 
 #: Metadata keys naming a web link for a hit.
 LINK_KEYS = ("url", "html_url", "link")
+
+#: Ranking mode for a corpus whose scope names none.
+DFLT_MODE = "hybrid"
 
 #: Longest one-line description printed per hit.
 DFLT_DESCRIPTION_CHARS = 110
@@ -175,7 +179,9 @@ def open_built_corpus(name: str) -> Any | None:
     """The built corpus ``name``, or ``None`` when it is not registered or not built.
 
     Never creates anything: an unregistered or never-built name returns ``None``
-    without touching the store (opening a missing store would create it empty).
+    without touching the store (opening a missing store would create it empty). A
+    store that exists but cannot be opened raises: it is broken, not absent, and
+    :func:`find` reports it as such.
     """
     from . import registry
     from .config import data_dir, safe_name
@@ -186,11 +192,8 @@ def open_built_corpus(name: str) -> Any | None:
         return None
     from .index import open_corpus
 
-    try:
-        corpus = open_corpus(name)
-        return corpus if len(corpus) else None
-    except Exception:  # an unreadable store is "not usable here", reported as skipped
-        return None
+    corpus = open_corpus(name)
+    return corpus if len(corpus) else None
 
 
 def federated_discover(corpora: Sequence[Any], query: str, *, k: int, mode: str, **kw):
@@ -202,19 +205,55 @@ def federated_discover(corpora: Sequence[Any], query: str, *, k: int, mode: str,
     )
 
 
-def _git_origin(path: str) -> str | None:
-    """``owner/name`` (lowercased) of a checkout's GitHub ``origin``, if it has one."""
-    import re
+_REMOTE = re.compile(r'^\s*\[remote\s+"([^"]+)"\]\s*$')
+_SECTION = re.compile(r"^\s*\[")
+_URL = re.compile(r"^\s*url\s*=\s*(\S+)\s*$")
 
-    cfg = Path(path) / ".git" / "config"
+
+def _git_dir(path: Path) -> Path | None:
+    """The git directory of a checkout (``.git``, or where a worktree's ``.git`` file points)."""
+    dot = path / ".git"
+    if dot.is_dir():
+        return dot
+    if dot.is_file():
+        line = dot.read_text(errors="replace").strip()
+        if line.startswith("gitdir:"):
+            gitdir = Path(line.split(":", 1)[1].strip())
+            gitdir = gitdir if gitdir.is_absolute() else (path / gitdir)
+            # a worktree's gitdir is <main>/.git/worktrees/<name>; config is in <main>/.git
+            common = gitdir / "commondir"
+            if common.is_file():
+                return (gitdir / common.read_text().strip()).resolve()
+            return gitdir
+    return None
+
+
+def git_origin(path: str | Path) -> str | None:
+    """``owner/name`` (lowercased) of a checkout's ``origin`` remote, if it is on GitHub.
+
+    Only the ``[remote "origin"]`` section counts: an ``upstream`` remote is someone
+    else's repository.
+    """
+    gdir = _git_dir(Path(path))
+    if gdir is None:
+        return None
     try:
-        text = cfg.read_text(errors="replace")
+        lines = (gdir / "config").read_text(errors="replace").splitlines()
     except OSError:
         return None
-    m = re.search(
-        r"url\s*=\s*\S*github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?\s*$", text, re.M
-    )
-    return f"{m.group(1)}/{m.group(2)}".lower() if m else None
+    in_origin = False
+    for line in lines:
+        m = _REMOTE.match(line)
+        if m:
+            in_origin = m.group(1) == "origin"
+            continue
+        if _SECTION.match(line):
+            in_origin = False
+            continue
+        url = _URL.match(line) if in_origin else None
+        if url:
+            return _github_id(url.group(1))
+    return None
 
 
 def _github_id(url: str | None) -> str | None:
@@ -222,9 +261,9 @@ def _github_id(url: str | None) -> str | None:
 
     >>> _github_id("https://github.com/i2mint/dol")
     'i2mint/dol'
+    >>> _github_id("git@github.com:i2mint/dol.git")
+    'i2mint/dol'
     """
-    import re
-
     if not url:
         return None
     m = re.search(r"github\.com[:/]([^/\s]+)/([^/\s#?]+?)(?:\.git)?/?$", str(url))
@@ -242,7 +281,7 @@ def identity_keys(hit: "FindHit") -> set[str]:
     if hit.local_path and Path(hit.local_path).is_dir():
         resolved = str(Path(hit.local_path).resolve())
         keys.add(f"path:{resolved}")
-        origin = _git_origin(resolved)
+        origin = git_origin(resolved)
         if origin:
             keys.add(f"repo:{origin}")
     repo = _github_id(hit.link)
@@ -352,6 +391,63 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
 # --------------------------------------------------------------------------- #
 
 
+def corpus_modes(
+    corpora: Iterable[str],
+    *,
+    scopes: Mapping[str, Scope],
+    kinds: Mapping[str, str],
+    mode: str | None = None,
+) -> dict[str, str]:
+    """``{corpus: mode}``: ``mode`` when given, else its scope's ``mode``, else hybrid."""
+    return {
+        c: mode or getattr(scopes.get(kinds.get(c, "")), "mode", None) or DFLT_MODE
+        for c in corpora
+    }
+
+
+def _fuse_results(results: Sequence[Any], *, k: int, rrf_k: int = 60) -> list[Any]:
+    """Rank-fuse the committed disclosures of several engine results (RRF, ordinal)."""
+    if len(results) == 1:
+        return list(results[0].results)
+    scored: dict[tuple, list] = {}
+    for result in results:
+        for rank, d in enumerate(result.results):
+            key = (d.source, d.artifact_id)
+            entry = scored.setdefault(key, [0.0, d])
+            entry[0] += 1.0 / (rrf_k + rank + 1)
+    fused = sorted(scored.values(), key=lambda e: -e[0])
+    return [d for _, d in fused[:k]]
+
+
+def _search_groups(search, opened, modes, query, *, k):
+    """Run the engine once per mode; an unavailable embedder drops that group to lexical.
+
+    Returns ``(results, used_modes, notes)``. A broken index (``EmbedderMismatch``)
+    is not caught: it is an error, not a missing model.
+    """
+    from .embed import EmbedderUnavailable
+
+    by_mode: dict[str, list[str]] = {}
+    for name in opened:
+        by_mode.setdefault(modes[name], []).append(name)
+    results, used, notes = [], {}, []
+    for m, names in by_mode.items():
+        corpora = [opened[n] for n in names]
+        try:
+            results.append(search(corpora, query, k=k, mode=m))
+            used.update(dict.fromkeys(names, m))
+        except EmbedderUnavailable as e:
+            if m == "lexical":
+                raise
+            results.append(search(corpora, query, k=k, mode="lexical"))
+            used.update(dict.fromkeys(names, "lexical"))
+            notes.append(
+                f"{', '.join(names)}: dense search unavailable here, lexical only "
+                f"({_one_line(str(e))})"
+            )
+    return results, used, notes
+
+
 def find(
     query: str,
     *,
@@ -359,7 +455,7 @@ def find(
     k: int = DFLT_K,
     caller: str | None = None,
     session: str | None = None,
-    mode: str = "hybrid",
+    mode: str | None = None,
     log: Any = ...,
     scopes: Mapping[str, Scope] | None = None,
     default_scopes: Sequence[str] | None = None,
@@ -370,24 +466,34 @@ def find(
 ) -> FindResult:
     """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
 
-    Scopes not built here are skipped and named in the result, never an error. When the
-    dense embedder cannot load on this machine, the search falls back to lexical and
-    says so in ``note``. One record goes to ``log`` (default: the install's query log;
-    ``None``: no record); its id is ``result.query_id``.
-    """
-    from .embed import EmbedderError
+    Scopes not built here are skipped and named in the result, never an error; a
+    corpus whose store cannot be opened is reported as broken. ``mode`` forces one
+    ranking mode; by default each corpus uses its scope's ``mode`` (else hybrid), and
+    corpora searched in different modes are rank-fused. When a dense embedder cannot
+    load here, those corpora fall back to lexical and ``note`` says so.
 
+    A failed search is returned (``outcome="error"``, ``error``), not raised. One record
+    goes to ``log`` (default: the install's query log; ``None``: no record); its id is
+    ``result.query_id``. A log that cannot be written never costs the search: it warns
+    and ``query_id`` is ``None``.
+    """
     started = time.perf_counter()
-    scopes = load_scopes() if scopes is None else scopes
-    if default_scopes is None and not split_names(scope):
-        default_scopes = default_scope_names(scopes=scopes)
+    if scopes is None:
+        scopes = load_scopes()
+        if default_scopes is None and not split_names(scope):
+            default_scopes = default_scope_names(scopes=scopes)
     scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
     kinds = corpus_kinds(scopes, scope_names)
 
     opened: dict[str, Any] = {}
     skipped_corpora: list[str] = []
+    broken: dict[str, str] = {}
     for name in kinds:
-        corpus = open_corpus(name)
+        try:
+            corpus = open_corpus(name)
+        except Exception as e:  # present but unreadable: say so, search the rest
+            broken[name] = f"{type(e).__name__}: {_one_line(str(e))}"
+            continue
         if corpus is None:
             skipped_corpora.append(name)
         else:
@@ -396,65 +502,69 @@ def find(
         s for s in scope_names if any(c in opened for c in scopes[s].corpora)
     ]
     skipped_scopes = [s for s in scope_names if s not in searched_scopes]
+    modes = corpus_modes(opened, scopes=scopes, kinds=kinds, mode=mode)
 
     hits: list[FindHit] = []
-    outcome, note, error, used_mode = "zero", "", None, mode
+    outcome, notes, error, per_source = "zero", [], None, {}
     if opened:
         fetch_k = max(k * fetch_factor, k)
         try:
-            try:
-                result = search(list(opened.values()), query, k=fetch_k, mode=mode)
-            except EmbedderError as e:
-                if mode == "lexical":
-                    raise
-                used_mode = "lexical"
-                note = (
-                    f"dense search unavailable here, lexical only ({_one_line(str(e))})"
-                )
-                result = search(list(opened.values()), query, k=fetch_k, mode="lexical")
-            raw = [to_find_hit(d, kinds=kinds) for d in result.results]
+            results, modes, notes = _search_groups(
+                search, opened, modes, query, k=fetch_k
+            )
+            for r in results:
+                per_source.update(_per_source(r))
+            raw = [
+                to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
+            ]
             hits = (merge(raw) if merge else raw)[:k]
             if hits:
                 outcome = "hits"
-            elif result.abstained and result.n_retrieved:
+            elif any(r.abstained and r.n_retrieved for r in results):
                 outcome = "abstained"
-        except Exception as e:  # logged as a miss, then re-raised to the caller
-            outcome, error = "error", f"{type(e).__name__}: {e}"
-            _log(
-                log,
-                query,
-                [],
-                outcome,
-                caller,
-                session,
-                scope_names,
-                list(opened),
-                k,
-                used_mode,
-                skipped_scopes,
-                skipped_corpora,
-                started,
-                error=error,
-            )
-            raise
+        except Exception as e:  # the facade reports a failure; it does not raise it
+            outcome, error, hits = "error", f"{type(e).__name__}: {e}", []
     else:
-        note = "no requested scope is built on this machine"
+        notes.append("no requested scope is built on this machine")
+    if broken:
+        notes.append(
+            "broken (could not open): "
+            + "; ".join(f"{n} ({why})" for n, why in broken.items())
+        )
 
+    note = " | ".join(notes)
+    used = sorted(set(modes.values()))
+    mode_name = (
+        used[0] if len(used) == 1 else ("mixed" if used else (mode or DFLT_MODE))
+    )
     query_id = _log(
         log,
-        query,
-        hits,
-        outcome,
-        caller,
-        session,
-        scope_names,
-        list(opened),
-        k,
-        used_mode,
-        skipped_scopes,
-        skipped_corpora,
-        started,
+        query=query,
+        hits=[
+            {
+                "source": h.source,
+                "id": h.id,
+                "score": h.score,
+                "ids": list(h.ids),
+                "kind": h.kind,
+            }
+            for h in hits
+        ],
+        outcome=outcome,
+        caller=caller,
+        session=session,
+        scopes=scope_names,
+        corpora=list(opened),
+        k=k,
+        mode=mode_name,
+        skipped_scopes=skipped_scopes,
+        skipped_corpora=skipped_corpora,
+        latency_ms=(time.perf_counter() - started) * 1000,
+        modes=modes if len(used) > 1 else None,
+        per_source=per_source or None,
+        broken_corpora=broken or None,
         note=note or None,
+        error=error,
     )
     return FindResult(
         query=query,
@@ -465,60 +575,47 @@ def find(
         corpora=list(opened),
         skipped_scopes=skipped_scopes,
         skipped_corpora=skipped_corpora,
-        mode=used_mode,
+        mode=mode_name,
         latency_ms=(time.perf_counter() - started) * 1000,
         note=note,
         error=error,
     )
 
 
-def _log(
-    log,
-    query,
-    hits,
-    outcome,
-    caller,
-    session,
-    scopes,
-    corpora,
-    k,
-    mode,
-    skipped_scopes,
-    skipped_corpora,
-    started,
-    **extra,
-) -> str | None:
-    """Write the find record (``log=None``: nothing); return its query id."""
+def _per_source(result: Any) -> dict[str, dict]:
+    """Each source's ``n_retrieved`` and ``top_score``: what a consumer thresholds on.
+
+    The ranked top-k commit always shows something when anything was retrieved, so a
+    weak top score, not the outcome, is the sign of a probable miss.
+    """
+    out = {}
+    for name, sig in (result.signals.get("per_source") or {}).items():
+        out[name] = {
+            "n_retrieved": sig.get("n_retrieved"),
+            "top_score": sig.get("top_score"),
+        }
+    return out
+
+
+def _log(log, **record) -> str | None:
+    """Write the find record (``log=None``: nothing); return its query id.
+
+    A log that cannot be written (read-only data dir, full disk) warns on stderr and
+    returns ``None``: the search result stands.
+    """
+    import sys
+
     from .querylog import default_log, log_find
 
     if log is None:
         return None
-    log = default_log() if log is ... else log
-    record = log_find(
-        log,
-        query=query,
-        hits=[
-            {
-                "source": h.source,
-                "id": h.id,
-                "score": h.score,
-                **({"ids": list(h.ids)} if len(h.ids) > 1 else {}),
-            }
-            for h in hits
-        ],
-        outcome=outcome,
-        caller=caller,
-        session=session,
-        scopes=scopes,
-        corpora=corpora,
-        k=k,
-        mode=mode,
-        skipped_scopes=skipped_scopes,
-        skipped_corpora=skipped_corpora,
-        latency_ms=(time.perf_counter() - started) * 1000,
-        **{key: v for key, v in extra.items() if v is not None},
-    )
-    return record["query_id"]
+    try:
+        log = default_log() if log is ... else log
+        extra = {k: v for k, v in record.items() if v is not None}
+        return log_find(log, **extra)["query_id"]
+    except Exception as e:  # never let bookkeeping cost the answer
+        print(f"ir: query not logged ({type(e).__name__}: {e})", file=sys.stderr)
+        return None
 
 
 # --------------------------------------------------------------------------- #
@@ -547,16 +644,36 @@ def cases_path(cases: str | Path) -> Path:
 
 @dataclass(frozen=True)
 class FindCase:
-    """A query, the scope it is asked in (``None``: the default scopes), gold ids in order."""
+    """A query, its scope (``None``: the default scopes) and its gold targets in order.
+
+    Each target is a tuple of **aliases**, ids of one thing as different corpora name
+    it (``("i2mint/dol", "dol")``): any alias found counts for the target.
+    """
 
     query: str
-    gold: tuple[str, ...]
+    gold: tuple[tuple[str, ...], ...]
     scope: str | None = None
     note: str = ""
 
 
+def _targets(gold: Any) -> tuple[tuple[str, ...], ...]:
+    """Gold as targets: ``"a"`` -> ``(("a",),)``; ``["a", ["b", "c"]]`` -> two targets.
+
+    >>> _targets(["i2mint/dol", ["i2mint/ir", "ir"]])
+    (('i2mint/dol',), ('i2mint/ir', 'ir'))
+    """
+    if not gold:
+        return ()
+    if isinstance(gold, str):
+        gold = [gold]
+    return tuple((g,) if isinstance(g, str) else tuple(g) for g in gold)
+
+
 def load_find_cases(cases: str | Path) -> list[FindCase]:
-    """Read a find case file (JSON lines: ``{"query", "gold", "scope"?, "note"?}``)."""
+    """Read a find case file (JSON lines: ``{"query", "gold", "scope"?, "note"?}``).
+
+    ``gold`` lists targets in order; a target is an id or a list of aliases of one thing.
+    """
     out = []
     for line in cases_path(cases).read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -565,11 +682,10 @@ def load_find_cases(cases: str | Path) -> list[FindCase]:
         obj = json.loads(line)
         if "__meta__" in obj:
             continue
-        gold = obj.get("gold") or ()
         out.append(
             FindCase(
                 query=obj["query"],
-                gold=(gold,) if isinstance(gold, str) else tuple(gold),
+                gold=_targets(obj.get("gold")),
                 scope=obj.get("scope"),
                 note=obj.get("note", ""),
             )
@@ -579,7 +695,11 @@ def load_find_cases(cases: str | Path) -> list[FindCase]:
 
 @dataclass(frozen=True)
 class FindEvalReport:
-    """MRR and recall@k of ``find`` over a case file, with each case's first gold rank."""
+    """MRR and recall@k of ``find`` over the scored cases, with each case's first rank.
+
+    A case is *unscored* when it has no gold, or when none of its corpora is built here:
+    the metrics measure retrieval, not what this machine happens to have built.
+    """
 
     k: int
     mrr: float
@@ -587,10 +707,15 @@ class FindEvalReport:
     recall_at_k: float
     rows: list[dict]
 
+    @property
+    def n_scored(self) -> int:
+        return sum(r["scored"] for r in self.rows)
+
     def to_dict(self) -> dict:
         return {
             "k": self.k,
             "n_cases": len(self.rows),
+            "n_scored": self.n_scored,
             "mrr": self.mrr,
             "recall@1": self.recall_at_1,
             f"recall@{self.k}": self.recall_at_k,
@@ -599,27 +724,28 @@ class FindEvalReport:
 
     def __str__(self) -> str:
         lines = [
-            f"find eval: {len(self.rows)} cases  MRR={self.mrr:.3f}  "
-            f"recall@1={self.recall_at_1:.3f}  recall@{self.k}={self.recall_at_k:.3f}"
+            f"find eval: {self.n_scored}/{len(self.rows)} cases scored  "
+            f"MRR={self.mrr:.3f}  recall@1={self.recall_at_1:.3f}  "
+            f"recall@{self.k}={self.recall_at_k:.3f}"
         ]
         for r in self.rows:
-            rank = r["rank"] if r["rank"] else "miss"
-            skipped = (
-                f"  (not built: {', '.join(r['skipped'])})" if r["skipped"] else ""
-            )
-            lines.append(
-                f"  {str(rank):>4}  {r['query']!r}  -> {', '.join(r['gold'])}{skipped}"
-            )
+            rank = r["rank"] or ("miss" if r["scored"] else "n/a")
+            gold = ", ".join("|".join(t) for t in r["gold"])
+            why = f"  ({r['unscored']})" if r.get("unscored") else ""
+            lines.append(f"  {str(rank):>4}  {r['query']!r}  -> {gold}{why}")
         return "\n".join(lines)
 
 
-def _project(hits: Sequence[FindHit], gold: Sequence[str]) -> list[str]:
-    """Each result as the gold id it contains (else its own id): a ranked id list."""
-    out = []
-    for h in hits:
-        ids = h.ids or (h.id,)
-        out.append(next((g for g in gold if g in ids), h.id))
-    return out
+def _target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> list:
+    """The 1-based rank of the first result holding any alias of each target (or None)."""
+    ranks = []
+    for aliases in gold:
+        rank = next(
+            (i for i, h in enumerate(hits, 1) if set(aliases) & set(h.ids or (h.id,))),
+            None,
+        )
+        ranks.append(rank)
+    return ranks
 
 
 def evaluate_find(
@@ -629,17 +755,11 @@ def evaluate_find(
     find: Callable[..., FindResult] = find,
     **find_kw: Any,
 ) -> FindEvalReport:
-    """Score ``find`` on ``cases`` (MRR, recall@1, recall@k); nothing is logged.
+    """Score ``find`` on ``cases`` (MRR, recall@1, recall@k over targets); nothing is logged.
 
-    A result counts for every gold id merged into it, so a case whose gold is a
-    package and its repository is satisfied by the one merged result.
+    A result counts for a target when it carries any of the target's aliases, so a
+    package and its repository, merged or not, are one target found once.
     """
-    from ef.evaluation import reciprocal_rank
-
-    def recall(hits: Sequence[FindHit], gold: Sequence[str], cutoff: int) -> float:
-        found = {i for h in hits[:cutoff] for i in (h.ids or (h.id,))}
-        return len(found & set(gold)) / len(gold)
-
     case_list = (
         load_find_cases(cases) if isinstance(cases, (str, Path)) else list(cases)
     )
@@ -647,24 +767,42 @@ def evaluate_find(
         raise ValueError("no find cases to evaluate")
     rows, rrs, r1s, rks = [], [], [], []
     for case in case_list:
+        gold = (
+            _targets(case.gold)
+            if case.gold and isinstance(case.gold[0], str)
+            else case.gold
+        )
         result = find(case.query, scope=case.scope, k=k, log=None, **find_kw)
-        ranked = _project(result.hits, case.gold)
-        relevant = {g: 1.0 for g in case.gold}
-        rr = reciprocal_rank(ranked, relevant) if relevant else 0.0
-        rrs.append(rr)
-        r1s.append(recall(result.hits, case.gold, 1) if relevant else 0.0)
-        rks.append(recall(result.hits, case.gold, k) if relevant else 0.0)
+        ranks = _target_ranks(result.hits, gold)
+        found = [r for r in ranks if r]
+        unscored = (
+            "no gold"
+            if not gold
+            else (
+                f"not built here: {', '.join(result.skipped_scopes)}"
+                if not result.corpora
+                else ""
+            )
+        )
+        if not unscored:
+            rrs.append(1 / min(found) if found else 0.0)
+            r1s.append(sum(r <= 1 for r in found) / len(gold))
+            rks.append(sum(r <= k for r in found) / len(gold))
         rows.append(
             {
                 "query": case.query,
                 "scope": case.scope,
-                "gold": list(case.gold),
-                "rank": round(1 / rr) if rr else None,
-                "top": ranked[:3],
+                "gold": [list(t) for t in gold],
+                "rank": min(found) if found else None,
+                "target_ranks": ranks,
+                "top": [h.id for h in result.hits[:3]],
                 "skipped": result.skipped_scopes,
+                "scored": not unscored,
+                "unscored": unscored,
+                "error": result.error,
             }
         )
-    n = len(case_list)
+    n = len(rrs) or 1
     return FindEvalReport(
         k=k,
         mrr=sum(rrs) / n,

@@ -402,7 +402,10 @@ def discover(
 
 
 def _log_discover(name, query, result, *, k, mode, started):
-    """One query-log record for an opted-in ``ir discover`` (kind ``discover``)."""
+    """One query-log record for an opted-in ``ir discover`` (kind ``discover``).
+
+    A log that cannot be written warns on stderr; the search result stands.
+    """
     import time
 
     from .querylog import default_log, log_find
@@ -410,23 +413,27 @@ def _log_discover(name, query, result, *, k, mode, started):
     outcome = (
         "hits" if result.results else ("abstained" if result.n_retrieved else "zero")
     )
-    log_find(
-        default_log(),
-        kind="discover",
-        query=query,
-        hits=[
-            {"source": d.source or name, "id": d.artifact_id, "score": d.score}
-            for d in result.results
-        ],
-        outcome=outcome,
-        corpora=[name],
-        k=k,
-        mode=mode,
-        latency_ms=(time.perf_counter() - started) * 1000,
-    )
+    try:
+        log_find(
+            default_log(),
+            kind="discover",
+            query=query,
+            hits=[
+                {"source": d.source or name, "id": d.artifact_id, "score": d.score}
+                for d in result.results
+            ],
+            outcome=outcome,
+            corpora=[name],
+            k=k,
+            mode=mode,
+            latency_ms=(time.perf_counter() - started) * 1000,
+        )
+    except Exception as error:  # bookkeeping never costs the answer
+        print(
+            f"ir: query not logged ({type(error).__name__}: {error})", file=sys.stderr
+        )
 
 
-@_report_embedder_errors
 def find(
     query,
     *,
@@ -434,7 +441,7 @@ def find(
     k=8,
     caller=None,
     session=None,
-    mode="hybrid",
+    mode=None,
     json=False,
 ):
     """Find QUERY among your things: scoped, federated search, logged for improvement.
@@ -447,21 +454,31 @@ def find(
     path) and the query id; ``--json`` prints the same as JSON (id, ids, kind, title,
     link, local_path, source, score per hit). ``--caller`` names who asked (default
     ``$IR_CALLER`` or ``cli``); ``--session`` the session (default ``$IR_SESSION`` or
-    Claude Code's). Report a miss with ``ir feedback QUERY_ID``.
+    Claude Code's). ``--mode`` forces dense | lexical | hybrid for every corpus (default:
+    each scope's own mode, else hybrid). Report a miss with ``ir feedback QUERY_ID``.
+    A failed search exits 1, after printing its result (with ``--json``, as JSON).
     """
+    import json as _json
+
     from .find import find as _find
 
     try:
         result = _find(
             query, scope=scope, k=int(k), caller=caller, session=session, mode=mode
         )
-    except ValueError as error:  # an unknown scope or a malformed scopes config
+    except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
+        if json:
+            print(_json.dumps({"outcome": "error", "error": str(error), "hits": []}))
         raise SystemExit(f"ir find: {error}") from None
-    if json:
-        import json as _json
-
-        return _json.dumps(result.to_dict(), indent=2, ensure_ascii=False)
-    return str(result)
+    out = (
+        _json.dumps(result.to_dict(), indent=2, ensure_ascii=False)
+        if json
+        else str(result)
+    )
+    if result.outcome == "error":
+        print(out)
+        raise SystemExit(1)
+    return out
 
 
 def feedback(query_id, *, wanted=None, wrong=None, found_elsewhere=None, caller=None):

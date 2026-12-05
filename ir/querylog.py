@@ -72,14 +72,28 @@ class JsonlLog:
         self.path = Path(path)
 
     def append(self, record: Mapping[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        line = json.dumps(dict(record), ensure_ascii=False, default=str) + "\n"
+        # The log holds people's queries: private folder, private file.
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        data = (
+            json.dumps(dict(record), ensure_ascii=False, default=str) + "\n"
+        ).encode()
+        if self._ends_torn():
+            data = b"\n" + data  # a killed writer's half line must not swallow this one
         # One O_APPEND write per record, so concurrent writers interleave whole lines.
         fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         try:
-            os.write(fd, line.encode("utf-8"))
+            while data:
+                data = data[os.write(fd, data) :]
         finally:
             os.close(fd)
+
+    def _ends_torn(self) -> bool:
+        try:
+            with self.path.open("rb") as f:
+                f.seek(-1, os.SEEK_END)
+                return f.read(1) != b"\n"
+        except OSError:  # missing or empty
+            return False
 
     def __iter__(self) -> Iterator[dict]:
         if not self.path.is_file():
@@ -166,7 +180,12 @@ def log_find(
         "k": k,
         "mode": mode,
         "hits": [
-            {"source": h.get("source"), "id": h.get("id"), "score": h.get("score")}
+            {
+                "source": h.get("source"),
+                "id": h.get("id"),
+                "score": h.get("score"),
+                **{key: h[key] for key in ("ids", "kind") if h.get(key)},
+            }
             for h in hits
         ],
         "outcome": outcome,
@@ -235,18 +254,20 @@ _DURATION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([smhdw]?)\s*$")
 _UNIT_S = {"": 86400, "s": 1, "m": 60, "h": 3600, "d": 86400, "w": 7 * 86400}
 
 
-def parse_duration(text: str | float | int) -> float:
-    """Seconds in ``"90s"``, ``"5m"``, ``"2h"``, ``"7d"``, ``"1w"`` (a bare number is days).
+def parse_duration(text: str | float | int, *, unit: str = "d") -> float:
+    """Seconds in ``"90s"``, ``"5m"``, ``"2h"``, ``"7d"``, ``"1w"``; a bare number is in ``unit``.
 
     >>> parse_duration("7d"), parse_duration("5m"), parse_duration(2)
     (604800.0, 300.0, 172800.0)
+    >>> parse_duration("300", unit="s")
+    300.0
     """
     if isinstance(text, (int, float)):
-        return float(text) * _UNIT_S[""]
+        return float(text) * _UNIT_S[unit]
     m = _DURATION.match(str(text))
     if not m:
         raise ValueError(f"not a duration: {text!r} (examples: 90s, 5m, 2h, 7d, 1w)")
-    return float(m.group(1)) * _UNIT_S[m.group(2)]
+    return float(m.group(1)) * _UNIT_S[m.group(2) or unit]
 
 
 def _epoch(ts: str) -> float:
@@ -262,7 +283,9 @@ class MissReport:
 
     - ``failed``: searches whose outcome is a miss by itself (zero, abstained, error);
     - ``chains``: reformulation chains, each a list of 2+ searches by one caller (and
-      session) within ``window_s`` of each other, oldest first: the person asked again;
+      session) within ``window_s`` of each other, oldest first, where each search after
+      the first follows a miss or shares a word with the one before: the person asked
+      again;
     - ``feedback``: each explicit feedback record, with its search under ``"search"``.
     """
 
@@ -345,8 +368,25 @@ def _human(seconds: float) -> str:
     return f"{int(seconds)}s"
 
 
-def _chains(searches: Sequence[dict], window_s: float) -> list[list[dict]]:
-    """Group consecutive searches by (caller, session) within ``window_s``; keep 2+."""
+_WORD = re.compile(r"[^\W_]{3,}", re.UNICODE)
+
+
+def _words(query: str | None) -> set[str]:
+    return {w.casefold() for w in _WORD.findall(query or "")}
+
+
+def _asks_again(prev: dict, r: dict, window_s: float, flagged: set[str]) -> bool:
+    """``r`` reformulates ``prev``: soon after it, and after a miss or on a shared word."""
+    if _epoch(r.get("ts")) - _epoch(prev.get("ts")) > window_s:
+        return False
+    missed = prev.get("outcome") in MISS_OUTCOMES or prev.get("query_id") in flagged
+    return missed or bool(_words(prev.get("query")) & _words(r.get("query")))
+
+
+def _chains(
+    searches: Sequence[dict], window_s: float, flagged: set[str] = frozenset()
+) -> list[list[dict]]:
+    """Reformulation chains: per (caller, session), consecutive asks-again links; keep 2+."""
     by_who: dict[tuple, list[dict]] = {}
     for r in searches:
         by_who.setdefault((r.get("caller"), r.get("session")), []).append(r)
@@ -354,10 +394,7 @@ def _chains(searches: Sequence[dict], window_s: float) -> list[list[dict]]:
     for rs in by_who.values():
         current: list[dict] = []
         for r in sorted(rs, key=lambda r: _epoch(r.get("ts"))):
-            if (
-                current
-                and _epoch(r.get("ts")) - _epoch(current[-1].get("ts")) > window_s
-            ):
+            if current and not _asks_again(current[-1], r, window_s, flagged):
                 if len(current) > 1:
                     chains.append(current)
                 current = []
@@ -376,8 +413,8 @@ def misses(
 ) -> MissReport:
     """The searches that missed in the last ``since``: failed, chained, or flagged.
 
-    ``window``: how close two searches by one caller must be to form a reformulation
-    chain (seconds, or a duration like ``"5m"``).
+    ``since``: a duration (a bare number is days). ``window``: how close two searches by
+    one caller must be to form a reformulation chain (a bare number is seconds).
 
     >>> log = MemoryLog()
     >>> a = log_find(log, query="acme", caller="x", hits=[], outcome="zero", now=100)
@@ -389,25 +426,26 @@ def misses(
     """
     log = default_log() if log is None else log
     now = time.time() if now is None else now
-    since_s = parse_duration(since)
-    window_s = window if isinstance(window, (int, float)) else parse_duration(window)
+    since_s = parse_duration(since, unit="d")
+    window_s = parse_duration(window, unit="s")
     cutoff = now - since_s
-    records = [r for r in log if _epoch(r.get("ts")) >= cutoff]
+    everything = list(log)  # one pass: the log may be a one-shot iterator
+    records = [r for r in everything if _epoch(r.get("ts")) >= cutoff]
     searches = [r for r in records if r.get("kind") != "feedback"]
-    by_id = {r["query_id"]: r for r in searches if r.get("query_id")}
-    # Feedback may arrive days after its search: look the search up in the whole log.
     feedback_records = [r for r in records if r.get("kind") == "feedback"]
-    if any(f.get("query_id") not in by_id for f in feedback_records):
-        by_id = {
-            **{r["query_id"]: r for r in log if r.get("kind") != "feedback"},
-            **by_id,
-        }
+    # Feedback may arrive days after its search: look the search up in the whole log.
+    by_id = {
+        r["query_id"]: r
+        for r in everything
+        if r.get("kind") != "feedback" and r.get("query_id")
+    }
+    flagged = {f.get("query_id") for f in feedback_records}
     return MissReport(
         since_s=since_s,
-        window_s=float(window_s),
+        window_s=window_s,
         n_searches=len(searches),
         failed=[r for r in searches if r.get("outcome") in MISS_OUTCOMES],
-        chains=_chains(searches, float(window_s)),
+        chains=_chains(searches, window_s, flagged),
         feedback=[
             {**f, "search": by_id.get(f.get("query_id"))} for f in feedback_records
         ],

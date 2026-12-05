@@ -18,9 +18,11 @@ searches::
 
     [scopes.notes]
     corpora = ["notes"]
+    mode = "lexical"            # optional: this scope's ranking mode (default hybrid)
 
-A scope whose corpora are not built on this machine is **skipped and named**, never an
-error: an install that has no session index still answers ``find`` over the rest. To
+``all`` means every *defined* scope (a built corpus that no scope names is not
+searched: name it in a scope). A scope whose corpora are not built on this machine is
+**skipped and named**, never an error: an install that has no session index still answers ``find`` over the rest. To
 add a scope, register a corpus (``ir register notes records --records mod:attr``),
 build it, and name it in the config.
 
@@ -42,18 +44,28 @@ from typing import Any
 #: The scope name that means "every defined scope".
 ALL = "all"
 
+#: Ranking modes a scope may name.
+_MODES = ("dense", "lexical", "hybrid")
+
 
 @dataclass(frozen=True)
 class Scope:
-    """A named set of corpora (``corpora`` in priority order, used for rank ties)."""
+    """A named set of corpora (``corpora`` in priority order, used for rank ties).
+
+    ``mode`` is the ranking mode for its corpora (``None``: the caller's, else hybrid),
+    e.g. ``"lexical"`` for a scope served where no embedding model is installed.
+    """
 
     name: str
     corpora: tuple[str, ...]
     description: str = ""
+    mode: str | None = None
 
 
-def _scope(name: str, corpora: Sequence[str], description: str = "") -> Scope:
-    return Scope(name, tuple(corpora), description)
+def _scope(
+    name: str, corpora: Sequence[str], description: str = "", mode: str | None = None
+) -> Scope:
+    return Scope(name, tuple(corpora), description, mode)
 
 
 #: Shipped scopes. Corpus names are the ones ir's presets and its known record
@@ -112,7 +124,12 @@ def _parse(config: Mapping[str, Any], *, origin: str) -> dict[str, Scope]:
         corpora = spec.get("corpora") if isinstance(spec, Mapping) else None
         if not corpora or isinstance(corpora, str):
             raise ValueError(f'{origin}: [scopes.{name}] needs corpora = ["name", ...]')
-        out[name] = _scope(name, [str(c) for c in corpora], spec.get("description", ""))
+        mode = spec.get("mode")
+        if mode is not None and mode not in _MODES:
+            raise ValueError(f"{origin}: [scopes.{name}] mode must be one of {_MODES}")
+        out[name] = _scope(
+            name, [str(c) for c in corpora], spec.get("description", ""), mode
+        )
     return out
 
 
@@ -127,7 +144,8 @@ def load_config(path: str | Path | None = ...) -> dict[str, Any]:
 def load_scopes(*, path: str | Path | None = ...) -> dict[str, Scope]:
     """Shipped scopes overlaid with the config file's (``path=None``: shipped only)."""
     config = load_config(path)
-    return {**DFLT_SCOPES, **_parse(config, origin=str(path))}
+    origin = str(scopes_path() if path is ... else path)
+    return {**DFLT_SCOPES, **_parse(config, origin=origin)}
 
 
 def default_scope_names(
@@ -136,6 +154,10 @@ def default_scope_names(
     """The scopes a scope-less ``find`` searches: the config's ``default``, else all."""
     scopes = load_scopes(path=path) if scopes is None else scopes
     configured = load_config(path).get("default")
+    if configured is not None and (
+        isinstance(configured, str) or not all(isinstance(c, str) for c in configured)
+    ):
+        raise ValueError('scopes config: default must be a list, e.g. ["repos"]')
     if configured:
         unknown = sorted(set(configured) - set(scopes))
         if unknown:
