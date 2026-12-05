@@ -7,6 +7,7 @@ Hermetic: two tiny records corpora built with the ``light`` embedder under a tem
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -479,7 +480,8 @@ def test_jsonl_log_round_trips_and_skips_torn_lines(tmp_path):
         f.write('{"torn": ')  # a writer killed mid-line, no newline
     log.append({"kind": "find", "query_id": "q-2"})
     assert [r["query_id"] for r in log] == ["q-1", "q-2"]
-    assert stat.S_IMODE(log.path.stat().st_mode) == 0o600
+    if os.name == "posix":  # Windows has no POSIX permission bits
+        assert stat.S_IMODE(log.path.stat().st_mode) == 0o600
 
 
 # --------------------------------------------------------------------------- #
