@@ -10,6 +10,8 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
+- `ir find QUERY [--scope a,b] [-k 8] [--caller NAME] [--json]`: scoped, federated search for people and assistants over named scopes (`~/.config/ir/scopes.toml`, defaults shipped); unbuilt scopes are skipped and named; a package and its repository merge into one result; every query is logged. `ir feedback`, `ir misses`, `ir discover --log`, and `ir eval find CASES` (a find case file, MRR / recall@k) ([#213](https://github.com/i2mint/ir/issues/213))
+
 - `ir.search(corpus, pattern, mode="grep")`: grep the files a corpus indexed, live, under its artifact ids (file-backed corpora; `k`, `filter` and `grep={...}` options apply). `ir.corpus_paths(corpus)` gives the `{artifact_id: file}` map, and `grep_hits(paths=...)` takes one in place of `roots` ([#152](https://github.com/i2mint/ir/issues/152))
 - `grep_hits(score_line=...)`: per-line scores, so a title or heading match outranks a body mention; ships `ir.markdown_heading_score` and `ir.json_field_score` (field weights for JSONL records) ([#152](https://github.com/i2mint/ir/issues/152))
 - `ir.with_synopsis(..., when=...)` — conditional synopsis: synthesize only where a predicate holds; ships `ir.thin_description_predicate` / `ir.make_thin_description_predicate` and an opt-in `TOPICAL_SYNOPSIS_PROMPT` ([#63](https://github.com/i2mint/ir/issues/63))

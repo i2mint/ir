@@ -23,6 +23,11 @@ Commands operate on **named** corpora from the registry (see
     ir synonyms acmecorp            # a term's aliases + a grep regex, from the ledger
     ir synonyms-add "acmecorp, acme corp" --note "client nickname"
     ir search session_turns "acmecorp invoice" -m lexical --expand
+    ir find "spaced repetition flashcards"          # scoped federated search + query log
+    ir find "audio tagging" --scope repos,packages --json
+    ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
+    ir misses --since 7d                            # failed searches, reformulations, feedback
+    ir eval find shipped                            # score `ir find` on a find case file
 """
 
 from __future__ import annotations
@@ -330,6 +335,7 @@ def discover(
     variant_weight=1.0,
     lexical="bm25",
     prefix=False,
+    log=False,
 ):
     """Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -347,9 +353,14 @@ def discover(
     the synonym ledger (``ir synonyms``). ``--filter`` takes the JSON form of the
     metadata filter (see ``search``). ``--lexical fts5`` / ``--prefix``: see ``search``
     (``--min-score auto`` is refused with it: the floors are calibrated on BM25 scores).
+    ``--log`` writes the search to the query log (``ir misses`` reads it), as ``ir find``
+    always does.
     """
+    import time
+
     from .select import discover as _discover
 
+    started = time.perf_counter()
     corpus = _open_ready(name)
     if len(corpus) == 0:
         return _empty_corpus_msg(name)
@@ -372,6 +383,8 @@ def discover(
         **_filter_kw(filter),
         **_lexical_kw(lexical, prefix),
     )
+    if log:
+        _log_discover(name, query, result, k=k, mode=mode, started=started)
     if result.abstained:
         return (
             f"(abstained: {result.reason}; {result.n_retrieved} candidates retrieved)"
@@ -386,6 +399,139 @@ def discover(
             preview = d.body.strip().replace("\n", " ")[:160]
             lines.append(f"           {preview}…")
     return "\n".join(lines)
+
+
+def _log_discover(name, query, result, *, k, mode, started):
+    """One query-log record for an opted-in ``ir discover`` (kind ``discover``).
+
+    A log that cannot be written warns on stderr; the search result stands.
+    """
+    import time
+
+    from .querylog import default_log, log_find
+
+    outcome = (
+        "hits" if result.results else ("abstained" if result.n_retrieved else "zero")
+    )
+    try:
+        log_find(
+            default_log(),
+            kind="discover",
+            query=query,
+            hits=[
+                {"source": d.source or name, "id": d.artifact_id, "score": d.score}
+                for d in result.results
+            ],
+            outcome=outcome,
+            corpora=[name],
+            k=k,
+            mode=mode,
+            latency_ms=(time.perf_counter() - started) * 1000,
+        )
+    except Exception as error:  # bookkeeping never costs the answer
+        print(
+            f"ir: query not logged ({type(error).__name__}: {error})", file=sys.stderr
+        )
+
+
+def find(
+    query,
+    *,
+    scope=None,
+    k=8,
+    caller=None,
+    session=None,
+    mode=None,
+    budget=None,
+    json=False,
+):
+    """Find QUERY among your things: scoped, federated search, logged for improvement.
+
+    ``--scope repos,packages`` picks named scopes (``all``: every scope); without it,
+    the configured default scopes (``~/.config/ir/scopes.toml``; shipped: repos,
+    packages, skills; ``research`` and ``sessions`` on request). A scope not built on this machine is skipped
+    and named, never an error. A package and its GitHub repository come back as one
+    result. Prints one line per result (kind, ids, description, then link and local
+    path) and the query id; ``--json`` prints the same as JSON (id, ids, kind, title,
+    link, local_path, source, score per hit). ``--caller`` names who asked (default
+    ``$IR_CALLER`` or ``cli``); ``--session`` the session (default ``$IR_SESSION`` or
+    Claude Code's). ``--mode`` forces dense | lexical | hybrid for every corpus (default:
+    each scope's own mode, else hybrid). ``--budget 10`` is how many seconds to wait
+    for each scope (default: the scope's, else 30; 0: no limit); a scope over budget is
+    named, not waited on. Hits under ``~/.config/ir/exclude`` are never shown. Report a miss with ``ir feedback QUERY_ID``.
+    A failed search exits 1, after printing its result (with ``--json``, as JSON).
+    """
+    import json as _json
+
+    from .find import find as _find
+
+    try:
+        result = _find(
+            query,
+            scope=scope,
+            k=int(k),
+            caller=caller,
+            session=session,
+            mode=mode,
+            budget_s=None if budget is None else float(budget),
+        )
+    except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
+        if json:
+            print(_json.dumps({"outcome": "error", "error": str(error), "hits": []}))
+        raise SystemExit(f"ir find: {error}") from None
+    out = (
+        _json.dumps(result.to_dict(), indent=2, ensure_ascii=False)
+        if json
+        else str(result)
+    )
+    if result.outcome == "error":
+        print(out)
+        raise SystemExit(1)
+    return out
+
+
+def feedback(query_id, *, wanted=None, wrong=None, found_elsewhere=None, caller=None):
+    """Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.
+
+    ``--wanted ID[,ID]``: what should have come back (an id as ``ir find`` prints it);
+    ``--wrong ID[,ID]``: what came back and is not it; ``--found-elsewhere TEXT``: where
+    it was found in the end. ``ir misses`` reports these with their searches.
+    """
+    from .querylog import default_log, log_feedback
+    from .scopes import split_names
+
+    try:
+        rec = log_feedback(
+            default_log(),
+            query_id,
+            wanted=split_names(wanted),
+            wrong=split_names(wrong),
+            found_elsewhere=found_elsewhere,
+            caller=caller,
+        )
+    except (LookupError, ValueError) as error:
+        raise SystemExit(f"ir feedback: {error.args[0]}") from None
+    return f"recorded feedback on {rec['query_id']}"
+
+
+def misses(*, since="7d", window="5m", json=False):
+    """Report the searches that missed: failed, reformulated, or flagged with feedback.
+
+    ``--since 7d`` (s, m, h, d, w) bounds the report; ``--window 5m`` is how close two
+    searches by one caller must be to count as a reformulation chain. Reads the query
+    log that ``ir find`` (and ``ir discover --log``) write; ``--json`` for tools.
+    """
+    from .querylog import misses as _misses
+
+    try:
+        report = _misses(since=since, window=window)
+    except ValueError as error:
+        raise SystemExit(f"ir misses: {error}") from None
+    if json:
+        import json as _json
+
+        return _json.dumps(report.to_dict(), indent=2, ensure_ascii=False, default=str)
+    return str(report)
 
 
 def coverage(name="reports"):
@@ -567,8 +713,21 @@ def eval(name, cases, *, mode="hybrid", k=10):
     ``{"query": ..., "gold": [artifact_id, ...]}`` record (empty ``gold`` = an
     abstention case). Prints recall@k / NDCG@k / MRR / MAP plus the failure-mode
     taxonomy. mode: dense | lexical | hybrid.
+
+    NAME ``find`` scores the ``ir find`` pipeline instead: each case line is
+    ``{"query", "gold": [ids in order], "scope"?: "repos,packages"}``, and CASES may be
+    ``shipped`` (ir's public examples) or ``local`` (``<data dir>/find_cases.jsonl``).
+    Prints MRR, recall@1 and recall@k, and each case's first gold rank.
     """
     from .eval import evaluate_discovery, load_cases, validate_cases
+
+    if name == "find":
+        from .find import cases_path, evaluate_find
+
+        path = cases_path(cases)
+        if not path.is_file():
+            return f"no find case file at {str(path)!r}"
+        return str(evaluate_find(path, k=int(k), mode=mode))
 
     corpus = open_corpus(name)
     if len(corpus) == 0:
@@ -869,4 +1028,7 @@ COMMANDS = [
     synonyms,
     synonyms_add,
     synonyms_replay,
+    find,
+    feedback,
+    misses,
 ]

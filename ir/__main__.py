@@ -21,9 +21,11 @@ CONVENTION = dataclasses.replace(cw.ARGH, naming=cw.BY_NAME_IF_KWONLY)
 
 #: ``--filter`` and ``--fusion`` share a first letter, and cw (like argh) then drops
 #: *both* short flags. ``-f`` has always meant ``--fusion``, so it is pinned back.
+#: Likewise ``discover``'s ``--log`` would take ``-l`` away from ``--lexical``.
 SHORT_FLAGS = {
     cmd: {"fusion": {"flags": ["-f", "--fusion"]}} for cmd in ("search", "discover")
 }
+SHORT_FLAGS["discover"]["lexical"] = {"flags": ["-l", "--lexical"]}
 
 
 def mk_parser():

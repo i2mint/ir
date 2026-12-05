@@ -1,0 +1,956 @@
+"""``find``: scoped, federated search for people and assistants, with a query log.
+
+:func:`ir.select.discover` is the engine an agent calls when it already knows which
+corpora to search. People and assistants ask "find X among my things", name no corpora,
+and need to be told when a search failed. :func:`find` is that facade:
+
+1. resolve **scopes** (``repos``, ``packages``, ...) to corpora (:mod:`ir.scopes`),
+   skipping, and naming, those not built on this machine;
+2. run federated ``discover`` over the built ones (rank fusion across sources);
+3. **merge** hits that are the same thing seen from two corpora (a package and its
+   GitHub repository) into one result carrying both ids;
+4. write one **query-log** record (:mod:`ir.query log <ir.querylog>`), whose id the
+   output prints so a miss can be reported with ``ir feedback``.
+
+Each step is a keyword seam with a working default: ``open_corpus=`` (which corpora
+are built), ``search=`` (the federated engine), ``merge=`` (what counts as the same
+thing), ``log=`` (where records go; ``None`` logs nothing).
+
+:func:`evaluate_find` scores ``find`` on a case file (``query``, optional ``scope``,
+``gold`` ids in order) with MRR and recall@k, so each fix to scopes, synonyms or
+indexes is measured before and after. ``ir eval find CASES`` runs it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .config import excluded_patterns
+from .scopes import (
+    Scope,
+    corpus_kinds,
+    default_scope_names,
+    expand_scope_names,
+    load_scopes,
+    split_names,
+)
+
+#: Results shown by default: few enough to read on a phone, enough to see a near miss.
+DFLT_K = 8
+
+#: Candidates fetched per corpus, as a multiple of ``k``: merging a package with its
+#: repository frees slots, which deeper candidates then fill.
+DFLT_FETCH_FACTOR = 2
+
+#: Metadata keys naming a local filesystem location for a hit.
+LOCAL_PATH_KEYS = ("local_path", "path", "skill_path")
+
+#: Metadata keys naming a web link for a hit.
+LINK_KEYS = ("url", "html_url", "link")
+
+#: Seconds ``find`` waits for a scope before reporting it over budget (``0``: no limit).
+#: A person asking "where is X" needs an answer in seconds; a scope that is slow here
+#: (a large index, a model still loading) is named, not waited on.
+DFLT_BUDGET_S = 30.0
+
+#: Ranking mode for a corpus whose scope names none.
+DFLT_MODE = "hybrid"
+
+#: Longest one-line description printed per hit.
+DFLT_DESCRIPTION_CHARS = 110
+
+
+# --------------------------------------------------------------------------- #
+# Value types
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class FindHit:
+    """One result: possibly several hits (one per corpus) for the same thing.
+
+    ``id`` is the best-ranked hit's id; ``ids`` every id merged into this result,
+    best first (a package name and its ``owner/repo``); ``kind`` the scope(s) it came
+    from (``"packages+repos"``); ``link`` a web URL and ``local_path`` where it is on
+    this machine, when known.
+    """
+
+    id: str
+    kind: str
+    title: str
+    description: str = ""
+    link: str | None = None
+    local_path: str | None = None
+    score: float = 0.0
+    source: str | None = None
+    ids: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "ids": list(self.ids or (self.id,)),
+            "kind": self.kind,
+            "title": self.title,
+            "description": self.description,
+            "link": self.link,
+            "local_path": self.local_path,
+            "score": float(self.score),
+            "source": self.source,
+            "sources": list(self.sources or ((self.source,) if self.source else ())),
+        }
+
+
+@dataclass(frozen=True)
+class FindResult:
+    """What :func:`find` returns; ``str()`` is the human rendering, ``to_dict()`` JSON."""
+
+    query: str
+    query_id: str | None
+    hits: list[FindHit]
+    outcome: str
+    scopes: list[str]
+    corpora: list[str]
+    skipped_scopes: list[str] = field(default_factory=list)
+    skipped_corpora: list[str] = field(default_factory=list)
+    mode: str = "hybrid"
+    latency_ms: float = 0.0
+    note: str = ""
+    error: str | None = None
+    timed_out: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "timed_out": self.timed_out,
+            "query_id": self.query_id,
+            "query": self.query,
+            "outcome": self.outcome,
+            "scopes": self.scopes,
+            "corpora": self.corpora,
+            "skipped_scopes": self.skipped_scopes,
+            "skipped_corpora": self.skipped_corpora,
+            "mode": self.mode,
+            "latency_ms": round(self.latency_ms, 1),
+            "note": self.note,
+            "error": self.error,
+            "hits": [h.to_dict() for h in self.hits],
+        }
+
+    def __str__(self) -> str:
+        lines = []
+        for i, h in enumerate(self.hits, 1):
+            names = " | ".join(h.ids or (h.id,))
+            where = " · ".join(x for x in (h.link, h.local_path) if x)
+            desc = f"  {h.description}" if h.description else ""
+            lines.append(f"{i:>2}. [{h.kind}] {names}{desc}")
+            if where:
+                lines.append(f"      {where}")
+        if not self.hits:
+            lines.append(
+                {
+                    "zero": "(nothing found)",
+                    "abstained": "(nothing relevant enough to show)",
+                    "timeout": "(no scope answered within its time budget)",
+                    "error": f"(search failed: {self.error})",
+                }.get(self.outcome, "(nothing found)")
+            )
+        if self.skipped_scopes or self.skipped_corpora:
+            parts = []
+            if self.skipped_scopes:
+                parts.append(f"scopes {', '.join(self.skipped_scopes)}")
+            if self.skipped_corpora:
+                parts.append(f"corpora {', '.join(self.skipped_corpora)}")
+            lines.append(f"not searched (not built here): {'; '.join(parts)}")
+        if self.note:
+            lines.append(f"note: {self.note}")
+        searched = ", ".join(self.scopes) or "-"
+        if self.query_id:
+            lines.append(
+                f"query {self.query_id} ({searched}; {self.mode}; "
+                f"{self.latency_ms / 1000:.1f}s). Not it? "
+                f"ir feedback {self.query_id} --wanted ID"
+            )
+        return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# Seams: which corpora are built, the engine, the same-thing merge
+# --------------------------------------------------------------------------- #
+
+
+def open_built_corpus(name: str) -> Any | None:
+    """The built corpus ``name``, or ``None`` when it is not registered or not built.
+
+    Never creates anything: an unregistered or never-built name returns ``None``
+    without touching the store (opening a missing store would create it empty). A
+    store that exists but cannot be opened raises: it is broken, not absent, and
+    :func:`find` reports it as such.
+    """
+    from . import registry
+    from .config import data_dir, safe_name
+
+    if registry.get(name) is None and name not in registry.PRESETS:
+        return None
+    if not (data_dir() / "corpora" / safe_name(name)).is_dir():
+        return None
+    from .index import open_corpus
+
+    corpus = open_corpus(name)
+    return corpus if len(corpus) else None
+
+
+def federated_discover(corpora: Sequence[Any], query: str, *, k: int, mode: str, **kw):
+    """The default engine: federated :func:`ir.select.discover`, a ranked top-k commit."""
+    from .select import discover
+
+    return discover(
+        list(corpora), query, k=k, mode=mode, strategy="top_k", max_k=k, **kw
+    )
+
+
+_REMOTE = re.compile(r'^\s*\[remote\s+"([^"]+)"\]\s*$')
+_SECTION = re.compile(r"^\s*\[")
+_URL = re.compile(r"^\s*url\s*=\s*(\S+)\s*$")
+
+
+def _git_dir(path: Path) -> Path | None:
+    """The git directory of a checkout (``.git``, or where a worktree's ``.git`` file points)."""
+    dot = path / ".git"
+    if dot.is_dir():
+        return dot
+    if dot.is_file():
+        line = dot.read_text(errors="replace").strip()
+        if line.startswith("gitdir:"):
+            gitdir = Path(line.split(":", 1)[1].strip())
+            gitdir = gitdir if gitdir.is_absolute() else (path / gitdir)
+            # a worktree's gitdir is <main>/.git/worktrees/<name>; config is in <main>/.git
+            common = gitdir / "commondir"
+            if common.is_file():
+                return (gitdir / common.read_text().strip()).resolve()
+            return gitdir
+    return None
+
+
+def git_origin(path: str | Path) -> str | None:
+    """``owner/name`` (lowercased) of a checkout's ``origin`` remote, if it is on GitHub.
+
+    Only the ``[remote "origin"]`` section counts: an ``upstream`` remote is someone
+    else's repository.
+    """
+    gdir = _git_dir(Path(path))
+    if gdir is None:
+        return None
+    try:
+        lines = (gdir / "config").read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    in_origin = False
+    for line in lines:
+        m = _REMOTE.match(line)
+        if m:
+            in_origin = m.group(1) == "origin"
+            continue
+        if _SECTION.match(line):
+            in_origin = False
+            continue
+        url = _URL.match(line) if in_origin else None
+        if url:
+            return _github_id(url.group(1))
+    return None
+
+
+def _github_id(url: str | None) -> str | None:
+    """``owner/name`` (lowercased) of a GitHub repository URL.
+
+    >>> _github_id("https://github.com/i2mint/dol")
+    'i2mint/dol'
+    >>> _github_id("git@github.com:i2mint/dol.git")
+    'i2mint/dol'
+    """
+    if not url:
+        return None
+    m = re.search(r"github\.com[:/]([^/\s]+)/([^/\s#?]+?)(?:\.git)?/?$", str(url))
+    return f"{m.group(1)}/{m.group(2)}".lower() if m else None
+
+
+def identity_keys(hit: "FindHit") -> set[str]:
+    """Keys under which two hits are the same thing: a local directory, a GitHub repo.
+
+    A package hit (its ``path``) and a repository hit (its ``local_path``, or its URL)
+    share a key when the package directory is the repository's clone, or when the
+    package directory's git ``origin`` is that repository.
+    """
+    keys: set[str] = set()
+    if hit.local_path and Path(hit.local_path).is_dir():
+        resolved = str(Path(hit.local_path).resolve())
+        keys.add(f"path:{resolved}")
+        origin = git_origin(resolved)
+        if origin:
+            keys.add(f"repo:{origin}")
+    repo = _github_id(hit.link)
+    if repo:
+        keys.add(f"repo:{repo}")
+    return keys
+
+
+def merge_same_thing(
+    hits: Sequence[FindHit], *, keys: Callable[[FindHit], set[str]] = identity_keys
+) -> list[FindHit]:
+    """Collapse hits that share an identity key; each result keeps its best rank.
+
+    >>> a = FindHit("pkg", "packages", "pkg", link="https://github.com/o/pkg", source="p")
+    >>> b = FindHit("o/pkg", "repos", "o/pkg", link="https://github.com/o/pkg", source="r")
+    >>> [(h.ids, h.kind) for h in merge_same_thing([a, b])]
+    [(('pkg', 'o/pkg'), 'packages+repos')]
+    """
+    groups: list[list[FindHit]] = []
+    owner: dict[str, int] = {}
+    for hit in hits:
+        ks = keys(hit)
+        found = sorted({owner[k] for k in ks if k in owner})
+        if found:
+            gi = found[0]
+            for other in found[1:]:  # this hit bridges two groups: fold the later in
+                groups[gi].extend(groups[other])
+                for k, v in list(owner.items()):
+                    if v == other:
+                        owner[k] = gi
+                groups[other] = []
+            groups[gi].append(hit)
+        else:
+            gi = len(groups)
+            groups.append([hit])
+        for k in ks:
+            owner[k] = gi
+    return [_combine(g) for g in groups if g]
+
+
+def _unique(xs: Iterable[Any]) -> tuple:
+    return tuple(dict.fromkeys(x for x in xs if x))
+
+
+def _combine(group: Sequence[FindHit]) -> FindHit:
+    """One result from same-thing hits: best hit first, fields filled from the rest."""
+    if len(group) == 1:
+        h = group[0]
+        return FindHit(
+            **{
+                **h.__dict__,
+                "ids": h.ids or (h.id,),
+                "sources": h.sources or _unique([h.source]),
+            }
+        )
+    best = group[0]
+    return FindHit(
+        id=best.id,
+        kind="+".join(_unique(k for h in group for k in h.kind.split("+"))),
+        title=best.title,
+        description=next((h.description for h in group if h.description), ""),
+        link=next((h.link for h in group if h.link), None),
+        local_path=next((h.local_path for h in group if h.local_path), None),
+        score=best.score,
+        source=best.source,
+        ids=_unique(i for h in group for i in (h.ids or (h.id,))),
+        sources=_unique(s for h in group for s in (h.sources or (h.source,))),
+    )
+
+
+def _one_line(
+    text: str, *, skip: Iterable[str] = (), limit: int = DFLT_DESCRIPTION_CHARS
+) -> str:
+    """The first informative line of ``text``, trimmed to ``limit`` characters."""
+    skip = {s.strip().lower() for s in skip if s}
+    for line in (text or "").splitlines():
+        line = line.strip().lstrip("#>*-").strip()
+        if len(line) < 3 or line.lower() in skip or line.startswith(("```", "<", "[!")):
+            continue
+        return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
+    return ""
+
+
+def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
+    """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus)."""
+    meta = dict(disclosure.metadata or {})
+    source = disclosure.source
+    local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
+    link = next((meta[k] for k in LINK_KEYS if meta.get(k)), None)
+    description = meta.get("description") or _one_line(
+        disclosure.summary, skip=[disclosure.artifact_id, disclosure.name]
+    )
+    return FindHit(
+        id=disclosure.artifact_id,
+        kind=kinds.get(source, source or "?"),
+        title=disclosure.name or disclosure.artifact_id,
+        description=_one_line(description),
+        link=link,
+        local_path=str(local) if local else None,
+        score=float(disclosure.score),
+        source=source,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# find
+# --------------------------------------------------------------------------- #
+
+
+def corpus_modes(
+    corpora: Iterable[str],
+    *,
+    scopes: Mapping[str, Scope],
+    kinds: Mapping[str, str],
+    mode: str | None = None,
+) -> dict[str, str]:
+    """``{corpus: mode}``: ``mode`` when given, else its scope's ``mode``, else hybrid."""
+    return {
+        c: mode or getattr(scopes.get(kinds.get(c, "")), "mode", None) or DFLT_MODE
+        for c in corpora
+    }
+
+
+def _fuse_results(results: Sequence[Any], *, k: int, rrf_k: int = 60) -> list[Any]:
+    """Rank-fuse the committed disclosures of several engine results (RRF, ordinal)."""
+    if len(results) == 1:
+        return list(results[0].results)
+    scored: dict[tuple, list] = {}
+    for result in results:
+        for rank, d in enumerate(result.results):
+            key = (d.source, d.artifact_id)
+            entry = scored.setdefault(key, [0.0, d])
+            entry[0] += 1.0 / (rrf_k + rank + 1)
+    fused = sorted(scored.values(), key=lambda e: -e[0])
+    return [d for _, d in fused[:k]]
+
+
+#: Embedders whose model this process has already loaded (see :func:`_first_load`).
+_WARM: set = set()
+_LOAD_LOCK = threading.Lock()
+
+
+def _first_load(search, corpora, query, *, k, mode):
+    """Run ``search``; the first use of an embedder in this process runs alone.
+
+    Two threads loading one model at once can break it (torch: "Cannot copy out of
+    meta tensor"). So the first search that needs an embedder holds a lock while it
+    loads; the others wait for it, then search in parallel on the loaded model.
+    """
+    if mode == "lexical":
+        return search(corpora, query, k=k, mode=mode)
+    ids = {getattr(c, "embedder_id", None) for c in corpora}
+    if ids <= _WARM:
+        return search(corpora, query, k=k, mode=mode)
+    with _LOAD_LOCK:
+        if not ids <= _WARM:
+            result = search(corpora, query, k=k, mode=mode)
+            _WARM.update(ids)
+            return result
+    return search(corpora, query, k=k, mode=mode)
+
+
+def _search_task(search, corpora, names, query, *, k, mode):
+    """One engine call; an unavailable embedder drops it to lexical (and says so)."""
+    from .embed import EmbedderUnavailable
+
+    try:
+        return _first_load(search, corpora, query, k=k, mode=mode), mode, None
+    except EmbedderUnavailable as e:
+        if mode == "lexical":
+            raise
+        note = (
+            f"{', '.join(names)}: dense search unavailable here, lexical only "
+            f"({_one_line(str(e))})"
+        )
+        return search(corpora, query, k=k, mode="lexical"), "lexical", note
+
+
+def _search_groups(search, opened, modes, query, *, k, groups, budgets):
+    """Search each (scope, mode) group in parallel; stop waiting at its scope's budget.
+
+    ``groups`` is ``{scope: [corpus names]}`` (each corpus in its first scope),
+    ``budgets`` ``{scope: seconds or None}``. A group still running at its deadline is
+    reported in ``timed_out`` and left behind (a daemon thread), never waited on. A
+    group that fails is noted and the others are kept; if every group failed, the first
+    error is raised. A broken index (``EmbedderMismatch``) is an error, not a missing
+    model. Returns ``(results, used_modes, notes, timed_out)``.
+    """
+    tasks = []
+    for scope_name, names in groups.items():
+        by_mode: dict[str, list[str]] = {}
+        for n in names:
+            by_mode.setdefault(modes[n], []).append(n)
+        tasks.extend((scope_name, m, ns) for m, ns in by_mode.items())
+
+    outcomes: dict[int, tuple] = {}
+
+    def run(i, m, ns):
+        try:
+            corpora = [opened[n] for n in ns]
+            outcomes[i] = ("ok", _search_task(search, corpora, ns, query, k=k, mode=m))
+        except Exception as e:  # handed to the caller below
+            outcomes[i] = ("error", e)
+
+    started = time.monotonic()
+    threads = []
+    for i, (_scope, m, ns) in enumerate(tasks):
+        t = threading.Thread(target=run, args=(i, m, ns), daemon=True)
+        t.start()
+        threads.append(t)
+
+    results, used, notes, timed_out, errors = [], {}, [], [], []
+    for i, ((scope_name, _m, ns), t) in enumerate(zip(tasks, threads, strict=True)):
+        budget = budgets.get(scope_name)
+        timeout = (
+            None if budget is None else max(0.0, started + budget - time.monotonic())
+        )
+        t.join(timeout)
+        if i not in outcomes:
+            if scope_name not in timed_out:
+                timed_out.append(scope_name)
+            continue
+        status, value = outcomes[i]
+        if status == "error":
+            errors.append((scope_name, value))
+            continue
+        result, used_mode, note = value
+        results.append(result)
+        used.update(dict.fromkeys(ns, used_mode))
+        if note:
+            notes.append(note)
+    if timed_out:
+        notes.append(
+            "over time budget, not waited on: "
+            + ", ".join(f"{s} ({budgets[s]:g}s)" for s in timed_out)
+        )
+    if errors and not results and not timed_out:
+        raise errors[0][1]
+    for scope_name, e in errors:
+        notes.append(f"{scope_name} failed: {type(e).__name__}: {_one_line(str(e))}")
+    return results, used, notes, timed_out
+
+
+def drop_excluded(
+    hits: Sequence[FindHit], patterns: Sequence[str]
+) -> tuple[list[FindHit], int]:
+    """Hits whose local path is not under an excluded pattern, and how many were dropped.
+
+    Patterns are ``fnmatch`` patterns over the path, absolute or relative to the
+    projects folder (``~/.config/ir/exclude``, :func:`ir.config.excluded_patterns`):
+    what must never be indexed must not be shown either, even from a stale index.
+    """
+    if not patterns:
+        return list(hits), 0
+    from .sources import _is_excluded
+
+    kept = [
+        h
+        for h in hits
+        if not (h.local_path and _is_excluded(Path(h.local_path), patterns))
+    ]
+    return kept, len(hits) - len(kept)
+
+
+def find(
+    query: str,
+    *,
+    scope: str | Iterable[str] | None = None,
+    k: int = DFLT_K,
+    caller: str | None = None,
+    session: str | None = None,
+    mode: str | None = None,
+    log: Any = ...,
+    scopes: Mapping[str, Scope] | None = None,
+    default_scopes: Sequence[str] | None = None,
+    open_corpus: Callable[[str], Any | None] = open_built_corpus,
+    search: Callable[..., Any] = federated_discover,
+    merge: Callable[[Sequence[FindHit]], list[FindHit]] | None = merge_same_thing,
+    fetch_factor: int = DFLT_FETCH_FACTOR,
+    budget_s: float | None = None,
+    exclude: Iterable[str] | None = None,
+) -> FindResult:
+    """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
+
+    Scopes not built here are skipped and named in the result, never an error; a
+    corpus whose store cannot be opened is reported as broken. ``mode`` forces one
+    ranking mode; by default each corpus uses its scope's ``mode`` (else hybrid), and
+    corpora searched in different modes are rank-fused. When a dense embedder cannot
+    load here, those corpora fall back to lexical and ``note`` says so.
+
+    Scopes are searched in parallel, each within a time budget (``budget_s``; default:
+    the scope's ``budget_s``, else :data:`DFLT_BUDGET_S`; ``0``: no limit). A scope
+    over its budget is named in ``timed_out`` and not waited on. Hits whose local path
+    matches ``exclude`` (default: ``~/.config/ir/exclude``) are never shown.
+
+    A failed search is returned (``outcome="error"``, ``error``), not raised. One record
+    goes to ``log`` (default: the install's query log; ``None``: no record); its id is
+    ``result.query_id``. A log that cannot be written never costs the search: it warns
+    and ``query_id`` is ``None``.
+    """
+    started = time.perf_counter()
+    if scopes is None:
+        scopes = load_scopes()
+        if default_scopes is None and not split_names(scope):
+            default_scopes = default_scope_names(scopes=scopes)
+    scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
+    kinds = corpus_kinds(scopes, scope_names)
+
+    opened: dict[str, Any] = {}
+    skipped_corpora: list[str] = []
+    broken: dict[str, str] = {}
+    for name in kinds:
+        try:
+            corpus = open_corpus(name)
+        except Exception as e:  # present but unreadable: say so, search the rest
+            broken[name] = f"{type(e).__name__}: {_one_line(str(e))}"
+            continue
+        if corpus is None:
+            skipped_corpora.append(name)
+        else:
+            opened[name] = corpus
+    searched_scopes = [
+        s for s in scope_names if any(c in opened for c in scopes[s].corpora)
+    ]
+    skipped_scopes = [s for s in scope_names if s not in searched_scopes]
+    modes = corpus_modes(opened, scopes=scopes, kinds=kinds, mode=mode)
+
+    groups: dict[str, list[str]] = {}
+    for name in opened:
+        groups.setdefault(kinds[name], []).append(name)
+    budgets = {
+        s: _budget(budget_s, getattr(scopes[s], "budget_s", None)) for s in groups
+    }
+    patterns = list(excluded_patterns() if exclude is None else exclude)
+
+    hits: list[FindHit] = []
+    outcome, notes, error, per_source = "zero", [], None, {}
+    timed_out: list[str] = []
+    n_excluded = 0
+    if opened:
+        fetch_k = max(k * fetch_factor, k)
+        try:
+            results, modes, notes, timed_out = _search_groups(
+                search, opened, modes, query, k=fetch_k, groups=groups, budgets=budgets
+            )
+            for r in results:
+                per_source.update(_per_source(r))
+            raw = [
+                to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
+            ]
+            raw, n_excluded = drop_excluded(raw, patterns)
+            hits = (merge(raw) if merge else raw)[:k]
+            if hits:
+                outcome = "hits"
+            elif timed_out:
+                outcome = "timeout"
+            elif any(r.abstained and r.n_retrieved for r in results):
+                outcome = "abstained"
+        except Exception as e:  # the facade reports a failure; it does not raise it
+            outcome, error, hits = "error", f"{type(e).__name__}: {e}", []
+    else:
+        notes.append("no requested scope is built on this machine")
+    if broken:
+        notes.append(
+            "broken (could not open): "
+            + "; ".join(f"{n} ({why})" for n, why in broken.items())
+        )
+
+    note = " | ".join(notes)
+    used = sorted(set(modes.values()))
+    mode_name = (
+        used[0] if len(used) == 1 else ("mixed" if used else (mode or DFLT_MODE))
+    )
+    query_id = _log(
+        log,
+        query=query,
+        hits=[
+            {
+                "source": h.source,
+                "id": h.id,
+                "score": h.score,
+                "ids": list(h.ids),
+                "kind": h.kind,
+            }
+            for h in hits
+        ],
+        outcome=outcome,
+        caller=caller,
+        session=session,
+        scopes=scope_names,
+        corpora=list(opened),
+        k=k,
+        mode=mode_name,
+        skipped_scopes=skipped_scopes,
+        skipped_corpora=skipped_corpora,
+        latency_ms=(time.perf_counter() - started) * 1000,
+        modes=modes if len(used) > 1 else None,
+        per_source=per_source or None,
+        broken_corpora=broken or None,
+        timed_out=timed_out or None,
+        n_excluded=n_excluded or None,
+        note=note or None,
+        error=error,
+    )
+    return FindResult(
+        query=query,
+        query_id=query_id,
+        hits=hits,
+        outcome=outcome,
+        scopes=searched_scopes,
+        corpora=list(opened),
+        skipped_scopes=skipped_scopes,
+        skipped_corpora=skipped_corpora,
+        mode=mode_name,
+        latency_ms=(time.perf_counter() - started) * 1000,
+        note=note,
+        error=error,
+        timed_out=timed_out,
+    )
+
+
+def _budget(explicit: float | None, scope_budget: float | None) -> float | None:
+    """Seconds to wait for a scope: the call's, else the scope's, else the default.
+
+    ``0`` (or less) means no limit.
+    """
+    for b in (explicit, scope_budget, DFLT_BUDGET_S):
+        if b is not None:
+            return None if b <= 0 else float(b)
+    return None
+
+
+def _per_source(result: Any) -> dict[str, dict]:
+    """Each source's ``n_retrieved`` and ``top_score``: what a consumer thresholds on.
+
+    The ranked top-k commit always shows something when anything was retrieved, so a
+    weak top score, not the outcome, is the sign of a probable miss.
+    """
+    out = {}
+    for name, sig in (result.signals.get("per_source") or {}).items():
+        out[name] = {
+            "n_retrieved": sig.get("n_retrieved"),
+            "top_score": sig.get("top_score"),
+        }
+    return out
+
+
+def _log(log, **record) -> str | None:
+    """Write the find record (``log=None``: nothing); return its query id.
+
+    A log that cannot be written (read-only data dir, full disk) warns on stderr and
+    returns ``None``: the search result stands.
+    """
+    import sys
+
+    from .querylog import default_log, log_find
+
+    if log is None:
+        return None
+    try:
+        log = default_log() if log is ... else log
+        extra = {k: v for k, v in record.items() if v is not None}
+        return log_find(log, **extra)["query_id"]
+    except Exception as e:  # never let bookkeeping cost the answer
+        print(f"ir: query not logged ({type(e).__name__}: {e})", file=sys.stderr)
+        return None
+
+
+# --------------------------------------------------------------------------- #
+# The find case file and its evaluation
+# --------------------------------------------------------------------------- #
+
+#: The case file shipped with ir: public examples only.
+SHIPPED_CASES = Path(__file__).parent / "data" / "find_cases.jsonl"
+
+
+def local_cases_path() -> Path:
+    """An install's own find cases: ``<data dir>/find_cases.jsonl``."""
+    from .config import data_dir
+
+    return data_dir() / "find_cases.jsonl"
+
+
+def cases_path(cases: str | Path) -> Path:
+    """``"shipped"`` / ``"local"`` or a path, as a path."""
+    if str(cases) == "shipped":
+        return SHIPPED_CASES
+    if str(cases) == "local":
+        return local_cases_path()
+    return Path(cases).expanduser()
+
+
+@dataclass(frozen=True)
+class FindCase:
+    """A query, its scope (``None``: the default scopes) and its gold targets in order.
+
+    Each target is a tuple of **aliases**, ids of one thing as different corpora name
+    it (``("i2mint/dol", "dol")``): any alias found counts for the target.
+    """
+
+    query: str
+    gold: tuple[tuple[str, ...], ...]
+    scope: str | None = None
+    note: str = ""
+
+
+def _targets(gold: Any) -> tuple[tuple[str, ...], ...]:
+    """Gold as targets: ``"a"`` -> ``(("a",),)``; ``["a", ["b", "c"]]`` -> two targets.
+
+    >>> _targets(["i2mint/dol", ["i2mint/ir", "ir"]])
+    (('i2mint/dol',), ('i2mint/ir', 'ir'))
+    """
+    if not gold:
+        return ()
+    if isinstance(gold, str):
+        gold = [gold]
+    return tuple((g,) if isinstance(g, str) else tuple(g) for g in gold)
+
+
+def load_find_cases(cases: str | Path) -> list[FindCase]:
+    """Read a find case file (JSON lines: ``{"query", "gold", "scope"?, "note"?}``).
+
+    ``gold`` lists targets in order; a target is an id or a list of aliases of one thing.
+    """
+    out = []
+    for line in cases_path(cases).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        obj = json.loads(line)
+        if "__meta__" in obj:
+            continue
+        out.append(
+            FindCase(
+                query=obj["query"],
+                gold=_targets(obj.get("gold")),
+                scope=obj.get("scope"),
+                note=obj.get("note", ""),
+            )
+        )
+    return out
+
+
+@dataclass(frozen=True)
+class FindEvalReport:
+    """MRR and recall@k of ``find`` over the scored cases, with each case's first rank.
+
+    A case is *unscored* when it has no gold, or when none of its corpora is built here:
+    the metrics measure retrieval, not what this machine happens to have built.
+    """
+
+    k: int
+    mrr: float
+    recall_at_1: float
+    recall_at_k: float
+    rows: list[dict]
+
+    @property
+    def n_scored(self) -> int:
+        return sum(r["scored"] for r in self.rows)
+
+    def to_dict(self) -> dict:
+        return {
+            "k": self.k,
+            "n_cases": len(self.rows),
+            "n_scored": self.n_scored,
+            "mrr": self.mrr,
+            "recall@1": self.recall_at_1,
+            f"recall@{self.k}": self.recall_at_k,
+            "rows": self.rows,
+        }
+
+    def __str__(self) -> str:
+        lines = [
+            f"find eval: {self.n_scored}/{len(self.rows)} cases scored  "
+            f"MRR={self.mrr:.3f}  recall@1={self.recall_at_1:.3f}  "
+            f"recall@{self.k}={self.recall_at_k:.3f}"
+        ]
+        for r in self.rows:
+            rank = r["rank"] or ("miss" if r["scored"] else "n/a")
+            gold = ", ".join("|".join(t) for t in r["gold"])
+            why = f"  ({r['unscored']})" if r.get("unscored") else ""
+            lines.append(f"  {str(rank):>4}  {r['query']!r}  -> {gold}{why}")
+        return "\n".join(lines)
+
+
+def _target_ranks(hits: Sequence[FindHit], gold: Sequence[Sequence[str]]) -> list:
+    """The 1-based rank of the first result holding any alias of each target (or None)."""
+    ranks = []
+    for aliases in gold:
+        rank = next(
+            (i for i, h in enumerate(hits, 1) if set(aliases) & set(h.ids or (h.id,))),
+            None,
+        )
+        ranks.append(rank)
+    return ranks
+
+
+def evaluate_find(
+    cases: str | Path | Sequence[FindCase],
+    *,
+    k: int = DFLT_K,
+    find: Callable[..., FindResult] = find,
+    **find_kw: Any,
+) -> FindEvalReport:
+    """Score ``find`` on ``cases`` (MRR, recall@1, recall@k over targets); nothing is logged.
+
+    A result counts for a target when it carries any of the target's aliases, so a
+    package and its repository, merged or not, are one target found once. Scopes get
+    no time budget unless ``budget_s`` is passed: an eval measures ranking, not load.
+    """
+    find_kw.setdefault("budget_s", 0)
+    case_list = (
+        load_find_cases(cases) if isinstance(cases, (str, Path)) else list(cases)
+    )
+    if not case_list:
+        raise ValueError("no find cases to evaluate")
+    rows, rrs, r1s, rks = [], [], [], []
+    for case in case_list:
+        gold = (
+            _targets(case.gold)
+            if case.gold and isinstance(case.gold[0], str)
+            else case.gold
+        )
+        result = find(case.query, scope=case.scope, k=k, log=None, **find_kw)
+        ranks = _target_ranks(result.hits, gold)
+        found = [r for r in ranks if r]
+        unscored = (
+            "no gold"
+            if not gold
+            else (
+                f"not built here: {', '.join(result.skipped_scopes)}"
+                if not result.corpora
+                else ""
+            )
+        )
+        if not unscored:
+            rrs.append(1 / min(found) if found else 0.0)
+            r1s.append(sum(r <= 1 for r in found) / len(gold))
+            rks.append(sum(r <= k for r in found) / len(gold))
+        rows.append(
+            {
+                "query": case.query,
+                "scope": case.scope,
+                "gold": [list(t) for t in gold],
+                "rank": min(found) if found else None,
+                "target_ranks": ranks,
+                "top": [h.id for h in result.hits[:3]],
+                "skipped": result.skipped_scopes,
+                "scored": not unscored,
+                "unscored": unscored,
+                "error": result.error,
+            }
+        )
+    n = len(rrs) or 1
+    return FindEvalReport(
+        k=k,
+        mrr=sum(rrs) / n,
+        recall_at_1=sum(r1s) / n,
+        recall_at_k=sum(rks) / n,
+        rows=rows,
+    )

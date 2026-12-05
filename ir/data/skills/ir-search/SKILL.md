@@ -81,6 +81,8 @@ Add an entry only when all four hold: a query missed, a reformulation found the 
 ## Inline recipe
 
 ```bash
+ir find "<intent>"                                 # no corpus to name: scoped, federated, logged
+ir find "<intent>" --scope repos,packages --json   # a package and its repo come back as one result
 ir ls                                              # what corpora exist + how big
 ir search reports "<intent, in natural language>" --k 15 --mode dense
 ir search reports "<exact terms / identifiers>"   --k 15 --mode lexical
@@ -94,6 +96,11 @@ reading each artifact's full text (`--rerank-text artifact`). It needs the
 
 Then **read** the top hits (`--disclose`, or `Read` the file at the hit's path)
 and judge relevance yourself before reporting — a title/score is not relevance.
+
+`ir find` prints a query id on its last line. When the person says the answer was
+something else, record it: `ir feedback <query id> --wanted <id>` (or `--wrong <id>`,
+`--found-elsewhere "<where>"`). `ir misses` lists what failed, for whoever improves
+the index.
 
 ## Gotchas (these bit us; encode them)
 
