@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T17:06:01Z",
+  "built_at": "2026-12-05T17:09:43Z",
   "package": {
     "name": "ir",
-    "version": "0.1.113",
+    "version": "0.1.114",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090",
-    "short_commit": "b1d84d7",
+    "commit": "e20e870add2a4d3d306b775ec00a6f5c0c8ea71d",
+    "short_commit": "e20e870",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090",
+    "commit_url": "https://github.com/i2mint/ir/commit/e20e870add2a4d3d306b775ec00a6f5c0c8ea71d",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090",
+    "sha": "e20e870add2a4d3d306b775ec00a6f5c0c8ea71d",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "47545631885",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/47545631885",
+    "run_id": "47546010620",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/47546010620",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.114",
+    "latest": "0.1.115",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout e20e870add2a4d3d306b775ec00a6f5c0c8ea71d\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.113) is behind the latest release on PyPI (0.1.114): `pip install ir` gives newer code than these docs describe."
+      "The documented version (0.1.114) is behind the latest release on PyPI (0.1.115): `pip install ir` gives newer code than these docs describe."
     ]
   }
 }
