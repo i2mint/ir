@@ -1,0 +1,275 @@
+# ir.find
+
+`find`: scoped, federated search for people and assistants, with a query log.
+
+`ir.select.discover()` is the engine an agent calls when it already knows which
+corpora to search. People and assistants ask “find X among my things”, name no corpora,
+and need to be told when a search failed. [`find()`](#ir.find.find) is that facade:
+
+1. resolve **scopes** (`repos`, `packages`, …) to corpora ([`ir.scopes`](ir.scopes.html.md#module-ir.scopes)),
+   skipping, and naming, those not built on this machine;
+2. run federated `discover` over the built ones (rank fusion across sources);
+3. **merge** hits that are the same thing seen from two corpora (a package and its
+   GitHub repository) into one result carrying both ids;
+4. write one **query-log** record ([`ir.query log`](ir.querylog.html.md#module-ir.querylog)), whose id the
+   output prints so a miss can be reported with `ir feedback`.
+
+Each step is a keyword seam with a working default: `open_corpus=` (which corpora
+are built), `search=` (the federated engine), `merge=` (what counts as the same
+thing), `log=` (where records go; `None` logs nothing).
+
+[`evaluate_find()`](#ir.find.evaluate_find) scores `find` on a case file (`query`, optional `scope`,
+`gold` ids in order) with MRR and recall@k, so each fix to scopes, synonyms or
+indexes is measured before and after. `ir eval find CASES` runs it.
+
+### Module Attributes
+
+| [`DFLT_K`](#ir.find.DFLT_K)                 | few enough to read on a phone, enough to see a near miss.                             |
+|-------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`DFLT_FETCH_FACTOR`](#ir.find.DFLT_FETCH_FACTOR)      | merging a package with its repository frees slots, which deeper candidates then fill. |
+| [`LOCAL_PATH_KEYS`](#ir.find.LOCAL_PATH_KEYS)        | Metadata keys naming a local filesystem location for a hit.                           |
+| [`LINK_KEYS`](#ir.find.LINK_KEYS)              | Metadata keys naming a web link for a hit.                                            |
+| [`DFLT_BUDGET_S`](#ir.find.DFLT_BUDGET_S)          | no limit).                                                                            |
+| [`DFLT_MODE`](#ir.find.DFLT_MODE)              | Ranking mode for a corpus whose scope names none.                                     |
+| [`DFLT_DESCRIPTION_CHARS`](#ir.find.DFLT_DESCRIPTION_CHARS) | Longest one-line description printed per hit.                                         |
+| [`SHIPPED_CASES`](#ir.find.SHIPPED_CASES)          | public examples only.                                                                 |
+
+### Functions
+
+| [`cases_path`](#ir.find.cases_path)(cases)                                 | `"shipped"` / `"local"` or a path, as a path.                                                                                                                     |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`corpus_modes`](#ir.find.corpus_modes)(corpora, \*, scopes, kinds[, mode])  | `{corpus: mode}`: `mode` when given, else its scope's `mode`, else hybrid.                                                                                        |
+| [`drop_excluded`](#ir.find.drop_excluded)(hits, patterns)                     | Hits whose local path is not under an excluded pattern, and how many were dropped.                                                                                |
+| [`evaluate_find`](#ir.find.evaluate_find)(cases, \*[, k, find])               | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
+| [`federated_discover`](#ir.find.federated_discover)(corpora, query, \*, k, ...)    | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
+| [`find`](#ir.find.find)(query, \*[, scope, k, caller, session, ...]) | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
+| [`git_origin`](#ir.find.git_origin)(path)                                  | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
+| [`identity_keys`](#ir.find.identity_keys)(hit)                                | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`load_find_cases`](#ir.find.load_find_cases)(cases)                            | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
+| [`local_cases_path`](#ir.find.local_cases_path)()                                | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
+| [`merge_same_thing`](#ir.find.merge_same_thing)(hits, \*[, keys])                | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
+| [`open_built_corpus`](#ir.find.open_built_corpus)(name)                           | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
+| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds)                | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
+
+### Classes
+
+| [`FindCase`](#ir.find.FindCase)(query, gold[, scope, note])            | A query, its scope (`None`: the default scopes) and its gold targets in order.                                          |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| [`FindEvalReport`](#ir.find.FindEvalReport)(k, mrr, recall_at_1, ...)        | MRR and recall@k of `find` over the scored cases, with each case's first rank.                                          |
+| [`FindHit`](#ir.find.FindHit)(id, kind, title[, description, ...])    | One result: possibly several hits (one per corpus) for the same thing.                                                  |
+| [`FindResult`](#ir.find.FindResult)(query, query_id, hits, outcome, ...) | What [`find()`](#ir.find.find) returns; `str()` is the human rendering, `to_dict()` JSON. |
+
+### ir.find.DFLT_BUDGET_S *= 30.0*
+
+no limit).
+A person asking “where is X” needs an answer in seconds; a scope that is slow here
+(a large index, a model still loading) is named, not waited on.
+
+* **Type:**
+  Seconds `find` waits for a scope before reporting it over budget (`0`
+
+### ir.find.DFLT_DESCRIPTION_CHARS *= 110*
+
+Longest one-line description printed per hit.
+
+### ir.find.DFLT_FETCH_FACTOR *= 2*
+
+merging a package with its
+repository frees slots, which deeper candidates then fill.
+
+* **Type:**
+  Candidates fetched per corpus, as a multiple of `k`
+
+### ir.find.DFLT_K *= 8*
+
+few enough to read on a phone, enough to see a near miss.
+
+* **Type:**
+  Results shown by default
+
+### ir.find.DFLT_MODE *= 'hybrid'*
+
+Ranking mode for a corpus whose scope names none.
+
+### *class* ir.find.FindCase(query, gold, scope=None, note='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A query, its scope (`None`: the default scopes) and its gold targets in order.
+
+Each target is a tuple of **aliases**, ids of one thing as different corpora name
+it (`("i2mint/dol", "dol")`): any alias found counts for the target.
+
+### *class* ir.find.FindEvalReport(k, mrr, recall_at_1, recall_at_k, rows)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+MRR and recall@k of `find` over the scored cases, with each case’s first rank.
+
+A case is *unscored* when it has no gold, or when none of its corpora is built here:
+the metrics measure retrieval, not what this machine happens to have built.
+
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One result: possibly several hits (one per corpus) for the same thing.
+
+`id` is the best-ranked hit’s id; `ids` every id merged into this result,
+best first (a package name and its `owner/repo`); `kind` the scope(s) it came
+from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
+this machine, when known.
+
+### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`find()`](#ir.find.find) returns; `str()` is the human rendering, `to_dict()` JSON.
+
+### ir.find.LINK_KEYS *= ('url', 'html_url', 'link')*
+
+Metadata keys naming a web link for a hit.
+
+### ir.find.LOCAL_PATH_KEYS *= ('local_path', 'path', 'skill_path')*
+
+Metadata keys naming a local filesystem location for a hit.
+
+### ir.find.SHIPPED_CASES *= PosixPath('/home/runner/work/ir/ir/ir/data/find_cases.jsonl')*
+
+public examples only.
+
+* **Type:**
+  The case file shipped with ir
+
+### ir.find.cases_path(cases)
+
+`"shipped"` / `"local"` or a path, as a path.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.find.corpus_modes(corpora, , scopes, kinds, mode=None)
+
+`{corpus: mode}`: `mode` when given, else its scope’s `mode`, else hybrid.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.find.drop_excluded(hits, patterns)
+
+Hits whose local path is not under an excluded pattern, and how many were dropped.
+
+Patterns are `fnmatch` patterns over the path, absolute or relative to the
+projects folder (`~/.config/ir/exclude`, [`ir.config.excluded_patterns()`](ir.config.html.md#ir.config.excluded_patterns)):
+what must never be indexed must not be shown either, even from a stale index.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindHit`](#ir.find.FindHit)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### ir.find.evaluate_find(cases, \*, k=8, find=<function find>, \*\*find_kw)
+
+Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.
+
+A result counts for a target when it carries any of the target’s aliases, so a
+package and its repository, merged or not, are one target found once. Scopes get
+no time budget unless `budget_s` is passed: an eval measures ranking, not load.
+
+* **Return type:**
+  [`FindEvalReport`](#ir.find.FindEvalReport)
+
+### ir.find.federated_discover(corpora, query, , k, mode, \*\*kw)
+
+The default engine: federated `ir.select.discover()`, a ranked top-k commit.
+
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None)
+
+Find `query` among the corpora of `scope` (default: the configured scopes).
+
+Scopes not built here are skipped and named in the result, never an error; a
+corpus whose store cannot be opened is reported as broken. `mode` forces one
+ranking mode; by default each corpus uses its scope’s `mode` (else hybrid), and
+corpora searched in different modes are rank-fused. When a dense embedder cannot
+load here, those corpora fall back to lexical and `note` says so.
+
+Scopes are searched in parallel, each within a time budget (`budget_s`; default:
+the scope’s `budget_s`, else [`DFLT_BUDGET_S`](#ir.find.DFLT_BUDGET_S); `0`: no limit). A scope
+over its budget is named in `timed_out` and not waited on. Hits whose local path
+matches `exclude` (default: `~/.config/ir/exclude`) are never shown.
+
+A failed search is returned (`outcome="error"`, `error`), not raised. One record
+goes to `log` (default: the install’s query log; `None`: no record); its id is
+`result.query_id`. A log that cannot be written never costs the search: it warns
+and `query_id` is `None`.
+
+* **Return type:**
+  [`FindResult`](#ir.find.FindResult)
+
+### ir.find.git_origin(path)
+
+`owner/name` (lowercased) of a checkout’s `origin` remote, if it is on GitHub.
+
+Only the `[remote "origin"]` section counts: an `upstream` remote is someone
+else’s repository.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.identity_keys(hit)
+
+Keys under which two hits are the same thing: a local directory, a GitHub repo.
+
+A package hit (its `path`) and a repository hit (its `local_path`, or its URL)
+share a key when the package directory is the repository’s clone, or when the
+package directory’s git `origin` is that repository.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.find.load_find_cases(cases)
+
+Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).
+
+`gold` lists targets in order; a target is an id or a list of aliases of one thing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindCase`](#ir.find.FindCase)]
+
+### ir.find.local_cases_path()
+
+An install’s own find cases: `<data dir>/find_cases.jsonl`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.find.merge_same_thing(hits, \*, keys=<function identity_keys>)
+
+Collapse hits that share an identity key; each result keeps its best rank.
+
+```pycon
+>>> a = FindHit("pkg", "packages", "pkg", link="https://github.com/o/pkg", source="p")
+>>> b = FindHit("o/pkg", "repos", "o/pkg", link="https://github.com/o/pkg", source="r")
+>>> [(h.ids, h.kind) for h in merge_same_thing([a, b])]
+[(('pkg', 'o/pkg'), 'packages+repos')]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindHit`](#ir.find.FindHit)]
+
+### ir.find.open_built_corpus(name)
+
+The built corpus `name`, or `None` when it is not registered or not built.
+
+Never creates anything: an unregistered or never-built name returns `None`
+without touching the store (opening a missing store would create it empty). A
+store that exists but cannot be opened raises: it is broken, not absent, and
+[`find()`](#ir.find.find) reports it as such.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.to_find_hit(disclosure, , kinds)
+
+A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus).
+
+* **Return type:**
+  [`FindHit`](#ir.find.FindHit)

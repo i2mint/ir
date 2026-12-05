@@ -1,0 +1,33 @@
+ir.scopes
+=========
+
+.. automodule:: ir.scopes
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ALL
+      DFLT_SCOPES
+      DFLT_DEFAULT_SCOPES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      corpus_kinds
+      default_scope_names
+      expand_scope_names
+      load_config
+      load_scopes
+      resolve_scopes
+      scopes_path
+      split_names
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Scope
+   

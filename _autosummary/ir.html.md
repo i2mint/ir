@@ -2252,6 +2252,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`embed`](ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                               |
 | [`eval`](ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                              |
 | [`eval_gen`](ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](ir.eval.html.md#module-ir.eval). |
+| [`find`](ir.find.html.md#module-ir.find)                       | `find`: scoped, federated search for people and assistants, with a query log.                                          |
 | [`formulate`](ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
 | [`graph`](ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                   |
 | [`grep`](ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
@@ -2260,11 +2261,13 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`maintenance`](ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
 | [`miss`](ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
 | [`policy`](ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |
+| [`querylog`](ir.querylog.html.md#module-ir.querylog)               | The query log: one record per search, the explicit feedback on it, and the miss report.                                |
 | [`registry`](ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                       |
 | [`requirements`](ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                 |
 | [`rerank`](ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                           |
 | [`retrieve`](ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                |
 | [`schedule`](ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                    |
+| [`scopes`](ir.scopes.html.md#module-ir.scopes)                   | Named search scopes: the words a person or an assistant uses instead of corpus names.                                  |
 | [`search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                               |
 | [`sources`](ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                       |
 | [`store`](ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                |

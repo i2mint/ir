@@ -1,0 +1,46 @@
+ir.find
+=======
+
+.. automodule:: ir.find
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_K
+      DFLT_FETCH_FACTOR
+      LOCAL_PATH_KEYS
+      LINK_KEYS
+      DFLT_BUDGET_S
+      DFLT_MODE
+      DFLT_DESCRIPTION_CHARS
+      SHIPPED_CASES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      cases_path
+      corpus_modes
+      drop_excluded
+      evaluate_find
+      federated_discover
+      find
+      git_origin
+      identity_keys
+      load_find_cases
+      local_cases_path
+      merge_same_thing
+      open_built_corpus
+      to_find_hit
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      FindCase
+      FindEvalReport
+      FindHit
+      FindResult
+   

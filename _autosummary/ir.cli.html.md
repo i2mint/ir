@@ -26,6 +26,11 @@ ir discover skills "deploy app" --min-score auto  # use the calibrated floor
 ir synonyms acmecorp            # a term's aliases + a grep regex, from the ledger
 ir synonyms-add "acmecorp, acme corp" --note "client nickname"
 ir search session_turns "acmecorp invoice" -m lexical --expand
+ir find "spaced repetition flashcards"          # scoped federated search + query log
+ir find "audio tagging" --scope repos,packages --json
+ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
+ir misses --since 7d                            # failed searches, reformulations, feedback
+ir eval find shipped                            # score `ir find` on a find case file
 ```
 
 ### Functions
@@ -38,9 +43,12 @@ ir search session_turns "acmecorp invoice" -m lexical --expand
 | [`eval`](#ir.cli.eval)(name, cases, \*[, mode, k])                   | Score a built corpus's retrieval against a DiscoveryCase JSONL file.                  |
 | [`eval_gen`](#ir.cli.eval_gen)(name, out, \*[, k, abstention_frac, ...]) | Generate an eval-case file for a corpus by back-translation (needs aix/LLM).          |
 | [`eval_select`](#ir.cli.eval_select)(name, cases, \*[, strategy, ...])      | Score a selector against a DiscoveryCase JSONL file (selection quality).              |
+| [`feedback`](#ir.cli.feedback)(query_id, \*[, wanted, wrong, ...])       | Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.    |
+| [`find`](#ir.cli.find)(query, \*[, scope, k, caller, session, ...])  | Find QUERY among your things: scoped, federated search, logged for improvement.       |
 | [`info`](#ir.cli.info)(name)                                         | Show a corpus's stored config, stats, policy, and any abstention floors.              |
 | [`ls`](#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
 | [`maintain`](#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
+| [`misses`](#ir.cli.misses)(\*[, since, window, json])                  | Report the searches that missed: failed, reformulated, or flagged with feedback.      |
 | [`register`](#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
 | [`rm`](#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
 | [`schedule`](#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
@@ -81,7 +89,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -99,6 +107,8 @@ reads); with `--min-score auto` it uses the floor calibrated under the same
 the synonym ledger (`ir synonyms`). `--filter` takes the JSON form of the
 metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
 (`--min-score auto` is refused with it: the floors are calibrated on BM25 scores).
+`--log` writes the search to the query log (`ir misses` reads it), as `ir find`
+always does.
 
 ### ir.cli.eval(name, cases, , mode='hybrid', k=10)
 
@@ -108,6 +118,11 @@ cases: path to a JSONL file of cases (see [`ir.eval`](ir.eval.html.md#module-ir.
 `{"query": ..., "gold": [artifact_id, ...]}` record (empty `gold` = an
 abstention case). Prints recall@k / NDCG@k / MRR / MAP plus the failure-mode
 taxonomy. mode: dense | lexical | hybrid.
+
+NAME `find` scores the `ir find` pipeline instead: each case line is
+`{"query", "gold": [ids in order], "scope"?: "repos,packages"}`, and CASES may be
+`shipped` (ir’s public examples) or `local` (`<data dir>/find_cases.jsonl`).
+Prints MRR, recall@1 and recall@k, and each case’s first gold rank.
 
 ### ir.cli.eval_gen(name, out, , k=5, abstention_frac=0.15, max_artifacts=None)
 
@@ -128,6 +143,32 @@ strategy: conservative | top_k | rel_threshold | score_gap. mode: dense |
 lexical | hybrid. max_k / rel / min_score tune the commit (see `ir.select`);
 `ir sweep-select` sweeps them to find good values.
 
+### ir.cli.feedback(query_id, , wanted=None, wrong=None, found_elsewhere=None, caller=None)
+
+Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.
+
+`--wanted ID[,ID]`: what should have come back (an id as `ir find` prints it);
+`--wrong ID[,ID]`: what came back and is not it; `--found-elsewhere TEXT`: where
+it was found in the end. `ir misses` reports these with their searches.
+
+### ir.cli.find(query, , scope=None, k=8, caller=None, session=None, mode=None, budget=None, json=False)
+
+Find QUERY among your things: scoped, federated search, logged for improvement.
+
+`--scope repos,packages` picks named scopes (`all`: every scope); without it,
+the configured default scopes (`~/.config/ir/scopes.toml`; shipped: repos,
+packages, skills; `research` and `sessions` on request). A scope not built on this machine is skipped
+and named, never an error. A package and its GitHub repository come back as one
+result. Prints one line per result (kind, ids, description, then link and local
+path) and the query id; `--json` prints the same as JSON (id, ids, kind, title,
+link, local_path, source, score per hit). `--caller` names who asked (default
+`$IR_CALLER` or `cli`); `--session` the session (default `$IR_SESSION` or
+Claude Code’s). `--mode` forces dense | lexical | hybrid for every corpus (default:
+each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
+for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
+named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
+A failed search exits 1, after printing its result (with `--json`, as JSON).
+
 ### ir.cli.info(name)
 
 Show a corpus’s stored config, stats, policy, and any abstention floors.
@@ -143,6 +184,14 @@ Run due background work: incremental reindex, synopsis in its downtime window.
 With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
 due. –dry-run reports what would run without doing it.
+
+### ir.cli.misses(, since='7d', window='5m', json=False)
+
+Report the searches that missed: failed, reformulated, or flagged with feedback.
+
+`--since 7d` (s, m, h, d, w) bounds the report; `--window 5m` is how close two
+searches by one caller must be to count as a reformulation chain. Reads the query
+log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
 ### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
 

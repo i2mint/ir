@@ -91,6 +91,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.embed.html">ir.embed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.eval.html">ir.eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.eval_gen.html">ir.eval_gen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.find.html">ir.find</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.formulate.html">ir.formulate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
@@ -99,11 +100,13 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.policy.html">ir.policy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.querylog.html">ir.querylog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.registry.html">ir.registry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.requirements.html">ir.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.rerank.html">ir.rerank</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.retrieve.html">ir.retrieve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.schedule.html">ir.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.scopes.html">ir.scopes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.search_defaults.html">ir.search_defaults</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.sources.html">ir.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.store.html">ir.store</a></li>
@@ -166,6 +169,11 @@
 </span><span id="line-18"><span class="n">ir</span> <span class="n">synonyms</span> <span class="n">acmecorp</span>            <span class="c1"># a term's aliases + a grep regex, from the ledger</span>
 </span><span id="line-19"><span class="n">ir</span> <span class="n">synonyms</span><span class="o">-</span><span class="n">add</span> <span class="s2">"acmecorp, acme corp"</span> <span class="o">--</span><span class="n">note</span> <span class="s2">"client nickname"</span>
 </span><span id="line-20"><span class="n">ir</span> <span class="n">search</span> <span class="n">session_turns</span> <span class="s2">"acmecorp invoice"</span> <span class="o">-</span><span class="n">m</span> <span class="n">lexical</span> <span class="o">--</span><span class="n">expand</span>
+</span><span id="line-21"><span class="n">ir</span> <span class="n">find</span> <span class="s2">"spaced repetition flashcards"</span>          <span class="c1"># scoped federated search + query log</span>
+</span><span id="line-22"><span class="n">ir</span> <span class="n">find</span> <span class="s2">"audio tagging"</span> <span class="o">--</span><span class="n">scope</span> <span class="n">repos</span><span class="p">,</span><span class="n">packages</span> <span class="o">--</span><span class="n">json</span>
+</span><span id="line-23"><span class="n">ir</span> <span class="n">feedback</span> <span class="n">q</span><span class="o">-</span><span class="mi">1</span><span class="n">a2b3c4d5e</span> <span class="o">--</span><span class="n">wanted</span> <span class="n">owner</span><span class="o">/</span><span class="n">repo</span>    <span class="c1"># that search missed: say what was wanted</span>
+</span><span id="line-24"><span class="n">ir</span> <span class="n">misses</span> <span class="o">--</span><span class="n">since</span> <span class="mi">7</span><span class="n">d</span>                            <span class="c1"># failed searches, reformulations, feedback</span>
+</span><span id="line-25"><span class="n">ir</span> <span class="nb">eval</span> <span class="n">find</span> <span class="n">shipped</span>                            <span class="c1"># score `ir find` on a find case file</span>
 </span></code></pre></div>
 </div>
 <p class="rubric">Functions</p>
@@ -192,6 +200,12 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.eval_select" title="ir.cli.eval_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
 <td><p>Score a selector against a DiscoveryCase JSONL file (selection quality).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.feedback" title="ir.cli.feedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">feedback</span></code></a>(query_id, *[, wanted, wrong, ...])</p></td>
+<td><p>Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.find" title="ir.cli.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>(query, *[, scope, k, caller, session, ...])</p></td>
+<td><p>Find QUERY among your things: scoped, federated search, logged for improvement.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.info" title="ir.cli.info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">info</span></code></a>(name)</p></td>
 <td><p>Show a corpus's stored config, stats, policy, and any abstention floors.</p></td>
 </tr>
@@ -201,28 +215,31 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.maintain" title="ir.cli.maintain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintain</span></code></a>([name, all, dry_run])</p></td>
 <td><p>Run due background work: incremental reindex, synopsis in its downtime window.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.misses" title="ir.cli.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>(*[, since, window, json])</p></td>
+<td><p>Report the searches that missed: failed, reformulated, or flagged with feedback.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
 <td><p>Register a named corpus.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
 <td><p>Unregister a corpus (does not delete its built data).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
 <td><p>Install, inspect, and operate the job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
 <td><p>Search a built corpus and print the top-k hits.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
 <td><p>Sweep selector knobs (max_k × rel) against a case file; print the grid + best.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
 <td><p>Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
 <td><p>Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
 <td><p>Replay the synonym ledger's entries against corpus NAME and say which still help.</p></td>
 </tr>
 </tbody>
@@ -261,7 +278,7 @@ cannot — a doc that was never indexed can never be an eval gold id.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.discover">
-<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">discover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'hybrid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'conservative'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">disclose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fusion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'rrf'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rerank</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rerank_text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'surface'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expand</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">variant_weight</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lexical</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bm25'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#discover"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.discover" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.discover'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">discover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'hybrid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'conservative'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">disclose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fusion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'rrf'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rerank</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rerank_text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'surface'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expand</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">variant_weight</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lexical</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bm25'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#discover"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.discover" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.discover'">¶</a></dt>
 <dd><p>Search a corpus, commit to a distractor-robust subset, and show it.</p>
 <p>Retrieves <code class="docutils literal notranslate"><span class="pre">k</span></code> candidates, then <em>selects</em> the few high-precision results an
 agent should act on (or abstains). <code class="docutils literal notranslate"><span class="pre">--disclose</span></code> additionally loads each
@@ -276,7 +293,9 @@ reads); with <code class="docutils literal notranslate"><span class="pre">--min-
 <code class="docutils literal notranslate"><span class="pre">--rerank</span></code> / <code class="docutils literal notranslate"><span class="pre">--rerank-text</span></code>. <code class="docutils literal notranslate"><span class="pre">--expand</span></code> adds the query’s variants from
 the synonym ledger (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">synonyms</span></code>). <code class="docutils literal notranslate"><span class="pre">--filter</span></code> takes the JSON form of the
 metadata filter (see <code class="docutils literal notranslate"><span class="pre">search</span></code>). <code class="docutils literal notranslate"><span class="pre">--lexical</span> <span class="pre">fts5</span></code> / <code class="docutils literal notranslate"><span class="pre">--prefix</span></code>: see <code class="docutils literal notranslate"><span class="pre">search</span></code>
-(<code class="docutils literal notranslate"><span class="pre">--min-score</span> <span class="pre">auto</span></code> is refused with it: the floors are calibrated on BM25 scores).</p>
+(<code class="docutils literal notranslate"><span class="pre">--min-score</span> <span class="pre">auto</span></code> is refused with it: the floors are calibrated on BM25 scores).
+<code class="docutils literal notranslate"><span class="pre">--log</span></code> writes the search to the query log (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">misses</span></code> reads it), as <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code>
+always does.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.eval">
@@ -286,6 +305,10 @@ metadata filter (see <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">{"query":</span> <span class="pre">...,</span> <span class="pre">"gold":</span> <span class="pre">[artifact_id,</span> <span class="pre">...]}</span></code> record (empty <code class="docutils literal notranslate"><span class="pre">gold</span></code> = an
 abstention case). Prints recall@k / NDCG@k / MRR / MAP plus the failure-mode
 taxonomy. mode: dense | lexical | hybrid.</p>
+<p>NAME <code class="docutils literal notranslate"><span class="pre">find</span></code> scores the <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code> pipeline instead: each case line is
+<code class="docutils literal notranslate"><span class="pre">{"query",</span> <span class="pre">"gold":</span> <span class="pre">[ids</span> <span class="pre">in</span> <span class="pre">order],</span> <span class="pre">"scope"?:</span> <span class="pre">"repos,packages"}</span></code>, and CASES may be
+<code class="docutils literal notranslate"><span class="pre">shipped</span></code> (ir’s public examples) or <code class="docutils literal notranslate"><span class="pre">local</span></code> (<code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/find_cases.jsonl</span></code>).
+Prints MRR, recall@1 and recall@k, and each case’s first gold rank.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.eval_gen">
@@ -307,6 +330,32 @@ lexical | hybrid. max_k / rel / min_score tune the commit (see <code class="code
 <code class="code docutils literal notranslate"><span class="pre">ir</span> <span class="pre">sweep-select</span></code> sweeps them to find good values.</p>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.feedback">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">feedback</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">wanted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wrong</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found_elsewhere</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#feedback"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.feedback" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.feedback'">¶</a></dt>
+<dd><p>Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--wanted</span> <span class="pre">ID[,ID]</span></code>: what should have come back (an id as <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code> prints it);
+<code class="docutils literal notranslate"><span class="pre">--wrong</span> <span class="pre">ID[,ID]</span></code>: what came back and is not it; <code class="docutils literal notranslate"><span class="pre">--found-elsewhere</span> <span class="pre">TEXT</span></code>: where
+it was found in the end. <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">misses</span></code> reports these with their searches.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.find">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">find</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">json</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#find"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.find" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.find'">¶</a></dt>
+<dd><p>Find QUERY among your things: scoped, federated search, logged for improvement.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--scope</span> <span class="pre">repos,packages</span></code> picks named scopes (<code class="docutils literal notranslate"><span class="pre">all</span></code>: every scope); without it,
+the configured default scopes (<code class="docutils literal notranslate"><span class="pre">~/.config/ir/scopes.toml</span></code>; shipped: repos,
+packages, skills; <code class="docutils literal notranslate"><span class="pre">research</span></code> and <code class="docutils literal notranslate"><span class="pre">sessions</span></code> on request). A scope not built on this machine is skipped
+and named, never an error. A package and its GitHub repository come back as one
+result. Prints one line per result (kind, ids, description, then link and local
+path) and the query id; <code class="docutils literal notranslate"><span class="pre">--json</span></code> prints the same as JSON (id, ids, kind, title,
+link, local_path, source, score per hit). <code class="docutils literal notranslate"><span class="pre">--caller</span></code> names who asked (default
+<code class="docutils literal notranslate"><span class="pre">$IR_CALLER</span></code> or <code class="docutils literal notranslate"><span class="pre">cli</span></code>); <code class="docutils literal notranslate"><span class="pre">--session</span></code> the session (default <code class="docutils literal notranslate"><span class="pre">$IR_SESSION</span></code> or
+Claude Code’s). <code class="docutils literal notranslate"><span class="pre">--mode</span></code> forces dense | lexical | hybrid for every corpus (default:
+each scope’s own mode, else hybrid). <code class="docutils literal notranslate"><span class="pre">--budget</span> <span class="pre">10</span></code> is how many seconds to wait
+for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
+named, not waited on. Hits under <code class="docutils literal notranslate"><span class="pre">~/.config/ir/exclude</span></code> are never shown. Report a miss with <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">feedback</span> <span class="pre">QUERY_ID</span></code>.
+A failed search exits 1, after printing its result (with <code class="docutils literal notranslate"><span class="pre">--json</span></code>, as JSON).</p>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.info">
 <span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.info" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.info'">¶</a></dt>
 <dd><p>Show a corpus’s stored config, stats, policy, and any abstention floors.</p>
@@ -323,6 +372,14 @@ lexical | hybrid. max_k / rel / min_score tune the commit (see <code class="code
 <p>With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
 due. –dry-run reports what would run without doing it.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.misses">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">misses</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'7d'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'5m'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">json</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#misses"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.misses" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.misses'">¶</a></dt>
+<dd><p>Report the searches that missed: failed, reformulated, or flagged with feedback.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--since</span> <span class="pre">7d</span></code> (s, m, h, d, w) bounds the report; <code class="docutils literal notranslate"><span class="pre">--window</span> <span class="pre">5m</span></code> is how close two
+searches by one caller must be to count as a reformulation chain. Reads the query
+log that <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code> (and <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">discover</span> <span class="pre">--log</span></code>) write; <code class="docutils literal notranslate"><span class="pre">--json</span></code> for tools.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.register">
@@ -437,9 +494,12 @@ expanding searches.</p>
 <li><a :data-current="activeSection === '#ir.cli.eval'" class="reference internal" href="#ir.cli.eval"><code class="docutils literal notranslate"><span class="pre">eval()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.eval_gen'" class="reference internal" href="#ir.cli.eval_gen"><code class="docutils literal notranslate"><span class="pre">eval_gen()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.eval_select'" class="reference internal" href="#ir.cli.eval_select"><code class="docutils literal notranslate"><span class="pre">eval_select()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.cli.feedback'" class="reference internal" href="#ir.cli.feedback"><code class="docutils literal notranslate"><span class="pre">feedback()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.cli.find'" class="reference internal" href="#ir.cli.find"><code class="docutils literal notranslate"><span class="pre">find()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.info'" class="reference internal" href="#ir.cli.info"><code class="docutils literal notranslate"><span class="pre">info()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.ls'" class="reference internal" href="#ir.cli.ls"><code class="docutils literal notranslate"><span class="pre">ls()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.maintain'" class="reference internal" href="#ir.cli.maintain"><code class="docutils literal notranslate"><span class="pre">maintain()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.cli.misses'" class="reference internal" href="#ir.cli.misses"><code class="docutils literal notranslate"><span class="pre">misses()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.register'" class="reference internal" href="#ir.cli.register"><code class="docutils literal notranslate"><span class="pre">register()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.rm'" class="reference internal" href="#ir.cli.rm"><code class="docutils literal notranslate"><span class="pre">rm()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.schedule'" class="reference internal" href="#ir.cli.schedule"><code class="docutils literal notranslate"><span class="pre">schedule()</span></code></a></li>
@@ -461,7 +521,7 @@ expanding searches.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=aa125c18"></script>
+<script src="../_static/documentation_options.js?v=0e6ad801"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

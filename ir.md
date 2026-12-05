@@ -1,4 +1,4 @@
-> built 2026-12-03 10:33 UTC from ad8249d (master) · ir 0.1.112. Details: build_info.json
+> built 2026-12-05 17:06 UTC from b1d84d7 (master) · ir 0.1.113. Details: build_info.json
 
 # index.html.md
 
@@ -329,6 +329,27 @@ ir sweep-select skills skills_eval.jsonl # tune the selector (max_k × rel) on y
 ir calibrate-min-score skills skills_eval.jsonl --persist  # calibrate the abstention floor
 ```
 
+## Finding things without naming corpora: `ir find`
+
+People and assistants ask “find X among my things”. `ir find` answers that over named **scopes** instead of corpora, and keeps a record of every query so misses can be found and fixed:
+
+```bash
+ir find "spaced repetition flashcards"                 # the default scopes
+ir find "audio tagging" --scope repos,packages --json  # chosen scopes, JSON for tools
+ir feedback q-1a2b3c4d5e --wanted owner/repo           # that search missed: say what was wanted
+ir misses --since 7d                                   # failed searches, reformulations, feedback
+ir eval find shipped                                   # MRR / recall@k on a find case file
+```
+
+- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical` where no embedding model is installed; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
+- **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
+- **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
+- **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
+- **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
+- **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir’s public examples, `ir eval find local` an install’s own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
+
+In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `merge=`, `log=`) are keyword arguments.
+
 ## Keeping an index fresh
 
 `ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.
@@ -604,6 +625,11 @@ ir discover skills "deploy app" --min-score auto  # use the calibrated floor
 ir synonyms acmecorp            # a term's aliases + a grep regex, from the ledger
 ir synonyms-add "acmecorp, acme corp" --note "client nickname"
 ir search session_turns "acmecorp invoice" -m lexical --expand
+ir find "spaced repetition flashcards"          # scoped federated search + query log
+ir find "audio tagging" --scope repos,packages --json
+ir feedback q-1a2b3c4d5e --wanted owner/repo    # that search missed: say what was wanted
+ir misses --since 7d                            # failed searches, reformulations, feedback
+ir eval find shipped                            # score `ir find` on a find case file
 ```
 
 ### Functions
@@ -616,9 +642,12 @@ ir search session_turns "acmecorp invoice" -m lexical --expand
 | [`eval`](_autosummary/ir.cli.html.md#ir.cli.eval)(name, cases, \*[, mode, k])                   | Score a built corpus's retrieval against a DiscoveryCase JSONL file.                  |
 | [`eval_gen`](_autosummary/ir.cli.html.md#ir.cli.eval_gen)(name, out, \*[, k, abstention_frac, ...]) | Generate an eval-case file for a corpus by back-translation (needs aix/LLM).          |
 | [`eval_select`](_autosummary/ir.cli.html.md#ir.cli.eval_select)(name, cases, \*[, strategy, ...])      | Score a selector against a DiscoveryCase JSONL file (selection quality).              |
+| [`feedback`](_autosummary/ir.cli.html.md#ir.cli.feedback)(query_id, \*[, wanted, wrong, ...])       | Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.    |
+| [`find`](_autosummary/ir.cli.html.md#ir.cli.find)(query, \*[, scope, k, caller, session, ...])  | Find QUERY among your things: scoped, federated search, logged for improvement.       |
 | [`info`](_autosummary/ir.cli.html.md#ir.cli.info)(name)                                         | Show a corpus's stored config, stats, policy, and any abstention floors.              |
 | [`ls`](_autosummary/ir.cli.html.md#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
 | [`maintain`](_autosummary/ir.cli.html.md#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
+| [`misses`](_autosummary/ir.cli.html.md#ir.cli.misses)(\*[, since, window, json])                  | Report the searches that missed: failed, reformulated, or flagged with feedback.      |
 | [`register`](_autosummary/ir.cli.html.md#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
 | [`rm`](_autosummary/ir.cli.html.md#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
 | [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
@@ -659,7 +688,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -677,6 +706,8 @@ reads); with `--min-score auto` it uses the floor calibrated under the same
 the synonym ledger (`ir synonyms`). `--filter` takes the JSON form of the
 metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
 (`--min-score auto` is refused with it: the floors are calibrated on BM25 scores).
+`--log` writes the search to the query log (`ir misses` reads it), as `ir find`
+always does.
 
 ### ir.cli.eval(name, cases, , mode='hybrid', k=10)
 
@@ -686,6 +717,11 @@ cases: path to a JSONL file of cases (see [`ir.eval`](_autosummary/ir.eval.html.
 `{"query": ..., "gold": [artifact_id, ...]}` record (empty `gold` = an
 abstention case). Prints recall@k / NDCG@k / MRR / MAP plus the failure-mode
 taxonomy. mode: dense | lexical | hybrid.
+
+NAME `find` scores the `ir find` pipeline instead: each case line is
+`{"query", "gold": [ids in order], "scope"?: "repos,packages"}`, and CASES may be
+`shipped` (ir’s public examples) or `local` (`<data dir>/find_cases.jsonl`).
+Prints MRR, recall@1 and recall@k, and each case’s first gold rank.
 
 ### ir.cli.eval_gen(name, out, , k=5, abstention_frac=0.15, max_artifacts=None)
 
@@ -706,6 +742,32 @@ strategy: conservative | top_k | rel_threshold | score_gap. mode: dense |
 lexical | hybrid. max_k / rel / min_score tune the commit (see `ir.select`);
 `ir sweep-select` sweeps them to find good values.
 
+### ir.cli.feedback(query_id, , wanted=None, wrong=None, found_elsewhere=None, caller=None)
+
+Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.
+
+`--wanted ID[,ID]`: what should have come back (an id as `ir find` prints it);
+`--wrong ID[,ID]`: what came back and is not it; `--found-elsewhere TEXT`: where
+it was found in the end. `ir misses` reports these with their searches.
+
+### ir.cli.find(query, , scope=None, k=8, caller=None, session=None, mode=None, budget=None, json=False)
+
+Find QUERY among your things: scoped, federated search, logged for improvement.
+
+`--scope repos,packages` picks named scopes (`all`: every scope); without it,
+the configured default scopes (`~/.config/ir/scopes.toml`; shipped: repos,
+packages, skills; `research` and `sessions` on request). A scope not built on this machine is skipped
+and named, never an error. A package and its GitHub repository come back as one
+result. Prints one line per result (kind, ids, description, then link and local
+path) and the query id; `--json` prints the same as JSON (id, ids, kind, title,
+link, local_path, source, score per hit). `--caller` names who asked (default
+`$IR_CALLER` or `cli`); `--session` the session (default `$IR_SESSION` or
+Claude Code’s). `--mode` forces dense | lexical | hybrid for every corpus (default:
+each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
+for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
+named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
+A failed search exits 1, after printing its result (with `--json`, as JSON).
+
 ### ir.cli.info(name)
 
 Show a corpus’s stored config, stats, policy, and any abstention floors.
@@ -721,6 +783,14 @@ Run due background work: incremental reindex, synopsis in its downtime window.
 With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
 due. –dry-run reports what would run without doing it.
+
+### ir.cli.misses(, since='7d', window='5m', json=False)
+
+Report the searches that missed: failed, reformulated, or flagged with feedback.
+
+`--since 7d` (s, m, h, d, w) bounds the report; `--window 5m` is how close two
+searches by one caller must be to count as a reformulation chain. Reads the query
+log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
 ### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
 
@@ -2666,6 +2736,285 @@ scrub the artifact name out of a description *before* it is generated from.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/ir.find.html.md
+
+# ir.find
+
+`find`: scoped, federated search for people and assistants, with a query log.
+
+`ir.select.discover()` is the engine an agent calls when it already knows which
+corpora to search. People and assistants ask “find X among my things”, name no corpora,
+and need to be told when a search failed. [`find()`](_autosummary/ir.find.html.md#ir.find.find) is that facade:
+
+1. resolve **scopes** (`repos`, `packages`, …) to corpora ([`ir.scopes`](_autosummary/ir.scopes.html.md#module-ir.scopes)),
+   skipping, and naming, those not built on this machine;
+2. run federated `discover` over the built ones (rank fusion across sources);
+3. **merge** hits that are the same thing seen from two corpora (a package and its
+   GitHub repository) into one result carrying both ids;
+4. write one **query-log** record ([`ir.query log`](_autosummary/ir.querylog.html.md#module-ir.querylog)), whose id the
+   output prints so a miss can be reported with `ir feedback`.
+
+Each step is a keyword seam with a working default: `open_corpus=` (which corpora
+are built), `search=` (the federated engine), `merge=` (what counts as the same
+thing), `log=` (where records go; `None` logs nothing).
+
+[`evaluate_find()`](_autosummary/ir.find.html.md#ir.find.evaluate_find) scores `find` on a case file (`query`, optional `scope`,
+`gold` ids in order) with MRR and recall@k, so each fix to scopes, synonyms or
+indexes is measured before and after. `ir eval find CASES` runs it.
+
+### Module Attributes
+
+| [`DFLT_K`](_autosummary/ir.find.html.md#ir.find.DFLT_K)                 | few enough to read on a phone, enough to see a near miss.                             |
+|-------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`DFLT_FETCH_FACTOR`](_autosummary/ir.find.html.md#ir.find.DFLT_FETCH_FACTOR)      | merging a package with its repository frees slots, which deeper candidates then fill. |
+| [`LOCAL_PATH_KEYS`](_autosummary/ir.find.html.md#ir.find.LOCAL_PATH_KEYS)        | Metadata keys naming a local filesystem location for a hit.                           |
+| [`LINK_KEYS`](_autosummary/ir.find.html.md#ir.find.LINK_KEYS)              | Metadata keys naming a web link for a hit.                                            |
+| [`DFLT_BUDGET_S`](_autosummary/ir.find.html.md#ir.find.DFLT_BUDGET_S)          | no limit).                                                                            |
+| [`DFLT_MODE`](_autosummary/ir.find.html.md#ir.find.DFLT_MODE)              | Ranking mode for a corpus whose scope names none.                                     |
+| [`DFLT_DESCRIPTION_CHARS`](_autosummary/ir.find.html.md#ir.find.DFLT_DESCRIPTION_CHARS) | Longest one-line description printed per hit.                                         |
+| [`SHIPPED_CASES`](_autosummary/ir.find.html.md#ir.find.SHIPPED_CASES)          | public examples only.                                                                 |
+
+### Functions
+
+| [`cases_path`](_autosummary/ir.find.html.md#ir.find.cases_path)(cases)                                 | `"shipped"` / `"local"` or a path, as a path.                                                                                                                     |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`corpus_modes`](_autosummary/ir.find.html.md#ir.find.corpus_modes)(corpora, \*, scopes, kinds[, mode])  | `{corpus: mode}`: `mode` when given, else its scope's `mode`, else hybrid.                                                                                        |
+| [`drop_excluded`](_autosummary/ir.find.html.md#ir.find.drop_excluded)(hits, patterns)                     | Hits whose local path is not under an excluded pattern, and how many were dropped.                                                                                |
+| [`evaluate_find`](_autosummary/ir.find.html.md#ir.find.evaluate_find)(cases, \*[, k, find])               | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
+| [`federated_discover`](_autosummary/ir.find.html.md#ir.find.federated_discover)(corpora, query, \*, k, ...)    | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
+| [`find`](_autosummary/ir.find.html.md#ir.find.find)(query, \*[, scope, k, caller, session, ...]) | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
+| [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                  | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
+| [`identity_keys`](_autosummary/ir.find.html.md#ir.find.identity_keys)(hit)                                | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`load_find_cases`](_autosummary/ir.find.html.md#ir.find.load_find_cases)(cases)                            | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
+| [`local_cases_path`](_autosummary/ir.find.html.md#ir.find.local_cases_path)()                                | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
+| [`merge_same_thing`](_autosummary/ir.find.html.md#ir.find.merge_same_thing)(hits, \*[, keys])                | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
+| [`open_built_corpus`](_autosummary/ir.find.html.md#ir.find.open_built_corpus)(name)                           | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
+| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds)                | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
+
+### Classes
+
+| [`FindCase`](_autosummary/ir.find.html.md#ir.find.FindCase)(query, gold[, scope, note])            | A query, its scope (`None`: the default scopes) and its gold targets in order.                                          |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| [`FindEvalReport`](_autosummary/ir.find.html.md#ir.find.FindEvalReport)(k, mrr, recall_at_1, ...)        | MRR and recall@k of `find` over the scored cases, with each case's first rank.                                          |
+| [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)(id, kind, title[, description, ...])    | One result: possibly several hits (one per corpus) for the same thing.                                                  |
+| [`FindResult`](_autosummary/ir.find.html.md#ir.find.FindResult)(query, query_id, hits, outcome, ...) | What [`find()`](_autosummary/ir.find.html.md#ir.find.find) returns; `str()` is the human rendering, `to_dict()` JSON. |
+
+### ir.find.DFLT_BUDGET_S *= 30.0*
+
+no limit).
+A person asking “where is X” needs an answer in seconds; a scope that is slow here
+(a large index, a model still loading) is named, not waited on.
+
+* **Type:**
+  Seconds `find` waits for a scope before reporting it over budget (`0`
+
+### ir.find.DFLT_DESCRIPTION_CHARS *= 110*
+
+Longest one-line description printed per hit.
+
+### ir.find.DFLT_FETCH_FACTOR *= 2*
+
+merging a package with its
+repository frees slots, which deeper candidates then fill.
+
+* **Type:**
+  Candidates fetched per corpus, as a multiple of `k`
+
+### ir.find.DFLT_K *= 8*
+
+few enough to read on a phone, enough to see a near miss.
+
+* **Type:**
+  Results shown by default
+
+### ir.find.DFLT_MODE *= 'hybrid'*
+
+Ranking mode for a corpus whose scope names none.
+
+### *class* ir.find.FindCase(query, gold, scope=None, note='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A query, its scope (`None`: the default scopes) and its gold targets in order.
+
+Each target is a tuple of **aliases**, ids of one thing as different corpora name
+it (`("i2mint/dol", "dol")`): any alias found counts for the target.
+
+### *class* ir.find.FindEvalReport(k, mrr, recall_at_1, recall_at_k, rows)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+MRR and recall@k of `find` over the scored cases, with each case’s first rank.
+
+A case is *unscored* when it has no gold, or when none of its corpora is built here:
+the metrics measure retrieval, not what this machine happens to have built.
+
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One result: possibly several hits (one per corpus) for the same thing.
+
+`id` is the best-ranked hit’s id; `ids` every id merged into this result,
+best first (a package name and its `owner/repo`); `kind` the scope(s) it came
+from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
+this machine, when known.
+
+### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`find()`](_autosummary/ir.find.html.md#ir.find.find) returns; `str()` is the human rendering, `to_dict()` JSON.
+
+### ir.find.LINK_KEYS *= ('url', 'html_url', 'link')*
+
+Metadata keys naming a web link for a hit.
+
+### ir.find.LOCAL_PATH_KEYS *= ('local_path', 'path', 'skill_path')*
+
+Metadata keys naming a local filesystem location for a hit.
+
+### ir.find.SHIPPED_CASES *= PosixPath('/home/runner/work/ir/ir/ir/data/find_cases.jsonl')*
+
+public examples only.
+
+* **Type:**
+  The case file shipped with ir
+
+### ir.find.cases_path(cases)
+
+`"shipped"` / `"local"` or a path, as a path.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.find.corpus_modes(corpora, , scopes, kinds, mode=None)
+
+`{corpus: mode}`: `mode` when given, else its scope’s `mode`, else hybrid.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.find.drop_excluded(hits, patterns)
+
+Hits whose local path is not under an excluded pattern, and how many were dropped.
+
+Patterns are `fnmatch` patterns over the path, absolute or relative to the
+projects folder (`~/.config/ir/exclude`, [`ir.config.excluded_patterns()`](_autosummary/ir.config.html.md#ir.config.excluded_patterns)):
+what must never be indexed must not be shown either, even from a stale index.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### ir.find.evaluate_find(cases, \*, k=8, find=<function find>, \*\*find_kw)
+
+Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.
+
+A result counts for a target when it carries any of the target’s aliases, so a
+package and its repository, merged or not, are one target found once. Scopes get
+no time budget unless `budget_s` is passed: an eval measures ranking, not load.
+
+* **Return type:**
+  [`FindEvalReport`](_autosummary/ir.find.html.md#ir.find.FindEvalReport)
+
+### ir.find.federated_discover(corpora, query, , k, mode, \*\*kw)
+
+The default engine: federated `ir.select.discover()`, a ranked top-k commit.
+
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None)
+
+Find `query` among the corpora of `scope` (default: the configured scopes).
+
+Scopes not built here are skipped and named in the result, never an error; a
+corpus whose store cannot be opened is reported as broken. `mode` forces one
+ranking mode; by default each corpus uses its scope’s `mode` (else hybrid), and
+corpora searched in different modes are rank-fused. When a dense embedder cannot
+load here, those corpora fall back to lexical and `note` says so.
+
+Scopes are searched in parallel, each within a time budget (`budget_s`; default:
+the scope’s `budget_s`, else [`DFLT_BUDGET_S`](_autosummary/ir.find.html.md#ir.find.DFLT_BUDGET_S); `0`: no limit). A scope
+over its budget is named in `timed_out` and not waited on. Hits whose local path
+matches `exclude` (default: `~/.config/ir/exclude`) are never shown.
+
+A failed search is returned (`outcome="error"`, `error`), not raised. One record
+goes to `log` (default: the install’s query log; `None`: no record); its id is
+`result.query_id`. A log that cannot be written never costs the search: it warns
+and `query_id` is `None`.
+
+* **Return type:**
+  [`FindResult`](_autosummary/ir.find.html.md#ir.find.FindResult)
+
+### ir.find.git_origin(path)
+
+`owner/name` (lowercased) of a checkout’s `origin` remote, if it is on GitHub.
+
+Only the `[remote "origin"]` section counts: an `upstream` remote is someone
+else’s repository.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.identity_keys(hit)
+
+Keys under which two hits are the same thing: a local directory, a GitHub repo.
+
+A package hit (its `path`) and a repository hit (its `local_path`, or its URL)
+share a key when the package directory is the repository’s clone, or when the
+package directory’s git `origin` is that repository.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.find.load_find_cases(cases)
+
+Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).
+
+`gold` lists targets in order; a target is an id or a list of aliases of one thing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindCase`](_autosummary/ir.find.html.md#ir.find.FindCase)]
+
+### ir.find.local_cases_path()
+
+An install’s own find cases: `<data dir>/find_cases.jsonl`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.find.merge_same_thing(hits, \*, keys=<function identity_keys>)
+
+Collapse hits that share an identity key; each result keeps its best rank.
+
+```pycon
+>>> a = FindHit("pkg", "packages", "pkg", link="https://github.com/o/pkg", source="p")
+>>> b = FindHit("o/pkg", "repos", "o/pkg", link="https://github.com/o/pkg", source="r")
+>>> [(h.ids, h.kind) for h in merge_same_thing([a, b])]
+[(('pkg', 'o/pkg'), 'packages+repos')]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)]
+
+### ir.find.open_built_corpus(name)
+
+The built corpus `name`, or `None` when it is not registered or not built.
+
+Never creates anything: an unregistered or never-built name returns `None`
+without touching the store (opening a missing store would create it empty). A
+store that exists but cannot be opened raises: it is broken, not absent, and
+[`find()`](_autosummary/ir.find.html.md#ir.find.find) reports it as such.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.find.to_find_hit(disclosure, , kinds)
+
+A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus).
+
+* **Return type:**
+  [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)
 
 
 # _autosummary/ir.formulate.html.md
@@ -5554,6 +5903,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`embed`](_autosummary/ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                               |
 | [`eval`](_autosummary/ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                              |
 | [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval). |
+| [`find`](_autosummary/ir.find.html.md#module-ir.find)                       | `find`: scoped, federated search for people and assistants, with a query log.                                          |
 | [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
 | [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                   |
 | [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
@@ -5562,11 +5912,13 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
 | [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
 | [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |
+| [`querylog`](_autosummary/ir.querylog.html.md#module-ir.querylog)               | The query log: one record per search, the explicit feedback on it, and the miss report.                                |
 | [`registry`](_autosummary/ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                       |
 | [`requirements`](_autosummary/ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                 |
 | [`rerank`](_autosummary/ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                           |
 | [`retrieve`](_autosummary/ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                |
 | [`schedule`](_autosummary/ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                    |
+| [`scopes`](_autosummary/ir.scopes.html.md#module-ir.scopes)                   | Named search scopes: the words a person or an assistant uses instead of corpus names.                                  |
 | [`search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                               |
 | [`sources`](_autosummary/ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                       |
 | [`store`](_autosummary/ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                |
@@ -6108,6 +6460,205 @@ The effective storage spec for an `entry` (default `{"backend": "local"}`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/ir.querylog.html.md
+
+# ir.querylog
+
+The query log: one record per search, the explicit feedback on it, and the miss report.
+
+A search that fails says nothing unless someone writes it down. `ir find` (and, opt-in,
+`ir discover --log`) appends one JSON record per query; `ir feedback` appends the
+explicit signal that a search missed; `ir misses` reads both back as the input to an
+improvement loop (synonym-ledger entries, eval cases, index gaps). `ir` only records
+and reports: deciding what to change belongs to the loop that consumes the report.
+
+Record kinds, one JSON object per line:
+
+- `find`: `query_id, ts, caller, session, query, scopes, corpora, k, mode, hits
+  [{source, id, score}], outcome (hits | abstained | zero | timeout | error), skipped_scopes,
+  skipped_corpora, latency_ms` (and `error` when the outcome is one);
+- `feedback`: `query_id, ts, caller, wanted, wrong, found_elsewhere`.
+
+The log is a seam (`log=`): anything with `append(record)` and iteration over
+records. The default, [`JsonlLog`](_autosummary/ir.querylog.html.md#ir.querylog.JsonlLog), appends to `<data dir>/querylog.jsonl`
+(`$IR_QUERY_LOG` overrides the path); a `dol` store or a database drops in.
+
+```pycon
+>>> log = MemoryLog()
+>>> rec = log_find(log, query="x", caller="t", hits=[], outcome="zero", now=0.0)
+>>> rec["outcome"], len(list(log))
+('zero', 1)
+```
+
+### Module Attributes
+
+| [`DFLT_CHAIN_WINDOW_S`](_autosummary/ir.querylog.html.md#ir.querylog.DFLT_CHAIN_WINDOW_S)   | How close (seconds) two finds by the same caller must be to count as one chain of reformulations: the person or assistant asked again because the first missed.   |
+|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MISS_OUTCOMES`](_autosummary/ir.querylog.html.md#ir.querylog.MISS_OUTCOMES)         | Outcomes that count as a miss by themselves (no feedback needed).                                                                                                 |
+
+### Functions
+
+| [`default_caller`](_autosummary/ir.querylog.html.md#ir.querylog.default_caller)()                               | Who is asking, when the caller does not say: `$IR_CALLER`, else `cli`.          |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`default_log`](_autosummary/ir.querylog.html.md#ir.querylog.default_log)()                                  | The install's query log.                                                        |
+| [`default_session`](_autosummary/ir.querylog.html.md#ir.querylog.default_session)()                              | The session asking, when known: `$IR_SESSION`, else Claude Code's session id.   |
+| [`find_record`](_autosummary/ir.querylog.html.md#ir.querylog.find_record)(log, query_id)                     | The search record with `query_id` (`None` if absent).                           |
+| [`log_feedback`](_autosummary/ir.querylog.html.md#ir.querylog.log_feedback)(log, query_id, \*[, wanted, ...]) | Append the explicit signal that search `query_id` missed; return the record.    |
+| [`log_find`](_autosummary/ir.querylog.html.md#ir.querylog.log_find)(log, \*, query, hits, outcome[, ...]) | Append one search record to `log` and return it.                                |
+| [`misses`](_autosummary/ir.querylog.html.md#ir.querylog.misses)([log, since, window, now])              | The searches that missed in the last `since`: failed, chained, or flagged.      |
+| [`new_query_id`](_autosummary/ir.querylog.html.md#ir.querylog.new_query_id)()                                 | A short, unique, copyable id (`q-` + 10 hex digits).                            |
+| [`parse_duration`](_autosummary/ir.querylog.html.md#ir.querylog.parse_duration)(text, \*[, unit])               | Seconds in `"90s"`, `"5m"`, `"2h"`, `"7d"`, `"1w"`; a bare number is in `unit`. |
+| [`query_log_path`](_autosummary/ir.querylog.html.md#ir.querylog.query_log_path)()                               | The default log file: `$IR_QUERY_LOG` or `<data dir>/querylog.jsonl`.           |
+
+### Classes
+
+| [`JsonlLog`](_autosummary/ir.querylog.html.md#ir.querylog.JsonlLog)(path)                                   | Append-only JSON-lines file; each record is one `write` of one line.       |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`MemoryLog`](_autosummary/ir.querylog.html.md#ir.querylog.MemoryLog)([records])                             | An in-memory log (tests, and callers that only want the records back).     |
+| [`MissReport`](_autosummary/ir.querylog.html.md#ir.querylog.MissReport)(since_s, window_s, n_searches[, ...]) | What went wrong in the window: each list holds query-log records.          |
+| [`QueryLog`](_autosummary/ir.querylog.html.md#ir.querylog.QueryLog)(\*args, \*\*kwargs)                     | What `ir` needs from a log: append a record, iterate records oldest first. |
+
+### ir.querylog.DFLT_CHAIN_WINDOW_S *= 300*
+
+How close (seconds) two finds by the same caller must be to count as one chain of
+reformulations: the person or assistant asked again because the first missed.
+
+### *class* ir.querylog.JsonlLog(path)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Append-only JSON-lines file; each record is one `write` of one line.
+
+### ir.querylog.MISS_OUTCOMES *= ('zero', 'abstained', 'timeout', 'error')*
+
+Outcomes that count as a miss by themselves (no feedback needed).
+
+### *class* ir.querylog.MemoryLog(records=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+An in-memory log (tests, and callers that only want the records back).
+
+### *class* ir.querylog.MissReport(since_s, window_s, n_searches, failed=list(), chains=list(), feedback=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What went wrong in the window: each list holds query-log records.
+
+- `failed`: searches whose outcome is a miss by itself (zero, abstained, error);
+- `chains`: reformulation chains, each a list of 2+ searches by one caller (and
+  session) within `window_s` of each other, oldest first, where each search after
+  the first follows a miss or shares a word with the one before: the person asked
+  again;
+- `feedback`: each explicit feedback record, with its search under `"search"`.
+
+#### *property* n_misses *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+Distinct searches implicated by any signal.
+
+### *class* ir.querylog.QueryLog(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+What `ir` needs from a log: append a record, iterate records oldest first.
+
+### ir.querylog.default_caller()
+
+Who is asking, when the caller does not say: `$IR_CALLER`, else `cli`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.querylog.default_log()
+
+The install’s query log.
+
+* **Return type:**
+  [`JsonlLog`](_autosummary/ir.querylog.html.md#ir.querylog.JsonlLog)
+
+### ir.querylog.default_session()
+
+The session asking, when known: `$IR_SESSION`, else Claude Code’s session id.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.querylog.find_record(log, query_id)
+
+The search record with `query_id` (`None` if absent).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.querylog.log_feedback(log, query_id, , wanted=(), wrong=(), found_elsewhere=None, caller=None, now=None, require_known=True)
+
+Append the explicit signal that search `query_id` missed; return the record.
+
+`wanted`: ids that should have come back; `wrong`: ids that came back and are
+not it; `found_elsewhere`: where the thing was finally found (free text). Raises
+`LookupError` for an unknown `query_id` unless `require_known=False`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.querylog.log_find(log, , query, hits, outcome, caller=None, session=None, scopes=(), corpora=(), k=None, mode=None, skipped_scopes=(), skipped_corpora=(), latency_ms=None, query_id=None, now=None, kind='find', \*\*extra)
+
+Append one search record to `log` and return it.
+
+`hits` are `{source, id, score}` mappings, best first.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.querylog.misses(log=None, , since='7d', window=300, now=None)
+
+The searches that missed in the last `since`: failed, chained, or flagged.
+
+`since`: a duration (a bare number is days). `window`: how close two searches by
+one caller must be to form a reformulation chain (a bare number is seconds).
+
+```pycon
+>>> log = MemoryLog()
+>>> a = log_find(log, query="acme", caller="x", hits=[], outcome="zero", now=100)
+>>> b = log_find(log, query="acme corp", caller="x", hits=[{"id": "y"}],
+...              outcome="hits", now=160)
+>>> report = misses(log, since="1d", now=200)
+>>> [r["query"] for r in report.failed], [len(c) for c in report.chains]
+(['acme'], [2])
+```
+
+* **Return type:**
+  [`MissReport`](_autosummary/ir.querylog.html.md#ir.querylog.MissReport)
+
+### ir.querylog.new_query_id()
+
+A short, unique, copyable id (`q-` + 10 hex digits).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.querylog.parse_duration(text, , unit='d')
+
+Seconds in `"90s"`, `"5m"`, `"2h"`, `"7d"`, `"1w"`; a bare number is in `unit`.
+
+```pycon
+>>> parse_duration("7d"), parse_duration("5m"), parse_duration(2)
+(604800.0, 300.0, 172800.0)
+>>> parse_duration("300", unit="s")
+300.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### ir.querylog.query_log_path()
+
+The default log file: `$IR_QUERY_LOG` or `<data dir>/querylog.jsonl`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 
 # _autosummary/ir.registry.html.md
@@ -7358,6 +7909,168 @@ The whenthen job that stands for *label* (`com.i2mint.ir.maintain` -> `ir-mainta
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/ir.scopes.html.md
+
+# ir.scopes
+
+Named search scopes: the words a person or an assistant uses instead of corpus names.
+
+`ir find` asks “find X among my things” without naming corpora. A **scope** maps a
+plain word (`repos`, `packages`, `research`) to the corpora that answer it. The
+mapping is per-install configuration, with defaults shipped here:
+
+> shipped defaults ([`DFLT_SCOPES`](_autosummary/ir.scopes.html.md#ir.scopes.DFLT_SCOPES))  <  `<config dir>/scopes.toml`
+
+The config file (`~/.config/ir/scopes.toml`, or `$IR_SCOPES`) adds scopes or
+replaces a shipped one wholesale, and may set which scopes a scope-less `find`
+searches:
+
+```default
+default = ["repos", "packages", "research", "skills"]
+
+[scopes.repos]
+corpora = ["gh_repos"]
+description = "GitHub repositories (ghir)"
+
+[scopes.notes]
+corpora = ["notes"]
+mode = "lexical"            # optional: this scope's ranking mode (default hybrid)
+budget_s = 10               # optional: seconds to wait for it (default 30; 0: no limit)
+```
+
+`all` means every *defined* scope (a built corpus that no scope names is not
+searched: name it in a scope). A scope whose corpora are not built on this machine is
+**skipped and named**, never an error: an install that has no session index still answers `find` over the rest. To
+add a scope, register a corpus (`ir register notes records --records mod:attr`),
+build it, and name it in the config.
+
+```pycon
+>>> scopes = load_scopes(path=None)
+>>> scopes["repos"].corpora
+('gh_repos',)
+>>> resolve_scopes(["packages", "repos"], scopes=scopes)
+['packages', 'gh_repos']
+```
+
+### Module Attributes
+
+| [`ALL`](_autosummary/ir.scopes.html.md#ir.scopes.ALL)                 | The scope name that means "every defined scope".   |
+|----------------------------------------------------------------------|----------------------------------------------------|
+| [`DFLT_SCOPES`](_autosummary/ir.scopes.html.md#ir.scopes.DFLT_SCOPES)         | Shipped scopes.                                    |
+| [`DFLT_DEFAULT_SCOPES`](_autosummary/ir.scopes.html.md#ir.scopes.DFLT_DEFAULT_SCOPES) | the small, fast ones.                              |
+
+### Functions
+
+| [`corpus_kinds`](_autosummary/ir.scopes.html.md#ir.scopes.corpus_kinds)(scopes, scope_names)                | `{corpus: scope}`: the first requested scope naming each corpus (its "kind").       |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`default_scope_names`](_autosummary/ir.scopes.html.md#ir.scopes.default_scope_names)(\*[, scopes, path])          | The scopes a scope-less `find` searches.                                            |
+| [`expand_scope_names`](_autosummary/ir.scopes.html.md#ir.scopes.expand_scope_names)(names, \*, scopes[, default]) | Scope names with `all` expanded and an empty request replaced by `default`.         |
+| [`load_config`](_autosummary/ir.scopes.html.md#ir.scopes.load_config)([path])                              | The raw scopes config (`{}` when the file is absent; `path=None` skips it).         |
+| [`load_scopes`](_autosummary/ir.scopes.html.md#ir.scopes.load_scopes)(\*[, path])                          | Shipped scopes overlaid with the config file's (`path=None`: shipped only).         |
+| [`resolve_scopes`](_autosummary/ir.scopes.html.md#ir.scopes.resolve_scopes)(names, \*[, scopes, default])     | The corpora of the named scopes, deduplicated, in scope then corpus order.          |
+| [`scopes_path`](_autosummary/ir.scopes.html.md#ir.scopes.scopes_path)()                                    | Where the per-install scopes config lives (`$IR_SCOPES` or `<config>/scopes.toml`). |
+| [`split_names`](_autosummary/ir.scopes.html.md#ir.scopes.split_names)(names)                               | `"a, b"` or `["a", "b"]` -> `["a", "b"]` (`None` -> `[]`).                          |
+
+### Classes
+
+| [`Scope`](_autosummary/ir.scopes.html.md#ir.scopes.Scope)(name, corpora[, description, mode, ...])   | A named set of corpora (`corpora` in priority order, used for rank ties).   |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+
+### ir.scopes.ALL *= 'all'*
+
+The scope name that means “every defined scope”.
+
+### ir.scopes.DFLT_DEFAULT_SCOPES *= ('repos', 'packages', 'skills')*
+
+the
+small, fast ones. Research and sessions are large and hold working notes; ask for
+them by name (`--scope research`).
+
+* **Type:**
+  The scopes a scope-less `find` searches when the config sets no `default`
+
+### ir.scopes.DFLT_SCOPES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Scope](_autosummary/ir.scopes.html.md#ir.scopes.Scope)]* *= {'packages': Scope(name='packages', corpora=('packages',), description='local packages and repos on disk', mode=None, budget_s=None), 'repos': Scope(name='repos', corpora=('gh_repos',), description='GitHub repositories, cloned or not (ghir)', mode=None, budget_s=None), 'research': Scope(name='research', corpora=('reports', 'agent_work'), description='reports and research notes', mode='lexical', budget_s=None), 'sessions': Scope(name='sessions', corpora=('session_synopses',), description='past agent sessions', mode='lexical', budget_s=None), 'skills': Scope(name='skills', corpora=('skills', 'agents'), description='agent skills and subagents', mode=None, budget_s=None)}*
+
+Shipped scopes. Corpus names are the ones ir’s presets and its known record
+providers register (`gh_repos` is registered by `ghir refresh`); a corpus this
+install has not built is skipped at search time.
+
+### *class* ir.scopes.Scope(name, corpora, description='', mode=None, budget_s=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A named set of corpora (`corpora` in priority order, used for rank ties).
+
+`mode` is the ranking mode for its corpora (`None`: the caller’s, else hybrid),
+e.g. `"lexical"` for a scope served where no embedding model is installed.
+
+### ir.scopes.corpus_kinds(scopes, scope_names)
+
+`{corpus: scope}`: the first requested scope naming each corpus (its “kind”).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.scopes.default_scope_names(, scopes=None, path=Ellipsis)
+
+The scopes a scope-less `find` searches.
+
+The config’s `default`; else the shipped [`DFLT_DEFAULT_SCOPES`](_autosummary/ir.scopes.html.md#ir.scopes.DFLT_DEFAULT_SCOPES) that are
+defined; else every scope.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.scopes.expand_scope_names(names, , scopes, default=None)
+
+Scope names with `all` expanded and an empty request replaced by `default`.
+
+Raises `ValueError` on an unknown scope, listing the known ones.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.scopes.load_config(path=Ellipsis)
+
+The raw scopes config (`{}` when the file is absent; `path=None` skips it).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.scopes.load_scopes(, path=Ellipsis)
+
+Shipped scopes overlaid with the config file’s (`path=None`: shipped only).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Scope`](_autosummary/ir.scopes.html.md#ir.scopes.Scope)]
+
+### ir.scopes.resolve_scopes(names, , scopes=None, default=None)
+
+The corpora of the named scopes, deduplicated, in scope then corpus order.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.scopes.scopes_path()
+
+Where the per-install scopes config lives (`$IR_SCOPES` or `<config>/scopes.toml`).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.scopes.split_names(names)
+
+`"a, b"` or `["a", "b"]` -> `["a", "b"]` (`None` -> `[]`).
+
+```pycon
+>>> split_names("repos, packages")
+['repos', 'packages']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/ir.search_defaults.html.md
@@ -9054,16 +9767,18 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-03 10:33 UTC** from commit <a href="https://github.com/i2mint/ir/commit/ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6"><code>ad8249d</code></a> on branch <code>master</code>, for **ir 0.1.112** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:06 UTC** from commit <a href="https://github.com/i2mint/ir/commit/b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090"><code>b1d84d7</code></a> on branch <code>master</code>, for **ir 0.1.113** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.113) is behind the latest release on PyPI (0.1.114): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6"><code>ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090"><code>b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -9074,15 +9789,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47087003738">47087003738</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47545631885">47545631885</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6</code> (in the history of the built commit) |
+| Event commit | <code>b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -9101,14 +9816,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.112/">0.1.112</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.114/">0.1.114</a>, newer than the documented version (0.1.113).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6
-pip install "epythet==0.2.25"
+git checkout b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

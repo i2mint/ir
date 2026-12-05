@@ -325,6 +325,27 @@ ir sweep-select skills skills_eval.jsonl # tune the selector (max_k × rel) on y
 ir calibrate-min-score skills skills_eval.jsonl --persist  # calibrate the abstention floor
 ```
 
+## Finding things without naming corpora: `ir find`
+
+People and assistants ask “find X among my things”. `ir find` answers that over named **scopes** instead of corpora, and keeps a record of every query so misses can be found and fixed:
+
+```bash
+ir find "spaced repetition flashcards"                 # the default scopes
+ir find "audio tagging" --scope repos,packages --json  # chosen scopes, JSON for tools
+ir feedback q-1a2b3c4d5e --wanted owner/repo           # that search missed: say what was wanted
+ir misses --since 7d                                   # failed searches, reformulations, feedback
+ir eval find shipped                                   # MRR / recall@k on a find case file
+```
+
+- **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical` where no embedding model is installed; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
+- **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
+- **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
+- **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
+- **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
+- **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir’s public examples, `ir eval find local` an install’s own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
+
+In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`, `search=`, `merge=`, `log=`) are keyword arguments.
+
 ## Keeping an index fresh
 
 `ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.

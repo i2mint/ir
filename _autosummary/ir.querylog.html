@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+
+<html :class="{ 'dark' : darkMode === true }" data-content_root="../" lang="en" x-data="{ darkMode: $persist(window.matchMedia('(prefers-color-scheme: dark)').matches), activeSection: ''}">
+<head>
+<script>
+    (function () {
+      // Set initial color scheme
+      if ((localStorage.getItem("_x_darkMode") === "true") || (window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+
+      // Watch for media preference changes
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+        localStorage.setItem("_x_darkMode", event.matches);
+        document.documentElement.classList.toggle("dark", event.matches);
+      });
+    })();
+  </script>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta charset="utf-8"/>
+<meta content="#ffffff" media="(prefers-color-scheme: light)" name="theme-color"/>
+<meta content="#030711" media="(prefers-color-scheme: dark)" name="theme-color"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<link href="ir.querylog.html.md" rel="alternate" type="text/markdown"/>
+<link href="../llms.txt" rel="describedby" type="text/markdown"/>
+<link href="ir.querylog.html.md" rel="alternate" type="text/markdown"/>
+<link href="llms.txt" rel="describedby"/>
+<title>ir.querylog | ir</title>
+<meta content="ir.querylog | ir" property="og:title"/>
+<meta content="ir.querylog | ir" name="twitter:title"/>
+<link href="../_static/pygments.css?v=d75fae25" rel="stylesheet" type="text/css"/>
+<link href="../_static/theme.css?v=009055c6" rel="stylesheet" type="text/css"/>
+<link href="../_static/sphinx_autodoc_typehints.css?v=057ac668" rel="stylesheet" type="text/css"/>
+<link href="../_static/copybutton.css?v=76b2166b" rel="stylesheet" type="text/css"/>
+<link href="../_static/epythet.css?v=3c662399" rel="stylesheet" type="text/css"/>
+<link href="../search.html" rel="search" title="Search"/>
+<link href="../genindex.html" rel="index" title="Index"/>
+<link href="ir.registry.html" rel="next" title="ir.registry"/>
+<link href="ir.policy.html" rel="prev" title="ir.policy"/>
+</head>
+<body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
+<div @click.self="showSidebar = false" class="fixed inset-0 z-50 overflow-hidden bg-background/80 backdrop-blur-sm md:hidden" x-cloak="" x-show="showSidebar"></div><div class="relative flex flex-col min-h-screen" id="page"><a class="absolute top-0 left-0 z-[100] block bg-background p-4 text-xl transition -translate-x-full opacity-0 focus:translate-x-0 focus:opacity-100" href="#content">
+      Skip to content
+    </a><header class="sticky top-0 z-40 w-full border-b shadow-xs border-border bg-background/90 backdrop-blur"><div class="container flex items-center h-14">
+<div class="hidden mr-4 md:flex">
+<a class="flex items-center mr-6" href="../index.html"><span class="hidden font-bold sm:inline-block text-clip whitespace-nowrap">ir</span>
+</a><nav class="flex items-center gap-6 text-sm font-medium">
+<a class="transition-colors hover:text-foreground/80 text-foreground/60" href="https://github.com/i2mint/ir" rel="noopener nofollow">GitHub</a>
+</nav></div><button @click="showSidebar = true" class="inline-flex items-center justify-center h-10 px-0 py-2 mr-2 text-base font-medium transition-colors rounded-md hover:text-accent-foreground hover:bg-transparent md:hidden" type="button">
+<svg aria-hidden="true" fill="currentColor" height="24" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M152.587 825.087q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440Zm0-203.587q-19.152 0-32.326-13.174T107.087 576q0-19.152 13.174-32.326t32.326-13.174h320q19.152 0 32.326 13.174T518.087 576q0 19.152-13.174 32.326T472.587 621.5h-320Zm0-203.587q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440ZM708.913 576l112.174 112.174q12.674 12.674 12.674 31.826t-12.674 31.826Q808.413 764.5 789.261 764.5t-31.826-12.674l-144-144Q600 594.391 600 576t13.435-31.826l144-144q12.674-12.674 31.826-12.674t31.826 12.674q12.674 12.674 12.674 31.826t-12.674 31.826L708.913 576Z"></path>
+</svg>
+<span class="sr-only">Toggle navigation menu</span>
+</button>
+<div class="flex items-center justify-between flex-1 gap-2 sm:gap-4 md:justify-end">
+<div class="flex-1 w-full md:w-auto md:flex-none"><form @keydown.k.window.meta="$refs.search.focus()" action="../search.html" class="relative flex items-center group" id="searchbox" method="get">
+<input aria-label="Search the docs" class="inline-flex items-center font-medium transition-colors bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background border border-input hover:bg-accent focus:bg-accent hover:text-accent-foreground focus:text-accent-foreground hover:placeholder-accent-foreground py-2 px-4 relative h-9 w-full justify-start rounded-[0.5rem] text-sm text-muted-foreground sm:pr-12 md:w-40 lg:w-64" id="search-input" name="q" placeholder="Search ..." type="search" x-ref="search"/>
+<kbd class="pointer-events-none absolute right-1.5 top-2 hidden h-5 select-none text-muted-foreground items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex group-hover:bg-accent group-hover:text-accent-foreground">
+<span class="text-xs">⌘</span>
+    K
+  </kbd>
+</form>
+</div>
+<nav class="flex items-center gap-1">
+<button @click="darkMode = !darkMode" class="relative inline-flex items-center justify-center px-0 text-sm font-medium transition-colors rounded-md hover:bg-accent hover:text-accent-foreground h-9 w-9" title="Toggle color scheme" type="button">
+<svg class="absolute transition-all scale-100 rotate-0 dark:-rotate-90 dark:scale-0" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 685q45.456 0 77.228-31.772Q589 621.456 589 576q0-45.456-31.772-77.228Q525.456 467 480 467q-45.456 0-77.228 31.772Q371 530.544 371 576q0 45.456 31.772 77.228Q434.544 685 480 685Zm0 91q-83 0-141.5-58.5T280 576q0-83 58.5-141.5T480 376q83 0 141.5 58.5T680 576q0 83-58.5 141.5T480 776ZM80 621.5q-19.152 0-32.326-13.174T34.5 576q0-19.152 13.174-32.326T80 530.5h80q19.152 0 32.326 13.174T205.5 576q0 19.152-13.174 32.326T160 621.5H80Zm720 0q-19.152 0-32.326-13.174T754.5 576q0-19.152 13.174-32.326T800 530.5h80q19.152 0 32.326 13.174T925.5 576q0 19.152-13.174 32.326T880 621.5h-80Zm-320-320q-19.152 0-32.326-13.174T434.5 256v-80q0-19.152 13.174-32.326T480 130.5q19.152 0 32.326 13.174T525.5 176v80q0 19.152-13.174 32.326T480 301.5Zm0 720q-19.152 0-32.326-13.17Q434.5 995.152 434.5 976v-80q0-19.152 13.174-32.326T480 850.5q19.152 0 32.326 13.174T525.5 896v80q0 19.152-13.174 32.33-13.174 13.17-32.326 13.17ZM222.174 382.065l-43-42Q165.5 327.391 166 308.239t13.174-33.065q13.435-13.674 32.587-13.674t32.065 13.674l42.239 43q12.674 13.435 12.555 31.706-.12 18.272-12.555 31.946-12.674 13.674-31.445 13.413-18.772-.261-32.446-13.174Zm494 494.761-42.239-43q-12.674-13.435-12.674-32.087t12.674-31.565Q686.609 756.5 705.38 757q18.772.5 32.446 13.174l43 41.761Q794.5 824.609 794 843.761t-13.174 33.065Q767.391 890.5 748.239 890.5t-32.065-13.674Zm-42-494.761Q660.5 369.391 661 350.62q.5-18.772 13.174-32.446l41.761-43Q728.609 261.5 747.761 262t33.065 13.174q13.674 13.435 13.674 32.587t-13.674 32.065l-43 42.239q-13.435 12.674-31.706 12.555-18.272-.12-31.946-12.555Zm-495 494.761Q165.5 863.391 165.5 844.239t13.674-32.065l43-42.239q13.435-12.674 32.087-12.674t31.565 12.674Q299.5 782.609 299 801.38q-.5 18.772-13.174 32.446l-41.761 43Q231.391 890.5 212.239 890t-33.065-13.174ZM480 576Z"></path>
+</svg>
+<svg class="absolute transition-all scale-0 rotate-90 dark:rotate-0 dark:scale-100" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 936q-151 0-255.5-104.5T120 576q0-138 90-239.5T440 218q25-3 39 18t-1 44q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q21-14 43-1.5t19 39.5q-14 138-117.5 229T480 936Zm0-80q88 0 158-48.5T740 681q-20 5-40 8t-40 3q-123 0-209.5-86.5T364 396q0-20 3-40t8-40q-78 32-126.5 102T200 576q0 116 82 198t198 82Zm-10-270Z"></path>
+</svg>
+</button>
+</nav>
+</div>
+</div>
+</header>
+<div class="flex-1"><div class="container md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10"><aside :aria-hidden="!showSidebar" :class="{ 'translate-x-0': showSidebar }" class="fixed inset-y-0 left-0 md:top-14 z-50 md:z-30 bg-background md:bg-transparent transition-all duration-100 -translate-x-full md:translate-x-0 ml-0 p-6 md:p-0 md:-ml-2 md:h-[calc(100vh-3.5rem)] w-5/6 md:w-full overflow-y-auto border-r border-border md:sticky" id="left-sidebar">
+<a class="justify-start text-sm md:!hidden bg-background" href="../index.html"><span class="font-bold text-clip whitespace-nowrap">ir</span>
+</a>
+<div class="relative overflow-hidden md:overflow-auto my-4 md:my-0">
+<div class="overflow-y-auto h-full w-full relative pr-6"><nav class="flex md:hidden flex-col font-medium mt-4">
+<a href="https://github.com/i2mint/ir" rel="nofollow noopener">GitHub</a>
+</nav><nav class="table w-full min-w-full my-6 lg:my-8">
+<ul class="current">
+<li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="ir.html">ir<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="ir.base.html">ir.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.cli.html">ir.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.config.html">ir.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.coverage.html">ir.coverage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.embed.html">ir.embed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.eval.html">ir.eval</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.eval_gen.html">ir.eval_gen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.find.html">ir.find</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.formulate.html">ir.formulate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.graph.html">ir.graph</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.index.html">ir.index</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.lexical_fts5.html">ir.lexical_fts5</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.maintenance.html">ir.maintenance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.miss.html">ir.miss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.policy.html">ir.policy</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">ir.querylog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.registry.html">ir.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.requirements.html">ir.requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.rerank.html">ir.rerank</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.retrieve.html">ir.retrieve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.schedule.html">ir.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.scopes.html">ir.scopes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.search_defaults.html">ir.search_defaults</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.sources.html">ir.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.store.html">ir.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.strategy.html">ir.strategy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.synonyms.html">ir.synonyms</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.synonyms_eval.html">ir.synonyms_eval</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+</nav>
+</div>
+</div>
+<button @click="showSidebar = false" class="absolute md:hidden right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100" type="button">
+<svg class="h-4 w-4" fill="currentColor" height="24" stroke="none" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 632 284 828q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536 576l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480 632Z"></path>
+</svg>
+</button>
+</aside>
+<main class="relative py-6 lg:gap-10 lg:py-8 xl:grid xl:grid-cols-[1fr_300px]">
+<div class="w-full min-w-0 mx-auto">
+<nav aria-label="breadcrumbs" class="flex items-center mb-4 space-x-1 text-sm text-muted-foreground">
+<a class="overflow-hidden text-ellipsis whitespace-nowrap hover:text-foreground" href="../index.html">
+<span class="hidden md:inline">ir</span>
+<svg aria-label="Home" class="md:hidden" fill="currentColor" height="18" stroke="none" viewbox="0 96 960 960" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M240 856h120V616h240v240h120V496L480 316 240 496v360Zm-80 80V456l320-240 320 240v480H520V696h-80v240H160Zm320-350Z"></path>
+</svg>
+</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="../api.html">API reference</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="ir.html">ir</a>
+<div class="mr-1">/</div><span aria-current="page" class="font-medium text-foreground overflow-hidden text-ellipsis whitespace-nowrap">ir.querylog</span>
+</nav>
+<div id="content" role="main">
+<section id="module-ir.querylog">
+<span id="ir-querylog"></span><h1>ir.querylog<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-ir.querylog">¶</a></h1>
+<p>The query log: one record per search, the explicit feedback on it, and the miss report.</p>
+<p>A search that fails says nothing unless someone writes it down. <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code> (and, opt-in,
+<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">discover</span> <span class="pre">--log</span></code>) appends one JSON record per query; <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">feedback</span></code> appends the
+explicit signal that a search missed; <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">misses</span></code> reads both back as the input to an
+improvement loop (synonym-ledger entries, eval cases, index gaps). <code class="docutils literal notranslate"><span class="pre">ir</span></code> only records
+and reports: deciding what to change belongs to the loop that consumes the report.</p>
+<p>Record kinds, one JSON object per line:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">find</span></code>: <code class="docutils literal notranslate"><span class="pre">query_id,</span> <span class="pre">ts,</span> <span class="pre">caller,</span> <span class="pre">session,</span> <span class="pre">query,</span> <span class="pre">scopes,</span> <span class="pre">corpora,</span> <span class="pre">k,</span> <span class="pre">mode,</span> <span class="pre">hits</span>
+<span class="pre">[{source,</span> <span class="pre">id,</span> <span class="pre">score}],</span> <span class="pre">outcome</span> <span class="pre">(hits</span> <span class="pre">|</span> <span class="pre">abstained</span> <span class="pre">|</span> <span class="pre">zero</span> <span class="pre">|</span> <span class="pre">timeout</span> <span class="pre">|</span> <span class="pre">error),</span> <span class="pre">skipped_scopes,</span>
+<span class="pre">skipped_corpora,</span> <span class="pre">latency_ms</span></code> (and <code class="docutils literal notranslate"><span class="pre">error</span></code> when the outcome is one);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">feedback</span></code>: <code class="docutils literal notranslate"><span class="pre">query_id,</span> <span class="pre">ts,</span> <span class="pre">caller,</span> <span class="pre">wanted,</span> <span class="pre">wrong,</span> <span class="pre">found_elsewhere</span></code>.</p></li>
+</ul>
+<p>The log is a seam (<code class="docutils literal notranslate"><span class="pre">log=</span></code>): anything with <code class="docutils literal notranslate"><span class="pre">append(record)</span></code> and iteration over
+records. The default, <a class="reference internal" href="#ir.querylog.JsonlLog" title="ir.querylog.JsonlLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">JsonlLog</span></code></a>, appends to <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/querylog.jsonl</span></code>
+(<code class="docutils literal notranslate"><span class="pre">$IR_QUERY_LOG</span></code> overrides the path); a <code class="docutils literal notranslate"><span class="pre">dol</span></code> store or a database drops in.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">MemoryLog</span><span class="p">()</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">rec</span> <span class="o">=</span> <span class="n">log_find</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">query</span><span class="o">=</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">caller</span><span class="o">=</span><span class="s2">"t"</span><span class="p">,</span> <span class="n">hits</span><span class="o">=</span><span class="p">[],</span> <span class="n">outcome</span><span class="o">=</span><span class="s2">"zero"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">rec</span><span class="p">[</span><span class="s2">"outcome"</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">log</span><span class="p">))</span>
+</span><span id="line-4"><span class="go">('zero', 1)</span>
+</span></code></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.DFLT_CHAIN_WINDOW_S" title="ir.querylog.DFLT_CHAIN_WINDOW_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_CHAIN_WINDOW_S</span></code></a></p></td>
+<td><p>How close (seconds) two finds by the same caller must be to count as one chain of reformulations: the person or assistant asked again because the first missed.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.MISS_OUTCOMES" title="ir.querylog.MISS_OUTCOMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MISS_OUTCOMES</span></code></a></p></td>
+<td><p>Outcomes that count as a miss by themselves (no feedback needed).</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Functions</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.default_caller" title="ir.querylog.default_caller"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_caller</span></code></a>()</p></td>
+<td><p>Who is asking, when the caller does not say: <code class="docutils literal notranslate"><span class="pre">$IR_CALLER</span></code>, else <code class="docutils literal notranslate"><span class="pre">cli</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.default_log" title="ir.querylog.default_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_log</span></code></a>()</p></td>
+<td><p>The install's query log.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.default_session" title="ir.querylog.default_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_session</span></code></a>()</p></td>
+<td><p>The session asking, when known: <code class="docutils literal notranslate"><span class="pre">$IR_SESSION</span></code>, else Claude Code's session id.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.find_record" title="ir.querylog.find_record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_record</span></code></a>(log, query_id)</p></td>
+<td><p>The search record with <code class="docutils literal notranslate"><span class="pre">query_id</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> if absent).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.log_feedback" title="ir.querylog.log_feedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_feedback</span></code></a>(log, query_id, *[, wanted, ...])</p></td>
+<td><p>Append the explicit signal that search <code class="docutils literal notranslate"><span class="pre">query_id</span></code> missed; return the record.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.log_find" title="ir.querylog.log_find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_find</span></code></a>(log, *, query, hits, outcome[, ...])</p></td>
+<td><p>Append one search record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.misses" title="ir.querylog.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>([log, since, window, now])</p></td>
+<td><p>The searches that missed in the last <code class="docutils literal notranslate"><span class="pre">since</span></code>: failed, chained, or flagged.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.new_query_id" title="ir.querylog.new_query_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_query_id</span></code></a>()</p></td>
+<td><p>A short, unique, copyable id (<code class="docutils literal notranslate"><span class="pre">q-</span></code> + 10 hex digits).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.parse_duration" title="ir.querylog.parse_duration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_duration</span></code></a>(text, *[, unit])</p></td>
+<td><p>Seconds in <code class="docutils literal notranslate"><span class="pre">"90s"</span></code>, <code class="docutils literal notranslate"><span class="pre">"5m"</span></code>, <code class="docutils literal notranslate"><span class="pre">"2h"</span></code>, <code class="docutils literal notranslate"><span class="pre">"7d"</span></code>, <code class="docutils literal notranslate"><span class="pre">"1w"</span></code>; a bare number is in <code class="docutils literal notranslate"><span class="pre">unit</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.query_log_path" title="ir.querylog.query_log_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">query_log_path</span></code></a>()</p></td>
+<td><p>The default log file: <code class="docutils literal notranslate"><span class="pre">$IR_QUERY_LOG</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/querylog.jsonl</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Classes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.JsonlLog" title="ir.querylog.JsonlLog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JsonlLog</span></code></a>(path)</p></td>
+<td><p>Append-only JSON-lines file; each record is one <code class="docutils literal notranslate"><span class="pre">write</span></code> of one line.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.MemoryLog" title="ir.querylog.MemoryLog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MemoryLog</span></code></a>([records])</p></td>
+<td><p>An in-memory log (tests, and callers that only want the records back).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.querylog.MissReport" title="ir.querylog.MissReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MissReport</span></code></a>(since_s, window_s, n_searches[, ...])</p></td>
+<td><p>What went wrong in the window: each list holds query-log records.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.querylog.QueryLog" title="ir.querylog.QueryLog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QueryLog</span></code></a>(*args, **kwargs)</p></td>
+<td><p>What <code class="docutils literal notranslate"><span class="pre">ir</span></code> needs from a log: append a record, iterate records oldest first.</p></td>
+</tr>
+</tbody>
+</table>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.querylog.DFLT_CHAIN_WINDOW_S">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">DFLT_CHAIN_WINDOW_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">300</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.DFLT_CHAIN_WINDOW_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.DFLT_CHAIN_WINDOW_S'">¶</a></dt>
+<dd><p>How close (seconds) two finds by the same caller must be to count as one chain of
+reformulations: the person or assistant asked again because the first missed.</p>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="ir.querylog.JsonlLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">JsonlLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#JsonlLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.JsonlLog" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.JsonlLog'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>Append-only JSON-lines file; each record is one <code class="docutils literal notranslate"><span class="pre">write</span></code> of one line.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.querylog.MISS_OUTCOMES">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">MISS_OUTCOMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('zero',</span> <span class="pre">'abstained',</span> <span class="pre">'timeout',</span> <span class="pre">'error')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.MISS_OUTCOMES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.MISS_OUTCOMES'">¶</a></dt>
+<dd><p>Outcomes that count as a miss by themselves (no feedback needed).</p>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="ir.querylog.MemoryLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">MemoryLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#MemoryLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.MemoryLog" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.MemoryLog'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>An in-memory log (tests, and callers that only want the records back).</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="ir.querylog.MissReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">MissReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">since_s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window_s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_searches</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chains</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feedback</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#MissReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.MissReport" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.MissReport'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>What went wrong in the window: each list holds query-log records.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">failed</span></code>: searches whose outcome is a miss by itself (zero, abstained, error);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">chains</span></code>: reformulation chains, each a list of 2+ searches by one caller (and
+session) within <code class="docutils literal notranslate"><span class="pre">window_s</span></code> of each other, oldest first, where each search after
+the first follows a miss or shares a word with the one before: the person asked
+again;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">feedback</span></code>: each explicit feedback record, with its search under <code class="docutils literal notranslate"><span class="pre">"search"</span></code>.</p></li>
+</ul>
+<dl class="field-list simple">
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="ir.querylog.MissReport.n_misses">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_misses</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">int</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.MissReport.n_misses" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.MissReport.n_misses'">¶</a></dt>
+<dd><p>Distinct searches implicated by any signal.</p>
+</dd></dl>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="ir.querylog.QueryLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">QueryLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#QueryLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.QueryLog" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.QueryLog'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>What <code class="docutils literal notranslate"><span class="pre">ir</span></code> needs from a log: append a record, iterate records oldest first.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.default_caller">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">default_caller</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#default_caller"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.default_caller" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.default_caller'">¶</a></dt>
+<dd><p>Who is asking, when the caller does not say: <code class="docutils literal notranslate"><span class="pre">$IR_CALLER</span></code>, else <code class="docutils literal notranslate"><span class="pre">cli</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.default_log">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">default_log</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#default_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.default_log" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.default_log'">¶</a></dt>
+<dd><p>The install’s query log.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.querylog.JsonlLog" title="ir.querylog.JsonlLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">JsonlLog</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.default_session">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">default_session</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#default_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.default_session" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.default_session'">¶</a></dt>
+<dd><p>The session asking, when known: <code class="docutils literal notranslate"><span class="pre">$IR_SESSION</span></code>, else Claude Code’s session id.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.find_record">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">find_record</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#find_record"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.find_record" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.find_record'">¶</a></dt>
+<dd><p>The search record with <code class="docutils literal notranslate"><span class="pre">query_id</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> if absent).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.log_feedback">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">log_feedback</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">wanted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wrong</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found_elsewhere</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_known</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#log_feedback"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.log_feedback" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.log_feedback'">¶</a></dt>
+<dd><p>Append the explicit signal that search <code class="docutils literal notranslate"><span class="pre">query_id</span></code> missed; return the record.</p>
+<p><code class="docutils literal notranslate"><span class="pre">wanted</span></code>: ids that should have come back; <code class="docutils literal notranslate"><span class="pre">wrong</span></code>: ids that came back and are
+not it; <code class="docutils literal notranslate"><span class="pre">found_elsewhere</span></code>: where the thing was finally found (free text). Raises
+<code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for an unknown <code class="docutils literal notranslate"><span class="pre">query_id</span></code> unless <code class="docutils literal notranslate"><span class="pre">require_known=False</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.log_find">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">log_find</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">query</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hits</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outcome</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scopes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corpora</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped_scopes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped_corpora</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">latency_ms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'find'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">extra</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#log_find"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.log_find" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.log_find'">¶</a></dt>
+<dd><p>Append one search record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">hits</span></code> are <code class="docutils literal notranslate"><span class="pre">{source,</span> <span class="pre">id,</span> <span class="pre">score}</span></code> mappings, best first.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.misses">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">misses</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'7d'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#misses"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.misses" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.misses'">¶</a></dt>
+<dd><p>The searches that missed in the last <code class="docutils literal notranslate"><span class="pre">since</span></code>: failed, chained, or flagged.</p>
+<p><code class="docutils literal notranslate"><span class="pre">since</span></code>: a duration (a bare number is days). <code class="docutils literal notranslate"><span class="pre">window</span></code>: how close two searches by
+one caller must be to form a reformulation chain (a bare number is seconds).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">MemoryLog</span><span class="p">()</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">log_find</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">query</span><span class="o">=</span><span class="s2">"acme"</span><span class="p">,</span> <span class="n">caller</span><span class="o">=</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">hits</span><span class="o">=</span><span class="p">[],</span> <span class="n">outcome</span><span class="o">=</span><span class="s2">"zero"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">log_find</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">query</span><span class="o">=</span><span class="s2">"acme corp"</span><span class="p">,</span> <span class="n">caller</span><span class="o">=</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">hits</span><span class="o">=</span><span class="p">[{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"y"</span><span class="p">}],</span>
+</span><span id="line-4"><span class="gp">... </span>             <span class="n">outcome</span><span class="o">=</span><span class="s2">"hits"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mi">160</span><span class="p">)</span>
+</span><span id="line-5"><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">misses</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="s2">"1d"</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+</span><span id="line-6"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"query"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">failed</span><span class="p">],</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">chains</span><span class="p">]</span>
+</span><span id="line-7"><span class="go">(['acme'], [2])</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.querylog.MissReport" title="ir.querylog.MissReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">MissReport</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.new_query_id">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">new_query_id</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#new_query_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.new_query_id" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.new_query_id'">¶</a></dt>
+<dd><p>A short, unique, copyable id (<code class="docutils literal notranslate"><span class="pre">q-</span></code> + 10 hex digits).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.parse_duration">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">parse_duration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'d'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#parse_duration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.parse_duration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.parse_duration'">¶</a></dt>
+<dd><p>Seconds in <code class="docutils literal notranslate"><span class="pre">"90s"</span></code>, <code class="docutils literal notranslate"><span class="pre">"5m"</span></code>, <code class="docutils literal notranslate"><span class="pre">"2h"</span></code>, <code class="docutils literal notranslate"><span class="pre">"7d"</span></code>, <code class="docutils literal notranslate"><span class="pre">"1w"</span></code>; a bare number is in <code class="docutils literal notranslate"><span class="pre">unit</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_duration</span><span class="p">(</span><span class="s2">"7d"</span><span class="p">),</span> <span class="n">parse_duration</span><span class="p">(</span><span class="s2">"5m"</span><span class="p">),</span> <span class="n">parse_duration</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">(604800.0, 300.0, 172800.0)</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_duration</span><span class="p">(</span><span class="s2">"300"</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"s"</span><span class="p">)</span>
+</span><span id="line-4"><span class="go">300.0</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.querylog.query_log_path">
+<span class="sig-prename descclassname"><span class="pre">ir.querylog.</span></span><span class="sig-name descname"><span class="pre">query_log_path</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/querylog.html#query_log_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.querylog.query_log_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.querylog.query_log_path'">¶</a></dt>
+<dd><p>The default log file: <code class="docutils literal notranslate"><span class="pre">$IR_QUERY_LOG</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/querylog.jsonl</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+</section>
+</div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
+<div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
+<ul>
+<li><a :data-current="activeSection === '#ir.querylog.DFLT_CHAIN_WINDOW_S'" class="reference internal" href="#ir.querylog.DFLT_CHAIN_WINDOW_S"><code class="docutils literal notranslate"><span class="pre">DFLT_CHAIN_WINDOW_S</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.JsonlLog'" class="reference internal" href="#ir.querylog.JsonlLog"><code class="docutils literal notranslate"><span class="pre">JsonlLog</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.MISS_OUTCOMES'" class="reference internal" href="#ir.querylog.MISS_OUTCOMES"><code class="docutils literal notranslate"><span class="pre">MISS_OUTCOMES</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.MemoryLog'" class="reference internal" href="#ir.querylog.MemoryLog"><code class="docutils literal notranslate"><span class="pre">MemoryLog</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.MissReport'" class="reference internal" href="#ir.querylog.MissReport"><code class="docutils literal notranslate"><span class="pre">MissReport</span></code></a><ul>
+<li><a :data-current="activeSection === '#ir.querylog.MissReport.n_misses'" class="reference internal" href="#ir.querylog.MissReport.n_misses"><code class="docutils literal notranslate"><span class="pre">MissReport.n_misses</span></code></a></li>
+</ul>
+</li>
+<li><a :data-current="activeSection === '#ir.querylog.QueryLog'" class="reference internal" href="#ir.querylog.QueryLog"><code class="docutils literal notranslate"><span class="pre">QueryLog</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.default_caller'" class="reference internal" href="#ir.querylog.default_caller"><code class="docutils literal notranslate"><span class="pre">default_caller()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.default_log'" class="reference internal" href="#ir.querylog.default_log"><code class="docutils literal notranslate"><span class="pre">default_log()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.default_session'" class="reference internal" href="#ir.querylog.default_session"><code class="docutils literal notranslate"><span class="pre">default_session()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.find_record'" class="reference internal" href="#ir.querylog.find_record"><code class="docutils literal notranslate"><span class="pre">find_record()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.log_feedback'" class="reference internal" href="#ir.querylog.log_feedback"><code class="docutils literal notranslate"><span class="pre">log_feedback()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.log_find'" class="reference internal" href="#ir.querylog.log_find"><code class="docutils literal notranslate"><span class="pre">log_find()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.misses'" class="reference internal" href="#ir.querylog.misses"><code class="docutils literal notranslate"><span class="pre">misses()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.new_query_id'" class="reference internal" href="#ir.querylog.new_query_id"><code class="docutils literal notranslate"><span class="pre">new_query_id()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.parse_duration'" class="reference internal" href="#ir.querylog.parse_duration"><code class="docutils literal notranslate"><span class="pre">parse_duration()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.querylog.query_log_path'" class="reference internal" href="#ir.querylog.query_log_path"><code class="docutils literal notranslate"><span class="pre">query_log_path()</span></code></a></li>
+</ul>
+</div>
+</aside>
+</main>
+</div>
+</div><footer class="py-6 border-t border-border md:py-0">
+<div class="container flex flex-col items-center justify-between gap-4 md:h-24 md:flex-row">
+<div class="flex flex-col items-center gap-4 px-8 md:flex-row md:gap-2 md:px-0">
+<p class="text-sm leading-loose text-center text-muted-foreground md:text-left"></p>
+</div>
+</div>
+</footer>
+</div>
+<script src="../_static/documentation_options.js?v=0e6ad801"></script>
+<script src="../_static/doctools.js?v=fd6eb6e6"></script>
+<script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+<script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+<script src="../_static/copybutton.js?v=fd10adb8"></script>
+<script defer="defer" src="../_static/theme.js?v=49cc6205"></script>
+</body>
+</html>

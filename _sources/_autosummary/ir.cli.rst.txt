@@ -15,9 +15,12 @@ ir.cli
       eval
       eval_gen
       eval_select
+      feedback
+      find
       info
       ls
       maintain
+      misses
       register
       rm
       schedule

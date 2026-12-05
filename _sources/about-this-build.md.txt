@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-03 10:33 UTC** from commit <a href="https://github.com/i2mint/ir/commit/ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6"><code>ad8249d</code></a> on branch <code>master</code>, for **ir 0.1.112** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 17:06 UTC** from commit <a href="https://github.com/i2mint/ir/commit/b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090"><code>b1d84d7</code></a> on branch <code>master</code>, for **ir 0.1.113** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.113) is behind the latest release on PyPI (0.1.114): `pip install ir` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/ir/commit/ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6"><code>ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6</code></a> |
+| Commit | <a href="https://github.com/i2mint/ir/commit/b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090"><code>b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090</code></a> |
 | Branch | <code>master</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,15 +28,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/ir</code> |
-| Run | <a href="https://github.com/i2mint/ir/actions/runs/47087003738">47087003738</a> |
+| Run | <a href="https://github.com/i2mint/ir/actions/runs/47545631885">47545631885</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6</code> (in the history of the built commit) |
+| Event commit | <code>b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.25 |
+| epythet | 0.2.26 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -53,14 +55,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.112/">0.1.112</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.114/">0.1.114</a>, newer than the documented version (0.1.113).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout ad8249d8586a9a5f8be1a0e4e9a39df2af6a19e6
-pip install "epythet==0.2.25"
+git checkout b1d84d7ba9bba7d9a0bcb37c9601a9cdd4679090
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

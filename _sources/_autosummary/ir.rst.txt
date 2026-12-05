@@ -103,6 +103,7 @@
    embed
    eval
    eval_gen
+   find
    formulate
    graph
    grep
@@ -111,11 +112,13 @@
    maintenance
    miss
    policy
+   querylog
    registry
    requirements
    rerank
    retrieve
    schedule
+   scopes
    search_defaults
    sources
    store

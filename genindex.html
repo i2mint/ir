@@ -121,6 +121,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.embed.html">ir.embed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.eval.html">ir.eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.eval_gen.html">ir.eval_gen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.find.html">ir.find</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.formulate.html">ir.formulate</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.grep.html">ir.grep</a></li>
@@ -129,11 +130,13 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.policy.html">ir.policy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.querylog.html">ir.querylog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.registry.html">ir.registry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.requirements.html">ir.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.rerank.html">ir.rerank</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.retrieve.html">ir.retrieve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.schedule.html">ir.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.scopes.html">ir.scopes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.search_defaults.html">ir.search_defaults</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.sources.html">ir.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.store.html">ir.store</a></li>
@@ -206,12 +209,14 @@
 </li>
       <li><a href="_autosummary/ir.synonyms.html#ir.synonyms.aliases">aliases() (in module ir.synonyms)</a>
 </li>
-      <li><a href="_autosummary/ir.synopsis.html#ir.synopsis.ALWAYS">ALWAYS (in module ir.synopsis)</a>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.ALL">ALL (in module ir.scopes)</a>
 </li>
-      <li><a href="_autosummary/ir.search_defaults.html#ir.search_defaults.apply_search_defaults">apply_search_defaults() (in module ir.search_defaults)</a>
+      <li><a href="_autosummary/ir.synopsis.html#ir.synopsis.ALWAYS">ALWAYS (in module ir.synopsis)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.search_defaults.html#ir.search_defaults.apply_search_defaults">apply_search_defaults() (in module ir.search_defaults)</a>
+</li>
       <li><a href="_autosummary/ir.synonyms_eval.html#ir.synonyms_eval.apply_verdicts">apply_verdicts() (in module ir.synonyms_eval)</a>
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.ScheduleSpec.args">args (ir.schedule.ScheduleSpec attribute)</a>
@@ -312,6 +317,8 @@
       </ul></li>
       <li><a href="_autosummary/ir.synonyms_eval.html#ir.synonyms_eval.case_of">case_of() (in module ir.synonyms_eval)</a>
 </li>
+      <li><a href="_autosummary/ir.find.html#ir.find.cases_path">cases_path() (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.CorpusSource.change_signal">change_signal() (ir.CorpusSource method)</a>
 
       <ul style="list-style-type:none">
@@ -350,10 +357,10 @@
 </li>
       <li><a href="_autosummary/ir.config.html#ir.config.config_dir">config_dir() (in module ir.config)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.sources.html#ir.sources.content_hash_signal">content_hash_signal() (in module ir.sources)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.html#ir.corpora">corpora() (in module ir)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.Corpus">Corpus (class in ir)</a>
@@ -367,6 +374,10 @@
       <li><a href="_autosummary/ir.eval.html#ir.eval.corpus_artifact_ids">corpus_artifact_ids() (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.config.html#ir.config.corpus_dir">corpus_dir() (in module ir.config)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.corpus_kinds">corpus_kinds() (in module ir.scopes)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.corpus_modes">corpus_modes() (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.corpus_paths">corpus_paths() (in module ir)</a>
 
@@ -433,18 +444,26 @@
 </li>
       <li><a href="_autosummary/ir.requirements.html#ir.requirements.declared_bounds">declared_bounds() (in module ir.requirements)</a>
 </li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.default_caller">default_caller() (in module ir.querylog)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.default_edge_extractor">default_edge_extractor() (in module ir)</a>
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/ir.graph.html#ir.graph.default_edge_extractor">(in module ir.graph)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.default_log">default_log() (in module ir.querylog)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.default_policy_for_kind">default_policy_for_kind() (in module ir)</a>
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/ir.policy.html#ir.policy.default_policy_for_kind">(in module ir.policy)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.default_scope_names">default_scope_names() (in module ir.scopes)</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.default_session">default_session() (in module ir.querylog)</a>
+</li>
       <li><a href="_autosummary/ir.policy.html#ir.policy.DEFAULTS_BY_KIND">DEFAULTS_BY_KIND (in module ir.policy)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.CorpusStore.delete_ledger_entry">delete_ledger_entry() (ir.CorpusStore method)</a>
@@ -485,11 +504,19 @@
 </li>
       <li><a href="_autosummary/ir.retrieve.html#ir.retrieve.DFLT_BM25_SAT_K">DFLT_BM25_SAT_K (in module ir.retrieve)</a>
 </li>
+      <li><a href="_autosummary/ir.find.html#ir.find.DFLT_BUDGET_S">DFLT_BUDGET_S (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_CALIB_SENSITIVITY_WEIGHT">DFLT_CALIB_SENSITIVITY_WEIGHT (in module ir.eval)</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.DFLT_CHAIN_WINDOW_S">DFLT_CHAIN_WINDOW_S (in module ir.querylog)</a>
 </li>
       <li><a href="_autosummary/ir.strategy.html#ir.strategy.DFLT_CHUNK_MAX_TOKENS">DFLT_CHUNK_MAX_TOKENS (in module ir.strategy)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_CURVE_MODE">DFLT_CURVE_MODE (in module ir.eval)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.DFLT_DEFAULT_SCOPES">DFLT_DEFAULT_SCOPES (in module ir.scopes)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.DFLT_DESCRIPTION_CHARS">DFLT_DESCRIPTION_CHARS (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_DISTRACTOR_SIZES">DFLT_DISTRACTOR_SIZES (in module ir.eval)</a>
 </li>
@@ -503,10 +530,14 @@
         <li><a href="_autosummary/ir.sources.html#ir.sources.DFLT_EXCLUDE_DIRS">(in module ir.sources)</a>
 </li>
       </ul></li>
-      <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_K_VALUES">DFLT_K_VALUES (in module ir.eval)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.find.html#ir.find.DFLT_FETCH_FACTOR">DFLT_FETCH_FACTOR (in module ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.DFLT_K">DFLT_K (in module ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_K_VALUES">DFLT_K_VALUES (in module ir.eval)</a>
+</li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.DFLT_LABEL">DFLT_LABEL (in module ir.schedule)</a>
 </li>
       <li><a href="_autosummary/ir.synonyms.html#ir.synonyms.DFLT_LEDGER_NAME">DFLT_LEDGER_NAME (in module ir.synonyms)</a>
@@ -518,7 +549,11 @@
       <li><a href="_autosummary/ir.eval_gen.html#ir.eval_gen.DFLT_MIN_DESCRIPTION_CHARS">DFLT_MIN_DESCRIPTION_CHARS (in module ir.eval_gen)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_MODE">DFLT_MODE (in module ir.eval)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.find.html#ir.find.DFLT_MODE">(in module ir.find)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/ir.eval_gen.html#ir.eval_gen.DFLT_QUERIES_PER_ARTIFACT">DFLT_QUERIES_PER_ARTIFACT (in module ir.eval_gen)</a>
 </li>
       <li><a href="_autosummary/ir.rerank.html#ir.rerank.DFLT_RERANK_MAX_CHARS">DFLT_RERANK_MAX_CHARS (in module ir.rerank)</a>
@@ -528,6 +563,8 @@
       <li><a href="_autosummary/ir.grep.html#ir.grep.DFLT_RG_BATCH">DFLT_RG_BATCH (in module ir.grep)</a>
 </li>
       <li><a href="_autosummary/ir.retrieve.html#ir.retrieve.DFLT_RRF_K">DFLT_RRF_K (in module ir.retrieve)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.DFLT_SCOPES">DFLT_SCOPES (in module ir.scopes)</a>
 </li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.DFLT_SESSIONS_SINCE_DAYS">DFLT_SESSIONS_SINCE_DAYS (in module ir.sources)</a>
 </li>
@@ -573,6 +610,8 @@
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.NamedSetReport.distractors_seen">distractors_seen (ir.eval.NamedSetReport attribute)</a>
 </li>
+      <li><a href="_autosummary/ir.find.html#ir.find.drop_excluded">drop_excluded() (in module ir.find)</a>
+</li>
   </ul></td>
   </tr>
       </table>
@@ -602,15 +641,17 @@
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.ScheduleSpec.env_dict">env_dict (ir.schedule.ScheduleSpec property)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.cli.html#ir.cli.eval">eval() (in module ir.cli)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.cli.html#ir.cli.eval_gen">eval_gen() (in module ir.cli)</a>
 </li>
       <li><a href="_autosummary/ir.cli.html#ir.cli.eval_select">eval_select() (in module ir.cli)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.evaluate_discovery">evaluate_discovery() (in module ir.eval)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.evaluate_find">evaluate_find() (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.evaluate_named_sets">evaluate_named_sets() (in module ir.eval)</a>
 </li>
@@ -625,6 +666,8 @@
       <li><a href="_autosummary/ir.html#ir.expand">expand() (in module ir)</a>
 </li>
       <li><a href="_autosummary/ir.synonyms.html#ir.synonyms.expand_query">expand_query() (in module ir.synonyms)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.expand_scope_names">expand_scope_names() (in module ir.scopes)</a>
 </li>
   </ul></td>
   </tr>
@@ -641,6 +684,10 @@
         <li><a href="_autosummary/ir.graph.html#ir.graph.CorpusGraph.fan_in">(ir.graph.CorpusGraph method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.find.html#ir.find.federated_discover">federated_discover() (in module ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.cli.html#ir.cli.feedback">feedback() (in module ir.cli)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.Fields">Fields (class in ir)</a>
 
       <ul style="list-style-type:none">
@@ -648,6 +695,22 @@
 </li>
       </ul></li>
       <li><a href="_autosummary/ir.base.html#ir.base.FilterFields">FilterFields (in module ir.base)</a>
+</li>
+      <li><a href="_autosummary/ir.cli.html#ir.cli.find">find() (in module ir.cli)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.find.html#ir.find.find">(in module ir.find)</a>
+</li>
+      </ul></li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.find_record">find_record() (in module ir.querylog)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.FindCase">FindCase (class in ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.FindEvalReport">FindEvalReport (class in ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.FindHit">FindHit (class in ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.FindResult">FindResult (class in ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.strategy.html#ir.strategy.fold_text">fold_text() (in module ir.strategy)</a>
 </li>
@@ -667,6 +730,8 @@
         <li><a href="_autosummary/ir.sources.html#ir.sources.CorpusSource.from_claude_sessions">(ir.sources.CorpusSource class method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.eval.html#ir.eval.DiscoveryCase.from_dict">from_dict() (ir.eval.DiscoveryCase class method)</a>
 
       <ul style="list-style-type:none">
@@ -677,8 +742,6 @@
         <li><a href="_autosummary/ir.eval.html#ir.eval.PackageRelevanceCase.from_dict">(ir.eval.PackageRelevanceCase class method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.html#ir.CorpusSource.from_files">from_files() (ir.CorpusSource class method)</a>
 
       <ul style="list-style-type:none">
@@ -792,6 +855,8 @@
         <li><a href="_autosummary/ir.store.html#ir.store.CorpusStore.get_search_defaults">(ir.store.CorpusStore method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.find.html#ir.find.git_origin">git_origin() (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.policy.html#ir.policy.GLOBAL_DEFAULT">GLOBAL_DEFAULT (in module ir.policy)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DiscoveryCase.gold">gold (ir.eval.DiscoveryCase attribute)</a>
@@ -843,6 +908,8 @@
       <li><a href="_autosummary/ir.retrieve.html#ir.retrieve.Identity">Identity (in module ir.retrieve)</a>
 </li>
       <li><a href="_autosummary/ir.formulate.html#ir.formulate.identity_formulator">identity_formulator() (in module ir.formulate)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.identity_keys">identity_keys() (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.DiscoveryResult.ids">ids (ir.DiscoveryResult property)</a>
 </li>
@@ -931,6 +998,13 @@
 </li>
       </ul></li>
       <li>
+    ir.find
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.find.html#module-ir.find">module</a>
+</li>
+      </ul></li>
+      <li>
     ir.formulate
 
       <ul style="list-style-type:none">
@@ -965,8 +1039,6 @@
         <li><a href="_autosummary/ir.lexical_fts5.html#module-ir.lexical_fts5">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
     ir.maintenance
 
@@ -974,6 +1046,8 @@
         <li><a href="_autosummary/ir.maintenance.html#module-ir.maintenance">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
     ir.miss
 
@@ -986,6 +1060,13 @@
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/ir.policy.html#module-ir.policy">module</a>
+</li>
+      </ul></li>
+      <li>
+    ir.querylog
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.querylog.html#module-ir.querylog">module</a>
 </li>
       </ul></li>
       <li>
@@ -1021,6 +1102,13 @@
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/ir.schedule.html#module-ir.schedule">module</a>
+</li>
+      </ul></li>
+      <li>
+    ir.scopes
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.scopes.html#module-ir.scopes">module</a>
 </li>
       </ul></li>
       <li>
@@ -1113,6 +1201,10 @@
 </li>
       </ul></li>
   </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.JsonlLog">JsonlLog (class in ir.querylog)</a>
+</li>
+  </ul></td>
   </tr>
       </table>
   
@@ -1160,8 +1252,6 @@
         <li><a href="_autosummary/ir.miss.html#ir.miss.lexical_miss">(in module ir.miss)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.retrieve.html#ir.retrieve.LexicalBackend">LexicalBackend (in module ir.retrieve)</a>
 </li>
       <li><a href="_autosummary/ir.grep.html#ir.grep.LineScore">LineScore (in module ir.grep)</a>
@@ -1172,13 +1262,23 @@
         <li><a href="_autosummary/ir.store.html#ir.store.CorpusStore.link_items">(ir.store.CorpusStore method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.find.html#ir.find.LINK_KEYS">LINK_KEYS (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.LOAD_BEARING_ENV_VARS">LOAD_BEARING_ENV_VARS (in module ir.schedule)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.load_calibration">load_calibration() (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.load_cases">load_cases() (in module ir.eval)</a>
 </li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.load_config">load_config() (in module ir.scopes)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.load_find_cases">load_find_cases() (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.load_package_cases">load_package_cases() (in module ir.eval)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.load_scopes">load_scopes() (in module ir.scopes)</a>
 </li>
       <li><a href="_autosummary/ir.synonyms.html#ir.synonyms.load_synonyms">load_synonyms() (in module ir.synonyms)</a>
 </li>
@@ -1188,7 +1288,15 @@
         <li><a href="_autosummary/ir.store.html#ir.store.CorpusStore.local">(ir.store.CorpusStore class method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.find.html#ir.find.local_cases_path">local_cases_path() (in module ir.find)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.LOCAL_PATH_KEYS">LOCAL_PATH_KEYS (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.maintenance.html#ir.maintenance.lock_path">lock_path() (in module ir.maintenance)</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.log_feedback">log_feedback() (in module ir.querylog)</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.log_find">log_find() (in module ir.querylog)</a>
 </li>
       <li><a href="_autosummary/ir.cli.html#ir.cli.ls">ls() (in module ir.cli)</a>
 </li>
@@ -1315,8 +1423,10 @@
         <li><a href="_autosummary/ir.store.html#ir.store.CorpusStore.memory">(ir.store.CorpusStore class method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.MemoryLog">MemoryLog (class in ir.querylog)</a>
+</li>
+      <li><a href="_autosummary/ir.find.html#ir.find.merge_same_thing">merge_same_thing() (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.MaintenancePolicy.merged">merged() (ir.MaintenancePolicy method)</a>
 
       <ul style="list-style-type:none">
@@ -1331,6 +1441,8 @@
         <li><a href="_autosummary/ir.eval.html#ir.eval.PackageRelevanceCase.metadata">(ir.eval.PackageRelevanceCase attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.html#ir.CorpusStore.metas">metas() (ir.CorpusStore method)</a>
 
       <ul style="list-style-type:none">
@@ -1343,9 +1455,19 @@
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.MinScoreCalibration">MinScoreCalibration (class in ir.eval)</a>
 </li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.MISS_OUTCOMES">MISS_OUTCOMES (in module ir.querylog)</a>
+</li>
+      <li><a href="_autosummary/ir.cli.html#ir.cli.misses">misses() (in module ir.cli)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.querylog.html#ir.querylog.misses">(in module ir.querylog)</a>
+</li>
+      </ul></li>
       <li><a href="_autosummary/ir.requirements.html#ir.requirements.missing_requirements">missing_requirements() (in module ir.requirements)</a>
 </li>
       <li><a href="_autosummary/ir.requirements.html#ir.requirements.MissingRequirements">MissingRequirements</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.MissReport">MissReport (class in ir.querylog)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DiscoveryReport.mode">mode (ir.eval.DiscoveryReport attribute)</a>
 </li>
@@ -1371,6 +1493,8 @@
 </li>
         <li><a href="_autosummary/ir.eval_gen.html#module-ir.eval_gen">ir.eval_gen</a>
 </li>
+        <li><a href="_autosummary/ir.find.html#module-ir.find">ir.find</a>
+</li>
         <li><a href="_autosummary/ir.formulate.html#module-ir.formulate">ir.formulate</a>
 </li>
         <li><a href="_autosummary/ir.graph.html#module-ir.graph">ir.graph</a>
@@ -1387,6 +1511,8 @@
 </li>
         <li><a href="_autosummary/ir.policy.html#module-ir.policy">ir.policy</a>
 </li>
+        <li><a href="_autosummary/ir.querylog.html#module-ir.querylog">ir.querylog</a>
+</li>
         <li><a href="_autosummary/ir.registry.html#module-ir.registry">ir.registry</a>
 </li>
         <li><a href="_autosummary/ir.requirements.html#module-ir.requirements">ir.requirements</a>
@@ -1396,6 +1522,8 @@
         <li><a href="_autosummary/ir.retrieve.html#module-ir.retrieve">ir.retrieve</a>
 </li>
         <li><a href="_autosummary/ir.schedule.html#module-ir.schedule">ir.schedule</a>
+</li>
+        <li><a href="_autosummary/ir.scopes.html#module-ir.scopes">ir.scopes</a>
 </li>
         <li><a href="_autosummary/ir.search_defaults.html#module-ir.search_defaults">ir.search_defaults</a>
 </li>
@@ -1425,6 +1553,8 @@
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.SelectionReport.n_gold_retrieved">n_gold_retrieved (ir.eval.SelectionReport attribute)</a>
 </li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.MissReport.n_misses">n_misses (ir.querylog.MissReport property)</a>
+</li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.MinScoreCalibration.n_positive">n_positive (ir.eval.MinScoreCalibration attribute)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.MinScoreCalibration.n_retrieval_miss">n_retrieval_miss (ir.eval.MinScoreCalibration attribute)</a>
@@ -1445,6 +1575,8 @@
         <li><a href="_autosummary/ir.graph.html#ir.graph.CorpusGraph.neighbors">(ir.graph.CorpusGraph method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.new_query_id">new_query_id() (in module ir.querylog)</a>
+</li>
       <li><a href="_autosummary/ir.graph.html#ir.graph.NEXT">NEXT (in module ir.graph)</a>
 </li>
       <li><a href="_autosummary/ir.synonyms_eval.html#ir.synonyms_eval.NO_EFFECT">NO_EFFECT (in module ir.synonyms_eval)</a>
@@ -1468,6 +1600,8 @@
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.find.html#ir.find.open_built_corpus">open_built_corpus() (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.open_corpus">open_corpus() (in module ir)</a>
 
       <ul style="list-style-type:none">
@@ -1502,6 +1636,8 @@
       <li><a href="_autosummary/ir.graph.html#ir.graph.PARENT">PARENT (in module ir.graph)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.parent_policy">parent_policy() (in module ir)</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.parse_duration">parse_duration() (in module ir.querylog)</a>
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.parse_every">parse_every() (in module ir.schedule)</a>
 </li>
@@ -1558,9 +1694,13 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.eval.html#ir.eval.DiscoveryCase.query">query (ir.eval.DiscoveryCase attribute)</a>
 </li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.query_log_path">query_log_path() (in module ir.querylog)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.eval_gen.html#ir.eval_gen.QueryGenerator">QueryGenerator (in module ir.eval_gen)</a>
+</li>
+      <li><a href="_autosummary/ir.querylog.html#ir.querylog.QueryLog">QueryLog (class in ir.querylog)</a>
 </li>
   </ul></td>
   </tr>
@@ -1647,10 +1787,10 @@
 </li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.REPO_DOC_SUBDIRS">REPO_DOC_SUBDIRS (in module ir.sources)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.eval.html#ir.eval.SelectionGridPoint.report">report (ir.eval.SelectionGridPoint attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.sources.html#ir.sources.REPORT_DOC_GLOBS">REPORT_DOC_GLOBS (in module ir.sources)</a>
 </li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.report_exclude_reason">report_exclude_reason() (in module ir.sources)</a>
@@ -1691,6 +1831,8 @@
         <li><a href="_autosummary/ir.rerank.html#ir.rerank.resolve_reranker">(in module ir.rerank)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.resolve_scopes">resolve_scopes() (in module ir.scopes)</a>
+</li>
       <li><a href="_autosummary/ir.policy.html#ir.policy.resolve_storage">resolve_storage() (in module ir.policy)</a>
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.restart">restart() (in module ir.schedule)</a>
@@ -1751,6 +1893,10 @@
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.ScheduleStatus">ScheduleStatus (class in ir.schedule)</a>
 </li>
       <li><a href="_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.SCHEMA_VERSION">SCHEMA_VERSION (in module ir.lexical_fts5)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.Scope">Scope (class in ir.scopes)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.scopes_path">scopes_path() (in module ir.scopes)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.Disclosure.score">score (ir.Disclosure attribute)</a>
 </li>
@@ -1848,6 +1994,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.find.html#ir.find.SHIPPED_CASES">SHIPPED_CASES (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.synonyms.html#ir.synonyms.SHORT_TERM_CHARS">SHORT_TERM_CHARS (in module ir.synonyms)</a>
 </li>
       <li><a href="_autosummary/ir.coverage.html#ir.coverage.CoverageReport.should_index">should_index (ir.coverage.CoverageReport property)</a>
@@ -1887,6 +2035,8 @@
       <li><a href="_autosummary/ir.rerank.html#ir.rerank.spec_tag">spec_tag() (in module ir.rerank)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.MinScoreCalibration.specificity">specificity (ir.eval.MinScoreCalibration attribute)</a>
+</li>
+      <li><a href="_autosummary/ir.scopes.html#ir.scopes.split_names">split_names() (in module ir.scopes)</a>
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.status">status() (in module ir.schedule)</a>
 </li>
@@ -2017,6 +2167,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.find.html#ir.find.to_find_hit">to_find_hit() (in module ir.find)</a>
+</li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.to_graded_qrels">to_graded_qrels() (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.to_qrels">to_qrels() (in module ir.eval)</a>
@@ -2131,7 +2283,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=aa125c18"></script>
+    <script src="_static/documentation_options.js?v=0e6ad801"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
