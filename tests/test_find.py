@@ -17,6 +17,7 @@ from ir.embed import EmbedderMismatch, EmbedderUnavailable
 from ir.find import FindCase, evaluate_find, find, merge_same_thing, FindHit
 from ir.querylog import JsonlLog, MemoryLog, log_feedback, misses
 from ir.scopes import Scope, load_scopes, resolve_scopes
+from ir.tiers import order_by_tiers
 
 REPO_FIELDS = ["url", "local_path"]
 
@@ -747,9 +748,7 @@ def test_the_ledger_expands_find_only_once_it_names_a_query_word(world):
     assert expanded.hits[0].id == "acme/bakery"
     assert "'cake'" in expanded.note
     assert list(world["log"])[-1]["variants"] == ["cake"]
-    off = find(
-        "pastry", scope="repos", scopes=scopes, log=None, formulate=None
-    )
+    off = find("pastry", scope="repos", scopes=scopes, log=None, formulate=None)
     assert off.outcome == "zero"
 
 
@@ -778,3 +777,64 @@ def test_a_markdown_hit_shows_its_frontmatter_description(world, tmp_path):
     scopes = {"agents": Scope("agents", ("t_agents",))}
     hit = find("pixels", scope="agents", scopes=scopes, log=None).hits[0]
     assert hit.description == "Reviews a built page from phone and desktop screenshots."
+
+
+# --------------------------------------------------------------------------- #
+# tiers: the thing whose id was typed comes first
+# --------------------------------------------------------------------------- #
+
+
+def _hits(*ids, **extra):
+    return [FindHit(i, "k", i, **extra) for i in ids]
+
+
+def _ordered(query, hits):
+    return [h.id for h in order_by_tiers(query, hits)]
+
+
+@pytest.mark.parametrize(
+    "query, ids, expected",
+    [
+        # exact short id beats a longer id that fused higher
+        ("dol", ["acme/dolphin", "acme/dol"], ["acme/dol", "acme/dolphin"]),
+        # a unique prefix goes first
+        ("bake", ["cooking", "bakery"], ["bakery", "cooking"]),
+        # an ambiguous prefix promotes nothing by id; the title tier lists both
+        ("widg", ["x", "widget-a", "widget-b"], ["widget-a", "widget-b", "x"]),
+        # a sentence is not a lookup: the thing called ``run`` stays put
+        ("how to run tests", ["pytest-notes", "run"], ["pytest-notes", "run"]),
+        # ... unless a word in it is shaped like an identifier
+        ("notes about py2mcp please", ["mcp", "py2mcp"], ["py2mcp", "mcp"]),
+        ("", ["b", "a"], ["b", "a"]),
+    ],
+)
+def test_order_by_tiers(query, ids, expected):
+    assert _ordered(query, _hits(*ids)) == expected
+
+
+def test_inside_a_tier_open_comes_before_closed_then_newest():
+    hits = [
+        FindHit("a/x", "k", "x", state="closed", time="2026-03-01"),
+        FindHit("b/x", "k", "x", state="open", time="2026-01-01"),
+        FindHit("c/x", "k", "x", state="open", time="2026-02-01"),
+    ]
+    assert _ordered("x", hits) == ["c/x", "b/x", "a/x"]
+
+
+def test_find_orders_the_merged_results_before_the_cut(world):
+    def put_last_first(query, hits):
+        return list(hits)[::-1]
+
+    fused = find(
+        "recipes oven", scope="repos", scopes=world["scopes"], log=None, order=None
+    )
+    cut = find(
+        "recipes oven",
+        scope="repos",
+        scopes=world["scopes"],
+        k=1,
+        log=None,
+        order=put_last_first,
+    )
+    assert len(fused.hits) > 1
+    assert [h.id for h in cut.hits] == [fused.hits[-1].id]

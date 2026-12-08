@@ -9,13 +9,14 @@ and need to be told when a search failed. :func:`find` is that facade:
 2. run federated ``discover`` over the built ones (rank fusion across sources);
 3. **merge** hits that are the same thing seen from two corpora (a package and its
    GitHub repository) into one result carrying both ids;
-4. write one **query-log** record (:mod:`ir.query log <ir.querylog>`), whose id the
+4. **order** them in tiers (:mod:`ir.tiers`): the thing whose id was typed first;
+5. write one **query-log** record (:mod:`ir.query log <ir.querylog>`), whose id the
    output prints so a miss can be reported with ``ir feedback``.
 
 Each step is a keyword seam with a working default: ``open_corpus=`` (which corpora
 are built), ``search=`` (the federated engine), ``formulate=`` (query variants: the
 synonym ledger, identity while it is empty), ``merge=`` (what counts as the same
-thing), ``log=`` (where records go; ``None`` logs nothing).
+thing), ``order=`` (what goes first), ``log=`` (where records go; ``None`` logs nothing).
 
 :func:`evaluate_find` scores ``find`` on a case file (``query``, optional ``scope``,
 ``gold`` ids in order) with MRR and recall@k, so each fix to scopes, synonyms or
@@ -42,6 +43,7 @@ from .scopes import (
     load_scopes,
     split_names,
 )
+from .tiers import order_by_tiers
 
 #: Results shown by default: few enough to read on a phone, enough to see a near miss.
 DFLT_K = 8
@@ -80,7 +82,8 @@ class FindHit:
     ``id`` is the best-ranked hit's id; ``ids`` every id merged into this result,
     best first (a package name and its ``owner/repo``); ``kind`` the scope(s) it came
     from (``"packages+repos"``); ``link`` a web URL and ``local_path`` where it is on
-    this machine, when known.
+    this machine, when known. ``state`` and ``time`` come from the corpus metadata of
+    the same names, for corpora that record them.
     """
 
     id: str
@@ -93,9 +96,13 @@ class FindHit:
     source: str | None = None
     ids: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
+    state: str | None = None
+    time: str | None = None
 
     def to_dict(self) -> dict:
         return {
+            "state": self.state,
+            "time": self.time,
             "id": self.id,
             "ids": list(self.ids or (self.id,)),
             "kind": self.kind,
@@ -360,6 +367,8 @@ def _combine(group: Sequence[FindHit]) -> FindHit:
         source=best.source,
         ids=_unique(i for h in group for i in (h.ids or (h.id,))),
         sources=_unique(s for h in group for s in (h.sources or (h.source,))),
+        state=next((h.state for h in group if h.state), None),
+        time=next((h.time for h in group if h.time), None),
     )
 
 
@@ -463,6 +472,8 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
         local_path=str(local) if local else None,
         score=float(disclosure.score),
         source=source,
+        state=str(meta["state"]) if meta.get("state") else None,
+        time=str(meta["time"]) if meta.get("time") else None,
     )
 
 
@@ -641,6 +652,7 @@ def find(
     search: Callable[..., Any] = federated_discover,
     merge: Callable[[Sequence[FindHit]], list[FindHit]] | None = merge_same_thing,
     fetch_factor: int = DFLT_FETCH_FACTOR,
+    order: Callable[[str, Sequence[FindHit]], list[FindHit]] | None = order_by_tiers,
     budget_s: float | None = None,
     exclude: Iterable[str] | None = None,
     formulate: Callable[[str], Any] | None = ...,
@@ -664,6 +676,11 @@ def find(
     alone while the ledger is empty or names none of its words, so the default changes
     nothing until an entry exists. ``None`` searches the query alone. Variants used are
     named in ``note`` and logged.
+
+    ``order(query, hits)`` reorders the merged results before the cut to ``k``. The
+    default (:func:`ir.tiers.order_by_tiers`) puts first the result whose id the
+    query names or starts, then title matches, and leaves the rest in fused order.
+    ``None`` keeps the fused order throughout.
 
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
@@ -724,7 +741,8 @@ def find(
                 to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
             ]
             raw, n_excluded = drop_excluded(raw, patterns)
-            hits = (merge(raw) if merge else raw)[:k]
+            hits = merge(raw) if merge else raw
+            hits = (order(query, hits) if order else hits)[:k]
             if hits:
                 outcome = "hits"
             elif timed_out:
