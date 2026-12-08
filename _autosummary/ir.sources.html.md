@@ -160,6 +160,8 @@ under a vendored/hidden directory (`exclude_dirs`, default
 record is a project-tagged document; ids are paths relative to the
 projects root.
 
+Folders named in the local `ir` exclude file are left out.
+
 `extra_roots` adds folders outside the doc trees (a root that is missing
 fails the build; see
 [`iter_extra_report_files()`](#ir.sources.iter_extra_report_files)). The same filename and folder rules apply,

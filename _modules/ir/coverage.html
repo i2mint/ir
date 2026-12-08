@@ -345,7 +345,7 @@
 </span><span id="line-141">        <span class="p">}</span>
 </span><span id="line-142">        <span class="n">ledgered_no_records</span> <span class="o">=</span> <span class="n">ledgered</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">indexed_ids</span><span class="p">)</span>
 </span><span id="line-143">    <span class="n">indexed_ids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">indexed_ids</span><span class="p">)</span>
-</span><span id="line-144">    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">projects_root</span> <span class="ow">or</span> <span class="n">_projects_root</span><span class="p">())</span>
+</span><span id="line-144">    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">projects_root</span> <span class="ow">or</span> <span class="n">_projects_root</span><span class="p">())</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
 </span><span id="line-145">    <span class="n">exclude</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">exclude_dirs</span><span class="p">)</span>
 </span><span id="line-146">
 </span><span id="line-147">    <span class="n">on_disk</span> <span class="o">=</span> <span class="mi">0</span>
@@ -359,74 +359,71 @@
 </span><span id="line-155">        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">)</span>
 </span><span id="line-156">        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
 </span><span id="line-157">    <span class="p">)</span>
-</span><span id="line-158">    <span class="k">for</span> <span class="n">extra</span><span class="p">,</span> <span class="n">files</span> <span class="ow">in</span> <span class="p">(</span>
-</span><span id="line-159">        <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">in_trees</span><span class="p">),</span>
-</span><span id="line-160">        <span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">iter_extra_report_files</span><span class="p">(</span><span class="n">extra_roots</span><span class="p">,</span> <span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
-</span><span id="line-161">    <span class="p">):</span>
-</span><span id="line-162">        <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">folder</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
-</span><span id="line-163">            <span class="c1"># The ids from_md_reports stores, so the disk↔index diff is exact.</span>
-</span><span id="line-164">            <span class="n">rel</span> <span class="o">=</span> <span class="n">report_id</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">absolute</span><span class="p">())</span>
-</span><span id="line-165">            <span class="k">if</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>  <span class="c1"># a file can't be double-counted across globs</span>
-</span><span id="line-166">                <span class="k">continue</span>
-</span><span id="line-167">            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-168">            <span class="n">on_disk</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-169">            <span class="n">reason</span> <span class="o">=</span> <span class="n">report_exclude_reason</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">exclude_dirs</span><span class="o">=</span><span class="n">exclude</span><span class="p">)</span>
-</span><span id="line-170">            <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">extra</span> <span class="ow">and</span> <span class="n">_is_under_excluded</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">patterns</span><span class="p">):</span>
-</span><span id="line-171">                <span class="n">reason</span> <span class="o">=</span> <span class="s2">"excluded_by_pattern"</span>
-</span><span id="line-172">            <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-173">                <span class="n">excluded</span><span class="p">[</span><span class="n">reason</span><span class="p">]</span> <span class="o">=</span> <span class="n">excluded</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span id="line-174">                <span class="k">continue</span>
-</span><span id="line-175">            <span class="k">if</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">indexed_ids</span><span class="p">:</span>
-</span><span id="line-176">                <span class="n">indexed</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-177">            <span class="k">else</span><span class="p">:</span>
-</span><span id="line-178">                <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-179">    <span class="n">missing</span><span class="o">.</span><span class="n">sort</span><span class="p">()</span>
-</span><span id="line-180">    <span class="k">return</span> <span class="n">CoverageReport</span><span class="p">(</span>
-</span><span id="line-181">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-</span><span id="line-182">        <span class="n">on_disk</span><span class="o">=</span><span class="n">on_disk</span><span class="p">,</span>
-</span><span id="line-183">        <span class="n">indexed</span><span class="o">=</span><span class="n">indexed</span><span class="p">,</span>
-</span><span id="line-184">        <span class="n">excluded</span><span class="o">=</span><span class="n">excluded</span><span class="p">,</span>
-</span><span id="line-185">        <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span>
-</span><span id="line-186">        <span class="n">ledgered_no_records</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">ledgered_no_records</span><span class="p">),</span>
-</span><span id="line-187">    <span class="p">)</span></div>
+</span><span id="line-158">    <span class="k">for</span> <span class="n">files</span> <span class="ow">in</span> <span class="p">(</span><span class="n">in_trees</span><span class="p">,</span> <span class="n">iter_extra_report_files</span><span class="p">(</span><span class="n">extra_roots</span><span class="p">,</span> <span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)):</span>
+</span><span id="line-159">        <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">folder</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
+</span><span id="line-160">            <span class="c1"># The ids from_md_reports stores, so the disk↔index diff is exact.</span>
+</span><span id="line-161">            <span class="n">rel</span> <span class="o">=</span> <span class="n">report_id</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span>
+</span><span id="line-162">            <span class="k">if</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>  <span class="c1"># a file can't be double-counted across globs</span>
+</span><span id="line-163">                <span class="k">continue</span>
+</span><span id="line-164">            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-165">            <span class="n">on_disk</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-166">            <span class="n">reason</span> <span class="o">=</span> <span class="n">report_exclude_reason</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">exclude_dirs</span><span class="o">=</span><span class="n">exclude</span><span class="p">)</span>
+</span><span id="line-167">            <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_under_excluded</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">patterns</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">):</span>
+</span><span id="line-168">                <span class="n">reason</span> <span class="o">=</span> <span class="s2">"excluded_by_pattern"</span>
+</span><span id="line-169">            <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-170">                <span class="n">excluded</span><span class="p">[</span><span class="n">reason</span><span class="p">]</span> <span class="o">=</span> <span class="n">excluded</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span id="line-171">                <span class="k">continue</span>
+</span><span id="line-172">            <span class="k">if</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">indexed_ids</span><span class="p">:</span>
+</span><span id="line-173">                <span class="n">indexed</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-174">            <span class="k">else</span><span class="p">:</span>
+</span><span id="line-175">                <span class="n">missing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-176">    <span class="n">missing</span><span class="o">.</span><span class="n">sort</span><span class="p">()</span>
+</span><span id="line-177">    <span class="k">return</span> <span class="n">CoverageReport</span><span class="p">(</span>
+</span><span id="line-178">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span id="line-179">        <span class="n">on_disk</span><span class="o">=</span><span class="n">on_disk</span><span class="p">,</span>
+</span><span id="line-180">        <span class="n">indexed</span><span class="o">=</span><span class="n">indexed</span><span class="p">,</span>
+</span><span id="line-181">        <span class="n">excluded</span><span class="o">=</span><span class="n">excluded</span><span class="p">,</span>
+</span><span id="line-182">        <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span>
+</span><span id="line-183">        <span class="n">ledgered_no_records</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">ledgered_no_records</span><span class="p">),</span>
+</span><span id="line-184">    <span class="p">)</span></div>
 
-</span><span id="line-188">
-</span><span id="line-189">
+</span><span id="line-185">
+</span><span id="line-186">
 <div class="viewcode-block" id="packages_coverage">
 <a class="viewcode-back" href="../../_autosummary/ir.coverage.html#ir.packages_coverage">[docs]</a>
-</span><span id="line-190"><span class="k">def</span><span class="w"> </span><span class="nf">packages_coverage</span><span class="p">(</span>
-</span><span id="line-191">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"packages"</span><span class="p">,</span>
-</span><span id="line-192">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-193">    <span class="n">repo_dirs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-194">    <span class="n">indexed_paths</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-195">    <span class="n">exclude</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-196"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CoverageReport</span><span class="p">:</span>
-</span><span id="line-197"><span class="w">    </span><span class="sd">"""Diff the repo directories on disk against the built ``name`` packages corpus.</span>
-</span><span id="line-198">
-</span><span id="line-199"><span class="sd">    ``repo_dirs`` defaults to what a build would scan (:func:`ir.sources.package_repo_dirs`:</span>
-</span><span id="line-200"><span class="sd">    the manifest, then every fleet repo), minus the excluded patterns (default: the</span>
-</span><span id="line-201"><span class="sd">    local ``ir`` exclude file). ``indexed_paths`` (each indexed repo's directory) is</span>
-</span><span id="line-202"><span class="sd">    read from the registered corpus by default. A repo listed in ``missing`` is on</span>
-</span><span id="line-203"><span class="sd">    disk but not searchable: a ``discover`` that misses it is then a stale index</span>
-</span><span id="line-204"><span class="sd">    (``ir build &lt;name&gt;``), not a ranking miss.</span>
-</span><span id="line-205"><span class="sd">    """</span>
-</span><span id="line-206">    <span class="k">if</span> <span class="n">indexed_paths</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-207">        <span class="n">_ids</span><span class="p">,</span> <span class="n">metas</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">metas</span><span class="p">()</span>
-</span><span id="line-208">        <span class="n">indexed_paths</span> <span class="o">=</span> <span class="p">{(</span><span class="n">m</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metas</span><span class="p">}</span>
-</span><span id="line-209">    <span class="n">indexed</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">indexed_paths</span> <span class="k">if</span> <span class="n">p</span><span class="p">}</span>
-</span><span id="line-210">    <span class="n">dirs</span> <span class="o">=</span> <span class="n">package_repo_dirs</span><span class="p">()</span> <span class="k">if</span> <span class="n">repo_dirs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">repo_dirs</span><span class="p">]</span>
-</span><span id="line-211">    <span class="n">patterns</span> <span class="o">=</span> <span class="n">excluded_patterns</span><span class="p">()</span> <span class="k">if</span> <span class="n">exclude</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">exclude</span><span class="p">)</span>
-</span><span id="line-212">    <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_excluded</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">patterns</span><span class="p">)]</span>
-</span><span id="line-213">    <span class="n">missing</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">kept</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">indexed</span><span class="p">)</span>
-</span><span id="line-214">    <span class="k">return</span> <span class="n">CoverageReport</span><span class="p">(</span>
-</span><span id="line-215">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-</span><span id="line-216">        <span class="n">on_disk</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">dirs</span><span class="p">),</span>
-</span><span id="line-217">        <span class="n">indexed</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">),</span>
-</span><span id="line-218">        <span class="n">excluded</span><span class="o">=</span><span class="p">{</span><span class="s2">"excluded_by_pattern"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">dirs</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)}</span>
-</span><span id="line-219">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">dirs</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
-</span><span id="line-220">        <span class="k">else</span> <span class="p">{},</span>
-</span><span id="line-221">        <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span>
-</span><span id="line-222">    <span class="p">)</span></div>
+</span><span id="line-187"><span class="k">def</span><span class="w"> </span><span class="nf">packages_coverage</span><span class="p">(</span>
+</span><span id="line-188">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"packages"</span><span class="p">,</span>
+</span><span id="line-189">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-190">    <span class="n">repo_dirs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-191">    <span class="n">indexed_paths</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-192">    <span class="n">exclude</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-193"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CoverageReport</span><span class="p">:</span>
+</span><span id="line-194"><span class="w">    </span><span class="sd">"""Diff the repo directories on disk against the built ``name`` packages corpus.</span>
+</span><span id="line-195">
+</span><span id="line-196"><span class="sd">    ``repo_dirs`` defaults to what a build would scan (:func:`ir.sources.package_repo_dirs`:</span>
+</span><span id="line-197"><span class="sd">    the manifest, then every fleet repo), minus the excluded patterns (default: the</span>
+</span><span id="line-198"><span class="sd">    local ``ir`` exclude file). ``indexed_paths`` (each indexed repo's directory) is</span>
+</span><span id="line-199"><span class="sd">    read from the registered corpus by default. A repo listed in ``missing`` is on</span>
+</span><span id="line-200"><span class="sd">    disk but not searchable: a ``discover`` that misses it is then a stale index</span>
+</span><span id="line-201"><span class="sd">    (``ir build &lt;name&gt;``), not a ranking miss.</span>
+</span><span id="line-202"><span class="sd">    """</span>
+</span><span id="line-203">    <span class="k">if</span> <span class="n">indexed_paths</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-204">        <span class="n">_ids</span><span class="p">,</span> <span class="n">metas</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">metas</span><span class="p">()</span>
+</span><span id="line-205">        <span class="n">indexed_paths</span> <span class="o">=</span> <span class="p">{(</span><span class="n">m</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metas</span><span class="p">}</span>
+</span><span id="line-206">    <span class="n">indexed</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">indexed_paths</span> <span class="k">if</span> <span class="n">p</span><span class="p">}</span>
+</span><span id="line-207">    <span class="n">dirs</span> <span class="o">=</span> <span class="n">package_repo_dirs</span><span class="p">()</span> <span class="k">if</span> <span class="n">repo_dirs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">repo_dirs</span><span class="p">]</span>
+</span><span id="line-208">    <span class="n">patterns</span> <span class="o">=</span> <span class="n">excluded_patterns</span><span class="p">()</span> <span class="k">if</span> <span class="n">exclude</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">exclude</span><span class="p">)</span>
+</span><span id="line-209">    <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_excluded</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">patterns</span><span class="p">)]</span>
+</span><span id="line-210">    <span class="n">missing</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">kept</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">indexed</span><span class="p">)</span>
+</span><span id="line-211">    <span class="k">return</span> <span class="n">CoverageReport</span><span class="p">(</span>
+</span><span id="line-212">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span id="line-213">        <span class="n">on_disk</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">dirs</span><span class="p">),</span>
+</span><span id="line-214">        <span class="n">indexed</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">),</span>
+</span><span id="line-215">        <span class="n">excluded</span><span class="o">=</span><span class="p">{</span><span class="s2">"excluded_by_pattern"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">dirs</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)}</span>
+</span><span id="line-216">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">dirs</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
+</span><span id="line-217">        <span class="k">else</span> <span class="p">{},</span>
+</span><span id="line-218">        <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span>
+</span><span id="line-219">    <span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -441,7 +438,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=be79e57d"></script>
+    <script src="../../_static/documentation_options.js?v=94c222a7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
