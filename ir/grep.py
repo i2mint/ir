@@ -60,6 +60,7 @@ from typing import Any
 
 from .base import SearchHit
 from .retrieve import Retriever
+from .secret_scan import redact_secrets
 
 #: How many files one ``rg`` call is handed (keeps argv under the OS limit).
 DFLT_RG_BATCH = 500
@@ -483,7 +484,8 @@ def grep_hits(
             artifact_id=kept[f],
             surface_kind=GREP_KIND,
             score=float(score),
-            text=first.strip()[:snippet_chars],
+            # grep reads raw files: redact before the cut, which could halve a key
+            text=redact_secrets(first.strip())[:snippet_chars],
             metadata={**meta_for(f, kept[f]), "n_matches": n},
             source=source,
         )
