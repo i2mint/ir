@@ -58,7 +58,7 @@ disk but not searchable: a `discover` that misses it is then a stale index
 * **Return type:**
   [`CoverageReport`](#ir.coverage.CoverageReport)
 
-### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
+### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
 
 Diff the reports docs tree on disk against the built `name` corpus.
 
@@ -71,6 +71,8 @@ rebuild with `ir build <name>`.
 `indexed_ids` (the built corpus’s artifact ids) is read from the registered
 `name` corpus by default; pass it explicitly (with `projects_root`) to
 diff an arbitrary tree against an arbitrary index without opening a corpus.
+`extra_roots` (default: those of the registered `name` corpus) are walked
+too.
 
 * **Return type:**
   [`CoverageReport`](#ir.coverage.CoverageReport)

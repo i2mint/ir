@@ -376,7 +376,7 @@ Check the server is up
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, \*\*kwargs)
+#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
 
 Markdown reports under projects’ `docs/` and `misc/docs/` trees.
 
@@ -393,6 +393,13 @@ under a vendored/hidden directory (`exclude_dirs`, default
 `DFLT_EXCLUDE_DIRS`; a dotted directory is always skipped). Each
 record is a project-tagged document; ids are paths relative to the
 projects root.
+
+`extra_roots` adds folders outside the doc trees (a root that is missing
+fails the build; see
+`iter_extra_report_files()`). The same filename and folder rules apply,
+plus the local `ir` exclude file; a file under the projects root keeps
+its relative id, any other is known by its absolute path, and its project
+is the root’s folder name.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
@@ -2001,7 +2008,7 @@ Entries written by older `ir` (none of these keys) keep working unchanged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
+### ir.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
 
 Diff the reports docs tree on disk against the built `name` corpus.
 
@@ -2014,6 +2021,8 @@ rebuild with `ir build <name>`.
 `indexed_ids` (the built corpus’s artifact ids) is read from the registered
 `name` corpus by default; pass it explicitly (with `projects_root`) to
 diff an arbitrary tree against an arbitrary index without opening a corpus.
+`extra_roots` (default: those of the registered `name` corpus) are walked
+too.
 
 * **Return type:**
   [`CoverageReport`](ir.coverage.html.md#ir.coverage.CoverageReport)

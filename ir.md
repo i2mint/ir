@@ -1,4 +1,4 @@
-> built 2026-12-08 09:50 UTC from a3a2cba (master) · ir 0.1.118. Details: build_info.json
+> built 2026-12-08 09:54 UTC from 8109916 (master) · ir 0.1.119. Details: build_info.json
 
 # index.html.md
 
@@ -820,7 +820,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
+### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None)
 
 Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -829,6 +829,9 @@ callable yielding its record mappings (e.g. `--records annals.records:records`),
 `--metadata-keys a,b` the record fields kept as filterable metadata, and
 `--id-key` / `--text-key` the fields holding the id and the text (defaults
 `id` / `text`).
+
+`--extra-roots dir1,dir2` (kind `reports`) also indexes the reports in
+those folders, outside the repos’ docs/ trees.
 
 Background-work policy (optional; smart per-kind defaults otherwise — see
 `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
@@ -1089,7 +1092,7 @@ disk but not searchable: a `discover` that misses it is then a stale index
 * **Return type:**
   [`CoverageReport`](_autosummary/ir.coverage.html.md#ir.coverage.CoverageReport)
 
-### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
+### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
 
 Diff the reports docs tree on disk against the built `name` corpus.
 
@@ -1102,6 +1105,8 @@ rebuild with `ir build <name>`.
 `indexed_ids` (the built corpus’s artifact ids) is read from the registered
 `name` corpus by default; pass it explicitly (with `projects_root`) to
 diff an arbitrary tree against an arbitrary index without opening a corpus.
+`extra_roots` (default: those of the registered `name` corpus) are walked
+too.
 
 * **Return type:**
   [`CoverageReport`](_autosummary/ir.coverage.html.md#ir.coverage.CoverageReport)
@@ -4140,7 +4145,7 @@ Check the server is up
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, \*\*kwargs)
+#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
 
 Markdown reports under projects’ `docs/` and `misc/docs/` trees.
 
@@ -4157,6 +4162,13 @@ under a vendored/hidden directory (`exclude_dirs`, default
 `DFLT_EXCLUDE_DIRS`; a dotted directory is always skipped). Each
 record is a project-tagged document; ids are paths relative to the
 projects root.
+
+`extra_roots` adds folders outside the doc trees (a root that is missing
+fails the build; see
+`iter_extra_report_files()`). The same filename and folder rules apply,
+plus the local `ir` exclude file; a file under the projects root keeps
+its relative id, any other is known by its absolute path, and its project
+is the root’s folder name.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -5765,7 +5777,7 @@ Entries written by older `ir` (none of these keys) keep working unchanged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
+### ir.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
 
 Diff the reports docs tree on disk against the built `name` corpus.
 
@@ -5778,6 +5790,8 @@ rebuild with `ir build <name>`.
 `indexed_ids` (the built corpus’s artifact ids) is read from the registered
 `name` corpus by default; pass it explicitly (with `projects_root`) to
 diff an arbitrary tree against an arbitrary index without opening a corpus.
+`extra_roots` (default: those of the registered `name` corpus) are walked
+too.
 
 * **Return type:**
   [`CoverageReport`](_autosummary/ir.coverage.html.md#ir.coverage.CoverageReport)
@@ -8595,20 +8609,23 @@ Smart-default constructors cover the common ways to define a source:
 | [`REPORT_DOC_GLOBS`](_autosummary/ir.sources.html.md#ir.sources.REPORT_DOC_GLOBS)         | The two per-project doc-tree roots reports are drawn from (relative globs).                                                                                                      |
 | [`REPO_DOC_SUBDIRS`](_autosummary/ir.sources.html.md#ir.sources.REPO_DOC_SUBDIRS)         | The doc-tree roots inside a repo (relative to the repo folder).                                                                                                                  |
 | [`COMPANION_PREFIX`](_autosummary/ir.sources.html.md#ir.sources.COMPANION_PREFIX)         | Folder-name prefix of a private companion repository at the projects root.                                                                                                       |
+| [`DFLT_REPORT_PATTERN`](_autosummary/ir.sources.html.md#ir.sources.DFLT_REPORT_PATTERN)      | File pattern of an extra report root that names none.                                                                                                                            |
 
 ### Functions
 
-| [`content_hash_signal`](_autosummary/ir.sources.html.md#ir.sources.content_hash_signal)(artifact_id, raw)          | Default change signal: a content hash of the raw payload.                         |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`iter_companion_repos`](_autosummary/ir.sources.html.md#ir.sources.iter_companion_repos)(root)                     | Yield private companion repos `<root>/_name`: git repos named with a leading `_`. |
-| [`iter_pocket_repos`](_autosummary/ir.sources.html.md#ir.sources.iter_pocket_repos)(root)                        | Yield repos one level deeper than usual: `<letter>/<pocket>/<repo>`.              |
-| [`iter_report_doc_folders`](_autosummary/ir.sources.html.md#ir.sources.iter_report_doc_folders)(root)                  | Yield each existing report doc folder under *root*.                               |
-| [`mcp_tool_record`](_autosummary/ir.sources.html.md#ir.sources.mcp_tool_record)(tool)                          | Normalize one duck-typed tool to `{name, description, parameters}`.               |
-| [`mcp_tool_signal`](_autosummary/ir.sources.html.md#ir.sources.mcp_tool_signal)(artifact_id, raw)              | Change signal for a tool: SHA-256 over `(name, description, parameters)`.         |
-| [`package_repo_dirs`](_autosummary/ir.sources.html.md#ir.sources.package_repo_dirs)([manifest])                  | Manifest package directories, then fleet repos the manifest does not name.        |
-| [`records_change_signal`](_autosummary/ir.sources.html.md#ir.sources.records_change_signal)(\*[, text_key, ...])     | Change signal for record dicts: covers the text **and** the stored metadata.      |
-| [`report_exclude_reason`](_autosummary/ir.sources.html.md#ir.sources.report_exclude_reason)(path, folder, \*[, ...]) | Why a `*.md` under *folder* is excluded from the reports corpus.                  |
-| [`resolve_fetcher`](_autosummary/ir.sources.html.md#ir.sources.resolve_fetcher)(fetcher)                       | Resolve a fetcher spec to a zero-argument callable returning records.             |
+| [`content_hash_signal`](_autosummary/ir.sources.html.md#ir.sources.content_hash_signal)(artifact_id, raw)           | Default change signal: a content hash of the raw payload.                         |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`iter_companion_repos`](_autosummary/ir.sources.html.md#ir.sources.iter_companion_repos)(root)                      | Yield private companion repos `<root>/_name`: git repos named with a leading `_`. |
+| [`iter_extra_report_files`](_autosummary/ir.sources.html.md#ir.sources.iter_extra_report_files)(extra_roots, \*[, ...]) | Yield `(path, folder)` for the report files of the extra roots.                   |
+| [`iter_pocket_repos`](_autosummary/ir.sources.html.md#ir.sources.iter_pocket_repos)(root)                         | Yield repos one level deeper than usual: `<letter>/<pocket>/<repo>`.              |
+| [`iter_report_doc_folders`](_autosummary/ir.sources.html.md#ir.sources.iter_report_doc_folders)(root)                   | Yield each existing report doc folder under *root*.                               |
+| [`mcp_tool_record`](_autosummary/ir.sources.html.md#ir.sources.mcp_tool_record)(tool)                           | Normalize one duck-typed tool to `{name, description, parameters}`.               |
+| [`mcp_tool_signal`](_autosummary/ir.sources.html.md#ir.sources.mcp_tool_signal)(artifact_id, raw)               | Change signal for a tool: SHA-256 over `(name, description, parameters)`.         |
+| [`package_repo_dirs`](_autosummary/ir.sources.html.md#ir.sources.package_repo_dirs)([manifest])                   | Manifest package directories, then fleet repos the manifest does not name.        |
+| [`records_change_signal`](_autosummary/ir.sources.html.md#ir.sources.records_change_signal)(\*[, text_key, ...])      | Change signal for record dicts: covers the text **and** the stored metadata.      |
+| [`report_exclude_reason`](_autosummary/ir.sources.html.md#ir.sources.report_exclude_reason)(path, folder, \*[, ...])  | Why a `*.md` under *folder* is excluded from the reports corpus.                  |
+| [`report_id`](_autosummary/ir.sources.html.md#ir.sources.report_id)(path, root)                           | A report's id: relative to the projects root, else its absolute path.             |
+| [`resolve_fetcher`](_autosummary/ir.sources.html.md#ir.sources.resolve_fetcher)(fetcher)                        | Resolve a fetcher spec to a zero-argument callable returning records.             |
 
 ### Classes
 
@@ -8706,7 +8723,7 @@ Check the server is up
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, \*\*kwargs)
+#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
 
 Markdown reports under projects’ `docs/` and `misc/docs/` trees.
 
@@ -8723,6 +8740,13 @@ under a vendored/hidden directory (`exclude_dirs`, default
 [`DFLT_EXCLUDE_DIRS`](_autosummary/ir.sources.html.md#ir.sources.DFLT_EXCLUDE_DIRS); a dotted directory is always skipped). Each
 record is a project-tagged document; ids are paths relative to the
 projects root.
+
+`extra_roots` adds folders outside the doc trees (a root that is missing
+fails the build; see
+[`iter_extra_report_files()`](_autosummary/ir.sources.html.md#ir.sources.iter_extra_report_files)). The same filename and folder rules apply,
+plus the local `ir` exclude file; a file under the projects root keeps
+its relative id, any other is known by its absolute path, and its project
+is the root’s folder name.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -8802,6 +8826,10 @@ Directory names never descended into when walking a docs tree for reports.
 Vendored / build / hidden noise — kept as an SSOT so ingestion and any
 coverage diagnostic exclude exactly the same set (see `_md_in()`).
 
+### ir.sources.DFLT_REPORT_PATTERN *= '\*.md'*
+
+File pattern of an extra report root that names none.
+
 ### ir.sources.DFLT_SESSIONS_SINCE_DAYS *= 90*
 
 Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource.from_claude_sessions).
@@ -8839,6 +8867,19 @@ A `_name` repository beside `name` holds that project’s private design
 documents. Only a folder whose `.git` is a **directory** counts, so working
 folders like `_agent_work` or `_tmp` (no repo) and worktrees (a `.git` file,
 docs duplicated elsewhere) stay out, as for [`iter_pocket_repos()`](_autosummary/ir.sources.html.md#ir.sources.iter_pocket_repos).
+
+### ir.sources.iter_extra_report_files(extra_roots, , recursive=True, missing_ok=False)
+
+Yield `(path, folder)` for the report files of the extra roots.
+
+An extra root is a folder holding reports outside the repos’ doc trees: an
+absolute path (`~` and `$VAR` expanded), or `{"path": ..., "pattern":
+"*.txt"}` to choose the files (default `*.md`). A symlink pointing outside
+its root is skipped.
+
+A root that is not there raises: a build would otherwise prune its reports
+(an unmounted disk, a scheduled job without `$PP`). With `missing_ok` it
+is warned about and skipped.
 
 ### ir.sources.iter_pocket_repos(root)
 
@@ -8941,6 +8982,15 @@ vendored/hidden subtree).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.sources.report_id(path, root)
+
+A report’s id: relative to the projects root, else its absolute path.
+
+POSIX-normalized, so an id is the same on every platform.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.sources.resolve_fetcher(fetcher)
 
@@ -10310,18 +10360,16 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 09:50 UTC** from commit <a href="https://github.com/i2mint/ir/commit/a3a2cba08e595eed40b3761442535fdadbc8f8fe"><code>a3a2cba</code></a> on branch <code>master</code>, for **ir 0.1.118** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:54 UTC** from commit <a href="https://github.com/i2mint/ir/commit/81099168e93e4651389340f5c0dc89dd38230efd"><code>8109916</code></a> on branch <code>master</code>, for **ir 0.1.119** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.118) is behind the latest release on PyPI (0.1.119): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/a3a2cba08e595eed40b3761442535fdadbc8f8fe"><code>a3a2cba08e595eed40b3761442535fdadbc8f8fe</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/81099168e93e4651389340f5c0dc89dd38230efd"><code>81099168e93e4651389340f5c0dc89dd38230efd</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10332,9 +10380,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48033147628">48033147628</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48033759042">48033759042</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>a3a2cba08e595eed40b3761442535fdadbc8f8fe</code> (in the history of the built commit) |
+| Event commit | <code>81099168e93e4651389340f5c0dc89dd38230efd</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10359,13 +10407,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.119/">0.1.119</a>, newer than the documented version (0.1.118).
+Latest release: <a href="https://pypi.org/project/ir/0.1.119/">0.1.119</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout a3a2cba08e595eed40b3761442535fdadbc8f8fe
+git checkout 81099168e93e4651389340f5c0dc89dd38230efd
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

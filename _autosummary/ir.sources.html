@@ -188,6 +188,9 @@ hash. This is the “what counts as stale” slot, driving incremental reindex.<
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.COMPANION_PREFIX" title="ir.sources.COMPANION_PREFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">COMPANION_PREFIX</span></code></a></p></td>
 <td><p>Folder-name prefix of a private companion repository at the projects root.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.DFLT_REPORT_PATTERN" title="ir.sources.DFLT_REPORT_PATTERN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_REPORT_PATTERN</span></code></a></p></td>
+<td><p>File pattern of an extra report root that names none.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -199,26 +202,32 @@ hash. This is the “what counts as stale” slot, driving incremental reindex.<
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.iter_companion_repos" title="ir.sources.iter_companion_repos"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_companion_repos</span></code></a>(root)</p></td>
 <td><p>Yield private companion repos <code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/_name</span></code>: git repos named with a leading <code class="docutils literal notranslate"><span class="pre">_</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.iter_pocket_repos" title="ir.sources.iter_pocket_repos"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_pocket_repos</span></code></a>(root)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.iter_extra_report_files" title="ir.sources.iter_extra_report_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_extra_report_files</span></code></a>(extra_roots, *[, ...])</p></td>
+<td><p>Yield <code class="docutils literal notranslate"><span class="pre">(path,</span> <span class="pre">folder)</span></code> for the report files of the extra roots.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.iter_pocket_repos" title="ir.sources.iter_pocket_repos"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_pocket_repos</span></code></a>(root)</p></td>
 <td><p>Yield repos one level deeper than usual: <code class="docutils literal notranslate"><span class="pre">&lt;letter&gt;/&lt;pocket&gt;/&lt;repo&gt;</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.iter_report_doc_folders" title="ir.sources.iter_report_doc_folders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_report_doc_folders</span></code></a>(root)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.iter_report_doc_folders" title="ir.sources.iter_report_doc_folders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_report_doc_folders</span></code></a>(root)</p></td>
 <td><p>Yield each existing report doc folder under <em>root</em>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.mcp_tool_record" title="ir.sources.mcp_tool_record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp_tool_record</span></code></a>(tool)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.mcp_tool_record" title="ir.sources.mcp_tool_record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp_tool_record</span></code></a>(tool)</p></td>
 <td><p>Normalize one duck-typed tool to <code class="docutils literal notranslate"><span class="pre">{name,</span> <span class="pre">description,</span> <span class="pre">parameters}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.mcp_tool_signal" title="ir.sources.mcp_tool_signal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp_tool_signal</span></code></a>(artifact_id, raw)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.mcp_tool_signal" title="ir.sources.mcp_tool_signal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp_tool_signal</span></code></a>(artifact_id, raw)</p></td>
 <td><p>Change signal for a tool: SHA-256 over <code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">description,</span> <span class="pre">parameters)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.package_repo_dirs" title="ir.sources.package_repo_dirs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">package_repo_dirs</span></code></a>([manifest])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.package_repo_dirs" title="ir.sources.package_repo_dirs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">package_repo_dirs</span></code></a>([manifest])</p></td>
 <td><p>Manifest package directories, then fleet repos the manifest does not name.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.records_change_signal" title="ir.sources.records_change_signal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records_change_signal</span></code></a>(*[, text_key, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.records_change_signal" title="ir.sources.records_change_signal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records_change_signal</span></code></a>(*[, text_key, ...])</p></td>
 <td><p>Change signal for record dicts: covers the text <strong>and</strong> the stored metadata.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.report_exclude_reason" title="ir.sources.report_exclude_reason"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_exclude_reason</span></code></a>(path, folder, *[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.report_exclude_reason" title="ir.sources.report_exclude_reason"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_exclude_reason</span></code></a>(path, folder, *[, ...])</p></td>
 <td><p>Why a <code class="docutils literal notranslate"><span class="pre">*.md</span></code> under <em>folder</em> is excluded from the reports corpus.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.sources.report_id" title="ir.sources.report_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_id</span></code></a>(path, root)</p></td>
+<td><p>A report's id: relative to the projects root, else its absolute path.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.sources.resolve_fetcher" title="ir.sources.resolve_fetcher"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_fetcher</span></code></a>(fetcher)</p></td>
 <td><p>Resolve a fetcher spec to a zero-argument callable returning records.</p></td>
@@ -338,7 +347,7 @@ before merging several servers’ catalogues.</p>
 </dd></dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="ir.sources.CorpusSource.from_md_reports">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_md_reports</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'reports'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">projects_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recursive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_dirs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_md_reports"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.CorpusSource.from_md_reports" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.CorpusSource.from_md_reports'">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_md_reports</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'reports'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">projects_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recursive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_dirs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_roots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_md_reports"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.CorpusSource.from_md_reports" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.CorpusSource.from_md_reports'">¶</a></dt>
 <dd><p>Markdown reports under projects’ <code class="docutils literal notranslate"><span class="pre">docs/</span></code> and <code class="docutils literal notranslate"><span class="pre">misc/docs/</span></code> trees.</p>
 <p>Walks each <code class="docutils literal notranslate"><span class="pre">*/*/docs</span></code> and <code class="docutils literal notranslate"><span class="pre">*/*/misc/docs</span></code> folder, and those of
 pocket repos (<code class="docutils literal notranslate"><span class="pre">i/_zodals/&lt;repo&gt;/docs</span></code>, see <a class="reference internal" href="#ir.sources.iter_pocket_repos" title="ir.sources.iter_pocket_repos"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_pocket_repos()</span></code></a>) and
@@ -352,6 +361,12 @@ under a vendored/hidden directory (<code class="docutils literal notranslate"><s
 <a class="reference internal" href="#ir.sources.DFLT_EXCLUDE_DIRS" title="ir.sources.DFLT_EXCLUDE_DIRS"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_EXCLUDE_DIRS</span></code></a>; a dotted directory is always skipped). Each
 record is a project-tagged document; ids are paths relative to the
 projects root.</p>
+<p><code class="docutils literal notranslate"><span class="pre">extra_roots</span></code> adds folders outside the doc trees (a root that is missing
+fails the build; see
+<a class="reference internal" href="#ir.sources.iter_extra_report_files" title="ir.sources.iter_extra_report_files"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_extra_report_files()</span></code></a>). The same filename and folder rules apply,
+plus the local <code class="docutils literal notranslate"><span class="pre">ir</span></code> exclude file; a file under the projects root keeps
+its relative id, any other is known by its absolute path, and its project
+is the root’s folder name.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -439,6 +454,11 @@ Vendored / build / hidden noise — kept as an SSOT so ingestion and any
 coverage diagnostic exclude exactly the same set (see <code class="xref py py-func docutils literal notranslate"><span class="pre">_md_in()</span></code>).</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="ir.sources.DFLT_REPORT_PATTERN">
+<span class="sig-prename descclassname"><span class="pre">ir.sources.</span></span><span class="sig-name descname"><span class="pre">DFLT_REPORT_PATTERN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'*.md'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.DFLT_REPORT_PATTERN" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.DFLT_REPORT_PATTERN'">¶</a></dt>
+<dd><p>File pattern of an extra report root that names none.</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="ir.sources.DFLT_SESSIONS_SINCE_DAYS">
 <span class="sig-prename descclassname"><span class="pre">ir.sources.</span></span><span class="sig-name descname"><span class="pre">DFLT_SESSIONS_SINCE_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">90</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.DFLT_SESSIONS_SINCE_DAYS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.DFLT_SESSIONS_SINCE_DAYS'">¶</a></dt>
 <dd><p>Default look-back window (days) for <a class="reference internal" href="#ir.sources.CorpusSource.from_claude_sessions" title="ir.sources.CorpusSource.from_claude_sessions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CorpusSource.from_claude_sessions()</span></code></a>.</p>
@@ -483,6 +503,20 @@ Anthropic API’s <code class="docutils literal notranslate"><span class="pre">i
 documents. Only a folder whose <code class="docutils literal notranslate"><span class="pre">.git</span></code> is a <strong>directory</strong> counts, so working
 folders like <code class="docutils literal notranslate"><span class="pre">_agent_work</span></code> or <code class="docutils literal notranslate"><span class="pre">_tmp</span></code> (no repo) and worktrees (a <code class="docutils literal notranslate"><span class="pre">.git</span></code> file,
 docs duplicated elsewhere) stay out, as for <a class="reference internal" href="#ir.sources.iter_pocket_repos" title="ir.sources.iter_pocket_repos"><code class="xref py py-func docutils literal notranslate"><span class="pre">iter_pocket_repos()</span></code></a>.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.sources.iter_extra_report_files">
+<span class="sig-prename descclassname"><span class="pre">ir.sources.</span></span><span class="sig-name descname"><span class="pre">iter_extra_report_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">extra_roots</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">recursive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">missing_ok</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#iter_extra_report_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.iter_extra_report_files" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.iter_extra_report_files'">¶</a></dt>
+<dd><p>Yield <code class="docutils literal notranslate"><span class="pre">(path,</span> <span class="pre">folder)</span></code> for the report files of the extra roots.</p>
+<p>An extra root is a folder holding reports outside the repos’ doc trees: an
+absolute path (<code class="docutils literal notranslate"><span class="pre">~</span></code> and <code class="docutils literal notranslate"><span class="pre">$VAR</span></code> expanded), or <code class="docutils literal notranslate"><span class="pre">{"path":</span> <span class="pre">...,</span> <span class="pre">"pattern":</span>
+<span class="pre">"*.txt"}</span></code> to choose the files (default <code class="docutils literal notranslate"><span class="pre">*.md</span></code>). A symlink pointing outside
+its root is skipped.</p>
+<p>A root that is not there raises: a build would otherwise prune its reports
+(an unmounted disk, a scheduled job without <code class="docutils literal notranslate"><span class="pre">$PP</span></code>). With <code class="docutils literal notranslate"><span class="pre">missing_ok</span></code> it
+is warned about and skipped.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -601,6 +635,17 @@ vendored/hidden subtree).</p>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.sources.report_id">
+<span class="sig-prename descclassname"><span class="pre">ir.sources.</span></span><span class="sig-name descname"><span class="pre">report_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#report_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.report_id" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.report_id'">¶</a></dt>
+<dd><p>A report’s id: relative to the projects root, else its absolute path.</p>
+<p>POSIX-normalized, so an id is the same on every platform.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.sources.resolve_fetcher">
 <span class="sig-prename descclassname"><span class="pre">ir.sources.</span></span><span class="sig-name descname"><span class="pre">resolve_fetcher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fetcher</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#resolve_fetcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.resolve_fetcher" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.resolve_fetcher'">¶</a></dt>
 <dd><p>Resolve a fetcher spec to a zero-argument callable returning records.</p>
@@ -642,6 +687,7 @@ seam accepts a name rather than an object.</p>
 </ul>
 </li>
 <li><a :data-current="activeSection === '#ir.sources.DFLT_EXCLUDE_DIRS'" class="reference internal" href="#ir.sources.DFLT_EXCLUDE_DIRS"><code class="docutils literal notranslate"><span class="pre">DFLT_EXCLUDE_DIRS</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.sources.DFLT_REPORT_PATTERN'" class="reference internal" href="#ir.sources.DFLT_REPORT_PATTERN"><code class="docutils literal notranslate"><span class="pre">DFLT_REPORT_PATTERN</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.DFLT_SESSIONS_SINCE_DAYS'" class="reference internal" href="#ir.sources.DFLT_SESSIONS_SINCE_DAYS"><code class="docutils literal notranslate"><span class="pre">DFLT_SESSIONS_SINCE_DAYS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.MCP_TOOL_PARAM_KEYS'" class="reference internal" href="#ir.sources.MCP_TOOL_PARAM_KEYS"><code class="docutils literal notranslate"><span class="pre">MCP_TOOL_PARAM_KEYS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.MIN_SCAN_FRACTION'" class="reference internal" href="#ir.sources.MIN_SCAN_FRACTION"><code class="docutils literal notranslate"><span class="pre">MIN_SCAN_FRACTION</span></code></a></li>
@@ -649,6 +695,7 @@ seam accepts a name rather than an object.</p>
 <li><a :data-current="activeSection === '#ir.sources.REPO_DOC_SUBDIRS'" class="reference internal" href="#ir.sources.REPO_DOC_SUBDIRS"><code class="docutils literal notranslate"><span class="pre">REPO_DOC_SUBDIRS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.content_hash_signal'" class="reference internal" href="#ir.sources.content_hash_signal"><code class="docutils literal notranslate"><span class="pre">content_hash_signal()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.iter_companion_repos'" class="reference internal" href="#ir.sources.iter_companion_repos"><code class="docutils literal notranslate"><span class="pre">iter_companion_repos()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.sources.iter_extra_report_files'" class="reference internal" href="#ir.sources.iter_extra_report_files"><code class="docutils literal notranslate"><span class="pre">iter_extra_report_files()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.iter_pocket_repos'" class="reference internal" href="#ir.sources.iter_pocket_repos"><code class="docutils literal notranslate"><span class="pre">iter_pocket_repos()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.iter_report_doc_folders'" class="reference internal" href="#ir.sources.iter_report_doc_folders"><code class="docutils literal notranslate"><span class="pre">iter_report_doc_folders()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.mcp_tool_record'" class="reference internal" href="#ir.sources.mcp_tool_record"><code class="docutils literal notranslate"><span class="pre">mcp_tool_record()</span></code></a></li>
@@ -656,6 +703,7 @@ seam accepts a name rather than an object.</p>
 <li><a :data-current="activeSection === '#ir.sources.package_repo_dirs'" class="reference internal" href="#ir.sources.package_repo_dirs"><code class="docutils literal notranslate"><span class="pre">package_repo_dirs()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.records_change_signal'" class="reference internal" href="#ir.sources.records_change_signal"><code class="docutils literal notranslate"><span class="pre">records_change_signal()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.report_exclude_reason'" class="reference internal" href="#ir.sources.report_exclude_reason"><code class="docutils literal notranslate"><span class="pre">report_exclude_reason()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.sources.report_id'" class="reference internal" href="#ir.sources.report_id"><code class="docutils literal notranslate"><span class="pre">report_id()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.resolve_fetcher'" class="reference internal" href="#ir.sources.resolve_fetcher"><code class="docutils literal notranslate"><span class="pre">resolve_fetcher()</span></code></a></li>
 </ul>
 </div>
@@ -670,7 +718,7 @@ seam accepts a name rather than an object.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=1a016164"></script>
+<script src="../_static/documentation_options.js?v=be79e57d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -28,20 +28,23 @@ Smart-default constructors cover the common ways to define a source:
 | [`REPORT_DOC_GLOBS`](#ir.sources.REPORT_DOC_GLOBS)         | The two per-project doc-tree roots reports are drawn from (relative globs).                                                                                                      |
 | [`REPO_DOC_SUBDIRS`](#ir.sources.REPO_DOC_SUBDIRS)         | The doc-tree roots inside a repo (relative to the repo folder).                                                                                                                  |
 | [`COMPANION_PREFIX`](#ir.sources.COMPANION_PREFIX)         | Folder-name prefix of a private companion repository at the projects root.                                                                                                       |
+| [`DFLT_REPORT_PATTERN`](#ir.sources.DFLT_REPORT_PATTERN)      | File pattern of an extra report root that names none.                                                                                                                            |
 
 ### Functions
 
-| [`content_hash_signal`](#ir.sources.content_hash_signal)(artifact_id, raw)          | Default change signal: a content hash of the raw payload.                         |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`iter_companion_repos`](#ir.sources.iter_companion_repos)(root)                     | Yield private companion repos `<root>/_name`: git repos named with a leading `_`. |
-| [`iter_pocket_repos`](#ir.sources.iter_pocket_repos)(root)                        | Yield repos one level deeper than usual: `<letter>/<pocket>/<repo>`.              |
-| [`iter_report_doc_folders`](#ir.sources.iter_report_doc_folders)(root)                  | Yield each existing report doc folder under *root*.                               |
-| [`mcp_tool_record`](#ir.sources.mcp_tool_record)(tool)                          | Normalize one duck-typed tool to `{name, description, parameters}`.               |
-| [`mcp_tool_signal`](#ir.sources.mcp_tool_signal)(artifact_id, raw)              | Change signal for a tool: SHA-256 over `(name, description, parameters)`.         |
-| [`package_repo_dirs`](#ir.sources.package_repo_dirs)([manifest])                  | Manifest package directories, then fleet repos the manifest does not name.        |
-| [`records_change_signal`](#ir.sources.records_change_signal)(\*[, text_key, ...])     | Change signal for record dicts: covers the text **and** the stored metadata.      |
-| [`report_exclude_reason`](#ir.sources.report_exclude_reason)(path, folder, \*[, ...]) | Why a `*.md` under *folder* is excluded from the reports corpus.                  |
-| [`resolve_fetcher`](#ir.sources.resolve_fetcher)(fetcher)                       | Resolve a fetcher spec to a zero-argument callable returning records.             |
+| [`content_hash_signal`](#ir.sources.content_hash_signal)(artifact_id, raw)           | Default change signal: a content hash of the raw payload.                         |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`iter_companion_repos`](#ir.sources.iter_companion_repos)(root)                      | Yield private companion repos `<root>/_name`: git repos named with a leading `_`. |
+| [`iter_extra_report_files`](#ir.sources.iter_extra_report_files)(extra_roots, \*[, ...]) | Yield `(path, folder)` for the report files of the extra roots.                   |
+| [`iter_pocket_repos`](#ir.sources.iter_pocket_repos)(root)                         | Yield repos one level deeper than usual: `<letter>/<pocket>/<repo>`.              |
+| [`iter_report_doc_folders`](#ir.sources.iter_report_doc_folders)(root)                   | Yield each existing report doc folder under *root*.                               |
+| [`mcp_tool_record`](#ir.sources.mcp_tool_record)(tool)                           | Normalize one duck-typed tool to `{name, description, parameters}`.               |
+| [`mcp_tool_signal`](#ir.sources.mcp_tool_signal)(artifact_id, raw)               | Change signal for a tool: SHA-256 over `(name, description, parameters)`.         |
+| [`package_repo_dirs`](#ir.sources.package_repo_dirs)([manifest])                   | Manifest package directories, then fleet repos the manifest does not name.        |
+| [`records_change_signal`](#ir.sources.records_change_signal)(\*[, text_key, ...])      | Change signal for record dicts: covers the text **and** the stored metadata.      |
+| [`report_exclude_reason`](#ir.sources.report_exclude_reason)(path, folder, \*[, ...])  | Why a `*.md` under *folder* is excluded from the reports corpus.                  |
+| [`report_id`](#ir.sources.report_id)(path, root)                           | A report's id: relative to the projects root, else its absolute path.             |
+| [`resolve_fetcher`](#ir.sources.resolve_fetcher)(fetcher)                        | Resolve a fetcher spec to a zero-argument callable returning records.             |
 
 ### Classes
 
@@ -139,7 +142,7 @@ Check the server is up
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, \*\*kwargs)
+#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
 
 Markdown reports under projects’ `docs/` and `misc/docs/` trees.
 
@@ -156,6 +159,13 @@ under a vendored/hidden directory (`exclude_dirs`, default
 [`DFLT_EXCLUDE_DIRS`](#ir.sources.DFLT_EXCLUDE_DIRS); a dotted directory is always skipped). Each
 record is a project-tagged document; ids are paths relative to the
 projects root.
+
+`extra_roots` adds folders outside the doc trees (a root that is missing
+fails the build; see
+[`iter_extra_report_files()`](#ir.sources.iter_extra_report_files)). The same filename and folder rules apply,
+plus the local `ir` exclude file; a file under the projects root keeps
+its relative id, any other is known by its absolute path, and its project
+is the root’s folder name.
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
@@ -235,6 +245,10 @@ Directory names never descended into when walking a docs tree for reports.
 Vendored / build / hidden noise — kept as an SSOT so ingestion and any
 coverage diagnostic exclude exactly the same set (see `_md_in()`).
 
+### ir.sources.DFLT_REPORT_PATTERN *= '\*.md'*
+
+File pattern of an extra report root that names none.
+
 ### ir.sources.DFLT_SESSIONS_SINCE_DAYS *= 90*
 
 Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](#ir.sources.CorpusSource.from_claude_sessions).
@@ -272,6 +286,19 @@ A `_name` repository beside `name` holds that project’s private design
 documents. Only a folder whose `.git` is a **directory** counts, so working
 folders like `_agent_work` or `_tmp` (no repo) and worktrees (a `.git` file,
 docs duplicated elsewhere) stay out, as for [`iter_pocket_repos()`](#ir.sources.iter_pocket_repos).
+
+### ir.sources.iter_extra_report_files(extra_roots, , recursive=True, missing_ok=False)
+
+Yield `(path, folder)` for the report files of the extra roots.
+
+An extra root is a folder holding reports outside the repos’ doc trees: an
+absolute path (`~` and `$VAR` expanded), or `{"path": ..., "pattern":
+"*.txt"}` to choose the files (default `*.md`). A symlink pointing outside
+its root is skipped.
+
+A root that is not there raises: a build would otherwise prune its reports
+(an unmounted disk, a scheduled job without `$PP`). With `missing_ok` it
+is warned about and skipped.
 
 ### ir.sources.iter_pocket_repos(root)
 
@@ -374,6 +401,15 @@ vendored/hidden subtree).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.sources.report_id(path, root)
+
+A report’s id: relative to the projects root, else its absolute path.
+
+POSIX-normalized, so an id is the same on every platform.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.sources.resolve_fetcher(fetcher)
 

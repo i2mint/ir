@@ -211,7 +211,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False)
+### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None)
 
 Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -220,6 +220,9 @@ callable yielding its record mappings (e.g. `--records annals.records:records`),
 `--metadata-keys a,b` the record fields kept as filterable metadata, and
 `--id-key` / `--text-key` the fields holding the id and the text (defaults
 `id` / `text`).
+
+`--extra-roots dir1,dir2` (kind `reports`) also indexes the reports in
+those folders, outside the repos’ docs/ trees.
 
 Background-work policy (optional; smart per-kind defaults otherwise — see
 `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
