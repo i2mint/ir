@@ -19,7 +19,7 @@ identifier (``/ - _ . #`` or a digit) are matched against ids, so that "how to r
 tests" does not jump to a thing called ``run``.
 
 The pass reorders the candidates it is given; :func:`ir.find.find_by_id` adds the
-things named exactly that retrieval did not return (see :func:`lookup_words`). Ids with
+thing whose full id was typed when retrieval did not return it. Ids with
 inner structure (``session:turn``, ``skill@parent``) are matched whole only.
 """
 
@@ -71,6 +71,11 @@ def id_forms(id_: str) -> tuple[str, ...]:
     if len(parts) == 2 and parts[1] and not parts[1].isdigit():
         return (full, parts[1].removesuffix(".md"))
     return (full,)
+
+
+def is_identifier_shaped(word: str) -> bool:
+    """Whether ``word`` looks like an identifier: ``/ - _ . #`` or a digit."""
+    return bool(_IDENTIFIER_SHAPE.search(word))
 
 
 def lookup_words(query: str) -> list[str]:

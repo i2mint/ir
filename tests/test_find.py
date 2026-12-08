@@ -857,7 +857,7 @@ def test_find_orders_the_merged_results_before_the_cut(world):
     assert [h.id for h in cut.hits] == [fused.hits[-1].id]
 
 
-def test_a_thing_named_exactly_is_found_even_when_retrieval_misses_it(world):
+def test_a_typed_id_is_found_even_when_retrieval_misses_it(world):
     def nothing_relevant(corpora, query, **kw):
         return ir.discover(
             list(corpora),
@@ -868,7 +868,7 @@ def test_a_thing_named_exactly_is_found_even_when_retrieval_misses_it(world):
             mode="lexical",
         )
 
-    def ids(query="widgetlib", **kw):
+    def ids(query="acme/widgetlib", **kw):
         result = find(
             query,
             scope="repos",
@@ -881,5 +881,15 @@ def test_a_thing_named_exactly_is_found_even_when_retrieval_misses_it(world):
 
     assert "acme/widgetlib" not in ids(lookup=None)
     assert ids()[0] == "acme/widgetlib"
-    assert ids(query="widg")[0] == "acme/widgetlib"
-    assert "acme/widgetlib" not in ids(query="wid")  # too short to be a prefix
+    assert ids("where is acme/widgetlib please")[0] == "acme/widgetlib"
+    assert "acme/widgetlib" not in ids("acme/widg")  # no prefix guessing
+
+
+def test_a_failing_lookup_keeps_the_search_results(world):
+    def broken(query, corpora, **kw):
+        raise OSError("disk")
+
+    result = find(
+        "recipes oven", scope="repos", scopes=world["scopes"], log=None, lookup=broken
+    )
+    assert result.outcome == "hits" and "id lookup failed" in result.note
