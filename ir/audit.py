@@ -16,7 +16,7 @@ from typing import Any
 
 from .config import excluded_patterns
 from .find import LOCAL_PATH_KEYS, open_built_corpus
-from .secret_scan import secret_kinds
+from .secret_scan import redact_secrets, secret_kinds
 from .sources import _is_under_excluded, _projects_root
 
 #: Folder levels shown: ``<letter>/<repo>`` under the projects folder.
@@ -93,18 +93,23 @@ def audit_corpus(
         paths.setdefault(
             id_, next((extra[k] for k in LOCAL_PATH_KEYS if extra.get(k)), None)
         )
-        found = scan(f"{meta.get('text', '')}\n{extra}")
+        found = scan(f"{id_}\n{meta.get('text', '')}\n{extra}")
         if found:
             secrets.setdefault(id_, set()).update(found)
     folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
     return AuditReport(
         name,
         artifacts=len(paths),
-        folders=dict(sorted(folders.items(), key=lambda kv: (-kv[1], kv[0]))),
+        folders={
+            redact_secrets(f): n
+            for f, n in sorted(folders.items(), key=lambda kv: (-kv[1], kv[0]))
+        },
         excluded=sorted(
-            id_
+            redact_secrets(id_)
             for id_, path in paths.items()
             if path and _is_under_excluded(Path(path), patterns, root=root)
         ),
-        secrets={id_: sorted(kinds) for id_, kinds in sorted(secrets.items())},
+        secrets={
+            redact_secrets(id_): sorted(kinds) for id_, kinds in sorted(secrets.items())
+        },
     )

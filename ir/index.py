@@ -160,8 +160,8 @@ def build(
     redact : applied to the text and metadata strings of every new or changed
         artifact before they are embedded and stored (default: credential-shaped
         strings are replaced, see :mod:`ir.secret_scan`); ``None`` stores them as
-        they are. Unchanged artifacts are not revisited: ``ir audit`` lists what
-        an existing index holds.
+        they are. An artifact indexed under other redaction is looked at once and
+        redone only if what is stored would change. Artifact ids are never changed.
     edge_extractor : an optional :data:`~ir.graph.EdgeExtractor`
         (``(artifact_id, filter_fields) -> {edge_type: [target]}``) that
         populates the corpus's semantic ``links`` graph (see :mod:`ir.graph`;
@@ -179,6 +179,20 @@ def build(
     spec = embedder if embedder is not None else source.embedder
     emb, emb_id = make_embedder(spec)
     strat_id = _strategy_id(source.indexing_strategy)
+    redact_id = (
+        getattr(redact, "redact_id", getattr(redact, "__qualname__", "custom"))
+        if redact
+        else None
+    )
+
+    def holds_unredacted(entry) -> bool:
+        """Whether a record stored for ``entry`` would be changed by ``redact``."""
+        for rid in entry.get("record_ids", []):
+            meta = store.meta[rid]
+            stored = (meta.get("text", ""), meta.get("metadata", {}))
+            if redact_values(stored, redact) != stored:
+                return True
+        return False
 
     seen: set[str] = set()
     changed: dict[str, tuple] = {}
@@ -198,22 +212,30 @@ def build(
             and prev.get("strategy_id") == strat_id
             and all(rid in stored_ids for rid in prev.get("record_ids", []))
         )
+        # Indexed under other redaction (or none): look once, redo only if needed.
+        if unchanged and redact and prev.get("redact_id") != redact_id:
+            if holds_unredacted(prev):
+                unchanged = False
+            else:
+                store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
         # Unchanged + no edges to refresh → nothing to do for this artifact.
         if unchanged and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
         plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
+        # Once, before both the records and the edge extractor see them.
+        fields = plan.filter_fields
+        if redact:
+            fields = redact_values(dict(fields), redact)
         if not unchanged:
-            changed[artifact_id] = (key, version, prev, plan)
+            changed[artifact_id] = (key, version, prev, plan, fields)
         if edge_extractor is not None:
-            store.set_links(
-                artifact_id, edge_extractor(artifact_id, plan.filter_fields)
-            )
+            store.set_links(artifact_id, edge_extractor(artifact_id, fields))
 
     # Embed all surfaces of changed artifacts together (cache makes this cheap).
     flat = [
         (artifact_id, i, surface)
-        for artifact_id, (_k, _v, _p, plan) in changed.items()
+        for artifact_id, (_k, _v, _p, plan, _f) in changed.items()
         for i, surface in enumerate(plan.surfaces)
     ]
     texts = [redact(s.text) if redact else s.text for _, _, s in flat]
@@ -226,13 +248,14 @@ def build(
     for item, text, vec in zip(flat, texts, vectors, strict=True):  # one per surface
         new_rows[item[0]].append((item, text, vec))
 
-    for artifact_id, (key, version, prev, plan) in changed.items():
+    for artifact_id, (key, version, prev, _plan, fields) in changed.items():
         record_ids: list[str] = []
         for (_aid, i, surface), text, vec in new_rows.get(artifact_id, []):
             rid = Record.make_id(artifact_id, surface.kind, i)
-            metadata = {**plan.filter_fields, **dict(surface.metadata)}
+            extra = dict(surface.metadata)
             if redact:
-                metadata = redact_values(metadata, redact)
+                extra = redact_values(extra, redact)
+            metadata = {**fields, **extra}
             store.put_record(
                 Record(
                     id=rid,
@@ -256,6 +279,7 @@ def build(
                 "embedder_id": emb_id,
                 "strategy_id": strat_id,
                 "record_ids": record_ids,
+                "redact_id": redact_id,
             },
         )
 
