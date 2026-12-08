@@ -56,7 +56,7 @@ Records [`open_corpus_reused()`](#ir.index.open_corpus_reused) keeps open in tot
 going first (the one just asked for always stays). A kept corpus holds its
 texts, vectors and lexical indexes in memory; `0` disables reuse.
 
-### ir.index.build(source, , store=None, embedder=None, full=True, batch_size=256, edge_extractor=None)
+### ir.index.build(source, \*, store=None, embedder=None, full=True, batch_size=256, edge_extractor=None, redact=<function redact_secrets>)
 
 Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
 
@@ -65,6 +65,10 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
+    strings are replaced, see [`ir.secret_scan`](ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
+    they are. An artifact indexed under other redaction is looked at once and
+    redone only if what is stored would change. Artifact ids are never changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](ir.html.md#ir.default_edge_extractor) for the latent deps/parent

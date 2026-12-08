@@ -8,6 +8,7 @@
 - [ir](index.html.md): &#96;ir&#96; is an information-retrieval substrate for agentic systems: one “find the relevant things in thi...
 - [API reference](api.html.md): | &#96;ir&#96;   | &#96;ir&#96; — an information-retrieval substrate for agentic systems.   |
 - [ir](_autosummary/ir.html.md): &#96;ir&#96; — an information-retrieval substrate for agentic systems.
+- [ir.audit](_autosummary/ir.audit.html.md): What each corpus holds: which folders, and what should not be in it.
 - [ir.base](_autosummary/ir.base.html.md): Core data model for &#96;ir&#96;.
 - [ir.cli](_autosummary/ir.cli.html.md): Command-line surface for &#96;ir&#96; (dispatched by cw).
 - [ir.config](_autosummary/ir.config.html.md): Filesystem locations and process-wide defaults for &#96;ir&#96;.
@@ -33,6 +34,7 @@
 - [ir.schedule](_autosummary/ir.schedule.html.md): Install and operate the OS job that runs &#96;ir maintain&#96; — &#96;ir schedule&#96; (issue #75).
 - [ir.scopes](_autosummary/ir.scopes.html.md): Named search scopes: the words a person or an assistant uses instead of corpus names.
 - [ir.search_defaults](_autosummary/ir.search_defaults.html.md): Per-corpus search defaults: what &#96;search&#96; / &#96;discover&#96; use when the caller says nothing.
+- [ir.secret_scan](_autosummary/ir.secret_scan.html.md): Find and redact credential-shaped strings in text that is about to be indexed.
 - [ir.sources](_autosummary/ir.sources.html.md): Defining a corpus source — an abstract strategy plus parameters.
 - [ir.store](_autosummary/ir.store.html.md): Persistence for &#96;ir&#96; — the repository layer over &#96;dol&#96; key-value views.
 - [ir.strategy](_autosummary/ir.strategy.html.md): Indexing strategies — the “what do we index?” seam.
@@ -42,7 +44,7 @@
 - [ir.tiers](_autosummary/ir.tiers.html.md): Ordered tiers in front of the fused ranking of &#96;ir.find.find()&#96;.
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over &#96;ir&#96; — plain functions returning JSON-ready
 - [For AI agents](ai-agents.html.md): &#96;ir&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-08 10:08 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-08 10:25 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
 
 ## Optional
 

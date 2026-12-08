@@ -1,0 +1,25 @@
+ir.audit
+========
+
+.. automodule:: ir.audit
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_DEPTH
+      NO_PATH
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      audit_corpus
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      AuditReport
+   

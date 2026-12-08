@@ -1,4 +1,4 @@
-> built 2026-12-08 10:08 UTC from aff0d5d (master) · ir 0.1.121. Details: build_info.json
+> built 2026-12-08 10:25 UTC from e91de55 (master) · ir 0.1.122. Details: build_info.json
 
 # index.html.md
 
@@ -406,6 +406,58 @@ ruff check ir && ruff format --check ir
 <p class="epythet-aggregates">This documentation as a single file: <a href="ir.md">ir.md</a> (Markdown, for agents).</p>
 
 
+# _autosummary/ir.audit.html.md
+
+# ir.audit
+
+What each corpus holds: which folders, and what should not be in it.
+
+A search can put anything indexed in front of an assistant, which may pass it on.
+[`audit_corpus()`](_autosummary/ir.audit.html.md#ir.audit.audit_corpus) lets the owner see the reach of a corpus: artifacts per folder,
+artifacts under a folder the exclude file names (indexed before it was listed), and
+artifacts whose indexed text holds something shaped like a secret.
+
+### Module Attributes
+
+| [`DFLT_DEPTH`](_autosummary/ir.audit.html.md#ir.audit.DFLT_DEPTH)   | `<letter>/<repo>` under the projects folder.   |
+|---------------------------------------------------------------|------------------------------------------------|
+| [`NO_PATH`](_autosummary/ir.audit.html.md#ir.audit.NO_PATH)      | Label of artifacts that record no local file.  |
+
+### Functions
+
+| [`audit_corpus`](_autosummary/ir.audit.html.md#ir.audit.audit_corpus)(name, \*[, depth, ...])   | Audit the built corpus `name`.   |
+|-----------------------------------------------------------------------------------------|----------------------------------|
+
+### Classes
+
+| [`AuditReport`](_autosummary/ir.audit.html.md#ir.audit.AuditReport)(name[, built, artifacts, ...])   | One corpus: artifact counts by folder, and the artifacts to look at.   |
+|-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+
+### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One corpus: artifact counts by folder, and the artifacts to look at.
+
+### ir.audit.DFLT_DEPTH *= 2*
+
+`<letter>/<repo>` under the projects folder.
+
+* **Type:**
+  Folder levels shown
+
+### ir.audit.NO_PATH *= '(no local path)'*
+
+Label of artifacts that record no local file.
+
+### ir.audit.audit_corpus(name, \*, depth=2, projects_root=None, patterns=None, open_corpus=<function open_built_corpus>, scan=<function secret_kinds>)
+
+Audit the built corpus `name`. Reads every record; writes nothing.
+
+* **Return type:**
+  [`AuditReport`](_autosummary/ir.audit.html.md#ir.audit.AuditReport)
+
+
 # _autosummary/ir.base.html.md
 
 # ir.base
@@ -645,8 +697,9 @@ ir eval find shipped                            # score `ir find` on a find case
 
 ### Functions
 
-| [`build`](_autosummary/ir.cli.html.md#ir.cli.build)(name, \*[, embedder, full])                  | Build or incrementally update a registered (or preset) corpus.                        |
+| [`audit`](_autosummary/ir.cli.html.md#ir.cli.audit)([name, depth])                               | Show what a corpus holds (every registered one without a name).                       |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`build`](_autosummary/ir.cli.html.md#ir.cli.build)(name, \*[, embedder, full])                  | Build or incrementally update a registered (or preset) corpus.                        |
 | [`calibrate_min_score`](_autosummary/ir.cli.html.md#ir.cli.calibrate_min_score)(name, cases, \*[, mode, ...])  | Calibrate the absolute abstention min_score floor for a corpus + mode.                |
 | [`coverage`](_autosummary/ir.cli.html.md#ir.cli.coverage)([name])                                   | Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector). |
 | [`discover`](_autosummary/ir.cli.html.md#ir.cli.discover)(name, query, \*[, k, mode, ...])          | Search a corpus, commit to a distractor-robust subset, and show it.                   |
@@ -668,6 +721,14 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms`](_autosummary/ir.cli.html.md#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
 | [`synonyms_add`](_autosummary/ir.cli.html.md#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](_autosummary/ir.cli.html.md#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
+
+### ir.cli.audit(name=None, , depth=2)
+
+Show what a corpus holds (every registered one without a name).
+
+Artifacts by folder, those under a folder the exclude file names, and those
+whose indexed text holds a secret-shaped string (the secret is not printed).
+–depth is the number of folder levels shown.
 
 ### ir.cli.build(name, , embedder=None, full=True)
 
@@ -5016,7 +5077,7 @@ the bound corpus on `.corpus` for introspection.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)]]
 
-### ir.build(source, , store=None, embedder=None, full=True, batch_size=256, edge_extractor=None)
+### ir.build(source, \*, store=None, embedder=None, full=True, batch_size=256, edge_extractor=None, redact=<function redact_secrets>)
 
 Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md#ir.Corpus).
 
@@ -5025,6 +5086,10 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
+    strings are replaced, see [`ir.secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
+    they are. An artifact indexed under other redaction is looked at once and
+    redone only if what is stored would change. Artifact ids are never changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -6055,8 +6120,9 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 
 ### Modules
 
-| [`base`](_autosummary/ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                                    |
+| [`audit`](_autosummary/ir.audit.html.md#module-ir.audit)                     | What each corpus holds: which folders, and what should not be in it.                                                         |
 |--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| [`base`](_autosummary/ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                                    |
 | [`cli`](_autosummary/ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                            |
 | [`config`](_autosummary/ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                                     |
 | [`coverage`](_autosummary/ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                                     |
@@ -6081,6 +6147,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`schedule`](_autosummary/ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                          |
 | [`scopes`](_autosummary/ir.scopes.html.md#module-ir.scopes)                   | Named search scopes: the words a person or an assistant uses instead of corpus names.                                        |
 | [`search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                                     |
+| [`secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)         | Find and redact credential-shaped strings in text that is about to be indexed.                                               |
 | [`sources`](_autosummary/ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                             |
 | [`store`](_autosummary/ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                      |
 | [`strategy`](_autosummary/ir.strategy.html.md#module-ir.strategy)               | Indexing strategies — the "what do we index?" seam.                                                                          |
@@ -6407,7 +6474,7 @@ Records [`open_corpus_reused()`](_autosummary/ir.index.html.md#ir.index.open_cor
 going first (the one just asked for always stays). A kept corpus holds its
 texts, vectors and lexical indexes in memory; `0` disables reuse.
 
-### ir.index.build(source, , store=None, embedder=None, full=True, batch_size=256, edge_extractor=None)
+### ir.index.build(source, \*, store=None, embedder=None, full=True, batch_size=256, edge_extractor=None, redact=<function redact_secrets>)
 
 Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).
 
@@ -6416,6 +6483,10 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
+    strings are replaced, see [`ir.secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
+    they are. An artifact indexed under other redaction is looked at once and
+    redone only if what is stored would change. Artifact ids are never changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -8596,6 +8667,67 @@ The normalized `defaults` dict; raises `ValueError` on an unknown key or value.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
+# _autosummary/ir.secret_scan.html.md
+
+# ir.secret_scan
+
+Find and redact credential-shaped strings in text that is about to be indexed.
+
+Only formats with a recognisable prefix are matched, so ordinary prose, hashes and
+identifiers are left alone. This is a floor against a token pasted into a note, not
+a guarantee that an index holds no secret: a password in a sentence is not seen,
+nor is the middle of a private key split across chunks.
+
+### Module Attributes
+
+| [`SECRET_PATTERNS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.SECRET_PATTERNS)   | `kind -> pattern`.   |
+|--------------------------------------------------------------------|----------------------|
+
+### Functions
+
+| [`redact_secrets`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets)(text, \*[, patterns])   | `text` with each secret replaced by `[redacted <kind>]`.            |
+|-----------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| [`redact_values`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values)(value, redact)           | `redact` applied to every string inside `value` (keys included).    |
+| [`secret_kinds`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.secret_kinds)(text, \*[, patterns])     | The kinds of secret found in `text` (never the secrets themselves). |
+
+### ir.secret_scan.SECRET_PATTERNS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)]* *= {'api-key-sk': re.compile('\\\\bsk-(?=[A-Za-z_-]{0,64}\\\\d)[A-Za-z0-9_-]{32,}'), 'aws-access-key': re.compile('\\\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'github-token': re.compile('\\\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\\\\b'), 'google-api-key': re.compile('\\\\bAIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('\\\\bhf_[A-Za-z0-9]{34,}\\\\b'), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\]\*(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+)\*(?:[A-Za-z0-9+/=]{16,}(?:(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-Za-z0-9+/=])))+(?:[A-Za-z0-9+/=]\*(?:\\\\\\\\n|\\\\\\), 'pypi-token': re.compile('\\\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}'), 'slack-token': re.compile('\\\\bxox[abprs]-[A-Za-z0-9-]{20,}'), 'stripe-key': re.compile('\\\\b[sr]k_live_[0-9a-zA-Z]{24,}\\\\b')}*
+
+`kind -> pattern`. Extend by passing your own mapping as `patterns=`.
+
+### ir.secret_scan.redact_secrets(text, \*, patterns={'api-key-sk': re.compile('\\\\bsk-(?=[A-Za-z_-]{0, 64}\\\\d)[A-Za-z0-9_-]{32, }'), 'aws-access-key': re.compile('\\\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'github-token': re.compile('\\\\b(?:gh[pousr]_[A-Za-z0-9]{36, }|github_pat_[A-Za-z0-9_]{60, })\\\\b'), 'google-api-key': re.compile('\\\\bAIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('\\\\bhf_[A-Za-z0-9]{34, }\\\\b'), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\]\*(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+)\*(?:[A-Za-z0-9+/ = ]{16, }(?: (?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-Za-z0-9+/ = ])))+(?:[A-Za-z0-9+/=]\*(?:\\\\\\\\n|\\\\\\), 'pypi-token': re.compile('\\\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50, }'), 'slack-token': re.compile('\\\\bxox[abprs]-[A-Za-z0-9-]{20, }'), 'stripe-key': re.compile('\\\\b[sr]k_live_[0-9a-zA-Z]{24, }\\\\b')})
+
+`text` with each secret replaced by `[redacted <kind>]`.
+
+```pycon
+>>> redact_secrets("use AKIA" + "A" * 16 + " here")
+'use [redacted aws-access-key] here'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.secret_scan.redact_values(value, redact)
+
+`redact` applied to every string inside `value` (keys included).
+
+Sets become lists, as they would when stored.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### ir.secret_scan.secret_kinds(text, \*, patterns={'api-key-sk': re.compile('\\\\bsk-(?=[A-Za-z_-]{0, 64}\\\\d)[A-Za-z0-9_-]{32, }'), 'aws-access-key': re.compile('\\\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'github-token': re.compile('\\\\b(?:gh[pousr]_[A-Za-z0-9]{36, }|github_pat_[A-Za-z0-9_]{60, })\\\\b'), 'google-api-key': re.compile('\\\\bAIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('\\\\bhf_[A-Za-z0-9]{34, }\\\\b'), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\]\*(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+)\*(?:[A-Za-z0-9+/ = ]{16, }(?: (?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-Za-z0-9+/ = ])))+(?:[A-Za-z0-9+/=]\*(?:\\\\\\\\n|\\\\\\), 'pypi-token': re.compile('\\\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50, }'), 'slack-token': re.compile('\\\\bxox[abprs]-[A-Za-z0-9-]{20, }'), 'stripe-key': re.compile('\\\\b[sr]k_live_[0-9a-zA-Z]{24, }\\\\b')})
+
+The kinds of secret found in `text` (never the secrets themselves).
+
+```pycon
+>>> secret_kinds("key = AKIA" + "A" * 16), secret_kinds("nothing here")
+(['aws-access-key'], [])
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
 # _autosummary/ir.sources.html.md
 
 # ir.sources
@@ -10403,18 +10535,18 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:08 UTC** from commit <a href="https://github.com/i2mint/ir/commit/aff0d5d1623dd9e53ada0816a8c5912d4855c1a0"><code>aff0d5d</code></a> on branch <code>master</code>, for **ir 0.1.121** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:25 UTC** from commit <a href="https://github.com/i2mint/ir/commit/e91de552bd3831e07c7599e223a704167a6ba9db"><code>e91de55</code></a> on branch <code>master</code>, for **ir 0.1.122** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.121) is behind the latest release on PyPI (0.1.122): `pip install ir` gives newer code than these docs describe.
+- The documented version (0.1.122) is behind the latest release on PyPI (0.1.123): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/aff0d5d1623dd9e53ada0816a8c5912d4855c1a0"><code>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/e91de552bd3831e07c7599e223a704167a6ba9db"><code>e91de552bd3831e07c7599e223a704167a6ba9db</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10425,9 +10557,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48036314293">48036314293</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48039272570">48039272570</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0</code> (in the history of the built commit) |
+| Event commit | <code>e91de552bd3831e07c7599e223a704167a6ba9db</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10452,13 +10584,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.122/">0.1.122</a>, newer than the documented version (0.1.121).
+Latest release: <a href="https://pypi.org/project/ir/0.1.123/">0.1.123</a>, newer than the documented version (0.1.122).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout aff0d5d1623dd9e53ada0816a8c5912d4855c1a0
+git checkout e91de552bd3831e07c7599e223a704167a6ba9db
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

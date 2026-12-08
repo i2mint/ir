@@ -82,6 +82,7 @@
 <ul>
 <li class="toctree-l1" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul x-cloak="" x-show="expanded">
 <li class="toctree-l2" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="_autosummary/ir.html">ir<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul x-cloak="" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.audit.html">ir.audit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.base.html">ir.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.cli.html">ir.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.config.html">ir.config</a></li>
@@ -107,6 +108,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.schedule.html">ir.schedule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.scopes.html">ir.scopes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.search_defaults.html">ir.search_defaults</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.secret_scan.html">ir.secret_scan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.sources.html">ir.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.store.html">ir.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.strategy.html">ir.strategy</a></li>
@@ -145,12 +147,12 @@
 
 <section id="about-this-build">
 <h1>About this build<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#about-this-build">¶</a></h1>
-<p>This documentation was built on <strong>2026-12-08 10:08 UTC</strong> from commit <a href="https://github.com/i2mint/ir/commit/aff0d5d1623dd9e53ada0816a8c5912d4855c1a0"><code>aff0d5d</code></a> on branch <code>master</code>, for <strong>ir 0.1.121</strong> (from <code>pyproject.toml</code>).</p>
+<p>This documentation was built on <strong>2026-12-08 10:25 UTC</strong> from commit <a href="https://github.com/i2mint/ir/commit/e91de552bd3831e07c7599e223a704167a6ba9db"><code>e91de55</code></a> on branch <code>master</code>, for <strong>ir 0.1.122</strong> (from <code>pyproject.toml</code>).</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>The documentation and the package may be misaligned:</p>
 <ul class="simple">
-<li><p>The documented version (0.1.121) is behind the latest release on PyPI (0.1.122): <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">ir</span></code> gives newer code than these docs describe.</p></li>
+<li><p>The documented version (0.1.122) is behind the latest release on PyPI (0.1.123): <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">ir</span></code> gives newer code than these docs describe.</p></li>
 </ul>
 </div>
 <section id="source">
@@ -163,7 +165,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Commit</p></td>
-<td><p><a href="https://github.com/i2mint/ir/commit/aff0d5d1623dd9e53ada0816a8c5912d4855c1a0"><code>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0</code></a></p></td>
+<td><p><a href="https://github.com/i2mint/ir/commit/e91de552bd3831e07c7599e223a704167a6ba9db"><code>e91de552bd3831e07c7599e223a704167a6ba9db</code></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Branch</p></td>
 <td><p><code>master</code></p></td>
@@ -193,13 +195,13 @@
 <td><p><code>i2mint/ir</code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Run</p></td>
-<td><p><a href="https://github.com/i2mint/ir/actions/runs/48036314293">48036314293</a></p></td>
+<td><p><a href="https://github.com/i2mint/ir/actions/runs/48039272570">48039272570</a></p></td>
 </tr>
 <tr class="row-even"><td><p>Ref</p></td>
 <td><p><code>refs/heads/master</code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Event commit</p></td>
-<td><p><code>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0</code> (in the history of the built commit)</p></td>
+<td><p><code>e91de552bd3831e07c7599e223a704167a6ba9db</code> (in the history of the built commit)</p></td>
 </tr>
 </tbody>
 </table>
@@ -263,13 +265,13 @@
 </section>
 <section id="package-on-pypi">
 <h2>Package on PyPI<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#package-on-pypi" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#package-on-pypi'">¶</a></h2>
-<p>Latest release: <a href="https://pypi.org/project/ir/0.1.122/">0.1.122</a>, newer than the documented version (0.1.121).</p>
+<p>Latest release: <a href="https://pypi.org/project/ir/0.1.123/">0.1.123</a>, newer than the documented version (0.1.122).</p>
 </section>
-<section id="site"><h2>Site</h2><table class="docutils align-default"><tbody><tr><td><p>Modules documented</p></td><td><p>34</p></td></tr><tr><td><p>Objects documented</p></td><td><p>717</p></td></tr></tbody></table></section>
+<section id="site"><h2>Site</h2><table class="docutils align-default"><tbody><tr><td><p>Modules documented</p></td><td><p>36</p></td></tr><tr><td><p>Objects documented</p></td><td><p>726</p></td></tr></tbody></table></section>
 <section id="reproduce">
 <h2>Reproduce<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#reproduce" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#reproduce'">¶</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">git<span class="w"> </span>clone<span class="w"> </span>https://github.com/i2mint/ir<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>ir
-</span><span id="line-2">git<span class="w"> </span>checkout<span class="w"> </span>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0
+</span><span id="line-2">git<span class="w"> </span>checkout<span class="w"> </span>e91de552bd3831e07c7599e223a704167a6ba9db
 </span><span id="line-3">pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"epythet==0.2.26"</span>
 </span><span id="line-4">epythet<span class="w"> </span>quickstart<span class="w"> </span>.<span class="w"> </span>--ignore<span class="w"> </span>tests/<span class="w"> </span>scrap/<span class="w"> </span>examples/
 </span></code></pre></div>
@@ -299,7 +301,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=30baa6be"></script>
+<script src="_static/documentation_options.js?v=07422cd4"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

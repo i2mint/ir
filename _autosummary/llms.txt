@@ -6,6 +6,7 @@
 ## Pages in this subsection
 
 - [ir](ir.html.md): &#96;ir&#96; — an information-retrieval substrate for agentic systems.
+- [ir.audit](ir.audit.html.md): What each corpus holds: which folders, and what should not be in it.
 - [ir.base](ir.base.html.md): Core data model for &#96;ir&#96;.
 - [ir.cli](ir.cli.html.md): Command-line surface for &#96;ir&#96; (dispatched by cw).
 - [ir.config](ir.config.html.md): Filesystem locations and process-wide defaults for &#96;ir&#96;.
@@ -31,6 +32,7 @@
 - [ir.schedule](ir.schedule.html.md): Install and operate the OS job that runs &#96;ir maintain&#96; — &#96;ir schedule&#96; (issue #75).
 - [ir.scopes](ir.scopes.html.md): Named search scopes: the words a person or an assistant uses instead of corpus names.
 - [ir.search_defaults](ir.search_defaults.html.md): Per-corpus search defaults: what &#96;search&#96; / &#96;discover&#96; use when the caller says nothing.
+- [ir.secret_scan](ir.secret_scan.html.md): Find and redact credential-shaped strings in text that is about to be indexed.
 - [ir.sources](ir.sources.html.md): Defining a corpus source — an abstract strategy plus parameters.
 - [ir.store](ir.store.html.md): Persistence for &#96;ir&#96; — the repository layer over &#96;dol&#96; key-value views.
 - [ir.strategy](ir.strategy.html.md): Indexing strategies — the “what do we index?” seam.

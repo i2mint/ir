@@ -36,8 +36,9 @@ ir eval find shipped                            # score `ir find` on a find case
 
 ### Functions
 
-| [`build`](#ir.cli.build)(name, \*[, embedder, full])                  | Build or incrementally update a registered (or preset) corpus.                        |
+| [`audit`](#ir.cli.audit)([name, depth])                               | Show what a corpus holds (every registered one without a name).                       |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`build`](#ir.cli.build)(name, \*[, embedder, full])                  | Build or incrementally update a registered (or preset) corpus.                        |
 | [`calibrate_min_score`](#ir.cli.calibrate_min_score)(name, cases, \*[, mode, ...])  | Calibrate the absolute abstention min_score floor for a corpus + mode.                |
 | [`coverage`](#ir.cli.coverage)([name])                                   | Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector). |
 | [`discover`](#ir.cli.discover)(name, query, \*[, k, mode, ...])          | Search a corpus, commit to a distractor-robust subset, and show it.                   |
@@ -59,6 +60,14 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms`](#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
 | [`synonyms_add`](#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
+
+### ir.cli.audit(name=None, , depth=2)
+
+Show what a corpus holds (every registered one without a name).
+
+Artifacts by folder, those under a folder the exclude file names, and those
+whose indexed text holds a secret-shaped string (the secret is not printed).
+–depth is the number of folder levels shown.
 
 ### ir.cli.build(name, , embedder=None, full=True)
 

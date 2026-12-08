@@ -8,6 +8,7 @@ ir.cli
 
    .. autosummary::
    
+      audit
       build
       calibrate_min_score
       coverage

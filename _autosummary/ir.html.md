@@ -1230,7 +1230,7 @@ the bound corpus on `.corpus` for introspection.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]]
 
-### ir.build(source, , store=None, embedder=None, full=True, batch_size=256, edge_extractor=None)
+### ir.build(source, \*, store=None, embedder=None, full=True, batch_size=256, edge_extractor=None, redact=<function redact_secrets>)
 
 Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).
 
@@ -1239,6 +1239,10 @@ Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
+    strings are replaced, see [`ir.secret_scan`](ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
+    they are. An artifact indexed under other redaction is looked at once and
+    redone only if what is stored would change. Artifact ids are never changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](#ir.default_edge_extractor) for the latent deps/parent
@@ -2269,8 +2273,9 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 
 ### Modules
 
-| [`base`](ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                                    |
+| [`audit`](ir.audit.html.md#module-ir.audit)                     | What each corpus holds: which folders, and what should not be in it.                                                         |
 |--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| [`base`](ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                                    |
 | [`cli`](ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                            |
 | [`config`](ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                                     |
 | [`coverage`](ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                                     |
@@ -2295,6 +2300,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`schedule`](ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                          |
 | [`scopes`](ir.scopes.html.md#module-ir.scopes)                   | Named search scopes: the words a person or an assistant uses instead of corpus names.                                        |
 | [`search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                                     |
+| [`secret_scan`](ir.secret_scan.html.md#module-ir.secret_scan)         | Find and redact credential-shaped strings in text that is about to be indexed.                                               |
 | [`sources`](ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                             |
 | [`store`](ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                      |
 | [`strategy`](ir.strategy.html.md#module-ir.strategy)               | Indexing strategies — the "what do we index?" seam.                                                                          |

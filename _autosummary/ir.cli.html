@@ -84,6 +84,7 @@
 <ul class="current">
 <li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="ir.html">ir<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="ir.audit.html">ir.audit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.base.html">ir.base</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">ir.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.config.html">ir.config</a></li>
@@ -109,6 +110,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.schedule.html">ir.schedule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.scopes.html">ir.scopes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.search_defaults.html">ir.search_defaults</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.secret_scan.html">ir.secret_scan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.sources.html">ir.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.store.html">ir.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.strategy.html">ir.strategy</a></li>
@@ -182,74 +184,85 @@
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.build" title="ir.cli.build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build</span></code></a>(name, *[, embedder, full])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.audit" title="ir.cli.audit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">audit</span></code></a>([name, depth])</p></td>
+<td><p>Show what a corpus holds (every registered one without a name).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.build" title="ir.cli.build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build</span></code></a>(name, *[, embedder, full])</p></td>
 <td><p>Build or incrementally update a registered (or preset) corpus.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.calibrate_min_score" title="ir.cli.calibrate_min_score"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calibrate_min_score</span></code></a>(name, cases, *[, mode, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.calibrate_min_score" title="ir.cli.calibrate_min_score"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calibrate_min_score</span></code></a>(name, cases, *[, mode, ...])</p></td>
 <td><p>Calibrate the absolute abstention min_score floor for a corpus + mode.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.coverage" title="ir.cli.coverage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">coverage</span></code></a>([name])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.coverage" title="ir.cli.coverage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">coverage</span></code></a>([name])</p></td>
 <td><p>Report disk-vs-index coverage for a reports or packages corpus (silent-gap detector).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.discover" title="ir.cli.discover"><code class="xref py py-obj docutils literal notranslate"><span class="pre">discover</span></code></a>(name, query, *[, k, mode, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.discover" title="ir.cli.discover"><code class="xref py py-obj docutils literal notranslate"><span class="pre">discover</span></code></a>(name, query, *[, k, mode, ...])</p></td>
 <td><p>Search a corpus, commit to a distractor-robust subset, and show it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.eval" title="ir.cli.eval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval</span></code></a>(name, cases, *[, mode, k])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.eval" title="ir.cli.eval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval</span></code></a>(name, cases, *[, mode, k])</p></td>
 <td><p>Score a built corpus's retrieval against a DiscoveryCase JSONL file.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.eval_gen" title="ir.cli.eval_gen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval_gen</span></code></a>(name, out, *[, k, abstention_frac, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.eval_gen" title="ir.cli.eval_gen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval_gen</span></code></a>(name, out, *[, k, abstention_frac, ...])</p></td>
 <td><p>Generate an eval-case file for a corpus by back-translation (needs aix/LLM).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.eval_select" title="ir.cli.eval_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.eval_select" title="ir.cli.eval_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eval_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
 <td><p>Score a selector against a DiscoveryCase JSONL file (selection quality).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.feedback" title="ir.cli.feedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">feedback</span></code></a>(query_id, *[, wanted, wrong, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.feedback" title="ir.cli.feedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">feedback</span></code></a>(query_id, *[, wanted, wrong, ...])</p></td>
 <td><p>Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.find" title="ir.cli.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>(query, *[, scope, k, caller, session, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.find" title="ir.cli.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>(query, *[, scope, k, caller, session, ...])</p></td>
 <td><p>Find QUERY among your things: scoped, federated search, logged for improvement.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.improve" title="ir.cli.improve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">improve</span></code></a>(*[, since, apply, mode, desk, json])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.improve" title="ir.cli.improve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">improve</span></code></a>(*[, since, apply, mode, desk, json])</p></td>
 <td><p>Turn logged search misses into fixes: ledger entries, find cases, proposals.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.info" title="ir.cli.info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">info</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.info" title="ir.cli.info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">info</span></code></a>(name)</p></td>
 <td><p>Show a corpus's stored config, stats, policy, and any abstention floors.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.ls" title="ir.cli.ls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ls</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.ls" title="ir.cli.ls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ls</span></code></a>()</p></td>
 <td><p>List registered corpora with their kind, embedder, and record count.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.maintain" title="ir.cli.maintain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintain</span></code></a>([name, all, dry_run])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.maintain" title="ir.cli.maintain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintain</span></code></a>([name, all, dry_run])</p></td>
 <td><p>Run due background work: incremental reindex, synopsis in its downtime window.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.misses" title="ir.cli.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>(*[, since, window, json])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.misses" title="ir.cli.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>(*[, since, window, json])</p></td>
 <td><p>Report the searches that missed: failed, reformulated, or flagged with feedback.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
 <td><p>Register a named corpus.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
 <td><p>Unregister a corpus (does not delete its built data).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
 <td><p>Install, inspect, and operate the job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
 <td><p>Search a built corpus and print the top-k hits.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
 <td><p>Sweep selector knobs (max_k × rel) against a case file; print the grid + best.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
 <td><p>Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
 <td><p>Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
 <td><p>Replay the synonym ledger's entries against corpus NAME and say which still help.</p></td>
 </tr>
 </tbody>
 </table>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.audit">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">audit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#audit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.audit" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.audit'">¶</a></dt>
+<dd><p>Show what a corpus holds (every registered one without a name).</p>
+<p>Artifacts by folder, those under a folder the exclude file names, and those
+whose indexed text holds a secret-shaped string (the secret is not printed).
+–depth is the number of folder levels shown.</p>
+</dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.build">
 <span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">full</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#build"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.build" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.build'">¶</a></dt>
@@ -511,6 +524,7 @@ expanding searches.</p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#ir.cli.audit'" class="reference internal" href="#ir.cli.audit"><code class="docutils literal notranslate"><span class="pre">audit()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.build'" class="reference internal" href="#ir.cli.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.calibrate_min_score'" class="reference internal" href="#ir.cli.calibrate_min_score"><code class="docutils literal notranslate"><span class="pre">calibrate_min_score()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.coverage'" class="reference internal" href="#ir.cli.coverage"><code class="docutils literal notranslate"><span class="pre">coverage()</span></code></a></li>
@@ -546,7 +560,7 @@ expanding searches.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=30baa6be"></script>
+<script src="../_static/documentation_options.js?v=07422cd4"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -96,6 +96,7 @@
    :toctree:
    :recursive:
 
+   audit
    base
    cli
    config
@@ -121,6 +122,7 @@
    schedule
    scopes
    search_defaults
+   secret_scan
    sources
    store
    strategy
