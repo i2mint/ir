@@ -46,8 +46,9 @@ def test_pattern_overlap_missing_root_and_exclude_file(tree, tmp_path):
     assert (shared / "data.txt").as_posix() in _ids(projects, extra_roots=[text])
     # an extra root over the projects folder does not duplicate the doc tree
     assert _ids(projects, extra_roots=[projects]) == {"t/pkg/docs/inside.md"}
-    with pytest.warns(UserWarning, match="not a folder"):
-        _ids(projects, extra_roots=[str(tmp_path / "nowhere")])
+    for gone in (str(tmp_path / "nowhere"), "relative/root", "$NOT_SET/x"):
+        with pytest.raises(FileNotFoundError):
+            _ids(projects, extra_roots=[gone])
     (tmp_path / "config").mkdir(exist_ok=True)
     (tmp_path / "config" / "exclude").write_text("*/notes/*\n")
     assert _ids(projects, extra_roots=[shared]) == {"t/pkg/docs/inside.md"}
@@ -61,3 +62,16 @@ def test_coverage_and_registry_see_the_registered_roots(tree):
     assert (shared / "notes" / "survey.md").as_posix() in report.missing
     with pytest.raises(ValueError, match="reports"):
         cli.register("f", "files", root=str(shared), extra_roots=str(shared))
+
+
+def test_excluded_folders_and_escaping_symlinks_stay_out(tree, tmp_path):
+    projects, shared = tree
+    (tmp_path / "config").mkdir(exist_ok=True)
+    (tmp_path / "config" / "exclude").write_text((shared / "notes").as_posix() + "\n")
+    outside = tmp_path / "private.md"
+    outside.write_text("not under any root")
+    try:
+        (shared / "link.md").symlink_to(outside)
+    except OSError:
+        pytest.skip("no symlinks here")
+    assert _ids(projects, extra_roots=[shared]) == {"t/pkg/docs/inside.md"}

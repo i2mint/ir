@@ -30,6 +30,7 @@ from .index import open_corpus
 from .sources import (
     DFLT_EXCLUDE_DIRS,
     _is_excluded,
+    _is_under_excluded,
     _projects_root,
     package_repo_dirs,
     iter_extra_report_files,
@@ -156,7 +157,7 @@ def reports_coverage(
     )
     for extra, files in (
         (False, in_trees),
-        (True, iter_extra_report_files(extra_roots)),
+        (True, iter_extra_report_files(extra_roots, missing_ok=True)),
     ):
         for path, folder in files:
             # The ids from_md_reports stores, so the disk↔index diff is exact.
@@ -166,7 +167,7 @@ def reports_coverage(
             seen.add(rel)
             on_disk += 1
             reason = report_exclude_reason(path, folder, exclude_dirs=exclude)
-            if reason is None and extra and _is_excluded(path, patterns):
+            if reason is None and extra and _is_under_excluded(path, patterns):
                 reason = "excluded_by_pattern"
             if reason is not None:
                 excluded[reason] = excluded.get(reason, 0) + 1

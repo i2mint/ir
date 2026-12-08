@@ -477,7 +477,8 @@ class CorpusSource:
         record is a project-tagged document; ids are paths relative to the
         projects root.
 
-        ``extra_roots`` adds folders outside the doc trees (see
+        ``extra_roots`` adds folders outside the doc trees (a root that is missing
+        fails the build; see
         :func:`iter_extra_report_files`). The same filename and folder rules apply,
         plus the local ``ir`` exclude file; a file under the projects root keeps
         its relative id, any other is known by its absolute path, and its project
@@ -500,12 +501,15 @@ class CorpusSource:
                 extra_roots, recursive=recursive
             )
             if report_exclude_reason(path, folder, exclude_dirs=exclude) is None
-            and not _is_excluded(path, patterns)
+            and not _is_under_excluded(path, patterns)
         ]
+        taken: set[Path] = set()
         for path, extra_root in found:
             rel = report_id(path, root)
-            if rel in scope:  # an extra root overlapping the doc trees
+            real = path.resolve()
+            if real in taken:  # a root overlapping the doc trees, or another root
                 continue
+            taken.add(real)
             try:
                 text = path.read_text(encoding="utf-8", errors="ignore")
             except OSError:
@@ -896,25 +900,49 @@ def iter_extra_report_files(
     extra_roots: Iterable[str | Path | Mapping[str, str]] | None,
     *,
     recursive: bool = True,
+    missing_ok: bool = False,
 ):
     """Yield ``(path, folder)`` for the report files of the extra roots.
 
-    An extra root is a folder holding reports outside the repos' doc trees: a path,
-    or ``{"path": ..., "pattern": "*.txt"}`` to choose the files (default
-    ``*.md``). A root that does not exist here is warned about and skipped.
+    An extra root is a folder holding reports outside the repos' doc trees: an
+    absolute path (``~`` and ``$VAR`` expanded), or ``{"path": ..., "pattern":
+    "*.txt"}`` to choose the files (default ``*.md``). A symlink pointing outside
+    its root is skipped.
+
+    A root that is not there raises: a build would otherwise prune its reports
+    (an unmounted disk, a scheduled job without ``$PP``). With ``missing_ok`` it
+    is warned about and skipped.
     """
     for entry in extra_roots or ():
         spec = entry if isinstance(entry, Mapping) else {"path": entry}
-        folder = Path(os.path.expandvars(str(spec["path"]))).expanduser().absolute()
-        if not folder.is_dir():
-            warnings.warn(
-                f"extra report root {folder} is not a folder; skipped.", stacklevel=2
+        folder = Path(os.path.expandvars(str(spec["path"]))).expanduser()
+        if not (folder.is_absolute() and folder.is_dir()):
+            problem = (
+                f"extra report root {spec['path']!r} is not an absolute folder here"
             )
+            if not missing_ok:
+                raise FileNotFoundError(problem)
+            warnings.warn(f"{problem}; skipped.", stacklevel=2)
             continue
         walk = folder.rglob if recursive else folder.glob
+        real_folder = folder.resolve()
         for path in sorted(walk(spec.get("pattern") or DFLT_REPORT_PATTERN)):
-            if path.is_file():
+            if path.is_file() and path.resolve().is_relative_to(real_folder):
                 yield path, folder
+
+
+def _is_under_excluded(path: Path, patterns: Iterable[str]) -> bool:
+    """Is the file, or any folder holding it, matched by an exclude pattern?
+
+    The exclude file names folders (``q/some-repo``) as well as globs, and a file
+    reached through a symlink is checked under its real path too.
+    """
+    patterns = list(patterns)
+    return any(
+        _is_excluded(candidate, patterns)
+        for real in {path, path.resolve()}
+        for candidate in (real, *real.parents)
+    )
 
 
 def report_id(path: Path, root: Path) -> str:

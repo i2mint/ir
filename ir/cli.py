@@ -33,6 +33,8 @@ Commands operate on **named** corpora from the registry (see
 
 from __future__ import annotations
 
+import os
+
 import functools
 import sys
 
@@ -188,7 +190,13 @@ def register(
             if isinstance(extra_roots, str)
             else list(extra_roots)
         )
-        params["extra_roots"] = [r.strip() for r in roots if r.strip()]
+        # Absolute, since a scheduled build runs from another folder; a leading
+        # ``~`` or ``$VAR`` is kept as written.
+        params["extra_roots"] = [
+            r if r.startswith(("~", "$")) else os.path.abspath(r)
+            for r in (r.strip() for r in roots)
+            if r
+        ]
     maintenance = None
     if reindex_on or every_hours or synopsis:
         reindex = {}
