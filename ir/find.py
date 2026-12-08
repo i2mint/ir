@@ -502,16 +502,22 @@ def find_by_id(
     words = lookup_words(query)
     if len(query_words(query)) > 1:
         words = [w for w in words if is_identifier_shaped(w)]
+    # an id is stored as spelled (``Owner/RepoName``): try it as typed too
+    typed = query_words(query, lower=False)
+    spellings = list(dict.fromkeys([*words, *(w for w in typed if w.lower() in words)]))
     hits = []
     for source, corpus in corpora.items():
         store = getattr(corpus, "store", None)
         if store is None:  # a custom corpus object
             continue
-        for word in words:
+        for word in spellings:
             entry = store.get_ledger_entry(ledger_key(word))
             if not entry or not entry.get("record_ids"):
                 continue
-            meta = store.meta[entry["record_ids"][0]]
+            try:
+                meta = store.meta[entry["record_ids"][0]]
+            except (KeyError, OSError):  # a ledger entry outliving its record
+                continue
             extra = meta.get("metadata") or {}
             found = SimpleNamespace(
                 artifact_id=meta["artifact_id"],
