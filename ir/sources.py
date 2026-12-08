@@ -76,6 +76,23 @@ def content_hash_signal(artifact_id: str, raw: Any) -> str:
     return ef.content_hash(raw)
 
 
+def _priv_skill_records(filter: Any, *, refresh: bool) -> list:
+    """Skill records from ``priv``, falling back to its cache if a re-scan fails."""
+    from priv.skills_index import skills_index
+
+    try:
+        return skills_index(filter=filter, egress="raw", refresh=refresh)
+    except (OSError, ValueError) as error:
+        if not refresh:
+            raise
+        warnings.warn(
+            f"Could not re-scan the skills ({error}); using priv's cached index, "
+            "which may miss new skills and changed descriptions.",
+            stacklevel=3,
+        )
+        return skills_index(filter=filter, egress="raw")
+
+
 def _canonical(value: Any) -> Any:
     """``value`` with sets as sorted lists (recursively), so its hash is stable.
 
@@ -473,9 +490,15 @@ class CorpusSource:
         filter: Any = None,
         fetcher: Callable[[], list] | str | None = None,
         strategy: IndexingStrategy | None = None,
+        refresh: bool = True,
         **kwargs,
     ) -> "CorpusSource":
         """The agent-skills corpus, via ``priv.skills_index``.
+
+        ``refresh`` (default) re-scans the ``SKILL.md`` files, so a new skill or
+        a changed description is seen by this build. ``priv`` caches its index
+        and rewrites it only on request. ``refresh=False`` reads that cache. If
+        the scan fails, the cache is used and a warning says so.
 
         ``fetcher`` overrides the source of skill records (each a mapping with
         ``name``/``description``/``parent``) — a callable (inject a test double
@@ -485,9 +508,7 @@ class CorpusSource:
         if fetcher is not None:
             records = list(resolve_fetcher(fetcher)())
         else:
-            from priv.skills_index import skills_index as _skills_index
-
-            records = _skills_index(filter=filter, egress="raw")
+            records = _priv_skill_records(filter, refresh=refresh)
         # Preserve same-named skills from different packages (collision-safe ids).
         scope: dict[str, dict] = {}
         for r in records:
