@@ -1,4 +1,4 @@
-> built 2026-12-08 10:01 UTC from e4cf0d5 (master) · ir 0.1.120. Details: build_info.json
+> built 2026-12-08 10:08 UTC from aff0d5d (master) · ir 0.1.121. Details: build_info.json
 
 # index.html.md
 
@@ -2831,6 +2831,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`evaluate_find`](_autosummary/ir.find.html.md#ir.find.evaluate_find)(cases, \*[, k, find])                  | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
 | [`federated_discover`](_autosummary/ir.find.html.md#ir.find.federated_discover)(corpora, query, \*, k, ...)       | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
 | [`find`](_autosummary/ir.find.html.md#ir.find.find)(query, \*[, scope, k, caller, session, ...])    | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
+| [`find_by_id`](_autosummary/ir.find.html.md#ir.find.find_by_id)(query, corpora, \*, kinds)                | The things of `corpora` whose full id was typed.                                                                                                                  |
 | [`frontmatter_description`](_autosummary/ir.find.html.md#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
 | [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](_autosummary/ir.find.html.md#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
@@ -2990,7 +2991,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, exclude=None, formulate=Ellipsis)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -3012,6 +3013,10 @@ alone while the ledger is empty or names none of its words, so the default chang
 nothing until an entry exists. `None` searches the query alone. Variants used are
 named in `note` and logged.
 
+`lookup(query, corpora, kinds=...)` adds the things whose id was typed that
+retrieval did not return ([`find_by_id()`](_autosummary/ir.find.html.md#ir.find.find_by_id)), from the corpora that answered;
+`order` then puts them first. `None` adds nothing.
+
 `order(query, hits)` reorders the merged results before the cut to `k`. The
 default ([`ir.tiers.order_by_tiers()`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)) puts first the result whose id the
 query names or starts, then title matches, and leaves the rest in fused order.
@@ -3024,6 +3029,18 @@ and `query_id` is `None`.
 
 * **Return type:**
   [`FindResult`](_autosummary/ir.find.html.md#ir.find.FindResult)
+
+### ir.find.find_by_id(query, corpora, , kinds)
+
+The things of `corpora` whose full id was typed.
+
+Retrieval can leave out the very thing that was typed (a short name matches
+little text). Only a one-word query, or a word shaped like an identifier, is
+looked up, so “time budget” does not fetch a thing called `time`. One ledger
+read per word and corpus: no scan.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)]
 
 ### ir.find.frontmatter_description(text)
 
@@ -10217,7 +10234,8 @@ when every one of them is dated; several items matching equally are all listed. 
 identifier (`/ - _ . #` or a digit) are matched against ids, so that “how to run the
 tests” does not jump to a thing called `run`.
 
-The pass reorders the candidates the search retrieved; it fetches nothing. Ids with
+The pass reorders the candidates it is given; [`ir.find.find_by_id()`](_autosummary/ir.find.html.md#ir.find.find_by_id) adds the
+thing whose full id was typed when retrieval did not return it. Ids with
 inner structure (`session:turn`, `skill@parent`) are matched whole only.
 
 ### Module Attributes
@@ -10228,11 +10246,13 @@ inner structure (`session:turn`, `skill@parent`) are matched whole only.
 
 ### Functions
 
-| [`id_forms`](_autosummary/ir.tiers.html.md#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                               |
-|------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`order_by_tiers`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.          |
-| [`query_words`](_autosummary/ir.tiers.html.md#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.        |
-| [`tier_of`](_autosummary/ir.tiers.html.md#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`. |
+| [`id_forms`](_autosummary/ir.tiers.html.md#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                                              |
+|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`is_identifier_shaped`](_autosummary/ir.tiers.html.md#ir.tiers.is_identifier_shaped)(word)  | Whether `word` looks like an identifier: <br/><br/>```<br/>``<br/>```<br/><br/>/ - \_ . |
+| [`lookup_words`](_autosummary/ir.tiers.html.md#ir.tiers.lookup_words)(query)         | The words of `query` that may name a thing by its id.                                   |
+| [`order_by_tiers`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.                         |
+| [`query_words`](_autosummary/ir.tiers.html.md#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.                       |
+| [`tier_of`](_autosummary/ir.tiers.html.md#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`.                |
 
 ### ir.tiers.MAX_LOOKUP_WORDS *= 2*
 
@@ -10258,6 +10278,25 @@ Deeper paths and URLs get no short form: every `.../docs/roadmap.md` or
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### ir.tiers.is_identifier_shaped(word)
+
+Whether `word` looks like an identifier: `/ - _ . #` or a digit.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.tiers.lookup_words(query)
+
+The words of `query` that may name a thing by its id.
+
+```pycon
+>>> lookup_words("py2mcp"), lookup_words("how to run the tests with py2mcp")
+(['py2mcp'], ['py2mcp'])
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.tiers.order_by_tiers(query, hits)
 
@@ -10364,16 +10403,18 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:01 UTC** from commit <a href="https://github.com/i2mint/ir/commit/e4cf0d5924608ab627456dcde796d6bc6688637d"><code>e4cf0d5</code></a> on branch <code>master</code>, for **ir 0.1.120** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:08 UTC** from commit <a href="https://github.com/i2mint/ir/commit/aff0d5d1623dd9e53ada0816a8c5912d4855c1a0"><code>aff0d5d</code></a> on branch <code>master</code>, for **ir 0.1.121** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.121) is behind the latest release on PyPI (0.1.122): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/e4cf0d5924608ab627456dcde796d6bc6688637d"><code>e4cf0d5924608ab627456dcde796d6bc6688637d</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/aff0d5d1623dd9e53ada0816a8c5912d4855c1a0"><code>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10384,9 +10425,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48034982863">48034982863</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48036314293">48036314293</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>e4cf0d5924608ab627456dcde796d6bc6688637d</code> (in the history of the built commit) |
+| Event commit | <code>aff0d5d1623dd9e53ada0816a8c5912d4855c1a0</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10411,13 +10452,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.120/">0.1.120</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.122/">0.1.122</a>, newer than the documented version (0.1.121).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e4cf0d5924608ab627456dcde796d6bc6688637d
+git checkout aff0d5d1623dd9e53ada0816a8c5912d4855c1a0
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -166,7 +166,8 @@ when every one of them is dated; several items matching equally are all listed. 
 <a class="reference internal" href="#ir.tiers.MAX_LOOKUP_WORDS" title="ir.tiers.MAX_LOOKUP_WORDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_LOOKUP_WORDS</span></code></a> is a description, not a lookup: only words shaped like an
 identifier (<code class="docutils literal notranslate"><span class="pre">/</span> <span class="pre">-</span> <span class="pre">_</span> <span class="pre">.</span> <span class="pre">#</span></code> or a digit) are matched against ids, so that “how to run the
 tests” does not jump to a thing called <code class="docutils literal notranslate"><span class="pre">run</span></code>.</p>
-<p>The pass reorders the candidates the search retrieved; it fetches nothing. Ids with
+<p>The pass reorders the candidates it is given; <a class="reference internal" href="ir.find.html#ir.find.find_by_id" title="ir.find.find_by_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.find.find_by_id()</span></code></a> adds the
+thing whose full id was typed when retrieval did not return it. Ids with
 inner structure (<code class="docutils literal notranslate"><span class="pre">session:turn</span></code>, <code class="docutils literal notranslate"><span class="pre">skill@parent</span></code>) are matched whole only.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
@@ -184,6 +185,12 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.tiers.id_forms" title="ir.tiers.id_forms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">id_forms</span></code></a>(id_)</p></td>
 <td><p>An id, and the name of an <code class="docutils literal notranslate"><span class="pre">owner/name</span></code> id.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.tiers.is_identifier_shaped" title="ir.tiers.is_identifier_shaped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_identifier_shaped</span></code></a>(word)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">word</span></code> looks like an identifier: <a href="#id1"><span class="problematic" id="id2">``</span></a>/ - _ .</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.tiers.lookup_words" title="ir.tiers.lookup_words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup_words</span></code></a>(query)</p></td>
+<td><p>The words of <code class="docutils literal notranslate"><span class="pre">query</span></code> that may name a thing by its id.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.tiers.order_by_tiers" title="ir.tiers.order_by_tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">order_by_tiers</span></code></a>(query, hits)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">hits</span></code> in tier order; the last tier keeps the order it came in.</p></td>
@@ -221,6 +228,30 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.tiers.is_identifier_shaped">
+<span class="sig-prename descclassname"><span class="pre">ir.tiers.</span></span><span class="sig-name descname"><span class="pre">is_identifier_shaped</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">word</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/tiers.html#is_identifier_shaped"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.tiers.is_identifier_shaped" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.tiers.is_identifier_shaped'">¶</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">word</span></code> looks like an identifier: <code class="docutils literal notranslate"><span class="pre">/</span> <span class="pre">-</span> <span class="pre">_</span> <span class="pre">.</span> <span class="pre">#</span></code> or a digit.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.tiers.lookup_words">
+<span class="sig-prename descclassname"><span class="pre">ir.tiers.</span></span><span class="sig-name descname"><span class="pre">lookup_words</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/tiers.html#lookup_words"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.tiers.lookup_words" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.tiers.lookup_words'">¶</a></dt>
+<dd><p>The words of <code class="docutils literal notranslate"><span class="pre">query</span></code> that may name a thing by its id.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">lookup_words</span><span class="p">(</span><span class="s2">"py2mcp"</span><span class="p">),</span> <span class="n">lookup_words</span><span class="p">(</span><span class="s2">"how to run the tests with py2mcp"</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">(['py2mcp'], ['py2mcp'])</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -272,6 +303,8 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 <li><a :data-current="activeSection === '#ir.tiers.MAX_LOOKUP_WORDS'" class="reference internal" href="#ir.tiers.MAX_LOOKUP_WORDS"><code class="docutils literal notranslate"><span class="pre">MAX_LOOKUP_WORDS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.tiers.MIN_PREFIX_CHARS'" class="reference internal" href="#ir.tiers.MIN_PREFIX_CHARS"><code class="docutils literal notranslate"><span class="pre">MIN_PREFIX_CHARS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.tiers.id_forms'" class="reference internal" href="#ir.tiers.id_forms"><code class="docutils literal notranslate"><span class="pre">id_forms()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.tiers.is_identifier_shaped'" class="reference internal" href="#ir.tiers.is_identifier_shaped"><code class="docutils literal notranslate"><span class="pre">is_identifier_shaped()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.tiers.lookup_words'" class="reference internal" href="#ir.tiers.lookup_words"><code class="docutils literal notranslate"><span class="pre">lookup_words()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.tiers.order_by_tiers'" class="reference internal" href="#ir.tiers.order_by_tiers"><code class="docutils literal notranslate"><span class="pre">order_by_tiers()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.tiers.query_words'" class="reference internal" href="#ir.tiers.query_words"><code class="docutils literal notranslate"><span class="pre">query_words()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.tiers.tier_of'" class="reference internal" href="#ir.tiers.tier_of"><code class="docutils literal notranslate"><span class="pre">tier_of()</span></code></a></li>
@@ -288,7 +321,7 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=94c222a7"></script>
+<script src="../_static/documentation_options.js?v=30baa6be"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

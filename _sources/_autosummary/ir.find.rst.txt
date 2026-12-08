@@ -29,6 +29,7 @@ ir.find
       evaluate_find
       federated_discover
       find
+      find_by_id
       frontmatter_description
       git_origin
       has_find_case

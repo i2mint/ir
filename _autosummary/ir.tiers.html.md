@@ -20,7 +20,8 @@ when every one of them is dated; several items matching equally are all listed. 
 identifier (`/ - _ . #` or a digit) are matched against ids, so that “how to run the
 tests” does not jump to a thing called `run`.
 
-The pass reorders the candidates the search retrieved; it fetches nothing. Ids with
+The pass reorders the candidates it is given; [`ir.find.find_by_id()`](ir.find.html.md#ir.find.find_by_id) adds the
+thing whose full id was typed when retrieval did not return it. Ids with
 inner structure (`session:turn`, `skill@parent`) are matched whole only.
 
 ### Module Attributes
@@ -31,11 +32,13 @@ inner structure (`session:turn`, `skill@parent`) are matched whole only.
 
 ### Functions
 
-| [`id_forms`](#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                               |
-|------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`order_by_tiers`](#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.          |
-| [`query_words`](#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.        |
-| [`tier_of`](#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`. |
+| [`id_forms`](#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                                              |
+|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`is_identifier_shaped`](#ir.tiers.is_identifier_shaped)(word)  | Whether `word` looks like an identifier: <br/><br/>```<br/>``<br/>```<br/><br/>/ - \_ . |
+| [`lookup_words`](#ir.tiers.lookup_words)(query)         | The words of `query` that may name a thing by its id.                                   |
+| [`order_by_tiers`](#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.                         |
+| [`query_words`](#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.                       |
+| [`tier_of`](#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`.                |
 
 ### ir.tiers.MAX_LOOKUP_WORDS *= 2*
 
@@ -61,6 +64,25 @@ Deeper paths and URLs get no short form: every `.../docs/roadmap.md` or
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### ir.tiers.is_identifier_shaped(word)
+
+Whether `word` looks like an identifier: `/ - _ . #` or a digit.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.tiers.lookup_words(query)
+
+The words of `query` that may name a thing by its id.
+
+```pycon
+>>> lookup_words("py2mcp"), lookup_words("how to run the tests with py2mcp")
+(['py2mcp'], ['py2mcp'])
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.tiers.order_by_tiers(query, hits)
 

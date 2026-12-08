@@ -16,6 +16,8 @@ ir.tiers
    .. autosummary::
    
       id_forms
+      is_identifier_shaped
+      lookup_words
       order_by_tiers
       query_words
       tier_of

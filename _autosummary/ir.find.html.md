@@ -47,6 +47,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`evaluate_find`](#ir.find.evaluate_find)(cases, \*[, k, find])                  | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
 | [`federated_discover`](#ir.find.federated_discover)(corpora, query, \*, k, ...)       | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
 | [`find`](#ir.find.find)(query, \*[, scope, k, caller, session, ...])    | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
+| [`find_by_id`](#ir.find.find_by_id)(query, corpora, \*, kinds)                | The things of `corpora` whose full id was typed.                                                                                                                  |
 | [`frontmatter_description`](#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
 | [`git_origin`](#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
@@ -206,7 +207,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, exclude=None, formulate=Ellipsis)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -228,6 +229,10 @@ alone while the ledger is empty or names none of its words, so the default chang
 nothing until an entry exists. `None` searches the query alone. Variants used are
 named in `note` and logged.
 
+`lookup(query, corpora, kinds=...)` adds the things whose id was typed that
+retrieval did not return ([`find_by_id()`](#ir.find.find_by_id)), from the corpora that answered;
+`order` then puts them first. `None` adds nothing.
+
 `order(query, hits)` reorders the merged results before the cut to `k`. The
 default ([`ir.tiers.order_by_tiers()`](ir.tiers.html.md#ir.tiers.order_by_tiers)) puts first the result whose id the
 query names or starts, then title matches, and leaves the rest in fused order.
@@ -240,6 +245,18 @@ and `query_id` is `None`.
 
 * **Return type:**
   [`FindResult`](#ir.find.FindResult)
+
+### ir.find.find_by_id(query, corpora, , kinds)
+
+The things of `corpora` whose full id was typed.
+
+Retrieval can leave out the very thing that was typed (a short name matches
+little text). Only a one-word query, or a word shaped like an identifier, is
+looked up, so “time budget” does not fetch a thing called `time`. One ledger
+read per word and corpus: no scan.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`FindHit`](#ir.find.FindHit)]
 
 ### ir.find.frontmatter_description(text)
 
