@@ -458,6 +458,7 @@ class CorpusSource:
         strategy: IndexingStrategy | None = None,
         recursive: bool = True,
         exclude_dirs: Iterable[str] | None = None,
+        extra_roots: Iterable[str | Path | Mapping[str, str]] | None = None,
         **kwargs,
     ) -> "CorpusSource":
         """Markdown reports under projects' ``docs/`` and ``misc/docs/`` trees.
@@ -475,15 +476,36 @@ class CorpusSource:
         :data:`DFLT_EXCLUDE_DIRS`; a dotted directory is always skipped). Each
         record is a project-tagged document; ids are paths relative to the
         projects root.
+
+        ``extra_roots`` adds folders outside the doc trees (see
+        :func:`iter_extra_report_files`). The same filename and folder rules apply,
+        plus the local ``ir`` exclude file; a file under the projects root keeps
+        its relative id, any other is known by its absolute path, and its project
+        is the root's folder name.
         """
         root = Path(projects_root or _projects_root()).expanduser().absolute()
         exclude = DFLT_EXCLUDE_DIRS if exclude_dirs is None else frozenset(exclude_dirs)
         scope: dict[str, dict] = {}
         meta: dict[str, dict] = {}
-        for path in _iter_md_reports(root, recursive=recursive, exclude_dirs=exclude):
-            # POSIX-normalize the id so it's stable across platforms (forward
-            # slashes on Windows too); a no-op on posix systems.
-            rel = path.relative_to(root).as_posix()
+        found = [
+            (path, None)
+            for path in _iter_md_reports(
+                root, recursive=recursive, exclude_dirs=exclude
+            )
+        ]
+        patterns = excluded_patterns()
+        found += [
+            (path, folder)
+            for path, folder in iter_extra_report_files(
+                extra_roots, recursive=recursive
+            )
+            if report_exclude_reason(path, folder, exclude_dirs=exclude) is None
+            and not _is_excluded(path, patterns)
+        ]
+        for path, extra_root in found:
+            rel = report_id(path, root)
+            if rel in scope:  # an extra root overlapping the doc trees
+                continue
             try:
                 text = path.read_text(encoding="utf-8", errors="ignore")
             except OSError:
@@ -492,7 +514,9 @@ class CorpusSource:
                 continue
             scope[rel] = {"text": text}
             meta[rel] = {
-                "project": _project_of(rel, root),
+                "project": _project_of(rel, root)
+                if extra_root is None
+                else extra_root.name,
                 "path": str(path),
                 "filename": path.name,
             }
@@ -862,6 +886,46 @@ def _iter_md_reports(
     """
     for folder in iter_report_doc_folders(root):
         yield from _md_in(folder, recursive=recursive, exclude_dirs=exclude_dirs)
+
+
+#: File pattern of an extra report root that names none.
+DFLT_REPORT_PATTERN = "*.md"
+
+
+def iter_extra_report_files(
+    extra_roots: Iterable[str | Path | Mapping[str, str]] | None,
+    *,
+    recursive: bool = True,
+):
+    """Yield ``(path, folder)`` for the report files of the extra roots.
+
+    An extra root is a folder holding reports outside the repos' doc trees: a path,
+    or ``{"path": ..., "pattern": "*.txt"}`` to choose the files (default
+    ``*.md``). A root that does not exist here is warned about and skipped.
+    """
+    for entry in extra_roots or ():
+        spec = entry if isinstance(entry, Mapping) else {"path": entry}
+        folder = Path(os.path.expandvars(str(spec["path"]))).expanduser().absolute()
+        if not folder.is_dir():
+            warnings.warn(
+                f"extra report root {folder} is not a folder; skipped.", stacklevel=2
+            )
+            continue
+        walk = folder.rglob if recursive else folder.glob
+        for path in sorted(walk(spec.get("pattern") or DFLT_REPORT_PATTERN)):
+            if path.is_file():
+                yield path, folder
+
+
+def report_id(path: Path, root: Path) -> str:
+    """A report's id: relative to the projects root, else its absolute path.
+
+    POSIX-normalized, so an id is the same on every platform.
+    """
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def _md_in(

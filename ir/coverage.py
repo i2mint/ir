@@ -24,14 +24,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import registry
+from .config import excluded_patterns
 from .index import open_corpus
 from .sources import (
     DFLT_EXCLUDE_DIRS,
     _is_excluded,
     _projects_root,
     package_repo_dirs,
+    iter_extra_report_files,
     iter_report_doc_folders,
     report_exclude_reason,
+    report_id,
 )
 
 
@@ -103,6 +107,7 @@ def reports_coverage(
     projects_root: str | Path | None = None,
     indexed_ids: Iterable[str] | None = None,
     exclude_dirs: Iterable[str] = DFLT_EXCLUDE_DIRS,
+    extra_roots: Iterable | None = None,
 ) -> CoverageReport:
     """Diff the reports docs tree on disk against the built ``name`` corpus.
 
@@ -115,7 +120,14 @@ def reports_coverage(
     ``indexed_ids`` (the built corpus's artifact ids) is read from the registered
     ``name`` corpus by default; pass it explicitly (with ``projects_root``) to
     diff an arbitrary tree against an arbitrary index without opening a corpus.
+    ``extra_roots`` (default: those of the registered ``name`` corpus) are walked
+    too.
     """
+    if extra_roots is None:
+        extra_roots = ((registry.get(name) or {}).get("params") or {}).get(
+            "extra_roots"
+        )
+    patterns = excluded_patterns()
     ledgered_no_records: set[str] = set()
     if indexed_ids is None:
         # "Indexed" means searchable: the artifact has records, not merely a
@@ -136,18 +148,26 @@ def reports_coverage(
     excluded: dict[str, int] = {}
     missing: list[str] = []
     seen: set[str] = set()
-    for folder in iter_report_doc_folders(root):
-        for path in folder.rglob("*.md"):
-            if not path.is_file():
-                continue
-            # Match the POSIX-normalized ids from_md_reports stores (forward
-            # slashes on every platform), so the disk↔index diff is exact.
-            rel = path.relative_to(root).as_posix()
+    in_trees = (
+        (path, folder)
+        for folder in iter_report_doc_folders(root)
+        for path in folder.rglob("*.md")
+        if path.is_file()
+    )
+    for extra, files in (
+        (False, in_trees),
+        (True, iter_extra_report_files(extra_roots)),
+    ):
+        for path, folder in files:
+            # The ids from_md_reports stores, so the disk↔index diff is exact.
+            rel = report_id(path, Path(root).expanduser().absolute())
             if rel in seen:  # a file can't be double-counted across globs
                 continue
             seen.add(rel)
             on_disk += 1
             reason = report_exclude_reason(path, folder, exclude_dirs=exclude)
+            if reason is None and extra and _is_excluded(path, patterns):
+                reason = "excluded_by_pattern"
             if reason is not None:
                 excluded[reason] = excluded.get(reason, 0) + 1
                 continue
@@ -182,8 +202,6 @@ def packages_coverage(
     disk but not searchable: a ``discover`` that misses it is then a stale index
     (``ir build <name>``), not a ranking miss.
     """
-    from .config import excluded_patterns
-
     if indexed_paths is None:
         _ids, metas = open_corpus(name).store.metas()
         indexed_paths = {(m.get("metadata") or {}).get("path") for m in metas}
