@@ -23,6 +23,7 @@ Smart-default constructors cover the common ways to define a source:
 | [`DFLT_EXCLUDE_DIRS`](#ir.sources.DFLT_EXCLUDE_DIRS)        | Directory names never descended into when walking a docs tree for reports.                                                                                                       |
 |---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DFLT_SESSIONS_SINCE_DAYS`](#ir.sources.DFLT_SESSIONS_SINCE_DAYS) | Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](#ir.sources.CorpusSource.from_claude_sessions).                                                        |
+| [`MIN_SCAN_FRACTION`](#ir.sources.MIN_SCAN_FRACTION)        | A skill re-scan finding less than this share of the cached index is incomplete.                                                                                                  |
 | [`MCP_TOOL_PARAM_KEYS`](#ir.sources.MCP_TOOL_PARAM_KEYS)      | Fields a tool record may carry its parameter schema under, in lookup order: fastmcp's `parameters`, the MCP wire format's `inputSchema`, and the Anthropic API's `input_schema`. |
 | [`REPORT_DOC_GLOBS`](#ir.sources.REPORT_DOC_GLOBS)         | The two per-project doc-tree roots reports are drawn from (relative globs).                                                                                                      |
 | [`REPO_DOC_SUBDIRS`](#ir.sources.REPO_DOC_SUBDIRS)         | The doc-tree roots inside a repo (relative to the repo folder).                                                                                                                  |
@@ -207,9 +208,14 @@ registry entry could carry. The default strategy chunks `text_key`.
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
 
 The agent-skills corpus, via `priv.skills_index`.
+
+`refresh` (default) re-scans the `SKILL.md` files, so a new skill or
+a changed description is seen by this build. `priv` caches its index
+and rewrites it only on request. `refresh=False` reads that cache. A
+scan that fails or looks incomplete falls back to the cache, with a warning.
 
 `fetcher` overrides the source of skill records (each a mapping with
 `name`/`description`/`parent`) — a callable (inject a test double
@@ -238,6 +244,10 @@ Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](#ir.
 Fields a tool record may carry its parameter schema under, in lookup order:
 fastmcp’s `parameters`, the MCP wire format’s `inputSchema`, and the
 Anthropic API’s `input_schema`.
+
+### ir.sources.MIN_SCAN_FRACTION *= 0.5*
+
+A skill re-scan finding less than this share of the cached index is incomplete.
 
 ### ir.sources.REPORT_DOC_GLOBS *= ('\*/\*/docs', '\*/\*/misc/docs')*
 

@@ -445,9 +445,14 @@ registry entry could carry. The default strategy chunks `text_key`.
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
 
 The agent-skills corpus, via `priv.skills_index`.
+
+`refresh` (default) re-scans the `SKILL.md` files, so a new skill or
+a changed description is seen by this build. `priv` caches its index
+and rewrites it only on request. `refresh=False` reads that cache. A
+scan that fails or looks incomplete falls back to the cache, with a warning.
 
 `fetcher` overrides the source of skill records (each a mapping with
 `name`/`description`/`parent`) — a callable (inject a test double

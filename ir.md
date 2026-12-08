@@ -1,4 +1,4 @@
-> built 2026-12-05 18:00 UTC from cc3e648 (master) · ir 0.1.115. Details: build_info.json
+> built 2026-12-08 09:31 UTC from f729537 (master) · ir 0.1.116. Details: build_info.json
 
 # index.html.md
 
@@ -4193,9 +4193,14 @@ registry entry could carry. The default strategy chunks `text_key`.
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
 
 The agent-skills corpus, via `priv.skills_index`.
+
+`refresh` (default) re-scans the `SKILL.md` files, so a new skill or
+a changed description is seen by this build. `priv` caches its index
+and rewrites it only on request. `refresh=False` reads that cache. A
+scan that fails or looks incomplete falls back to the cache, with a warning.
 
 `fetcher` overrides the source of skill records (each a mapping with
 `name`/`description`/`parent`) — a callable (inject a test double
@@ -8534,6 +8539,7 @@ Smart-default constructors cover the common ways to define a source:
 | [`DFLT_EXCLUDE_DIRS`](_autosummary/ir.sources.html.md#ir.sources.DFLT_EXCLUDE_DIRS)        | Directory names never descended into when walking a docs tree for reports.                                                                                                       |
 |---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DFLT_SESSIONS_SINCE_DAYS`](_autosummary/ir.sources.html.md#ir.sources.DFLT_SESSIONS_SINCE_DAYS) | Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource.from_claude_sessions).                                                        |
+| [`MIN_SCAN_FRACTION`](_autosummary/ir.sources.html.md#ir.sources.MIN_SCAN_FRACTION)        | A skill re-scan finding less than this share of the cached index is incomplete.                                                                                                  |
 | [`MCP_TOOL_PARAM_KEYS`](_autosummary/ir.sources.html.md#ir.sources.MCP_TOOL_PARAM_KEYS)      | Fields a tool record may carry its parameter schema under, in lookup order: fastmcp's `parameters`, the MCP wire format's `inputSchema`, and the Anthropic API's `input_schema`. |
 | [`REPORT_DOC_GLOBS`](_autosummary/ir.sources.html.md#ir.sources.REPORT_DOC_GLOBS)         | The two per-project doc-tree roots reports are drawn from (relative globs).                                                                                                      |
 | [`REPO_DOC_SUBDIRS`](_autosummary/ir.sources.html.md#ir.sources.REPO_DOC_SUBDIRS)         | The doc-tree roots inside a repo (relative to the repo folder).                                                                                                                  |
@@ -8718,9 +8724,14 @@ registry entry could carry. The default strategy chunks `text_key`.
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
 
 The agent-skills corpus, via `priv.skills_index`.
+
+`refresh` (default) re-scans the `SKILL.md` files, so a new skill or
+a changed description is seen by this build. `priv` caches its index
+and rewrites it only on request. `refresh=False` reads that cache. A
+scan that fails or looks incomplete falls back to the cache, with a warning.
 
 `fetcher` overrides the source of skill records (each a mapping with
 `name`/`description`/`parent`) — a callable (inject a test double
@@ -8749,6 +8760,10 @@ Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](_aut
 Fields a tool record may carry its parameter schema under, in lookup order:
 fastmcp’s `parameters`, the MCP wire format’s `inputSchema`, and the
 Anthropic API’s `input_schema`.
+
+### ir.sources.MIN_SCAN_FRACTION *= 0.5*
+
+A skill re-scan finding less than this share of the cached index is incomplete.
 
 ### ir.sources.REPORT_DOC_GLOBS *= ('\*/\*/docs', '\*/\*/misc/docs')*
 
@@ -10133,7 +10148,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-05 18:00 UTC** from commit <a href="https://github.com/i2mint/ir/commit/cc3e6486695ede664e316714f657125a8313599c"><code>cc3e648</code></a> on branch <code>master</code>, for **ir 0.1.115** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:31 UTC** from commit <a href="https://github.com/i2mint/ir/commit/f729537f3ff0005e56d297de9d74645ca3368bbc"><code>f729537</code></a> on branch <code>master</code>, for **ir 0.1.116** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10142,7 +10157,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/cc3e6486695ede664e316714f657125a8313599c"><code>cc3e6486695ede664e316714f657125a8313599c</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/f729537f3ff0005e56d297de9d74645ca3368bbc"><code>f729537f3ff0005e56d297de9d74645ca3368bbc</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10153,9 +10168,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/47550943074">47550943074</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48029948330">48029948330</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>cc3e6486695ede664e316714f657125a8313599c</code> (in the history of the built commit) |
+| Event commit | <code>f729537f3ff0005e56d297de9d74645ca3368bbc</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10180,13 +10195,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.115/">0.1.115</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.116/">0.1.116</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout cc3e6486695ede664e316714f657125a8313599c
+git checkout f729537f3ff0005e56d297de9d74645ca3368bbc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
