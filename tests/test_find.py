@@ -806,6 +806,18 @@ def _ordered(query, hits):
         # ... unless a word in it is shaped like an identifier
         ("notes about py2mcp please", ["mcp", "py2mcp"], ["py2mcp", "mcp"]),
         ("", ["b", "a"], ["b", "a"]),
+        # common file names and issue numbers are not short forms
+        (
+            "ir roadmap",
+            ["t/ir/docs/plan.md", "t/z/docs/roadmap.md"],
+            ["t/ir/docs/plan.md", "t/z/docs/roadmap.md"],
+        ),
+        # a short word must be a whole title word
+        (
+            "cli",
+            ["argh", "client helpers", "a cli tool"],
+            ["a cli tool", "argh", "client helpers"],
+        ),
     ],
 )
 def test_order_by_tiers(query, ids, expected):
@@ -819,6 +831,11 @@ def test_inside_a_tier_open_comes_before_closed_then_newest():
         FindHit("c/x", "k", "x", state="open", time="2026-02-01"),
     ]
     assert _ordered("x", hits) == ["c/x", "b/x", "a/x"]
+
+
+def test_an_undated_hit_is_not_taken_for_the_oldest():
+    hits = [FindHit("x", "k", "x"), FindHit("a/x", "k", "x", time="2020-01-01")]
+    assert _ordered("x", hits) == ["x", "a/x"]
 
 
 def test_find_orders_the_merged_results_before_the_cut(world):

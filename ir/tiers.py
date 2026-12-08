@@ -4,38 +4,45 @@ Someone looking for a thing they know types one or two words, often its identifi
 the start of it, and expects it first. Fused ranks cannot promise that: scores from
 different kinds of corpora are not comparable. So results are put in tiers:
 
-1. a query word **is** the id, or its short form (``dol`` for ``i2mint/dol``);
+1. a query word **is** the id, or the name in ``owner/name`` (``dol`` for
+   ``i2mint/dol``);
 2. a query word starts exactly one result's id (:data:`MIN_PREFIX_CHARS` or more
    characters);
-3. every query word starts a word of the title;
+3. every query word is a word of the title, or (:data:`MIN_PREFIX_CHARS` or more
+   characters) starts one;
 4. everything else, in the fused order it came in.
 
-Inside the first three tiers, open items come before closed ones, then newest first;
-several items matching equally are all listed. A query longer than
+Inside the first three tiers, open items come before closed ones, then newest first
+when every one of them is dated; several items matching equally are all listed. A query longer than
 :data:`MAX_LOOKUP_WORDS` is a description, not a lookup: only words shaped like an
 identifier (``/ - _ . #`` or a digit) are matched against ids, so that "how to run the
 tests" does not jump to a thing called ``run``.
 
-The pass reorders the candidates the search retrieved; it fetches nothing.
+The pass reorders the candidates the search retrieved; it fetches nothing. Ids with
+inner structure (``session:turn``, ``skill@parent``) are matched whole only.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from datetime import datetime, timezone
+from itertools import groupby
 from typing import Any
 
 #: Longest query (in words) treated as a lookup of a known thing.
 MAX_LOOKUP_WORDS = 2
 
-#: Shortest query word that can match as the start of an id.
+#: Shortest query word that can match as the start of an id or title word.
 MIN_PREFIX_CHARS = 4
 
 EXACT, PREFIX, TITLE, REST = range(4)
 
 _IDENTIFIER_SHAPE = re.compile(r"[/_.#\d-]")
 _WORD_EDGE = "\"'`()[]{}<>,;:!?."
-_CLOSED_STATES = frozenset({"closed", "done", "merged", "archived"})
+_CLOSED_STATES = frozenset(
+    {"closed", "done", "merged", "archived", "completed", "resolved", "not_planned"}
+)
 
 
 def query_words(query: str) -> list[str]:
@@ -48,16 +55,21 @@ def query_words(query: str) -> list[str]:
 
 
 def id_forms(id_: str) -> tuple[str, ...]:
-    """An id and its short form: the last path segment, without ``.md``.
+    """An id, and the name of an ``owner/name`` id.
+
+    Deeper paths and URLs get no short form: every ``.../docs/roadmap.md`` or
+    ``.../issues/12`` would answer to the same word.
 
     >>> id_forms("i2mint/dol")
     ('i2mint/dol', 'dol')
     >>> id_forms("a/docs/Notes.md")
-    ('a/docs/notes.md', 'notes')
+    ('a/docs/notes.md',)
     """
     full = str(id_).lower()
-    short = full.rstrip("/").rsplit("/", 1)[-1].removesuffix(".md")
-    return (full,) if short in ("", full) else (full, short)
+    parts = full.split("/")
+    if len(parts) == 2 and parts[1] and not parts[1].isdigit():
+        return (full, parts[1].removesuffix(".md"))
+    return (full,)
 
 
 def tier_of(query: str, hits: Sequence[Any]) -> list[int]:
@@ -80,9 +92,7 @@ def tier_of(query: str, hits: Sequence[Any]) -> list[int]:
     if is_lookup:
         for n, hit in enumerate(hits):
             title_words = [w for w in re.split(r"[\W_]+", str(hit.title).lower()) if w]
-            if tiers[n] == REST and all(
-                any(t.startswith(w) for t in title_words) for w in words
-            ):
+            if tiers[n] == REST and all(_in_title(w, title_words) for w in words):
                 tiers[n] = TITLE
     return tiers
 
@@ -95,16 +105,38 @@ def order_by_tiers(query: str, hits: Sequence[Any]) -> list[Any]:
     >>> from ir.find import FindHit
     >>> hits = [FindHit(i, "packages", i) for i in ("lkj", "dolphin", "dol")]
     >>> [h.id for h in order_by_tiers("dol", hits)]
-    ['dol', 'dolphin', 'lkj']
+    ['dol', 'lkj', 'dolphin']
     """
-    tiered = list(zip(tier_of(query, hits), hits, strict=True))
-    head = [(t, h) for t, h in tiered if t != REST]
-    # Stable sorts, least significant first: newest, then open, then tier.
-    head.sort(key=lambda th: str(getattr(th[1], "time", None) or ""), reverse=True)
-    head.sort(
-        key=lambda th: (
-            th[0],
-            str(getattr(th[1], "state", None) or "").lower() in _CLOSED_STATES,
-        )
+    tiered = sorted(zip(tier_of(query, hits), hits, strict=True), key=lambda th: th[0])
+    ordered: list[Any] = []
+    for tier, group in groupby(tiered, key=lambda th: th[0]):
+        found = [hit for _, hit in group]
+        ordered += found if tier == REST else _open_then_newest(found)
+    return ordered
+
+
+def _in_title(word: str, title_words: Sequence[str]) -> bool:
+    """Whether ``word`` is a title word, or is long enough to start one."""
+    if len(word) < MIN_PREFIX_CHARS:
+        return word in title_words
+    return any(t.startswith(word) for t in title_words)
+
+
+def _moment(hit: Any) -> datetime | None:
+    """The hit's ``time`` as an aware datetime (``None`` if absent or unreadable)."""
+    try:
+        text = str(getattr(hit, "time", None) or "")
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _open_then_newest(hits: list[Any]) -> list[Any]:
+    """Newest first when all are dated (else the order given), closed ones last."""
+    if all(_moment(h) for h in hits):
+        hits = sorted(hits, key=_moment, reverse=True)
+    return sorted(
+        hits,
+        key=lambda h: str(getattr(h, "state", None) or "").lower() in _CLOSED_STATES,
     )
-    return [h for _, h in head] + [h for t, h in tiered if t == REST]

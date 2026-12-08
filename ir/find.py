@@ -100,9 +100,8 @@ class FindHit:
     time: str | None = None
 
     def to_dict(self) -> dict:
+        known = {"state": self.state, "time": self.time}
         return {
-            "state": self.state,
-            "time": self.time,
             "id": self.id,
             "ids": list(self.ids or (self.id,)),
             "kind": self.kind,
@@ -113,6 +112,7 @@ class FindHit:
             "score": float(self.score),
             "source": self.source,
             "sources": list(self.sources or ((self.source,) if self.source else ())),
+            **{k: v for k, v in known.items() if v},
         }
 
 
