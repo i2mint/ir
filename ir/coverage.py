@@ -141,7 +141,7 @@ def reports_coverage(
         }
         ledgered_no_records = ledgered - set(indexed_ids)
     indexed_ids = set(indexed_ids)
-    root = Path(projects_root or _projects_root())
+    root = Path(projects_root or _projects_root()).expanduser().absolute()
     exclude = frozenset(exclude_dirs)
 
     on_disk = 0
@@ -155,19 +155,16 @@ def reports_coverage(
         for path in folder.rglob("*.md")
         if path.is_file()
     )
-    for extra, files in (
-        (False, in_trees),
-        (True, iter_extra_report_files(extra_roots, missing_ok=True)),
-    ):
+    for files in (in_trees, iter_extra_report_files(extra_roots, missing_ok=True)):
         for path, folder in files:
             # The ids from_md_reports stores, so the disk↔index diff is exact.
-            rel = report_id(path, Path(root).expanduser().absolute())
+            rel = report_id(path, root)
             if rel in seen:  # a file can't be double-counted across globs
                 continue
             seen.add(rel)
             on_disk += 1
             reason = report_exclude_reason(path, folder, exclude_dirs=exclude)
-            if reason is None and extra and _is_under_excluded(path, patterns):
+            if reason is None and _is_under_excluded(path, patterns, root=root):
                 reason = "excluded_by_pattern"
             if reason is not None:
                 excluded[reason] = excluded.get(reason, 0) + 1
