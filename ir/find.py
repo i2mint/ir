@@ -32,6 +32,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from .config import excluded_patterns
@@ -43,7 +44,7 @@ from .scopes import (
     load_scopes,
     split_names,
 )
-from .tiers import order_by_tiers
+from .tiers import MIN_PREFIX_CHARS, id_forms, lookup_words, order_by_tiers
 
 #: Results shown by default: few enough to read on a phone, enough to see a near miss.
 DFLT_K = 8
@@ -482,6 +483,57 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
 # --------------------------------------------------------------------------- #
 
 
+def find_by_id(
+    query: str, corpora: Mapping[str, Any], *, kinds: Mapping[str, str]
+) -> list[FindHit]:
+    """The things of ``corpora`` that a word of ``query`` names by id.
+
+    A word names an id exactly, or (:data:`~ir.tiers.MIN_PREFIX_CHARS` or more
+    characters) as the start of one name only, across all the corpora. Retrieval
+    can leave out the very thing that was typed (a short name matches little
+    text). This reads the record metadata the search has already loaded; a query
+    with no word that could be an id costs nothing.
+    """
+    words = lookup_words(query)
+    if not words:
+        return []
+    named: dict[str, dict] = {}  # name -> {(source, id): record meta}
+    for source, corpus in corpora.items():
+        _record_ids, metas = corpus.store.metas()
+        for meta in metas:
+            id_ = meta.get("artifact_id")
+            if id_:
+                name = id_forms(id_)[-1]
+                named.setdefault(name, {}).setdefault((source, id_), meta)
+
+    wanted: dict[tuple[str, str], dict] = {}
+    for word in words:
+        exact = {
+            key: meta
+            for group in named.values()
+            for key, meta in group.items()
+            if word in id_forms(key[1])
+        }
+        if not exact and len(word) >= MIN_PREFIX_CHARS:
+            starting = [name for name in named if name.startswith(word)]
+            exact = named[starting[0]] if len(starting) == 1 else {}
+        wanted.update(exact)
+
+    def hit(source, id_, meta):
+        extra = meta.get("metadata") or {}
+        found = SimpleNamespace(
+            artifact_id=id_,
+            name=str(extra.get("name") or id_),
+            metadata=extra,
+            summary=meta.get("text", ""),
+            source=source,
+            score=0.0,
+        )
+        return to_find_hit(found, kinds=kinds)
+
+    return [hit(source, id_, meta) for (source, id_), meta in wanted.items()]
+
+
 def corpus_modes(
     corpora: Iterable[str],
     *,
@@ -654,6 +706,7 @@ def find(
     fetch_factor: int = DFLT_FETCH_FACTOR,
     order: Callable[[str, Sequence[FindHit]], list[FindHit]] | None = order_by_tiers,
     budget_s: float | None = None,
+    lookup: Callable[..., list[FindHit]] | None = find_by_id,
     exclude: Iterable[str] | None = None,
     formulate: Callable[[str], Any] | None = ...,
 ) -> FindResult:
@@ -676,6 +729,10 @@ def find(
     alone while the ledger is empty or names none of its words, so the default changes
     nothing until an entry exists. ``None`` searches the query alone. Variants used are
     named in ``note`` and logged.
+
+    ``lookup(query, corpora, kinds=...)`` adds the things the query names by id that
+    retrieval did not return (:func:`find_by_id`), from the corpora that answered;
+    ``order`` then puts them first. ``None`` adds nothing.
 
     ``order(query, hits)`` reorders the merged results before the cut to ``k``. The
     default (:func:`ir.tiers.order_by_tiers`) puts first the result whose id the
@@ -740,6 +797,11 @@ def find(
             raw = [
                 to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
             ]
+            if lookup:
+                answered = {n: opened[n] for n in modes}
+                present = {(h.source, h.id) for h in raw}
+                named = lookup(query, answered, kinds=kinds)
+                raw += [h for h in named if (h.source, h.id) not in present]
             raw, n_excluded = drop_excluded(raw, patterns)
             hits = merge(raw) if merge else raw
             hits = (order(query, hits) if order else hits)[:k]

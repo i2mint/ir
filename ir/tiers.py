@@ -18,7 +18,8 @@ when every one of them is dated; several items matching equally are all listed. 
 identifier (``/ - _ . #`` or a digit) are matched against ids, so that "how to run the
 tests" does not jump to a thing called ``run``.
 
-The pass reorders the candidates the search retrieved; it fetches nothing. Ids with
+The pass reorders the candidates it is given; :func:`ir.find.find_by_id` adds the
+things named exactly that retrieval did not return (see :func:`lookup_words`). Ids with
 inner structure (``session:turn``, ``skill@parent``) are matched whole only.
 """
 
@@ -72,11 +73,23 @@ def id_forms(id_: str) -> tuple[str, ...]:
     return (full,)
 
 
+def lookup_words(query: str) -> list[str]:
+    """The words of ``query`` that may name a thing by its id.
+
+    >>> lookup_words("py2mcp"), lookup_words("how to run the tests with py2mcp")
+    (['py2mcp'], ['py2mcp'])
+    """
+    words = query_words(query)
+    if len(words) <= MAX_LOOKUP_WORDS:
+        return words
+    return [w for w in words if _IDENTIFIER_SHAPE.search(w)]
+
+
 def tier_of(query: str, hits: Sequence[Any]) -> list[int]:
     """The tier of each hit (anything with ``ids``/``id`` and ``title``) for ``query``."""
     words = query_words(query)
     is_lookup = 0 < len(words) <= MAX_LOOKUP_WORDS
-    id_words = [w for w in words if is_lookup or _IDENTIFIER_SHAPE.search(w)]
+    id_words = lookup_words(query)
     forms = [{f for i in (h.ids or (h.id,)) for f in id_forms(i)} for h in hits]
     tiers = [EXACT if f.intersection(id_words) else REST for f in forms]
 
