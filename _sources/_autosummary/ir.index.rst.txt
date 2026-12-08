@@ -4,12 +4,19 @@ ir.index
 .. automodule:: ir.index
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      REUSE_MAX_RECORDS
+   
    .. rubric:: Functions
 
    .. autosummary::
    
       build
       open_corpus
+      open_corpus_reused
    
    .. rubric:: Classes
 

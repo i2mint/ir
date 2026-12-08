@@ -168,6 +168,14 @@ discipline that keeps the index from silently drifting).</p>
 <p>Importing this module sets <code class="docutils literal notranslate"><span class="pre">USE_TF=0</span></code> so <code class="docutils literal notranslate"><span class="pre">sentence-transformers</span></code> (via
 <code class="docutils literal notranslate"><span class="pre">transformers</span></code>) does not import TensorFlow, which crashes on this stack’s
 numpy ABI. Import <code class="docutils literal notranslate"><span class="pre">ir</span></code> before anything that imports <code class="docutils literal notranslate"><span class="pre">transformers</span></code>.</p>
+<p class="rubric">Module Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.embed.MODEL_CACHE_MAXSIZE" title="ir.embed.MODEL_CACHE_MAXSIZE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MODEL_CACHE_MAXSIZE</span></code></a></p></td>
+<td><p>Local models kept loaded in a process; loading one takes seconds.</p></td>
+</tr>
+</tbody>
+</table>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -214,6 +222,11 @@ it says what is wrong and the command that fixes it.</p>
 <dd><p>Bases: <a class="reference internal" href="#ir.embed.EmbedderError" title="ir.embed.EmbedderError"><code class="xref py py-class docutils literal notranslate"><span class="pre">EmbedderError</span></code></a></p>
 <p>The embedder a corpus was built with cannot be loaded here.</p>
 </dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.embed.MODEL_CACHE_MAXSIZE">
+<span class="sig-prename descclassname"><span class="pre">ir.embed.</span></span><span class="sig-name descname"><span class="pre">MODEL_CACHE_MAXSIZE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.embed.MODEL_CACHE_MAXSIZE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.embed.MODEL_CACHE_MAXSIZE'">¶</a></dt>
+<dd><p>Local models kept loaded in a process; loading one takes seconds.</p>
+</dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.embed.make_embedder">
 <span class="sig-prename descclassname"><span class="pre">ir.embed.</span></span><span class="sig-name descname"><span class="pre">make_embedder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strict</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/embed.html#make_embedder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.embed.make_embedder" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.embed.make_embedder'">¶</a></dt>
@@ -251,6 +264,7 @@ This is what pins a corpus to its own embedder, so the <em>machine</em> querying
 <li><a :data-current="activeSection === '#ir.embed.EmbedderError'" class="reference internal" href="#ir.embed.EmbedderError"><code class="docutils literal notranslate"><span class="pre">EmbedderError</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.embed.EmbedderMismatch'" class="reference internal" href="#ir.embed.EmbedderMismatch"><code class="docutils literal notranslate"><span class="pre">EmbedderMismatch</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.embed.EmbedderUnavailable'" class="reference internal" href="#ir.embed.EmbedderUnavailable"><code class="docutils literal notranslate"><span class="pre">EmbedderUnavailable</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.embed.MODEL_CACHE_MAXSIZE'" class="reference internal" href="#ir.embed.MODEL_CACHE_MAXSIZE"><code class="docutils literal notranslate"><span class="pre">MODEL_CACHE_MAXSIZE</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.embed.make_embedder'" class="reference internal" href="#ir.embed.make_embedder"><code class="docutils literal notranslate"><span class="pre">make_embedder()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.embed.make_embedder_for_id'" class="reference internal" href="#ir.embed.make_embedder_for_id"><code class="docutils literal notranslate"><span class="pre">make_embedder_for_id()</span></code></a></li>
 </ul>
@@ -266,7 +280,7 @@ This is what pins a corpus to its own embedder, so the <em>machine</em> querying
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f21bc2a6"></script>
+<script src="../_static/documentation_options.js?v=1a016164"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

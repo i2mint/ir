@@ -252,7 +252,7 @@
 </span><span id="line-56">    <span class="n">canonical_node_id</span><span class="p">,</span>
 </span><span id="line-57">    <span class="n">default_edge_extractor</span><span class="p">,</span>
 </span><span id="line-58"><span class="p">)</span>
-</span><span id="line-59"><span class="kn">from</span><span class="w"> </span><span class="nn">.index</span><span class="w"> </span><span class="kn">import</span> <span class="n">Corpus</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="n">open_corpus</span>
+</span><span id="line-59"><span class="kn">from</span><span class="w"> </span><span class="nn">.index</span><span class="w"> </span><span class="kn">import</span> <span class="n">Corpus</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="n">open_corpus</span><span class="p">,</span> <span class="n">open_corpus_reused</span>
 </span><span id="line-60"><span class="kn">from</span><span class="w"> </span><span class="nn">.maintenance</span><span class="w"> </span><span class="kn">import</span> <span class="n">MaintenanceResult</span><span class="p">,</span> <span class="n">maintain</span><span class="p">,</span> <span class="n">maintain_corpus</span>
 </span><span id="line-61"><span class="kn">from</span><span class="w"> </span><span class="nn">.policy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span id="line-62">    <span class="n">MaintenancePolicy</span><span class="p">,</span>
@@ -432,7 +432,7 @@
 </span><span id="line-231"><span class="sd">    for the full signature and defaults.</span>
 </span><span id="line-232"><span class="sd">    """</span>
 </span><span id="line-233">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-234">        <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+</span><span id="line-234">        <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus_reused</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
 </span><span id="line-235">    <span class="k">return</span> <span class="n">_search</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 </span><span id="line-236">
@@ -456,7 +456,7 @@
 </footer>
     </div>
     
-    <script src="../_static/documentation_options.js?v=f21bc2a6"></script>
+    <script src="../_static/documentation_options.js?v=1a016164"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

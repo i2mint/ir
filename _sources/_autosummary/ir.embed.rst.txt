@@ -4,6 +4,12 @@ ir.embed
 .. automodule:: ir.embed
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MODEL_CACHE_MAXSIZE
+   
    .. rubric:: Functions
 
    .. autosummary::

@@ -15,11 +15,17 @@ is the right tool for the small corpora `ir` targets. The heavier
 content-addressed artifact-graph (`ef.artifact_graph`) is the documented
 upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
+### Module Attributes
+
+| [`REUSE_MAX_RECORDS`](#ir.index.REUSE_MAX_RECORDS)   | Records [`open_corpus_reused()`](#ir.index.open_corpus_reused) keeps open in total, least recently used going first (the one just asked for always stays).   |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`build`](#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                |
+| [`build`](#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).                    |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
+| [`open_corpus_reused`](#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
 
 ### Classes
 
@@ -43,6 +49,12 @@ Search this corpus for *query*.
 
 `**kwargs` (`k` / `mode` / `filter` / `surfaces` /
 `per_artifact` / …) are forwarded to [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search).
+
+### ir.index.REUSE_MAX_RECORDS *= 250000*
+
+Records [`open_corpus_reused()`](#ir.index.open_corpus_reused) keeps open in total, least recently used
+going first (the one just asked for always stays). A kept corpus holds its
+texts, vectors and lexical indexes in memory; `0` disables reuse.
 
 ### ir.index.build(source, , store=None, embedder=None, full=True, batch_size=256, edge_extractor=None)
 
@@ -86,6 +98,19 @@ with the index.
 The query normalizer the corpus was built with (see [`Corpus`](#ir.index.Corpus)) is
 reopened from its stored `"module:attr"` reference; pass
 `query_normalize=` (a callable or a reference) to override it.
+
+* **Return type:**
+  [`Corpus`](#ir.index.Corpus)
+
+### ir.index.open_corpus_reused(name)
+
+[`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged.
+
+A [`Corpus`](#ir.index.Corpus) keeps its vectors and lexical index once a query has built
+them, so asking by name many times in one process pays for them once. The
+object is replaced when records are written (by any process) or the corpus
+config changes. For read-only use: `discover`, `search` and `find` by
+name use it.
 
 * **Return type:**
   [`Corpus`](#ir.index.Corpus)

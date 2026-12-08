@@ -270,3 +270,12 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### write_stamp()
+
+A token that changes on every record write, by any process.
+
+`None` for an in-memory store, or before the first stamped write.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

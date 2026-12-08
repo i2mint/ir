@@ -23,6 +23,11 @@ Importing this module sets `USE_TF=0` so `sentence-transformers` (via
 `transformers`) does not import TensorFlow, which crashes on this stack’s
 numpy ABI. Import `ir` before anything that imports `transformers`.
 
+### Module Attributes
+
+| [`MODEL_CACHE_MAXSIZE`](#ir.embed.MODEL_CACHE_MAXSIZE)   | Local models kept loaded in a process; loading one takes seconds.   |
+|------------------------------------------------------------------------|---------------------------------------------------------------------|
+
 ### Functions
 
 | [`make_embedder`](#ir.embed.make_embedder)([spec, cache, strict])           | Resolve *spec* to `(embedder, embedder_id)`.                        |
@@ -57,6 +62,10 @@ The query embedding’s dimension differs from the index’s.
 Bases: [`EmbedderError`](#ir.embed.EmbedderError)
 
 The embedder a corpus was built with cannot be loaded here.
+
+### ir.embed.MODEL_CACHE_MAXSIZE *= 4*
+
+Local models kept loaded in a process; loading one takes seconds.
 
 ### ir.embed.make_embedder(spec='default', , cache=True, strict=False)
 

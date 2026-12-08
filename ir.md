@@ -1,4 +1,4 @@
-> built 2026-12-08 09:42 UTC from 166aa74 (master) · ir 0.1.117. Details: build_info.json
+> built 2026-12-08 09:50 UTC from a3a2cba (master) · ir 0.1.118. Details: build_info.json
 
 # index.html.md
 
@@ -1134,6 +1134,11 @@ Importing this module sets `USE_TF=0` so `sentence-transformers` (via
 `transformers`) does not import TensorFlow, which crashes on this stack’s
 numpy ABI. Import `ir` before anything that imports `transformers`.
 
+### Module Attributes
+
+| [`MODEL_CACHE_MAXSIZE`](_autosummary/ir.embed.html.md#ir.embed.MODEL_CACHE_MAXSIZE)   | Local models kept loaded in a process; loading one takes seconds.   |
+|------------------------------------------------------------------------|---------------------------------------------------------------------|
+
 ### Functions
 
 | [`make_embedder`](_autosummary/ir.embed.html.md#ir.embed.make_embedder)([spec, cache, strict])           | Resolve *spec* to `(embedder, embedder_id)`.                        |
@@ -1168,6 +1173,10 @@ The query embedding’s dimension differs from the index’s.
 Bases: [`EmbedderError`](_autosummary/ir.embed.html.md#ir.embed.EmbedderError)
 
 The embedder a corpus was built with cannot be loaded here.
+
+### ir.embed.MODEL_CACHE_MAXSIZE *= 4*
+
+Local models kept loaded in a process; loading one takes seconds.
 
 ### ir.embed.make_embedder(spec='default', , cache=True, strict=False)
 
@@ -4460,6 +4469,15 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### write_stamp()
+
+A token that changes on every record write, by any process.
+
+`None` for an in-memory store, or before the first stamped write.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### *class* ir.CoverageReport(name, on_disk, indexed, excluded, missing=list(), ledgered_no_records=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -6315,11 +6333,17 @@ is the right tool for the small corpora `ir` targets. The heavier
 content-addressed artifact-graph (`ef.artifact_graph`) is the documented
 upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
+### Module Attributes
+
+| [`REUSE_MAX_RECORDS`](_autosummary/ir.index.html.md#ir.index.REUSE_MAX_RECORDS)   | Records [`open_corpus_reused()`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused) keeps open in total, least recently used going first (the one just asked for always stays).   |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`build`](_autosummary/ir.index.html.md#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                |
+| [`build`](_autosummary/ir.index.html.md#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).                    |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
+| [`open_corpus_reused`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](_autosummary/ir.index.html.md#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
 
 ### Classes
 
@@ -6343,6 +6367,12 @@ Search this corpus for *query*.
 
 `**kwargs` (`k` / `mode` / `filter` / `surfaces` /
 `per_artifact` / …) are forwarded to [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve.search).
+
+### ir.index.REUSE_MAX_RECORDS *= 250000*
+
+Records [`open_corpus_reused()`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused) keeps open in total, least recently used
+going first (the one just asked for always stays). A kept corpus holds its
+texts, vectors and lexical indexes in memory; `0` disables reuse.
 
 ### ir.index.build(source, , store=None, embedder=None, full=True, batch_size=256, edge_extractor=None)
 
@@ -6386,6 +6416,19 @@ with the index.
 The query normalizer the corpus was built with (see [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)) is
 reopened from its stored `"module:attr"` reference; pass
 `query_normalize=` (a callable or a reference) to override it.
+
+* **Return type:**
+  [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
+
+### ir.index.open_corpus_reused(name)
+
+[`open_corpus()`](_autosummary/ir.index.html.md#ir.index.open_corpus), but the same object while the stored corpus is unchanged.
+
+A [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus) keeps its vectors and lexical index once a query has built
+them, so asking by name many times in one process pays for them once. The
+object is replaced when records are written (by any process) or the corpus
+config changes. For read-only use: `discover`, `search` and `find` by
+name use it.
 
 * **Return type:**
   [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
@@ -9197,6 +9240,15 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### write_stamp()
+
+A token that changes on every record write, by any process.
+
+`None` for an in-memory store, or before the first stamped write.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 
 # _autosummary/ir.strategy.html.md
 
@@ -10258,16 +10310,18 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 09:42 UTC** from commit <a href="https://github.com/i2mint/ir/commit/166aa749911cd5a6bc8edc40e15213e1ed3eac06"><code>166aa74</code></a> on branch <code>master</code>, for **ir 0.1.117** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:50 UTC** from commit <a href="https://github.com/i2mint/ir/commit/a3a2cba08e595eed40b3761442535fdadbc8f8fe"><code>a3a2cba</code></a> on branch <code>master</code>, for **ir 0.1.118** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.118) is behind the latest release on PyPI (0.1.119): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/166aa749911cd5a6bc8edc40e15213e1ed3eac06"><code>166aa749911cd5a6bc8edc40e15213e1ed3eac06</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/a3a2cba08e595eed40b3761442535fdadbc8f8fe"><code>a3a2cba08e595eed40b3761442535fdadbc8f8fe</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10278,9 +10332,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48031929848">48031929848</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48033147628">48033147628</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>166aa749911cd5a6bc8edc40e15213e1ed3eac06</code> (in the history of the built commit) |
+| Event commit | <code>a3a2cba08e595eed40b3761442535fdadbc8f8fe</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10305,13 +10359,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.117/">0.1.117</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.119/">0.1.119</a>, newer than the documented version (0.1.118).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 166aa749911cd5a6bc8edc40e15213e1ed3eac06
+git checkout a3a2cba08e595eed40b3761442535fdadbc8f8fe
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
