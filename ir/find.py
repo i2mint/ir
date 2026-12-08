@@ -32,8 +32,10 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+from .base import ledger_key
 from .config import excluded_patterns
 from .scopes import (
     Scope,
@@ -43,7 +45,12 @@ from .scopes import (
     load_scopes,
     split_names,
 )
-from .tiers import order_by_tiers
+from .tiers import (
+    is_identifier_shaped,
+    lookup_words,
+    order_by_tiers,
+    query_words,
+)
 
 #: Results shown by default: few enough to read on a phone, enough to see a near miss.
 DFLT_K = 8
@@ -482,6 +489,42 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
 # --------------------------------------------------------------------------- #
 
 
+def find_by_id(
+    query: str, corpora: Mapping[str, Any], *, kinds: Mapping[str, str]
+) -> list[FindHit]:
+    """The things of ``corpora`` whose full id was typed.
+
+    Retrieval can leave out the very thing that was typed (a short name matches
+    little text). Only a one-word query, or a word shaped like an identifier, is
+    looked up, so "time budget" does not fetch a thing called ``time``. One ledger
+    read per word and corpus: no scan.
+    """
+    words = lookup_words(query)
+    if len(query_words(query)) > 1:
+        words = [w for w in words if is_identifier_shaped(w)]
+    hits = []
+    for source, corpus in corpora.items():
+        store = getattr(corpus, "store", None)
+        if store is None:  # a custom corpus object
+            continue
+        for word in words:
+            entry = store.get_ledger_entry(ledger_key(word))
+            if not entry or not entry.get("record_ids"):
+                continue
+            meta = store.meta[entry["record_ids"][0]]
+            extra = meta.get("metadata") or {}
+            found = SimpleNamespace(
+                artifact_id=meta["artifact_id"],
+                name=str(extra.get("name") or meta["artifact_id"]),
+                metadata=extra,
+                summary=meta.get("text", ""),
+                source=source,
+                score=0.0,
+            )
+            hits.append(to_find_hit(found, kinds=kinds))
+    return hits
+
+
 def corpus_modes(
     corpora: Iterable[str],
     *,
@@ -654,6 +697,7 @@ def find(
     fetch_factor: int = DFLT_FETCH_FACTOR,
     order: Callable[[str, Sequence[FindHit]], list[FindHit]] | None = order_by_tiers,
     budget_s: float | None = None,
+    lookup: Callable[..., list[FindHit]] | None = find_by_id,
     exclude: Iterable[str] | None = None,
     formulate: Callable[[str], Any] | None = ...,
 ) -> FindResult:
@@ -676,6 +720,10 @@ def find(
     alone while the ledger is empty or names none of its words, so the default changes
     nothing until an entry exists. ``None`` searches the query alone. Variants used are
     named in ``note`` and logged.
+
+    ``lookup(query, corpora, kinds=...)`` adds the things whose id was typed that
+    retrieval did not return (:func:`find_by_id`), from the corpora that answered;
+    ``order`` then puts them first. ``None`` adds nothing.
 
     ``order(query, hits)`` reorders the merged results before the cut to ``k``. The
     default (:func:`ir.tiers.order_by_tiers`) puts first the result whose id the
@@ -740,6 +788,14 @@ def find(
             raw = [
                 to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
             ]
+            if lookup:
+                try:
+                    named = lookup(query, {n: opened[n] for n in modes}, kinds=kinds)
+                except Exception as e:  # an extra must never cost the search
+                    named = []
+                    notes.append(f"id lookup failed: {type(e).__name__}: {e}")
+                present = {(h.source, h.id) for h in raw}
+                raw += [h for h in named if (h.source, h.id) not in present]
             raw, n_excluded = drop_excluded(raw, patterns)
             hits = merge(raw) if merge else raw
             hits = (order(query, hits) if order else hits)[:k]

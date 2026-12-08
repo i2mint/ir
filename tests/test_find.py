@@ -855,3 +855,41 @@ def test_find_orders_the_merged_results_before_the_cut(world):
     )
     assert len(fused.hits) > 1
     assert [h.id for h in cut.hits] == [fused.hits[-1].id]
+
+
+def test_a_typed_id_is_found_even_when_retrieval_misses_it(world):
+    def nothing_relevant(corpora, query, **kw):
+        return ir.discover(
+            list(corpora),
+            "cake recipes flour",
+            strategy="top_k",
+            max_k=1,
+            k=1,
+            mode="lexical",
+        )
+
+    def ids(query="acme/widgetlib", **kw):
+        result = find(
+            query,
+            scope="repos",
+            scopes=world["scopes"],
+            log=None,
+            search=nothing_relevant,
+            **kw,
+        )
+        return [h.id for h in result.hits]
+
+    assert "acme/widgetlib" not in ids(lookup=None)
+    assert ids()[0] == "acme/widgetlib"
+    assert ids("where is acme/widgetlib please")[0] == "acme/widgetlib"
+    assert "acme/widgetlib" not in ids("acme/widg")  # no prefix guessing
+
+
+def test_a_failing_lookup_keeps_the_search_results(world):
+    def broken(query, corpora, **kw):
+        raise OSError("disk")
+
+    result = find(
+        "recipes oven", scope="repos", scopes=world["scopes"], log=None, lookup=broken
+    )
+    assert result.outcome == "hits" and "id lookup failed" in result.note
