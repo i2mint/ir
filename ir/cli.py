@@ -622,6 +622,19 @@ def coverage(name="reports"):
     return str(diff(name))
 
 
+def audit(name=None, *, depth=2):
+    """Show what a corpus holds (every registered one without a name).
+
+    Artifacts by folder, those under a folder the exclude file names, and those
+    whose indexed text holds a secret-shaped string (the secret is not printed).
+    --depth is the number of folder levels shown.
+    """
+    from .audit import audit_corpus
+
+    names = [name] if name else sorted(registry.registered())
+    return "\n\n".join(str(audit_corpus(n, depth=int(depth))) for n in names)
+
+
 def info(name):
     """Show a corpus's stored config, stats, policy, and any abstention floors."""
     corpus = open_corpus(name)
@@ -1085,6 +1098,7 @@ COMMANDS = [
     search,
     discover,
     coverage,
+    audit,
     info,
     maintain,
     schedule,

@@ -1,0 +1,110 @@
+"""What each corpus holds: which folders, and what should not be in it.
+
+A search can put anything indexed in front of an assistant, which may pass it on.
+:func:`audit_corpus` lets the owner see the reach of a corpus: artifacts per folder,
+artifacts under a folder the exclude file names (indexed before it was listed), and
+artifacts whose indexed text holds something shaped like a secret.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .config import excluded_patterns
+from .find import LOCAL_PATH_KEYS, open_built_corpus
+from .secret_scan import secret_kinds
+from .sources import _is_under_excluded, _projects_root
+
+#: Folder levels shown: ``<letter>/<repo>`` under the projects folder.
+DFLT_DEPTH = 2
+
+#: Label of artifacts that record no local file.
+NO_PATH = "(no local path)"
+
+
+@dataclass(frozen=True)
+class AuditReport:
+    """One corpus: artifact counts by folder, and the artifacts to look at."""
+
+    name: str
+    built: bool = True
+    artifacts: int = 0
+    folders: dict[str, int] = field(default_factory=dict)
+    excluded: list[str] = field(default_factory=list)
+    secrets: dict[str, list[str]] = field(default_factory=dict)
+
+    def __str__(self) -> str:
+        if not self.built:
+            return f"{self.name}: not built here"
+        lines = [f"{self.name}: {self.artifacts} artifacts"]
+        lines += [f"  {n:>6}  {folder}" for folder, n in self.folders.items()]
+        if self.excluded:
+            lines.append(
+                f"  {len(self.excluded)} under an excluded folder "
+                f"(remove with `ir build {self.name}`):"
+            )
+            lines += [f"    {id_}" for id_ in self.excluded]
+        if self.secrets:
+            lines.append(f"  {len(self.secrets)} with a secret-shaped string:")
+            lines += [f"    {i}: {', '.join(k)}" for i, k in self.secrets.items()]
+        return "\n".join(lines)
+
+
+def _folder_of(path: str | None, *, root: Path | None, depth: int) -> str:
+    """The first ``depth`` folders of ``path``, under the projects root or home."""
+    if not path:
+        return NO_PATH
+    folder = Path(path) if Path(path).is_dir() else Path(path).parent
+    for base, prefix in ((root, ""), (Path.home(), "~/")):
+        if base is not None and folder.is_relative_to(base):
+            parts = folder.relative_to(base).parts[:depth]
+            return prefix + "/".join(parts) if parts else prefix or "."
+    return folder.as_posix()
+
+
+def audit_corpus(
+    name: str,
+    *,
+    depth: int = DFLT_DEPTH,
+    projects_root: str | Path | None = None,
+    patterns: Iterable[str] | None = None,
+    open_corpus: Callable[[str], Any | None] = open_built_corpus,
+    scan: Callable[[str], list[str]] = secret_kinds,
+) -> AuditReport:
+    """Audit the built corpus ``name``. Reads every record; writes nothing."""
+    corpus = open_corpus(name)
+    if corpus is None:
+        return AuditReport(name, built=False)
+    try:
+        root = Path(projects_root) if projects_root else _projects_root()
+    except RuntimeError:  # no projects folder on this machine
+        root = None
+    patterns = list(excluded_patterns() if patterns is None else patterns)
+    paths: dict[str, str | None] = {}
+    secrets: dict[str, set[str]] = {}
+    _ids, metas = corpus.store.metas()
+    for meta in metas:
+        id_ = meta.get("artifact_id", "")
+        extra = meta.get("metadata") or {}
+        paths.setdefault(
+            id_, next((extra[k] for k in LOCAL_PATH_KEYS if extra.get(k)), None)
+        )
+        found = scan(f"{meta.get('text', '')}\n{extra}")
+        if found:
+            secrets.setdefault(id_, set()).update(found)
+    folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
+    return AuditReport(
+        name,
+        artifacts=len(paths),
+        folders=dict(sorted(folders.items(), key=lambda kv: (-kv[1], kv[0]))),
+        excluded=sorted(
+            id_
+            for id_, path in paths.items()
+            if path and _is_under_excluded(Path(path), patterns, root=root)
+        ),
+        secrets={id_: sorted(kinds) for id_, kinds in sorted(secrets.items())},
+    )
