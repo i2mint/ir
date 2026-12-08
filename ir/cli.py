@@ -33,6 +33,8 @@ Commands operate on **named** corpora from the registry (see
 
 from __future__ import annotations
 
+import os
+
 import functools
 import sys
 
@@ -137,6 +139,7 @@ def register(
     reindex_on=None,
     every_hours=None,
     synopsis=False,
+    extra_roots=None,
 ):
     """Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -145,6 +148,9 @@ def register(
     ``--metadata-keys a,b`` the record fields kept as filterable metadata, and
     ``--id-key`` / ``--text-key`` the fields holding the id and the text (defaults
     ``id`` / ``text``).
+
+    ``--extra-roots dir1,dir2`` (kind ``reports``) also indexes the reports in
+    those folders, outside the repos' docs/ trees.
 
     Background-work policy (optional; smart per-kind defaults otherwise — see
     `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
@@ -176,6 +182,21 @@ def register(
         params["id_key"] = id_key
     if text_key:
         params["text_key"] = text_key
+    if extra_roots:
+        if kind != "reports":
+            raise ValueError("--extra-roots applies to kind 'reports' only.")
+        roots = (
+            extra_roots.split(",")
+            if isinstance(extra_roots, str)
+            else list(extra_roots)
+        )
+        # Absolute, since a scheduled build runs from another folder; a leading
+        # ``~`` or ``$VAR`` is kept as written.
+        params["extra_roots"] = [
+            r if r.startswith(("~", "$")) else os.path.abspath(r)
+            for r in (r.strip() for r in roots)
+            if r
+        ]
     maintenance = None
     if reindex_on or every_hours or synopsis:
         reindex = {}
