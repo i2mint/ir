@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import warnings
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -102,6 +103,11 @@ def _priv_skill_records(filter: Any, *, refresh: bool) -> list:
         problem = None
     except (OSError, ValueError) as error:
         scanned, problem = [], f"the scan failed ({error})"
+    # Reading a priv cache that does not exist would build and write it from this
+    # environment; after a good scan there is then nothing to compare with.
+    priv_cache = getattr(sys.modules.get("priv.skills_index"), "DFLT_SKILLS_CACHE", None)
+    if problem is None and priv_cache is not None and not Path(priv_cache).is_file():
+        return scanned
     cached = skills_index(filter=filter, egress="raw")
     if problem is None:
         if len(scanned) >= MIN_SCAN_FRACTION * len(cached):

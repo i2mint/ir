@@ -46,13 +46,14 @@ _CLOSED_STATES = frozenset(
 )
 
 
-def query_words(query: str) -> list[str]:
-    """The lowercased words of ``query``, without surrounding punctuation.
+def query_words(query: str, *, lower: bool = True) -> list[str]:
+    """The words of ``query`` without surrounding punctuation, lowercased by default.
 
-    >>> query_words("Where is `py2mcp`?")
-    ['where', 'is', 'py2mcp']
+    >>> query_words("Where is `py2mcp`?"), query_words("`WidgetLib`?", lower=False)
+    (['where', 'is', 'py2mcp'], ['WidgetLib'])
     """
-    return [w for w in (t.strip(_WORD_EDGE) for t in query.lower().split()) if w]
+    text = query.lower() if lower else query
+    return [w for w in (t.strip(_WORD_EDGE) for t in text.split()) if w]
 
 
 def id_forms(id_: str) -> tuple[str, ...]:

@@ -424,6 +424,9 @@ def open_corpus_reused(name: str) -> Corpus:
         _reused.pop(key, None)
     if token is None:
         return corpus
+    # Opened again, after the token: a build finishing in between must not leave an
+    # old config cached under the new token.
+    corpus = open_corpus(name)
     size = len(corpus)
     with _reused_lock:
         _reused[key] = (token, corpus, size)
