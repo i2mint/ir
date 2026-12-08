@@ -670,12 +670,12 @@ def drop_excluded(
     """
     if not patterns:
         return list(hits), 0
-    from .sources import _is_excluded
+    from .sources import _is_under_excluded
 
     kept = [
         h
         for h in hits
-        if not (h.local_path and _is_excluded(Path(h.local_path), patterns))
+        if not (h.local_path and _is_under_excluded(Path(h.local_path), patterns))
     ]
     return kept, len(hits) - len(kept)
 
