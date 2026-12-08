@@ -208,9 +208,9 @@ def open_built_corpus(name: str) -> Any | None:
         return None
     if not (data_dir() / "corpora" / safe_name(name)).is_dir():
         return None
-    from .index import open_corpus
+    from .index import open_corpus_reused
 
-    corpus = open_corpus(name)
+    corpus = open_corpus_reused(name)
     return corpus if len(corpus) else None
 
 

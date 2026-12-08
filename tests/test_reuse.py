@@ -37,11 +37,19 @@ def test_a_rebuild_with_changes_is_seen(corpus_name):
     assert [h.artifact_id for h in ir.search(corpus_name, "kiwis")] == ["b"]
 
 
-def test_reuse_is_bounded_and_can_be_disabled(corpus_name, monkeypatch):
-    monkeypatch.setattr(index, "REUSE_MAXSIZE", 0)
-    assert index.open_corpus_reused(corpus_name) is not index.open_corpus_reused(
-        corpus_name
+def test_reuse_is_bounded_by_records_and_can_be_disabled(corpus_name, monkeypatch):
+    ir.build(
+        ir.CorpusSource.from_records(
+            name="t_other", fetcher=lambda: [{"id": "z", "text": "zebra"}]
+        ),
+        embedder="light",
     )
+    monkeypatch.setattr(index, "REUSE_MAX_RECORDS", 1)
+    index.open_corpus_reused(corpus_name)
+    other = index.open_corpus_reused("t_other")
+    assert [name for _, name in index._reused] == ["t_other"]
+    monkeypatch.setattr(index, "REUSE_MAX_RECORDS", 0)
+    assert index.open_corpus_reused("t_other") is not other
     assert not index._reused
 
 
