@@ -477,6 +477,8 @@ class CorpusSource:
         record is a project-tagged document; ids are paths relative to the
         projects root.
 
+        Folders named in the local ``ir`` exclude file are left out.
+
         ``extra_roots`` adds folders outside the doc trees (a root that is missing
         fails the build; see
         :func:`iter_extra_report_files`). The same filename and folder rules apply,
@@ -488,20 +490,21 @@ class CorpusSource:
         exclude = DFLT_EXCLUDE_DIRS if exclude_dirs is None else frozenset(exclude_dirs)
         scope: dict[str, dict] = {}
         meta: dict[str, dict] = {}
+        patterns = excluded_patterns()
         found = [
             (path, None)
             for path in _iter_md_reports(
                 root, recursive=recursive, exclude_dirs=exclude
             )
+            if not _is_under_excluded(path, patterns, root=root)
         ]
-        patterns = excluded_patterns()
         found += [
             (path, folder)
             for path, folder in iter_extra_report_files(
                 extra_roots, recursive=recursive
             )
             if report_exclude_reason(path, folder, exclude_dirs=exclude) is None
-            and not _is_under_excluded(path, patterns)
+            and not _is_under_excluded(path, patterns, root=root)
         ]
         taken: set[Path] = set()
         for path, extra_root in found:
@@ -931,17 +934,30 @@ def iter_extra_report_files(
                 yield path, folder
 
 
-def _is_under_excluded(path: Path, patterns: Iterable[str]) -> bool:
+def _is_under_excluded(
+    path: Path, patterns: Iterable[str], *, root: Path | None = None
+) -> bool:
     """Is the file, or any folder holding it, matched by an exclude pattern?
 
     The exclude file names folders (``q/some-repo``) as well as globs, and a file
     reached through a symlink is checked under its real path too.
     """
     patterns = list(patterns)
-    return any(
-        _is_excluded(candidate, patterns)
+    if not patterns:
+        return False
+    candidates = [
+        candidate
         for real in {path, path.resolve()}
         for candidate in (real, *real.parents)
+    ]
+    if any(_is_excluded(candidate, patterns) for candidate in candidates):
+        return True
+    # ``q/some-repo`` is relative to the projects folder being indexed.
+    return root is not None and any(
+        fnmatch.fnmatch(candidate.relative_to(root).as_posix(), pattern)
+        for candidate in candidates
+        if candidate != root and candidate.is_relative_to(root)
+        for pattern in patterns
     )
 
 

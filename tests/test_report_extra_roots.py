@@ -75,3 +75,13 @@ def test_excluded_folders_and_escaping_symlinks_stay_out(tree, tmp_path):
     except OSError:
         pytest.skip("no symlinks here")
     assert _ids(projects, extra_roots=[shared]) == {"t/pkg/docs/inside.md"}
+
+
+def test_an_excluded_repo_is_left_out_of_the_doc_trees_too(tree, tmp_path):
+    projects, _shared = tree
+    (tmp_path / "config").mkdir(exist_ok=True)
+    (tmp_path / "config" / "exclude").write_text("t/pkg\n")
+    assert _ids(projects) == set()
+    report = reports_coverage("none", projects_root=projects, indexed_ids=[])
+    assert report.missing == []
+    assert report.excluded == {"excluded_by_pattern": 1}
