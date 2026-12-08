@@ -17,7 +17,8 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -340,3 +341,37 @@ def open_corpus(
     return Corpus(
         name, store, _LazyEmbedder(spec, pinned_id=pinned_id), emb_id, normalize
     )
+
+
+#: Corpora :func:`open_corpus_reused` keeps open (least recently used go first).
+#: Each holds its vectors and lexical index in memory; ``0`` disables reuse.
+REUSE_MAXSIZE = 8
+
+_reused: "OrderedDict[str, tuple[tuple, Corpus]]" = OrderedDict()
+_reused_lock = threading.Lock()
+
+
+def open_corpus_reused(name: str) -> Corpus:
+    """:func:`open_corpus`, but the same object while the stored corpus is unchanged.
+
+    A :class:`Corpus` keeps its vectors and lexical index once a query has built
+    them, so asking by name many times in one process pays for them once. The
+    object is replaced when records are written (by any process) or the corpus
+    config changes. For read-only use: ``discover`` and ``search`` by name use it.
+    """
+    corpus = open_corpus(name)
+    stamp = corpus.store.write_stamp()
+    if stamp is None or REUSE_MAXSIZE <= 0:  # a change could not be seen
+        return corpus
+    key = str(corpus.store.index_dir)
+    token = (stamp, json.dumps(corpus.store.get_config(), sort_keys=True, default=str))
+    with _reused_lock:
+        kept = _reused.get(key)
+        if kept is not None and kept[0] == token:
+            corpus = kept[1]
+        else:
+            _reused[key] = (token, corpus)
+        _reused.move_to_end(key)
+        while len(_reused) > REUSE_MAXSIZE:
+            _reused.popitem(last=False)
+    return corpus

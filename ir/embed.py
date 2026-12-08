@@ -27,6 +27,7 @@ from __future__ import annotations
 import os
 import warnings
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 # Force-disable TensorFlow in transformers (it crashes on this stack's numpy
@@ -60,6 +61,8 @@ class EmbedderUnavailable(EmbedderError):
 _HASHING_ID_PREFIX = "hashing__dim"
 _ST_ID_PREFIX = "st__"
 DFLT_HASHING_DIM = 512
+#: Local models kept loaded in a process; loading one takes seconds.
+MODEL_CACHE_MAXSIZE = 4
 
 
 def _hashing(dim: int = DFLT_HASHING_DIM):
@@ -68,7 +71,9 @@ def _hashing(dim: int = DFLT_HASHING_DIM):
     return ef.HashingEmbedder(dim=dim), f"{_HASHING_ID_PREFIX}{dim}"
 
 
+@lru_cache(maxsize=MODEL_CACHE_MAXSIZE)
 def _sentence_transformers(model_name: str):
+    """Load a local model, once per process (a failed load is not remembered)."""
     from ef import embedder_adapters
 
     emb = embedder_adapters.sentence_transformers_embedder(model_name, normalize=True)

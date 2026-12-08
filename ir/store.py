@@ -312,6 +312,13 @@ class CorpusStore:
         """The directory for derived on-disk indexes (``None`` for an in-memory store)."""
         return None if self._packed_dir is None else self._packed_dir.parent
 
+    def write_stamp(self) -> str | None:
+        """A token that changes on every record write, by any process.
+
+        ``None`` for an in-memory store, or before the first stamped write.
+        """
+        return self._read_write_stamp()
+
     # ----- factories ------------------------------------------------------ #
 
     @classmethod

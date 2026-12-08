@@ -1278,9 +1278,9 @@ def discover(
             "pass a list of corpora, or a float/'auto' for a single corpus."
         )
     if isinstance(corpus, str):
-        from .index import open_corpus
+        from .index import open_corpus_reused
 
-        corpus = open_corpus(corpus)
+        corpus = open_corpus_reused(corpus)
 
     # The corpus's own search defaults (none unless it opts in) take part in the
     # calibrated-floor logic below, which keys on the effective fusion/weights.
@@ -1495,7 +1495,7 @@ def _discover_federated(
     for rank ties. All names resolve to open corpora *before* any retrieval, so
     registry drift mid-call cannot yield a partial fan-out.
     """
-    from .index import open_corpus
+    from .index import open_corpus_reused
 
     if not corpora_list:
         raise ValueError(
@@ -1521,7 +1521,7 @@ def _discover_federated(
                 f"cannot name corpus {entry!r} for federation; pass registered "
                 f"names, or Corpus objects with a non-empty .name."
             )
-        c = open_corpus(entry) if isinstance(entry, str) else entry
+        c = open_corpus_reused(entry) if isinstance(entry, str) else entry
         resolved.append((str(name), c))
     names = [name for name, _ in resolved]
     if len(set(names)) != len(names):
