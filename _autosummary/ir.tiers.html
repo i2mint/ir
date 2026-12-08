@@ -197,8 +197,8 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.tiers.order_by_tiers" title="ir.tiers.order_by_tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">order_by_tiers</span></code></a>(query, hits)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">hits</span></code> in tier order; the last tier keeps the order it came in.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.tiers.query_words" title="ir.tiers.query_words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">query_words</span></code></a>(query)</p></td>
-<td><p>The lowercased words of <code class="docutils literal notranslate"><span class="pre">query</span></code>, without surrounding punctuation.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.tiers.query_words" title="ir.tiers.query_words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">query_words</span></code></a>(query, *[, lower])</p></td>
+<td><p>The words of <code class="docutils literal notranslate"><span class="pre">query</span></code> without surrounding punctuation, lowercased by default.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.tiers.tier_of" title="ir.tiers.tier_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tier_of</span></code></a>(query, hits)</p></td>
 <td><p>The tier of each hit (anything with <code class="docutils literal notranslate"><span class="pre">ids</span></code>/<code class="docutils literal notranslate"><span class="pre">id</span></code> and <code class="docutils literal notranslate"><span class="pre">title</span></code>) for <code class="docutils literal notranslate"><span class="pre">query</span></code>.</p></td>
@@ -276,10 +276,10 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.tiers.query_words">
-<span class="sig-prename descclassname"><span class="pre">ir.tiers.</span></span><span class="sig-name descname"><span class="pre">query_words</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/tiers.html#query_words"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.tiers.query_words" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.tiers.query_words'">¶</a></dt>
-<dd><p>The lowercased words of <code class="docutils literal notranslate"><span class="pre">query</span></code>, without surrounding punctuation.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">query_words</span><span class="p">(</span><span class="s2">"Where is `py2mcp`?"</span><span class="p">)</span>
-</span><span id="line-2"><span class="go">['where', 'is', 'py2mcp']</span>
+<span class="sig-prename descclassname"><span class="pre">ir.tiers.</span></span><span class="sig-name descname"><span class="pre">query_words</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lower</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/tiers.html#query_words"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.tiers.query_words" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.tiers.query_words'">¶</a></dt>
+<dd><p>The words of <code class="docutils literal notranslate"><span class="pre">query</span></code> without surrounding punctuation, lowercased by default.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">query_words</span><span class="p">(</span><span class="s2">"Where is `py2mcp`?"</span><span class="p">),</span> <span class="n">query_words</span><span class="p">(</span><span class="s2">"`WidgetLib`?"</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">(['where', 'is', 'py2mcp'], ['WidgetLib'])</span>
 </span></code></pre></div>
 </div>
 <dl class="field-list simple">
@@ -323,7 +323,7 @@ inner structure (<code class="docutils literal notranslate"><span class="pre">se
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=a33aa8cd"></script>
+<script src="../_static/documentation_options.js?v=68b33800"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

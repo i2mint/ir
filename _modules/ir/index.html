@@ -639,14 +639,17 @@
 </span><span id="line-424">        <span class="n">_reused</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 </span><span id="line-425">    <span class="k">if</span> <span class="n">token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="line-426">        <span class="k">return</span> <span class="n">corpus</span>
-</span><span id="line-427">    <span class="n">size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
-</span><span id="line-428">    <span class="k">with</span> <span class="n">_reused_lock</span><span class="p">:</span>
-</span><span id="line-429">        <span class="n">_reused</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">corpus</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
-</span><span id="line-430">        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">_reused</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">_reused</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">&gt;</span> <span class="p">(</span>
-</span><span id="line-431">            <span class="n">REUSE_MAX_RECORDS</span>
-</span><span id="line-432">        <span class="p">):</span>
-</span><span id="line-433">            <span class="n">_reused</span><span class="o">.</span><span class="n">popitem</span><span class="p">(</span><span class="n">last</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span id="line-434">    <span class="k">return</span> <span class="n">corpus</span></div>
+</span><span id="line-427">    <span class="c1"># Opened again, after the token: a build finishing in between must not leave an</span>
+</span><span id="line-428">    <span class="c1"># old config cached under the new token.</span>
+</span><span id="line-429">    <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-430">    <span class="n">size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+</span><span id="line-431">    <span class="k">with</span> <span class="n">_reused_lock</span><span class="p">:</span>
+</span><span id="line-432">        <span class="n">_reused</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">corpus</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
+</span><span id="line-433">        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">_reused</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">_reused</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">&gt;</span> <span class="p">(</span>
+</span><span id="line-434">            <span class="n">REUSE_MAX_RECORDS</span>
+</span><span id="line-435">        <span class="p">):</span>
+</span><span id="line-436">            <span class="n">_reused</span><span class="o">.</span><span class="n">popitem</span><span class="p">(</span><span class="n">last</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-437">    <span class="k">return</span> <span class="n">corpus</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -661,7 +664,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=a33aa8cd"></script>
+    <script src="../../_static/documentation_options.js?v=68b33800"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

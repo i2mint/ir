@@ -32,13 +32,13 @@ inner structure (`session:turn`, `skill@parent`) are matched whole only.
 
 ### Functions
 
-| [`id_forms`](#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                                              |
-|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`is_identifier_shaped`](#ir.tiers.is_identifier_shaped)(word)  | Whether `word` looks like an identifier: <br/><br/>```<br/>``<br/>```<br/><br/>/ - \_ . |
-| [`lookup_words`](#ir.tiers.lookup_words)(query)         | The words of `query` that may name a thing by its id.                                   |
-| [`order_by_tiers`](#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.                         |
-| [`query_words`](#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.                       |
-| [`tier_of`](#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`.                |
+| [`id_forms`](#ir.tiers.id_forms)(id_)                   | An id, and the name of an `owner/name` id.                                              |
+|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`is_identifier_shaped`](#ir.tiers.is_identifier_shaped)(word)      | Whether `word` looks like an identifier: <br/><br/>```<br/>``<br/>```<br/><br/>/ - \_ . |
+| [`lookup_words`](#ir.tiers.lookup_words)(query)             | The words of `query` that may name a thing by its id.                                   |
+| [`order_by_tiers`](#ir.tiers.order_by_tiers)(query, hits)     | `hits` in tier order; the last tier keeps the order it came in.                         |
+| [`query_words`](#ir.tiers.query_words)(query, \*[, lower]) | The words of `query` without surrounding punctuation, lowercased by default.            |
+| [`tier_of`](#ir.tiers.tier_of)(query, hits)            | The tier of each hit (anything with `ids`/`id` and `title`) for `query`.                |
 
 ### ir.tiers.MAX_LOOKUP_WORDS *= 2*
 
@@ -100,13 +100,13 @@ Reads `state` and `time` (ISO 8601 text) from hits that have them.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.tiers.query_words(query)
+### ir.tiers.query_words(query, , lower=True)
 
-The lowercased words of `query`, without surrounding punctuation.
+The words of `query` without surrounding punctuation, lowercased by default.
 
 ```pycon
->>> query_words("Where is `py2mcp`?")
-['where', 'is', 'py2mcp']
+>>> query_words("Where is `py2mcp`?"), query_words("`WidgetLib`?", lower=False)
+(['where', 'is', 'py2mcp'], ['WidgetLib'])
 ```
 
 * **Return type:**

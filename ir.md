@@ -1,4 +1,4 @@
-> built 2026-12-08 11:24 UTC from faae6b6 (master) · ir 0.1.123. Details: build_info.json
+> built 2026-12-08 12:26 UTC from e2f0c09 (master) · ir 0.1.124. Details: build_info.json
 
 # index.html.md
 
@@ -10378,13 +10378,13 @@ inner structure (`session:turn`, `skill@parent`) are matched whole only.
 
 ### Functions
 
-| [`id_forms`](_autosummary/ir.tiers.html.md#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                                              |
-|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`is_identifier_shaped`](_autosummary/ir.tiers.html.md#ir.tiers.is_identifier_shaped)(word)  | Whether `word` looks like an identifier: <br/><br/>```<br/>``<br/>```<br/><br/>/ - \_ . |
-| [`lookup_words`](_autosummary/ir.tiers.html.md#ir.tiers.lookup_words)(query)         | The words of `query` that may name a thing by its id.                                   |
-| [`order_by_tiers`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.                         |
-| [`query_words`](_autosummary/ir.tiers.html.md#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.                       |
-| [`tier_of`](_autosummary/ir.tiers.html.md#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`.                |
+| [`id_forms`](_autosummary/ir.tiers.html.md#ir.tiers.id_forms)(id_)                   | An id, and the name of an `owner/name` id.                                              |
+|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`is_identifier_shaped`](_autosummary/ir.tiers.html.md#ir.tiers.is_identifier_shaped)(word)      | Whether `word` looks like an identifier: <br/><br/>```<br/>``<br/>```<br/><br/>/ - \_ . |
+| [`lookup_words`](_autosummary/ir.tiers.html.md#ir.tiers.lookup_words)(query)             | The words of `query` that may name a thing by its id.                                   |
+| [`order_by_tiers`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)(query, hits)     | `hits` in tier order; the last tier keeps the order it came in.                         |
+| [`query_words`](_autosummary/ir.tiers.html.md#ir.tiers.query_words)(query, \*[, lower]) | The words of `query` without surrounding punctuation, lowercased by default.            |
+| [`tier_of`](_autosummary/ir.tiers.html.md#ir.tiers.tier_of)(query, hits)            | The tier of each hit (anything with `ids`/`id` and `title`) for `query`.                |
 
 ### ir.tiers.MAX_LOOKUP_WORDS *= 2*
 
@@ -10446,13 +10446,13 @@ Reads `state` and `time` (ISO 8601 text) from hits that have them.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.tiers.query_words(query)
+### ir.tiers.query_words(query, , lower=True)
 
-The lowercased words of `query`, without surrounding punctuation.
+The words of `query` without surrounding punctuation, lowercased by default.
 
 ```pycon
->>> query_words("Where is `py2mcp`?")
-['where', 'is', 'py2mcp']
+>>> query_words("Where is `py2mcp`?"), query_words("`WidgetLib`?", lower=False)
+(['where', 'is', 'py2mcp'], ['WidgetLib'])
 ```
 
 * **Return type:**
@@ -10535,7 +10535,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 11:24 UTC** from commit <a href="https://github.com/i2mint/ir/commit/faae6b695a5cbabdb25203cd7f4ffee4b3cecb7b"><code>faae6b6</code></a> on branch <code>master</code>, for **ir 0.1.123** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:26 UTC** from commit <a href="https://github.com/i2mint/ir/commit/e2f0c0936b8c91f76691c9c94464abcb45d3a38d"><code>e2f0c09</code></a> on branch <code>master</code>, for **ir 0.1.124** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10544,7 +10544,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/faae6b695a5cbabdb25203cd7f4ffee4b3cecb7b"><code>faae6b695a5cbabdb25203cd7f4ffee4b3cecb7b</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/e2f0c0936b8c91f76691c9c94464abcb45d3a38d"><code>e2f0c0936b8c91f76691c9c94464abcb45d3a38d</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10555,9 +10555,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48049258497">48049258497</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48059259217">48059259217</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>faae6b695a5cbabdb25203cd7f4ffee4b3cecb7b</code> (in the history of the built commit) |
+| Event commit | <code>e2f0c0936b8c91f76691c9c94464abcb45d3a38d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10582,13 +10582,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.123/">0.1.123</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.124/">0.1.124</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout faae6b695a5cbabdb25203cd7f4ffee4b3cecb7b
+git checkout e2f0c0936b8c91f76691c9c94464abcb45d3a38d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
