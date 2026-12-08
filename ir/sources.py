@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .config import excluded_patterns
+from .config import cache_dir, excluded_patterns
 from .strategy import (
     DFLT_CHUNK_MAX_TOKENS,
     Chunked,
@@ -69,6 +69,10 @@ DFLT_EXCLUDE_DIRS = frozenset(
 DFLT_SESSIONS_SINCE_DAYS = 90
 
 
+#: A skill re-scan finding less than this share of the cached index is incomplete.
+MIN_SCAN_FRACTION = 0.5
+
+
 def content_hash_signal(artifact_id: str, raw: Any) -> str:
     """Default change signal: a content hash of the raw payload."""
     import ef
@@ -77,20 +81,39 @@ def content_hash_signal(artifact_id: str, raw: Any) -> str:
 
 
 def _priv_skill_records(filter: Any, *, refresh: bool) -> list:
-    """Skill records from ``priv``, falling back to its cache if a re-scan fails."""
+    """Skill records from ``priv``: a fresh scan, unless it looks incomplete.
+
+    The scan writes ``ir``'s own cache file, never ``priv``'s. A job with a thin
+    environment (no projects folder) finds only part of the skills without raising,
+    and a build prunes what is missing, so a scan that fails or finds under
+    :data:`MIN_SCAN_FRACTION` of ``priv``'s cached index is not used.
+    """
     from priv.skills_index import skills_index
 
-    try:
-        return skills_index(filter=filter, egress="raw", refresh=refresh)
-    except (OSError, ValueError) as error:
-        if not refresh:
-            raise
-        warnings.warn(
-            f"Could not re-scan the skills ({error}); using priv's cached index, "
-            "which may miss new skills and changed descriptions.",
-            stacklevel=3,
-        )
+    if not refresh:
         return skills_index(filter=filter, egress="raw")
+    try:
+        scanned = skills_index(
+            filter=filter,
+            egress="raw",
+            refresh=True,
+            cache_path=cache_dir() / "skills_scan.json",
+        )
+        problem = None
+    except (OSError, ValueError) as error:
+        scanned, problem = [], f"the scan failed ({error})"
+    cached = skills_index(filter=filter, egress="raw")
+    if problem is None:
+        if len(scanned) >= MIN_SCAN_FRACTION * len(cached):
+            return scanned
+        problem = f"the scan found {len(scanned)} skills, the cache has {len(cached)}"
+    warnings.warn(
+        f"Using priv's cached skills index: {problem}. It may miss new skills and "
+        "changed descriptions. If the skills really were removed, run "
+        "`priv skills-index -r`.",
+        stacklevel=3,
+    )
+    return cached
 
 
 def _canonical(value: Any) -> Any:
@@ -497,8 +520,8 @@ class CorpusSource:
 
         ``refresh`` (default) re-scans the ``SKILL.md`` files, so a new skill or
         a changed description is seen by this build. ``priv`` caches its index
-        and rewrites it only on request. ``refresh=False`` reads that cache. If
-        the scan fails, the cache is used and a warning says so.
+        and rewrites it only on request. ``refresh=False`` reads that cache. A
+        scan that fails or looks incomplete falls back to the cache, with a warning.
 
         ``fetcher`` overrides the source of skill records (each a mapping with
         ``name``/``description``/``parent``) — a callable (inject a test double

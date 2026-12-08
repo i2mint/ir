@@ -14,13 +14,14 @@ from ir.store import CorpusStore
 
 
 def _fake_priv(monkeypatch, *, disk, cache, scan_error=None):
-    """A ``priv.skills_index`` that rewrites ``cache`` from ``disk`` on refresh."""
+    """A ``priv.skills_index``: ``refresh`` reads ``disk``, otherwise ``cache``."""
 
-    def skills_index(filter=None, *, refresh=False, egress="summary"):
+    def skills_index(filter=None, *, refresh=False, egress="summary", cache_path=None):
         if refresh:
+            assert cache_path is not None, "a scan must not overwrite priv's cache"
             if scan_error:
                 raise scan_error
-            cache[:] = [dict(record) for record in disk]
+            return [dict(record) for record in disk]
         return [dict(record) for record in cache]
 
     module = types.ModuleType("priv.skills_index")
@@ -60,6 +61,14 @@ def test_failed_scan_falls_back_to_cache_and_warns(monkeypatch):
         cache=[_skill("cached", "d")],
         scan_error=FileNotFoundError("no manifest"),
     )
-    with pytest.warns(UserWarning, match="cached index"):
+    with pytest.warns(UserWarning, match="scan failed"):
         source = ir.CorpusSource.from_skills()
     assert list(source.scope) == ["cached"]
+
+
+def test_a_scan_far_smaller_than_the_cache_is_not_used(monkeypatch):
+    cache = [_skill(name, "d") for name in ("a", "b", "c")]
+    _fake_priv(monkeypatch, disk=[_skill("a", "d")], cache=cache)
+    with pytest.warns(UserWarning, match="found 1 skills"):
+        source = ir.CorpusSource.from_skills()
+    assert list(source.scope) == ["a", "b", "c"]
