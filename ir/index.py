@@ -17,7 +17,8 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -340,3 +341,60 @@ def open_corpus(
     return Corpus(
         name, store, _LazyEmbedder(spec, pinned_id=pinned_id), emb_id, normalize
     )
+
+
+#: Records :func:`open_corpus_reused` keeps open in total, least recently used
+#: going first (the one just asked for always stays). A kept corpus holds its
+#: texts, vectors and lexical indexes in memory; ``0`` disables reuse.
+REUSE_MAX_RECORDS = 250_000
+
+#: ``(directory, name) -> (token, corpus, number of records)``
+_reused: "OrderedDict[tuple[str, str], tuple[tuple, Corpus, int]]" = OrderedDict()
+_reused_lock = threading.Lock()
+
+
+def _reuse_token(store: CorpusStore) -> tuple | None:
+    """What changes when the stored corpus does (``None``: it could not be seen).
+
+    The write stamp, the config, and the records directory's modification time for
+    a writer that does not stamp (an older ``ir``).
+    """
+    stamp = store.write_stamp()
+    if stamp is None:
+        return None
+    try:
+        modified = (store.index_dir / "meta").stat().st_mtime_ns
+    except OSError:
+        return None
+    config = json.dumps(store.get_config(), sort_keys=True, default=str)
+    return stamp, modified, config
+
+
+def open_corpus_reused(name: str) -> Corpus:
+    """:func:`open_corpus`, but the same object while the stored corpus is unchanged.
+
+    A :class:`Corpus` keeps its vectors and lexical index once a query has built
+    them, so asking by name many times in one process pays for them once. The
+    object is replaced when records are written (by any process) or the corpus
+    config changes. For read-only use: ``discover``, ``search`` and ``find`` by
+    name use it.
+    """
+    corpus = open_corpus(name)
+    key = (str(corpus.store.index_dir), name)
+    token = _reuse_token(corpus.store) if REUSE_MAX_RECORDS > 0 else None
+    with _reused_lock:
+        kept = _reused.get(key)
+        if token is not None and kept is not None and kept[0] == token:
+            _reused.move_to_end(key)
+            return kept[1]
+        _reused.pop(key, None)
+    if token is None:
+        return corpus
+    size = len(corpus)
+    with _reused_lock:
+        _reused[key] = (token, corpus, size)
+        while len(_reused) > 1 and sum(e[2] for e in _reused.values()) > (
+            REUSE_MAX_RECORDS
+        ):
+            _reused.popitem(last=False)
+    return corpus

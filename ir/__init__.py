@@ -56,7 +56,7 @@ from .graph import (
     canonical_node_id,
     default_edge_extractor,
 )
-from .index import Corpus, build, open_corpus
+from .index import Corpus, build, open_corpus, open_corpus_reused
 from .maintenance import MaintenanceResult, maintain, maintain_corpus
 from .policy import (
     MaintenancePolicy,
@@ -231,7 +231,7 @@ def search(corpus, query, **kwargs):
     for the full signature and defaults.
     """
     if isinstance(corpus, str):
-        corpus = open_corpus(corpus)
+        corpus = open_corpus_reused(corpus)
     return _search(corpus, query, **kwargs)
 
 
