@@ -1,4 +1,4 @@
-> built 2026-12-08 09:31 UTC from f729537 (master) · ir 0.1.116. Details: build_info.json
+> built 2026-12-08 09:42 UTC from 166aa74 (master) · ir 0.1.117. Details: build_info.json
 
 # index.html.md
 
@@ -2781,13 +2781,14 @@ and need to be told when a search failed. [`find()`](_autosummary/ir.find.html.m
 2. run federated `discover` over the built ones (rank fusion across sources);
 3. **merge** hits that are the same thing seen from two corpora (a package and its
    GitHub repository) into one result carrying both ids;
-4. write one **query-log** record ([`ir.query log`](_autosummary/ir.querylog.html.md#module-ir.querylog)), whose id the
+4. **order** them in tiers ([`ir.tiers`](_autosummary/ir.tiers.html.md#module-ir.tiers)): the thing whose id was typed first;
+5. write one **query-log** record ([`ir.query log`](_autosummary/ir.querylog.html.md#module-ir.querylog)), whose id the
    output prints so a miss can be reported with `ir feedback`.
 
 Each step is a keyword seam with a working default: `open_corpus=` (which corpora
 are built), `search=` (the federated engine), `formulate=` (query variants: the
 synonym ledger, identity while it is empty), `merge=` (what counts as the same
-thing), `log=` (where records go; `None` logs nothing).
+thing), `order=` (what goes first), `log=` (where records go; `None` logs nothing).
 
 [`evaluate_find()`](_autosummary/ir.find.html.md#ir.find.evaluate_find) scores `find` on a case file (`query`, optional `scope`,
 `gold` ids in order) with MRR and recall@k, so each fix to scopes, synonyms or
@@ -2889,7 +2890,7 @@ MRR and recall@k of `find` over the scored cases, with each case’s first rank.
 A case is *unscored* when it has no gold, or when none of its corpora is built here:
 the metrics measure retrieval, not what this machine happens to have built.
 
-### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=())
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2898,7 +2899,8 @@ One result: possibly several hits (one per corpus) for the same thing.
 `id` is the best-ranked hit’s id; `ids` every id merged into this result,
 best first (a package name and its `owner/repo`); `kind` the scope(s) it came
 from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
-this machine, when known.
+this machine, when known. `state` and `time` come from the corpus metadata of
+the same names, for corpora that record them.
 
 ### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
 
@@ -2974,7 +2976,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None, formulate=Ellipsis)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, exclude=None, formulate=Ellipsis)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -2995,6 +2997,11 @@ original first). The default expands it from the synonym ledger
 alone while the ledger is empty or names none of its words, so the default changes
 nothing until an entry exists. `None` searches the query alone. Variants used are
 named in `note` and logged.
+
+`order(query, hits)` reorders the merged results before the cut to `k`. The
+default ([`ir.tiers.order_by_tiers()`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)) puts first the result whose id the
+query names or starts, then title matches, and leaves the rest in fused order.
+`None` keeps the fused order throughout.
 
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is
@@ -5997,39 +6004,40 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 
 ### Modules
 
-| [`base`](_autosummary/ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                              |
-|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| [`cli`](_autosummary/ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                      |
-| [`config`](_autosummary/ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                               |
-| [`coverage`](_autosummary/ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                               |
-| [`embed`](_autosummary/ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                               |
-| [`eval`](_autosummary/ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                              |
-| [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval). |
-| [`find`](_autosummary/ir.find.html.md#module-ir.find)                       | `find`: scoped, federated search for people and assistants, with a query log.                                          |
-| [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                    |
-| [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                   |
-| [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                          |
-| [`improve`](_autosummary/ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                          |
-| [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                     |
-| [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                    |
-| [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                         |
-| [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                           |
-| [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                 |
-| [`querylog`](_autosummary/ir.querylog.html.md#module-ir.querylog)               | The query log: one record per search, the explicit feedback on it, and the miss report.                                |
-| [`registry`](_autosummary/ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                       |
-| [`requirements`](_autosummary/ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                 |
-| [`rerank`](_autosummary/ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                           |
-| [`retrieve`](_autosummary/ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                |
-| [`schedule`](_autosummary/ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                    |
-| [`scopes`](_autosummary/ir.scopes.html.md#module-ir.scopes)                   | Named search scopes: the words a person or an assistant uses instead of corpus names.                                  |
-| [`search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                               |
-| [`sources`](_autosummary/ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                       |
-| [`store`](_autosummary/ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                |
-| [`strategy`](_autosummary/ir.strategy.html.md#module-ir.strategy)               | Indexing strategies — the "what do we index?" seam.                                                                    |
-| [`synonyms`](_autosummary/ir.synonyms.html.md#module-ir.synonyms)               | The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.                                   |
-| [`synonyms_eval`](_autosummary/ir.synonyms_eval.html.md#module-ir.synonyms_eval)     | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                   |
-| [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                           |
-| [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.    |
+| [`base`](_autosummary/ir.base.html.md#module-ir.base)                       | Core data model for `ir`.                                                                                                    |
+|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| [`cli`](_autosummary/ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                            |
+| [`config`](_autosummary/ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                                     |
+| [`coverage`](_autosummary/ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                                     |
+| [`embed`](_autosummary/ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                                     |
+| [`eval`](_autosummary/ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                                    |
+| [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval).       |
+| [`find`](_autosummary/ir.find.html.md#module-ir.find)                       | `find`: scoped, federated search for people and assistants, with a query log.                                                |
+| [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                          |
+| [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                         |
+| [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                                |
+| [`improve`](_autosummary/ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |
+| [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                           |
+| [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                          |
+| [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                               |
+| [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                                 |
+| [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                       |
+| [`querylog`](_autosummary/ir.querylog.html.md#module-ir.querylog)               | The query log: one record per search, the explicit feedback on it, and the miss report.                                      |
+| [`registry`](_autosummary/ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                             |
+| [`requirements`](_autosummary/ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                       |
+| [`rerank`](_autosummary/ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                                 |
+| [`retrieve`](_autosummary/ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                      |
+| [`schedule`](_autosummary/ir.schedule.html.md#module-ir.schedule)               | Install and operate the OS job that runs `ir maintain` — `ir schedule` (issue #75).                                          |
+| [`scopes`](_autosummary/ir.scopes.html.md#module-ir.scopes)                   | Named search scopes: the words a person or an assistant uses instead of corpus names.                                        |
+| [`search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults) | Per-corpus search defaults: what `search` / `discover` use when the caller says nothing.                                     |
+| [`sources`](_autosummary/ir.sources.html.md#module-ir.sources)                 | Defining a corpus source — an abstract strategy plus parameters.                                                             |
+| [`store`](_autosummary/ir.store.html.md#module-ir.store)                     | Persistence for `ir` — the repository layer over `dol` key-value views.                                                      |
+| [`strategy`](_autosummary/ir.strategy.html.md#module-ir.strategy)               | Indexing strategies — the "what do we index?" seam.                                                                          |
+| [`synonyms`](_autosummary/ir.synonyms.html.md#module-ir.synonyms)               | The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.                                         |
+| [`synonyms_eval`](_autosummary/ir.synonyms_eval.html.md#module-ir.synonyms_eval)     | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                         |
+| [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                                 |
+| [`tiers`](_autosummary/ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](_autosummary/ir.find.html.md#ir.find.find). |
+| [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
 
 
 # _autosummary/ir.improve.html.md
@@ -10079,6 +10087,108 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 ```
 
 
+# _autosummary/ir.tiers.html.md
+
+# ir.tiers
+
+Ordered tiers in front of the fused ranking of [`ir.find.find()`](_autosummary/ir.find.html.md#ir.find.find).
+
+Someone looking for a thing they know types one or two words, often its identifier or
+the start of it, and expects it first. Fused ranks cannot promise that: scores from
+different kinds of corpora are not comparable. So results are put in tiers:
+
+1. a query word **is** the id, or the name in `owner/name` (`dol` for
+   `i2mint/dol`);
+2. a query word starts exactly one result’s id ([`MIN_PREFIX_CHARS`](_autosummary/ir.tiers.html.md#ir.tiers.MIN_PREFIX_CHARS) or more
+   characters);
+3. every query word is a word of the title, or ([`MIN_PREFIX_CHARS`](_autosummary/ir.tiers.html.md#ir.tiers.MIN_PREFIX_CHARS) or more
+   characters) starts one;
+4. everything else, in the fused order it came in.
+
+Inside the first three tiers, open items come before closed ones, then newest first
+when every one of them is dated; several items matching equally are all listed. A query longer than
+[`MAX_LOOKUP_WORDS`](_autosummary/ir.tiers.html.md#ir.tiers.MAX_LOOKUP_WORDS) is a description, not a lookup: only words shaped like an
+identifier (`/ - _ . #` or a digit) are matched against ids, so that “how to run the
+tests” does not jump to a thing called `run`.
+
+The pass reorders the candidates the search retrieved; it fetches nothing. Ids with
+inner structure (`session:turn`, `skill@parent`) are matched whole only.
+
+### Module Attributes
+
+| [`MAX_LOOKUP_WORDS`](_autosummary/ir.tiers.html.md#ir.tiers.MAX_LOOKUP_WORDS)   | Longest query (in words) treated as a lookup of a known thing.          |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`MIN_PREFIX_CHARS`](_autosummary/ir.tiers.html.md#ir.tiers.MIN_PREFIX_CHARS)   | Shortest query word that can match as the start of an id or title word. |
+
+### Functions
+
+| [`id_forms`](_autosummary/ir.tiers.html.md#ir.tiers.id_forms)(id_)               | An id, and the name of an `owner/name` id.                               |
+|------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`order_by_tiers`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)(query, hits) | `hits` in tier order; the last tier keeps the order it came in.          |
+| [`query_words`](_autosummary/ir.tiers.html.md#ir.tiers.query_words)(query)          | The lowercased words of `query`, without surrounding punctuation.        |
+| [`tier_of`](_autosummary/ir.tiers.html.md#ir.tiers.tier_of)(query, hits)        | The tier of each hit (anything with `ids`/`id` and `title`) for `query`. |
+
+### ir.tiers.MAX_LOOKUP_WORDS *= 2*
+
+Longest query (in words) treated as a lookup of a known thing.
+
+### ir.tiers.MIN_PREFIX_CHARS *= 4*
+
+Shortest query word that can match as the start of an id or title word.
+
+### ir.tiers.id_forms(id_)
+
+An id, and the name of an `owner/name` id.
+
+Deeper paths and URLs get no short form: every `.../docs/roadmap.md` or
+`.../issues/12` would answer to the same word.
+
+```pycon
+>>> id_forms("i2mint/dol")
+('i2mint/dol', 'dol')
+>>> id_forms("a/docs/Notes.md")
+('a/docs/notes.md',)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### ir.tiers.order_by_tiers(query, hits)
+
+`hits` in tier order; the last tier keeps the order it came in.
+
+Reads `state` and `time` (ISO 8601 text) from hits that have them.
+
+```pycon
+>>> from ir.find import FindHit
+>>> hits = [FindHit(i, "packages", i) for i in ("lkj", "dolphin", "dol")]
+>>> [h.id for h in order_by_tiers("dol", hits)]
+['dol', 'lkj', 'dolphin']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.tiers.query_words(query)
+
+The lowercased words of `query`, without surrounding punctuation.
+
+```pycon
+>>> query_words("Where is `py2mcp`?")
+['where', 'is', 'py2mcp']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.tiers.tier_of(query, hits)
+
+The tier of each hit (anything with `ids`/`id` and `title`) for `query`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+
 # _autosummary/ir.tools.html.md
 
 # ir.tools
@@ -10148,7 +10258,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 09:31 UTC** from commit <a href="https://github.com/i2mint/ir/commit/f729537f3ff0005e56d297de9d74645ca3368bbc"><code>f729537</code></a> on branch <code>master</code>, for **ir 0.1.116** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:42 UTC** from commit <a href="https://github.com/i2mint/ir/commit/166aa749911cd5a6bc8edc40e15213e1ed3eac06"><code>166aa74</code></a> on branch <code>master</code>, for **ir 0.1.117** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10157,7 +10267,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/f729537f3ff0005e56d297de9d74645ca3368bbc"><code>f729537f3ff0005e56d297de9d74645ca3368bbc</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/166aa749911cd5a6bc8edc40e15213e1ed3eac06"><code>166aa749911cd5a6bc8edc40e15213e1ed3eac06</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10168,9 +10278,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48029948330">48029948330</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48031929848">48031929848</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>f729537f3ff0005e56d297de9d74645ca3368bbc</code> (in the history of the built commit) |
+| Event commit | <code>166aa749911cd5a6bc8edc40e15213e1ed3eac06</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10195,13 +10305,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.116/">0.1.116</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.117/">0.1.117</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout f729537f3ff0005e56d297de9d74645ca3368bbc
+git checkout 166aa749911cd5a6bc8edc40e15213e1ed3eac06
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

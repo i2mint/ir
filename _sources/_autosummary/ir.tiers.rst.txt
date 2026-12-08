@@ -1,0 +1,22 @@
+ir.tiers
+========
+
+.. automodule:: ir.tiers
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_LOOKUP_WORDS
+      MIN_PREFIX_CHARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      id_forms
+      order_by_tiers
+      query_words
+      tier_of
+   

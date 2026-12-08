@@ -11,13 +11,14 @@ and need to be told when a search failed. [`find()`](#ir.find.find) is that faca
 2. run federated `discover` over the built ones (rank fusion across sources);
 3. **merge** hits that are the same thing seen from two corpora (a package and its
    GitHub repository) into one result carrying both ids;
-4. write one **query-log** record ([`ir.query log`](ir.querylog.html.md#module-ir.querylog)), whose id the
+4. **order** them in tiers ([`ir.tiers`](ir.tiers.html.md#module-ir.tiers)): the thing whose id was typed first;
+5. write one **query-log** record ([`ir.query log`](ir.querylog.html.md#module-ir.querylog)), whose id the
    output prints so a miss can be reported with `ir feedback`.
 
 Each step is a keyword seam with a working default: `open_corpus=` (which corpora
 are built), `search=` (the federated engine), `formulate=` (query variants: the
 synonym ledger, identity while it is empty), `merge=` (what counts as the same
-thing), `log=` (where records go; `None` logs nothing).
+thing), `order=` (what goes first), `log=` (where records go; `None` logs nothing).
 
 [`evaluate_find()`](#ir.find.evaluate_find) scores `find` on a case file (`query`, optional `scope`,
 `gold` ids in order) with MRR and recall@k, so each fix to scopes, synonyms or
@@ -119,7 +120,7 @@ MRR and recall@k of `find` over the scored cases, with each case’s first rank.
 A case is *unscored* when it has no gold, or when none of its corpora is built here:
 the metrics measure retrieval, not what this machine happens to have built.
 
-### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=())
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -128,7 +129,8 @@ One result: possibly several hits (one per corpus) for the same thing.
 `id` is the best-ranked hit’s id; `ids` every id merged into this result,
 best first (a package name and its `owner/repo`); `kind` the scope(s) it came
 from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
-this machine, when known.
+this machine, when known. `state` and `time` come from the corpus metadata of
+the same names, for corpora that record them.
 
 ### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
 
@@ -204,7 +206,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, budget_s=None, exclude=None, formulate=Ellipsis)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, exclude=None, formulate=Ellipsis)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -225,6 +227,11 @@ original first). The default expands it from the synonym ledger
 alone while the ledger is empty or names none of its words, so the default changes
 nothing until an entry exists. `None` searches the query alone. Variants used are
 named in `note` and logged.
+
+`order(query, hits)` reorders the merged results before the cut to `k`. The
+default ([`ir.tiers.order_by_tiers()`](ir.tiers.html.md#ir.tiers.order_by_tiers)) puts first the result whose id the
+query names or starts, then title matches, and leaves the rest in fused order.
+`None` keeps the fused order throughout.
 
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is

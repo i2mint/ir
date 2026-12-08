@@ -127,4 +127,5 @@
    synonyms
    synonyms_eval
    synopsis
+   tiers
    tools

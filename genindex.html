@@ -145,6 +145,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.synonyms.html">ir.synonyms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.synonyms_eval.html">ir.synonyms_eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.synopsis.html">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.tools.html">ir.tools</a></li>
 </ul>
 </li>
@@ -926,6 +927,8 @@
   <h2 id="I">I</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.tiers.html#ir.tiers.id_forms">id_forms() (in module ir.tiers)</a>
+</li>
       <li><a href="_autosummary/ir.retrieve.html#ir.retrieve.Identity">Identity (in module ir.retrieve)</a>
 </li>
       <li><a href="_autosummary/ir.formulate.html#ir.formulate.identity_formulator">identity_formulator() (in module ir.formulate)</a>
@@ -1199,6 +1202,13 @@
 </li>
       </ul></li>
       <li>
+    ir.tiers
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.tiers.html#module-ir.tiers">module</a>
+</li>
+      </ul></li>
+      <li>
     ir.tools
 
       <ul style="list-style-type:none">
@@ -1451,6 +1461,8 @@
         <li><a href="_autosummary/ir.graph.html#ir.graph.CorpusGraph.max_fan_in">(ir.graph.CorpusGraph method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.tiers.html#ir.tiers.MAX_LOOKUP_WORDS">MAX_LOOKUP_WORDS (in module ir.tiers)</a>
+</li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.MCP_TOOL_PARAM_KEYS">MCP_TOOL_PARAM_KEYS (in module ir.sources)</a>
 </li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.mcp_tool_record">mcp_tool_record() (in module ir.sources)</a>
@@ -1496,6 +1508,8 @@
       <li><a href="_autosummary/ir.eval.html#ir.eval.ComparisonReport.metrics">metrics (ir.eval.ComparisonReport attribute)</a>
 </li>
       <li><a href="_autosummary/ir.improve.html#ir.improve.metrics_path">metrics_path() (in module ir.improve)</a>
+</li>
+      <li><a href="_autosummary/ir.tiers.html#ir.tiers.MIN_PREFIX_CHARS">MIN_PREFIX_CHARS (in module ir.tiers)</a>
 </li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.MIN_SCAN_FRACTION">MIN_SCAN_FRACTION (in module ir.sources)</a>
 </li>
@@ -1593,6 +1607,8 @@
 </li>
         <li><a href="_autosummary/ir.synopsis.html#module-ir.synopsis">ir.synopsis</a>
 </li>
+        <li><a href="_autosummary/ir.tiers.html#module-ir.tiers">ir.tiers</a>
+</li>
         <li><a href="_autosummary/ir.tools.html#module-ir.tools">ir.tools</a>
 </li>
       </ul></li>
@@ -1654,16 +1670,18 @@
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.PackageRelevanceCase.observed">observed (ir.eval.PackageRelevanceCase attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.find.html#ir.find.open_built_corpus">open_built_corpus() (in module ir.find)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.html#ir.open_corpus">open_corpus() (in module ir)</a>
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/ir.index.html#ir.index.open_corpus">(in module ir.index)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.tiers.html#ir.tiers.order_by_tiers">order_by_tiers() (in module ir.tiers)</a>
+</li>
   </ul></td>
   </tr>
       </table>
@@ -1758,6 +1776,8 @@
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.tiers.html#ir.tiers.query_words">query_words() (in module ir.tiers)</a>
+</li>
       <li><a href="_autosummary/ir.eval_gen.html#ir.eval_gen.QueryGenerator">QueryGenerator (in module ir.eval_gen)</a>
 </li>
       <li><a href="_autosummary/ir.querylog.html#ir.querylog.QueryLog">QueryLog (class in ir.querylog)</a>
@@ -2199,6 +2219,8 @@
 </li>
       <li><a href="_autosummary/ir.synopsis.html#ir.synopsis.thin_description_predicate">thin_description_predicate() (in module ir.synopsis)</a>
 </li>
+      <li><a href="_autosummary/ir.tiers.html#ir.tiers.tier_of">tier_of() (in module ir.tiers)</a>
+</li>
       <li><a href="_autosummary/ir.base.html#ir.base.SearchHit.to_dict">to_dict() (ir.base.SearchHit method)</a>
 
       <ul style="list-style-type:none">
@@ -2355,7 +2377,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=566346bf"></script>
+    <script src="_static/documentation_options.js?v=f21bc2a6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
