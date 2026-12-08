@@ -906,12 +906,12 @@
 </span><span id="line-670"><span class="sd">    """</span>
 </span><span id="line-671">    <span class="k">if</span> <span class="ow">not</span> <span class="n">patterns</span><span class="p">:</span>
 </span><span id="line-672">        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">hits</span><span class="p">),</span> <span class="mi">0</span>
-</span><span id="line-673">    <span class="kn">from</span><span class="w"> </span><span class="nn">.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_excluded</span>
+</span><span id="line-673">    <span class="kn">from</span><span class="w"> </span><span class="nn">.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_under_excluded</span>
 </span><span id="line-674">
 </span><span id="line-675">    <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span>
 </span><span id="line-676">        <span class="n">h</span>
 </span><span id="line-677">        <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span>
-</span><span id="line-678">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">local_path</span> <span class="ow">and</span> <span class="n">_is_excluded</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">local_path</span><span class="p">),</span> <span class="n">patterns</span><span class="p">))</span>
+</span><span id="line-678">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">local_path</span> <span class="ow">and</span> <span class="n">_is_under_excluded</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">local_path</span><span class="p">),</span> <span class="n">patterns</span><span class="p">))</span>
 </span><span id="line-679">    <span class="p">]</span>
 </span><span id="line-680">    <span class="k">return</span> <span class="n">kept</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span></div>
 
@@ -1502,7 +1502,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=07422cd4"></script>
+    <script src="../../_static/documentation_options.js?v=a33aa8cd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

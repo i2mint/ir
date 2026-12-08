@@ -739,7 +739,7 @@
 </span><span id="line-507">            <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_under_excluded</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">patterns</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
 </span><span id="line-508">        <span class="p">]</span>
 </span><span id="line-509">        <span class="n">taken</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span id="line-510">        <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">extra_root</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+</span><span id="line-510">        <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">extra_root</span> <span class="ow">in</span> <span class="n">_symlinks_last</span><span class="p">(</span><span class="n">found</span><span class="p">):</span>
 </span><span id="line-511">            <span class="n">rel</span> <span class="o">=</span> <span class="n">report_id</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span>
 </span><span id="line-512">            <span class="n">real</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
 </span><span id="line-513">            <span class="k">if</span> <span class="n">real</span> <span class="ow">in</span> <span class="n">taken</span><span class="p">:</span>  <span class="c1"># a root overlapping the doc trees, or another root</span>
@@ -1200,265 +1200,278 @@
 </span><span id="line-939"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 </span><span id="line-940"><span class="w">    </span><span class="sd">"""Is the file, or any folder holding it, matched by an exclude pattern?</span>
 </span><span id="line-941">
-</span><span id="line-942"><span class="sd">    The exclude file names folders (``q/some-repo``) as well as globs, and a file</span>
-</span><span id="line-943"><span class="sd">    reached through a symlink is checked under its real path too.</span>
-</span><span id="line-944"><span class="sd">    """</span>
-</span><span id="line-945">    <span class="n">patterns</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span>
-</span><span id="line-946">    <span class="k">if</span> <span class="ow">not</span> <span class="n">patterns</span><span class="p">:</span>
-</span><span id="line-947">        <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-948">    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-949">        <span class="n">candidate</span>
-</span><span id="line-950">        <span class="k">for</span> <span class="n">real</span> <span class="ow">in</span> <span class="p">{</span><span class="n">path</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()}</span>
-</span><span id="line-951">        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="o">*</span><span class="n">real</span><span class="o">.</span><span class="n">parents</span><span class="p">)</span>
-</span><span id="line-952">    <span class="p">]</span>
-</span><span id="line-953">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_excluded</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="n">patterns</span><span class="p">)</span> <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">):</span>
-</span><span id="line-954">        <span class="k">return</span> <span class="kc">True</span>
-</span><span id="line-955">    <span class="c1"># ``q/some-repo`` is relative to the projects folder being indexed.</span>
-</span><span id="line-956">    <span class="k">return</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
-</span><span id="line-957">        <span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatch</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">(),</span> <span class="n">pattern</span><span class="p">)</span>
-</span><span id="line-958">        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">candidates</span>
-</span><span id="line-959">        <span class="k">if</span> <span class="n">candidate</span> <span class="o">!=</span> <span class="n">root</span> <span class="ow">and</span> <span class="n">candidate</span><span class="o">.</span><span class="n">is_relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-960">        <span class="k">for</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="n">patterns</span>
-</span><span id="line-961">    <span class="p">)</span>
-</span><span id="line-962">
-</span><span id="line-963">
+</span><span id="line-942"><span class="sd">    The exclude file names folders (``q/some-repo``) as well as globs, matched</span>
+</span><span id="line-943"><span class="sd">    absolute or relative to ``root`` and to the projects folder. A file reached</span>
+</span><span id="line-944"><span class="sd">    through a symlink is checked under its real path too.</span>
+</span><span id="line-945">
+</span><span id="line-946"><span class="sd">    The filesystem is consulted a fixed number of times per call, not once per</span>
+</span><span id="line-947"><span class="sd">    folder level: this runs for every report of every build.</span>
+</span><span id="line-948"><span class="sd">    """</span>
+</span><span id="line-949">    <span class="n">patterns</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span>
+</span><span id="line-950">    <span class="k">if</span> <span class="ow">not</span> <span class="n">patterns</span><span class="p">:</span>
+</span><span id="line-951">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-952">    <span class="n">bases</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">root</span><span class="p">]</span>
+</span><span id="line-953">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-954">        <span class="n">bases</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_projects_root</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+</span><span id="line-955">    <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+</span><span id="line-956">        <span class="k">pass</span>
+</span><span id="line-957">    <span class="c1"># as given; with its folders resolved; and wherever the file itself points</span>
+</span><span id="line-958">    <span class="n">spellings</span> <span class="o">=</span> <span class="p">{</span><span class="n">path</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">/</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()}</span>
+</span><span id="line-959">    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">{</span><span class="n">c</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">spellings</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="o">*</span><span class="n">p</span><span class="o">.</span><span class="n">parents</span><span class="p">)}:</span>
+</span><span id="line-960">        <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">candidate</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()]</span>
+</span><span id="line-961">        <span class="n">texts</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span id="line-962">            <span class="n">candidate</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+</span><span id="line-963">            <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">bases</span>
+</span><span id="line-964">            <span class="k">if</span> <span class="n">candidate</span> <span class="o">!=</span> <span class="n">base</span> <span class="ow">and</span> <span class="n">candidate</span><span class="o">.</span><span class="n">is_relative_to</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+</span><span id="line-965">        <span class="p">]</span>
+</span><span id="line-966">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatch</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">):</span>
+</span><span id="line-967">            <span class="k">return</span> <span class="kc">True</span>
+</span><span id="line-968">    <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-969">
+</span><span id="line-970">
+</span><span id="line-971"><span class="k">def</span><span class="w"> </span><span class="nf">_symlinks_last</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]:</span>
+</span><span id="line-972"><span class="w">    </span><span class="sd">"""``(path, folder)`` pairs, real files first: of two names for one report the</span>
+</span><span id="line-973"><span class="sd">    real one is the one indexed."""</span>
+</span><span id="line-974">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">())</span>
+</span><span id="line-975">
+</span><span id="line-976">
 <div class="viewcode-block" id="report_id">
 <a class="viewcode-back" href="../../_autosummary/ir.sources.html#ir.report_id">[docs]</a>
-</span><span id="line-964"><span class="k">def</span><span class="w"> </span><span class="nf">report_id</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-965"><span class="w">    </span><span class="sd">"""A report's id: relative to the projects root, else its absolute path.</span>
-</span><span id="line-966">
-</span><span id="line-967"><span class="sd">    POSIX-normalized, so an id is the same on every platform.</span>
-</span><span id="line-968"><span class="sd">    """</span>
-</span><span id="line-969">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-970">        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
-</span><span id="line-971">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-972">        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span></div>
+</span><span id="line-977"><span class="k">def</span><span class="w"> </span><span class="nf">report_id</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-978"><span class="w">    </span><span class="sd">"""A report's id: relative to the projects root, else its absolute path.</span>
+</span><span id="line-979">
+</span><span id="line-980"><span class="sd">    POSIX-normalized, so an id is the same on every platform.</span>
+</span><span id="line-981"><span class="sd">    """</span>
+</span><span id="line-982">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-983">        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+</span><span id="line-984">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-985">        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span></div>
 
-</span><span id="line-973">
-</span><span id="line-974">
-</span><span id="line-975"><span class="k">def</span><span class="w"> </span><span class="nf">_md_in</span><span class="p">(</span>
-</span><span id="line-976">    <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-</span><span id="line-977">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-978">    <span class="n">recursive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-979">    <span class="n">exclude_dirs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_EXCLUDE_DIRS</span><span class="p">,</span>
-</span><span id="line-980"><span class="p">):</span>
-</span><span id="line-981"><span class="w">    </span><span class="sd">"""Yield report ``*.md`` files in *folder*.</span>
-</span><span id="line-982">
-</span><span id="line-983"><span class="sd">    Recurses into subdirectories when *recursive* (default), skipping ALL-CAPS</span>
-</span><span id="line-984"><span class="sd">    filenames and any file living under an *exclude_dirs* or dotted directory</span>
-</span><span id="line-985"><span class="sd">    (per :func:`report_exclude_reason`, the shared inclusion SSOT).</span>
-</span><span id="line-986"><span class="sd">    """</span>
-</span><span id="line-987">    <span class="k">if</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span id="line-988">        <span class="k">return</span>
-</span><span id="line-989">    <span class="n">exclude</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">exclude_dirs</span><span class="p">)</span>
-</span><span id="line-990">    <span class="n">walk</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">rglob</span> <span class="k">if</span> <span class="n">recursive</span> <span class="k">else</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span>
-</span><span id="line-991">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">walk</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">):</span>
-</span><span id="line-992">        <span class="k">if</span> <span class="ow">not</span> <span class="n">f</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span id="line-993">            <span class="k">continue</span>
-</span><span id="line-994">        <span class="k">if</span> <span class="n">report_exclude_reason</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">exclude_dirs</span><span class="o">=</span><span class="n">exclude</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-995">            <span class="k">yield</span> <span class="n">f</span>
-</span><span id="line-996">
-</span><span id="line-997">
-</span><span id="line-998"><span class="k">def</span><span class="w"> </span><span class="nf">_project_of</span><span class="p">(</span><span class="n">rel_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-999"><span class="w">    </span><span class="sd">"""``i/dol/docs/x.md`` -&gt; ``dol`` (the package folder name).</span>
-</span><span id="line-1000">
-</span><span id="line-1001"><span class="sd">    With *root*, a pocket repo resolves to the repo, not the pocket:</span>
-</span><span id="line-1002"><span class="sd">    ``i/_zodals/zodal-groups/docs/x.md`` -&gt; ``zodal-groups``, and a root-level private</span>
-</span><span id="line-1003"><span class="sd">    companion to its folder: ``_name/docs/x.md`` -&gt; ``_name``.</span>
-</span><span id="line-1004"><span class="sd">    """</span>
-</span><span id="line-1005">    <span class="n">parts</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rel_path</span><span class="p">)</span><span class="o">.</span><span class="n">parts</span>
-</span><span id="line-1006">    <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-1007">        <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span id="line-1008">        <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">4</span>
-</span><span id="line-1009">        <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
-</span><span id="line-1010">        <span class="ow">and</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
-</span><span id="line-1011">    <span class="p">):</span>
-</span><span id="line-1012">        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
-</span><span id="line-1013">    <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-1014">        <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span id="line-1015">        <span class="ow">and</span> <span class="n">parts</span>
-</span><span id="line-1016">        <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">COMPANION_PREFIX</span><span class="p">)</span>
-</span><span id="line-1017">        <span class="ow">and</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">COMPANION_PREFIX</span> <span class="o">*</span> <span class="mi">2</span><span class="p">)</span>
-</span><span id="line-1018">        <span class="ow">and</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
-</span><span id="line-1019">    <span class="p">):</span>
-</span><span id="line-1020">        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># a root-level private companion: ``_name/docs/x.md``</span>
-</span><span id="line-1021">    <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">parts</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-1022">
-</span><span id="line-1023">
-</span><span id="line-1024"><span class="k">def</span><span class="w"> </span><span class="nf">_manifest_paths</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-</span><span id="line-1025"><span class="w">    </span><span class="sd">"""Absolute package directories listed in the ``.pth`` manifest."""</span>
-</span><span id="line-1026">    <span class="n">manifest</span> <span class="o">=</span> <span class="n">manifest</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PTH_FILEPATH"</span><span class="p">)</span>
-</span><span id="line-1027">    <span class="k">if</span> <span class="ow">not</span> <span class="n">manifest</span><span class="p">:</span>
-</span><span id="line-1028">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No manifest given and $PTH_FILEPATH is unset."</span><span class="p">)</span>
-</span><span id="line-1029">    <span class="n">paths</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-1030">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">manifest</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span id="line-1031">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-1032">        <span class="k">if</span> <span class="n">line</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span id="line-1033">            <span class="n">paths</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">line</span><span class="p">))</span>
-</span><span id="line-1034">    <span class="k">return</span> <span class="n">paths</span>
+</span><span id="line-986">
+</span><span id="line-987">
+</span><span id="line-988"><span class="k">def</span><span class="w"> </span><span class="nf">_md_in</span><span class="p">(</span>
+</span><span id="line-989">    <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+</span><span id="line-990">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-991">    <span class="n">recursive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-992">    <span class="n">exclude_dirs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_EXCLUDE_DIRS</span><span class="p">,</span>
+</span><span id="line-993"><span class="p">):</span>
+</span><span id="line-994"><span class="w">    </span><span class="sd">"""Yield report ``*.md`` files in *folder*.</span>
+</span><span id="line-995">
+</span><span id="line-996"><span class="sd">    Recurses into subdirectories when *recursive* (default), skipping ALL-CAPS</span>
+</span><span id="line-997"><span class="sd">    filenames and any file living under an *exclude_dirs* or dotted directory</span>
+</span><span id="line-998"><span class="sd">    (per :func:`report_exclude_reason`, the shared inclusion SSOT).</span>
+</span><span id="line-999"><span class="sd">    """</span>
+</span><span id="line-1000">    <span class="k">if</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span id="line-1001">        <span class="k">return</span>
+</span><span id="line-1002">    <span class="n">exclude</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">exclude_dirs</span><span class="p">)</span>
+</span><span id="line-1003">    <span class="n">walk</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">rglob</span> <span class="k">if</span> <span class="n">recursive</span> <span class="k">else</span> <span class="n">folder</span><span class="o">.</span><span class="n">glob</span>
+</span><span id="line-1004">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">walk</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">):</span>
+</span><span id="line-1005">        <span class="k">if</span> <span class="ow">not</span> <span class="n">f</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-1006">            <span class="k">continue</span>
+</span><span id="line-1007">        <span class="k">if</span> <span class="n">report_exclude_reason</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">exclude_dirs</span><span class="o">=</span><span class="n">exclude</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1008">            <span class="k">yield</span> <span class="n">f</span>
+</span><span id="line-1009">
+</span><span id="line-1010">
+</span><span id="line-1011"><span class="k">def</span><span class="w"> </span><span class="nf">_project_of</span><span class="p">(</span><span class="n">rel_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-1012"><span class="w">    </span><span class="sd">"""``i/dol/docs/x.md`` -&gt; ``dol`` (the package folder name).</span>
+</span><span id="line-1013">
+</span><span id="line-1014"><span class="sd">    With *root*, a pocket repo resolves to the repo, not the pocket:</span>
+</span><span id="line-1015"><span class="sd">    ``i/_zodals/zodal-groups/docs/x.md`` -&gt; ``zodal-groups``, and a root-level private</span>
+</span><span id="line-1016"><span class="sd">    companion to its folder: ``_name/docs/x.md`` -&gt; ``_name``.</span>
+</span><span id="line-1017"><span class="sd">    """</span>
+</span><span id="line-1018">    <span class="n">parts</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rel_path</span><span class="p">)</span><span class="o">.</span><span class="n">parts</span>
+</span><span id="line-1019">    <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-1020">        <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span id="line-1021">        <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">4</span>
+</span><span id="line-1022">        <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+</span><span id="line-1023">        <span class="ow">and</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+</span><span id="line-1024">    <span class="p">):</span>
+</span><span id="line-1025">        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+</span><span id="line-1026">    <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-1027">        <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span id="line-1028">        <span class="ow">and</span> <span class="n">parts</span>
+</span><span id="line-1029">        <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">COMPANION_PREFIX</span><span class="p">)</span>
+</span><span id="line-1030">        <span class="ow">and</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">COMPANION_PREFIX</span> <span class="o">*</span> <span class="mi">2</span><span class="p">)</span>
+</span><span id="line-1031">        <span class="ow">and</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+</span><span id="line-1032">    <span class="p">):</span>
+</span><span id="line-1033">        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># a root-level private companion: ``_name/docs/x.md``</span>
+</span><span id="line-1034">    <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">parts</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 </span><span id="line-1035">
 </span><span id="line-1036">
-</span><span id="line-1037"><span class="k">def</span><span class="w"> </span><span class="nf">_fleet_repo_dirs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-</span><span id="line-1038"><span class="w">    </span><span class="sd">"""Every repo checkout under the letter dirs, or ``[]`` when ``priv`` is absent.</span>
-</span><span id="line-1039">
-</span><span id="line-1040"><span class="sd">    ``priv.layout.scan_fleet`` is the fleet's SSOT for what is on disk (it already</span>
-</span><span id="line-1041"><span class="sd">    drops symlinked aliases); linked git worktrees are dropped here, being the</span>
-</span><span id="line-1042"><span class="sd">    same checkout as their main clone under another name.</span>
-</span><span id="line-1043"><span class="sd">    """</span>
-</span><span id="line-1044">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1045">        <span class="kn">from</span><span class="w"> </span><span class="nn">priv.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">scan_fleet</span>
-</span><span id="line-1046">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span id="line-1047">        <span class="k">return</span> <span class="p">[]</span>
-</span><span id="line-1048">    <span class="n">repos</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">scan_fleet</span><span class="p">()</span>
-</span><span id="line-1049">    <span class="k">return</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">repos</span> <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()]</span>
-</span><span id="line-1050">
-</span><span id="line-1051">
-</span><span id="line-1052"><span class="k">def</span><span class="w"> </span><span class="nf">_is_excluded</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">patterns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-1053"><span class="w">    </span><span class="sd">"""Does ``path`` (absolute, or relative to the projects folder) match a pattern?"""</span>
-</span><span id="line-1054">    <span class="n">patterns</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span>
-</span><span id="line-1055">    <span class="k">if</span> <span class="ow">not</span> <span class="n">patterns</span><span class="p">:</span>
-</span><span id="line-1056">        <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-1057">    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span><span class="n">path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()]</span>
-</span><span id="line-1058">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1059">        <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-1060">            <span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">_projects_root</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
-</span><span id="line-1061">        <span class="p">)</span>
-</span><span id="line-1062">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
-</span><span id="line-1063">        <span class="k">pass</span>
-</span><span id="line-1064">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatch</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">)</span>
-</span><span id="line-1065">
-</span><span id="line-1066">
+</span><span id="line-1037"><span class="k">def</span><span class="w"> </span><span class="nf">_manifest_paths</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+</span><span id="line-1038"><span class="w">    </span><span class="sd">"""Absolute package directories listed in the ``.pth`` manifest."""</span>
+</span><span id="line-1039">    <span class="n">manifest</span> <span class="o">=</span> <span class="n">manifest</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PTH_FILEPATH"</span><span class="p">)</span>
+</span><span id="line-1040">    <span class="k">if</span> <span class="ow">not</span> <span class="n">manifest</span><span class="p">:</span>
+</span><span id="line-1041">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No manifest given and $PTH_FILEPATH is unset."</span><span class="p">)</span>
+</span><span id="line-1042">    <span class="n">paths</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-1043">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">manifest</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span id="line-1044">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-1045">        <span class="k">if</span> <span class="n">line</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span> <span class="ow">and</span> <span class="n">Path</span><span class="p">(</span><span class="n">line</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span id="line-1046">            <span class="n">paths</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">line</span><span class="p">))</span>
+</span><span id="line-1047">    <span class="k">return</span> <span class="n">paths</span>
+</span><span id="line-1048">
+</span><span id="line-1049">
+</span><span id="line-1050"><span class="k">def</span><span class="w"> </span><span class="nf">_fleet_repo_dirs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+</span><span id="line-1051"><span class="w">    </span><span class="sd">"""Every repo checkout under the letter dirs, or ``[]`` when ``priv`` is absent.</span>
+</span><span id="line-1052">
+</span><span id="line-1053"><span class="sd">    ``priv.layout.scan_fleet`` is the fleet's SSOT for what is on disk (it already</span>
+</span><span id="line-1054"><span class="sd">    drops symlinked aliases); linked git worktrees are dropped here, being the</span>
+</span><span id="line-1055"><span class="sd">    same checkout as their main clone under another name.</span>
+</span><span id="line-1056"><span class="sd">    """</span>
+</span><span id="line-1057">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1058">        <span class="kn">from</span><span class="w"> </span><span class="nn">priv.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">scan_fleet</span>
+</span><span id="line-1059">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span id="line-1060">        <span class="k">return</span> <span class="p">[]</span>
+</span><span id="line-1061">    <span class="n">repos</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">scan_fleet</span><span class="p">()</span>
+</span><span id="line-1062">    <span class="k">return</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">repos</span> <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".git"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()]</span>
+</span><span id="line-1063">
+</span><span id="line-1064">
+</span><span id="line-1065"><span class="k">def</span><span class="w"> </span><span class="nf">_is_excluded</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">patterns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-1066"><span class="w">    </span><span class="sd">"""Does ``path`` (absolute, or relative to the projects folder) match a pattern?"""</span>
+</span><span id="line-1067">    <span class="n">patterns</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span>
+</span><span id="line-1068">    <span class="k">if</span> <span class="ow">not</span> <span class="n">patterns</span><span class="p">:</span>
+</span><span id="line-1069">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-1070">    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span><span class="n">path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()]</span>
+</span><span id="line-1071">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1072">        <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-1073">            <span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">_projects_root</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+</span><span id="line-1074">        <span class="p">)</span>
+</span><span id="line-1075">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
+</span><span id="line-1076">        <span class="k">pass</span>
+</span><span id="line-1077">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatch</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">)</span>
+</span><span id="line-1078">
+</span><span id="line-1079">
 <div class="viewcode-block" id="package_repo_dirs">
 <a class="viewcode-back" href="../../_autosummary/ir.sources.html#ir.package_repo_dirs">[docs]</a>
-</span><span id="line-1067"><span class="k">def</span><span class="w"> </span><span class="nf">package_repo_dirs</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-</span><span id="line-1068"><span class="w">    </span><span class="sd">"""Manifest package directories, then fleet repos the manifest does not name."""</span>
-</span><span id="line-1069">    <span class="n">dirs</span> <span class="o">=</span> <span class="n">_manifest_paths</span><span class="p">(</span><span class="n">manifest</span><span class="p">)</span>
-</span><span id="line-1070">    <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span><span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span><span class="p">}</span>
-</span><span id="line-1071">    <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">_fleet_repo_dirs</span><span class="p">():</span>
-</span><span id="line-1072">        <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span id="line-1073">            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
-</span><span id="line-1074">            <span class="n">dirs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
-</span><span id="line-1075">    <span class="k">return</span> <span class="n">dirs</span></div>
+</span><span id="line-1080"><span class="k">def</span><span class="w"> </span><span class="nf">package_repo_dirs</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+</span><span id="line-1081"><span class="w">    </span><span class="sd">"""Manifest package directories, then fleet repos the manifest does not name."""</span>
+</span><span id="line-1082">    <span class="n">dirs</span> <span class="o">=</span> <span class="n">_manifest_paths</span><span class="p">(</span><span class="n">manifest</span><span class="p">)</span>
+</span><span id="line-1083">    <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span><span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span><span class="p">}</span>
+</span><span id="line-1084">    <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">_fleet_repo_dirs</span><span class="p">():</span>
+</span><span id="line-1085">        <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span id="line-1086">            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+</span><span id="line-1087">            <span class="n">dirs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+</span><span id="line-1088">    <span class="k">return</span> <span class="n">dirs</span></div>
 
-</span><span id="line-1076">
-</span><span id="line-1077">
-</span><span id="line-1078"><span class="k">def</span><span class="w"> </span><span class="nf">_setup_cfg_metadata</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-1079"><span class="w">    </span><span class="sd">"""``{"description", "dependencies"}`` from ``path/setup.cfg`` (``{}`` if none).</span>
-</span><span id="line-1080">
-</span><span id="line-1081"><span class="sd">    ``[metadata] description`` and ``[options] install_requires``, for packages that</span>
-</span><span id="line-1082"><span class="sd">    predate ``pyproject.toml``'s ``[project]`` table. ``install_requires`` is read as</span>
-</span><span id="line-1083"><span class="sd">    setuptools reads it: one requirement per line, or a single line split on ``;``.</span>
-</span><span id="line-1084"><span class="sd">    A ``file:`` / ``attr:`` directive is not resolved and yields nothing. A repeated</span>
-</span><span id="line-1085"><span class="sd">    option keeps its last value; an unreadable file warns and yields ``{}``.</span>
-</span><span id="line-1086"><span class="sd">    """</span>
-</span><span id="line-1087">    <span class="n">cfg_path</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="s2">"setup.cfg"</span>
-</span><span id="line-1088">    <span class="k">if</span> <span class="ow">not</span> <span class="n">cfg_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span id="line-1089">        <span class="k">return</span> <span class="p">{}</span>
-</span><span id="line-1090">    <span class="n">cfg</span> <span class="o">=</span> <span class="n">configparser</span><span class="o">.</span><span class="n">ConfigParser</span><span class="p">(</span><span class="n">interpolation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span id="line-1091">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1092">        <span class="n">cfg</span><span class="o">.</span><span class="n">read_string</span><span class="p">(</span><span class="n">cfg_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span id="line-1093">    <span class="k">except</span> <span class="p">(</span><span class="n">configparser</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">UnicodeDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-1094">        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-1095">            <span class="sa">f</span><span class="s2">"Could not parse </span><span class="si">{</span><span class="n">cfg_path</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">); ignoring its metadata."</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span>
-</span><span id="line-1096">        <span class="p">)</span>
-</span><span id="line-1097">        <span class="k">return</span> <span class="p">{}</span>
-</span><span id="line-1098">
-</span><span id="line-1099">    <span class="k">def</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="n">option</span><span class="p">):</span>
-</span><span id="line-1100">        <span class="n">v</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="n">option</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-1101">        <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"file:"</span><span class="p">,</span> <span class="s2">"attr:"</span><span class="p">))</span> <span class="k">else</span> <span class="n">v</span>
-</span><span id="line-1102">
-</span><span id="line-1103">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-1104">    <span class="k">if</span> <span class="n">description</span> <span class="o">:=</span> <span class="n">value</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">):</span>
-</span><span id="line-1105">        <span class="n">out</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="n">description</span>
-</span><span id="line-1106">    <span class="n">requires</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="s2">"options"</span><span class="p">,</span> <span class="s2">"install_requires"</span><span class="p">)</span>
-</span><span id="line-1107">    <span class="n">lines</span> <span class="o">=</span> <span class="n">requires</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">requires</span> <span class="k">else</span> <span class="n">requires</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span>
-</span><span id="line-1108">    <span class="k">if</span> <span class="n">deps</span> <span class="o">:=</span> <span class="p">[</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ln</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)]:</span>
-</span><span id="line-1109">        <span class="n">out</span><span class="p">[</span><span class="s2">"dependencies"</span><span class="p">]</span> <span class="o">=</span> <span class="n">deps</span>
-</span><span id="line-1110">    <span class="k">return</span> <span class="n">out</span>
+</span><span id="line-1089">
+</span><span id="line-1090">
+</span><span id="line-1091"><span class="k">def</span><span class="w"> </span><span class="nf">_setup_cfg_metadata</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-1092"><span class="w">    </span><span class="sd">"""``{"description", "dependencies"}`` from ``path/setup.cfg`` (``{}`` if none).</span>
+</span><span id="line-1093">
+</span><span id="line-1094"><span class="sd">    ``[metadata] description`` and ``[options] install_requires``, for packages that</span>
+</span><span id="line-1095"><span class="sd">    predate ``pyproject.toml``'s ``[project]`` table. ``install_requires`` is read as</span>
+</span><span id="line-1096"><span class="sd">    setuptools reads it: one requirement per line, or a single line split on ``;``.</span>
+</span><span id="line-1097"><span class="sd">    A ``file:`` / ``attr:`` directive is not resolved and yields nothing. A repeated</span>
+</span><span id="line-1098"><span class="sd">    option keeps its last value; an unreadable file warns and yields ``{}``.</span>
+</span><span id="line-1099"><span class="sd">    """</span>
+</span><span id="line-1100">    <span class="n">cfg_path</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="s2">"setup.cfg"</span>
+</span><span id="line-1101">    <span class="k">if</span> <span class="ow">not</span> <span class="n">cfg_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-1102">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-1103">    <span class="n">cfg</span> <span class="o">=</span> <span class="n">configparser</span><span class="o">.</span><span class="n">ConfigParser</span><span class="p">(</span><span class="n">interpolation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-1104">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1105">        <span class="n">cfg</span><span class="o">.</span><span class="n">read_string</span><span class="p">(</span><span class="n">cfg_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span id="line-1106">    <span class="k">except</span> <span class="p">(</span><span class="n">configparser</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">UnicodeDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-1107">        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-1108">            <span class="sa">f</span><span class="s2">"Could not parse </span><span class="si">{</span><span class="n">cfg_path</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">); ignoring its metadata."</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span>
+</span><span id="line-1109">        <span class="p">)</span>
+</span><span id="line-1110">        <span class="k">return</span> <span class="p">{}</span>
 </span><span id="line-1111">
-</span><span id="line-1112">
-</span><span id="line-1113"><span class="k">def</span><span class="w"> </span><span class="nf">_package_json_description</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-1114"><span class="w">    </span><span class="sd">"""The ``description`` of ``path/package.json``, or ``""``."""</span>
-</span><span id="line-1115">    <span class="n">pj</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="s2">"package.json"</span>
-</span><span id="line-1116">    <span class="k">if</span> <span class="ow">not</span> <span class="n">pj</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span id="line-1117">        <span class="k">return</span> <span class="s2">""</span>
-</span><span id="line-1118">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1119">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">pj</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span id="line-1120">    <span class="k">except</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
-</span><span id="line-1121">        <span class="k">return</span> <span class="s2">""</span>
-</span><span id="line-1122">
-</span><span id="line-1123">
-</span><span id="line-1124"><span class="k">def</span><span class="w"> </span><span class="nf">_scan_packages</span><span class="p">(</span><span class="n">dirs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Path</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">readme_chars</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
-</span><span id="line-1125"><span class="w">    </span><span class="sd">"""Build ``{package_name: {name, description, readme, owner, deps, path}}``.</span>
-</span><span id="line-1126">
-</span><span id="line-1127"><span class="sd">    ``description`` and ``deps`` come from ``pyproject.toml``'s ``[project]``, each</span>
-</span><span id="line-1128"><span class="sd">    falling back to ``setup.cfg`` when ``[project]`` does not declare it (and the</span>
-</span><span id="line-1129"><span class="sd">    description, last, to ``package.json``).</span>
-</span><span id="line-1130">
-</span><span id="line-1131"><span class="sd">    The key is the directory name; a second directory with the same name (e.g.</span>
-</span><span id="line-1132"><span class="sd">    ``t/x`` and ``tt/x``) is keyed ``name@parent`` rather than overwriting it.</span>
-</span><span id="line-1133"><span class="sd">    """</span>
-</span><span id="line-1134">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1135">        <span class="kn">import</span><span class="w"> </span><span class="nn">tomllib</span>
-</span><span id="line-1136">    <span class="k">except</span> <span class="ne">ModuleNotFoundError</span><span class="p">:</span>  <span class="c1"># Python 3.10: tomli if present, else no metadata</span>
-</span><span id="line-1137">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1138">            <span class="kn">import</span><span class="w"> </span><span class="nn">tomli</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">tomllib</span>
-</span><span id="line-1139">        <span class="k">except</span> <span class="ne">ModuleNotFoundError</span><span class="p">:</span>
-</span><span id="line-1140">            <span class="n">tomllib</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-1141">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-1142">                <span class="s2">"Neither tomllib (Python 3.11+) nor tomli is available; indexing "</span>
-</span><span id="line-1143">                <span class="s2">"packages without pyproject descriptions or deps."</span><span class="p">,</span>
-</span><span id="line-1144">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-</span><span id="line-1145">            <span class="p">)</span>
-</span><span id="line-1146">
-</span><span id="line-1147">    <span class="n">scope</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-1148">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">dirs</span><span class="p">:</span>
-</span><span id="line-1149">        <span class="n">name</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span>
-</span><span id="line-1150">        <span class="n">proj</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-1151">        <span class="n">pyproject</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="s2">"pyproject.toml"</span>
-</span><span id="line-1152">        <span class="k">if</span> <span class="n">tomllib</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pyproject</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span id="line-1153">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1154">                <span class="n">data</span> <span class="o">=</span> <span class="n">tomllib</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">pyproject</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span id="line-1155">                <span class="n">table</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="p">{})</span>
-</span><span id="line-1156">                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span id="line-1157">                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"[project] is not a table"</span><span class="p">)</span>
-</span><span id="line-1158">                <span class="n">proj</span> <span class="o">=</span> <span class="n">table</span>
-</span><span id="line-1159">            <span class="k">except</span> <span class="p">(</span><span class="n">tomllib</span><span class="o">.</span><span class="n">TOMLDecodeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-1160">                <span class="c1"># Warn rather than silently thinning the index (matching the</span>
-</span><span id="line-1161">                <span class="c1"># warn-on-degradation discipline used across ir).</span>
-</span><span id="line-1162">                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-1163">                    <span class="sa">f</span><span class="s2">"Could not parse </span><span class="si">{</span><span class="n">pyproject</span><span class="si">}</span><span class="s2"> for package </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">); "</span>
-</span><span id="line-1164">                    <span class="sa">f</span><span class="s2">"falling back to setup.cfg / package.json metadata."</span><span class="p">,</span>
-</span><span id="line-1165">                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-</span><span id="line-1166">                <span class="p">)</span>
-</span><span id="line-1167">        <span class="c1"># A field [project] declares wins; otherwise setup.cfg's (older packages).</span>
-</span><span id="line-1168">        <span class="n">cfg</span> <span class="o">=</span> <span class="n">_setup_cfg_metadata</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-1169">        <span class="n">description</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-1170">            <span class="n">proj</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span>
-</span><span id="line-1171">            <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span>
-</span><span id="line-1172">            <span class="ow">or</span> <span class="n">_package_json_description</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-1173">        <span class="p">)</span>
-</span><span id="line-1174">        <span class="n">deps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
-</span><span id="line-1175">            <span class="n">proj</span><span class="p">[</span><span class="s2">"dependencies"</span><span class="p">]</span>
-</span><span id="line-1176">            <span class="k">if</span> <span class="s2">"dependencies"</span> <span class="ow">in</span> <span class="n">proj</span>
-</span><span id="line-1177">            <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dependencies"</span><span class="p">,</span> <span class="p">[])</span>
-</span><span id="line-1178">        <span class="p">)</span>
-</span><span id="line-1179">        <span class="n">readme</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span id="line-1180">        <span class="k">for</span> <span class="n">cand</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"README.md"</span><span class="p">,</span> <span class="s2">"README.rst"</span><span class="p">,</span> <span class="s2">"README.txt"</span><span class="p">):</span>
-</span><span id="line-1181">            <span class="n">rp</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="n">cand</span>
-</span><span id="line-1182">            <span class="k">if</span> <span class="n">rp</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span id="line-1183">                <span class="n">readme</span> <span class="o">=</span> <span class="n">rp</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">)[:</span><span class="n">readme_chars</span><span class="p">]</span>
-</span><span id="line-1184">                <span class="k">break</span>
-</span><span id="line-1185">        <span class="n">key</span> <span class="o">=</span> <span class="n">name</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">scope</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-1186">        <span class="n">scope</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-1187">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span id="line-1188">            <span class="s2">"description"</span><span class="p">:</span> <span class="n">description</span><span class="p">,</span>
-</span><span id="line-1189">            <span class="s2">"readme"</span><span class="p">:</span> <span class="n">readme</span><span class="p">,</span>
-</span><span id="line-1190">            <span class="s2">"owner"</span><span class="p">:</span> <span class="s2">"ours"</span><span class="p">,</span>
-</span><span id="line-1191">            <span class="s2">"deps"</span><span class="p">:</span> <span class="n">deps</span><span class="p">,</span>
-</span><span id="line-1192">            <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
-</span><span id="line-1193">        <span class="p">}</span>
-</span><span id="line-1194">    <span class="k">return</span> <span class="n">scope</span>
+</span><span id="line-1112">    <span class="k">def</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="n">option</span><span class="p">):</span>
+</span><span id="line-1113">        <span class="n">v</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="n">option</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-1114">        <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"file:"</span><span class="p">,</span> <span class="s2">"attr:"</span><span class="p">))</span> <span class="k">else</span> <span class="n">v</span>
+</span><span id="line-1115">
+</span><span id="line-1116">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-1117">    <span class="k">if</span> <span class="n">description</span> <span class="o">:=</span> <span class="n">value</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">):</span>
+</span><span id="line-1118">        <span class="n">out</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="n">description</span>
+</span><span id="line-1119">    <span class="n">requires</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="s2">"options"</span><span class="p">,</span> <span class="s2">"install_requires"</span><span class="p">)</span>
+</span><span id="line-1120">    <span class="n">lines</span> <span class="o">=</span> <span class="n">requires</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">requires</span> <span class="k">else</span> <span class="n">requires</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span>
+</span><span id="line-1121">    <span class="k">if</span> <span class="n">deps</span> <span class="o">:=</span> <span class="p">[</span><span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ln</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)]:</span>
+</span><span id="line-1122">        <span class="n">out</span><span class="p">[</span><span class="s2">"dependencies"</span><span class="p">]</span> <span class="o">=</span> <span class="n">deps</span>
+</span><span id="line-1123">    <span class="k">return</span> <span class="n">out</span>
+</span><span id="line-1124">
+</span><span id="line-1125">
+</span><span id="line-1126"><span class="k">def</span><span class="w"> </span><span class="nf">_package_json_description</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-1127"><span class="w">    </span><span class="sd">"""The ``description`` of ``path/package.json``, or ``""``."""</span>
+</span><span id="line-1128">    <span class="n">pj</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="s2">"package.json"</span>
+</span><span id="line-1129">    <span class="k">if</span> <span class="ow">not</span> <span class="n">pj</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-1130">        <span class="k">return</span> <span class="s2">""</span>
+</span><span id="line-1131">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1132">        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">pj</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-1133">    <span class="k">except</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+</span><span id="line-1134">        <span class="k">return</span> <span class="s2">""</span>
+</span><span id="line-1135">
+</span><span id="line-1136">
+</span><span id="line-1137"><span class="k">def</span><span class="w"> </span><span class="nf">_scan_packages</span><span class="p">(</span><span class="n">dirs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Path</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">readme_chars</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+</span><span id="line-1138"><span class="w">    </span><span class="sd">"""Build ``{package_name: {name, description, readme, owner, deps, path}}``.</span>
+</span><span id="line-1139">
+</span><span id="line-1140"><span class="sd">    ``description`` and ``deps`` come from ``pyproject.toml``'s ``[project]``, each</span>
+</span><span id="line-1141"><span class="sd">    falling back to ``setup.cfg`` when ``[project]`` does not declare it (and the</span>
+</span><span id="line-1142"><span class="sd">    description, last, to ``package.json``).</span>
+</span><span id="line-1143">
+</span><span id="line-1144"><span class="sd">    The key is the directory name; a second directory with the same name (e.g.</span>
+</span><span id="line-1145"><span class="sd">    ``t/x`` and ``tt/x``) is keyed ``name@parent`` rather than overwriting it.</span>
+</span><span id="line-1146"><span class="sd">    """</span>
+</span><span id="line-1147">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1148">        <span class="kn">import</span><span class="w"> </span><span class="nn">tomllib</span>
+</span><span id="line-1149">    <span class="k">except</span> <span class="ne">ModuleNotFoundError</span><span class="p">:</span>  <span class="c1"># Python 3.10: tomli if present, else no metadata</span>
+</span><span id="line-1150">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1151">            <span class="kn">import</span><span class="w"> </span><span class="nn">tomli</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">tomllib</span>
+</span><span id="line-1152">        <span class="k">except</span> <span class="ne">ModuleNotFoundError</span><span class="p">:</span>
+</span><span id="line-1153">            <span class="n">tomllib</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-1154">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-1155">                <span class="s2">"Neither tomllib (Python 3.11+) nor tomli is available; indexing "</span>
+</span><span id="line-1156">                <span class="s2">"packages without pyproject descriptions or deps."</span><span class="p">,</span>
+</span><span id="line-1157">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="line-1158">            <span class="p">)</span>
+</span><span id="line-1159">
+</span><span id="line-1160">    <span class="n">scope</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-1161">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">dirs</span><span class="p">:</span>
+</span><span id="line-1162">        <span class="n">name</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span>
+</span><span id="line-1163">        <span class="n">proj</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-1164">        <span class="n">pyproject</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="s2">"pyproject.toml"</span>
+</span><span id="line-1165">        <span class="k">if</span> <span class="n">tomllib</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pyproject</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-1166">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1167">                <span class="n">data</span> <span class="o">=</span> <span class="n">tomllib</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">pyproject</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span id="line-1168">                <span class="n">table</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="p">{})</span>
+</span><span id="line-1169">                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span id="line-1170">                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"[project] is not a table"</span><span class="p">)</span>
+</span><span id="line-1171">                <span class="n">proj</span> <span class="o">=</span> <span class="n">table</span>
+</span><span id="line-1172">            <span class="k">except</span> <span class="p">(</span><span class="n">tomllib</span><span class="o">.</span><span class="n">TOMLDecodeError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-1173">                <span class="c1"># Warn rather than silently thinning the index (matching the</span>
+</span><span id="line-1174">                <span class="c1"># warn-on-degradation discipline used across ir).</span>
+</span><span id="line-1175">                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-1176">                    <span class="sa">f</span><span class="s2">"Could not parse </span><span class="si">{</span><span class="n">pyproject</span><span class="si">}</span><span class="s2"> for package </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">); "</span>
+</span><span id="line-1177">                    <span class="sa">f</span><span class="s2">"falling back to setup.cfg / package.json metadata."</span><span class="p">,</span>
+</span><span id="line-1178">                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="line-1179">                <span class="p">)</span>
+</span><span id="line-1180">        <span class="c1"># A field [project] declares wins; otherwise setup.cfg's (older packages).</span>
+</span><span id="line-1181">        <span class="n">cfg</span> <span class="o">=</span> <span class="n">_setup_cfg_metadata</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-1182">        <span class="n">description</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-1183">            <span class="n">proj</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span>
+</span><span id="line-1184">            <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span>
+</span><span id="line-1185">            <span class="ow">or</span> <span class="n">_package_json_description</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-1186">        <span class="p">)</span>
+</span><span id="line-1187">        <span class="n">deps</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+</span><span id="line-1188">            <span class="n">proj</span><span class="p">[</span><span class="s2">"dependencies"</span><span class="p">]</span>
+</span><span id="line-1189">            <span class="k">if</span> <span class="s2">"dependencies"</span> <span class="ow">in</span> <span class="n">proj</span>
+</span><span id="line-1190">            <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dependencies"</span><span class="p">,</span> <span class="p">[])</span>
+</span><span id="line-1191">        <span class="p">)</span>
+</span><span id="line-1192">        <span class="n">readme</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span id="line-1193">        <span class="k">for</span> <span class="n">cand</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"README.md"</span><span class="p">,</span> <span class="s2">"README.rst"</span><span class="p">,</span> <span class="s2">"README.txt"</span><span class="p">):</span>
+</span><span id="line-1194">            <span class="n">rp</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="n">cand</span>
+</span><span id="line-1195">            <span class="k">if</span> <span class="n">rp</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-1196">                <span class="n">readme</span> <span class="o">=</span> <span class="n">rp</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">)[:</span><span class="n">readme_chars</span><span class="p">]</span>
+</span><span id="line-1197">                <span class="k">break</span>
+</span><span id="line-1198">        <span class="n">key</span> <span class="o">=</span> <span class="n">name</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">scope</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-1199">        <span class="n">scope</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-1200">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span id="line-1201">            <span class="s2">"description"</span><span class="p">:</span> <span class="n">description</span><span class="p">,</span>
+</span><span id="line-1202">            <span class="s2">"readme"</span><span class="p">:</span> <span class="n">readme</span><span class="p">,</span>
+</span><span id="line-1203">            <span class="s2">"owner"</span><span class="p">:</span> <span class="s2">"ours"</span><span class="p">,</span>
+</span><span id="line-1204">            <span class="s2">"deps"</span><span class="p">:</span> <span class="n">deps</span><span class="p">,</span>
+</span><span id="line-1205">            <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
+</span><span id="line-1206">        <span class="p">}</span>
+</span><span id="line-1207">    <span class="k">return</span> <span class="n">scope</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -1472,7 +1485,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=07422cd4"></script>
+    <script src="../../_static/documentation_options.js?v=a33aa8cd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
