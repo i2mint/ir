@@ -507,7 +507,7 @@ class CorpusSource:
             and not _is_under_excluded(path, patterns, root=root)
         ]
         taken: set[Path] = set()
-        for path, extra_root in found:
+        for path, extra_root in _symlinks_last(found):
             rel = report_id(path, root)
             real = path.resolve()
             if real in taken:  # a root overlapping the doc trees, or another root
@@ -939,26 +939,39 @@ def _is_under_excluded(
 ) -> bool:
     """Is the file, or any folder holding it, matched by an exclude pattern?
 
-    The exclude file names folders (``q/some-repo``) as well as globs, and a file
-    reached through a symlink is checked under its real path too.
+    The exclude file names folders (``q/some-repo``) as well as globs, matched
+    absolute or relative to ``root`` and to the projects folder. A file reached
+    through a symlink is checked under its real path too.
+
+    The filesystem is consulted a fixed number of times per call, not once per
+    folder level: this runs for every report of every build.
     """
     patterns = list(patterns)
     if not patterns:
         return False
-    candidates = [
-        candidate
-        for real in {path, path.resolve()}
-        for candidate in (real, *real.parents)
-    ]
-    if any(_is_excluded(candidate, patterns) for candidate in candidates):
-        return True
-    # ``q/some-repo`` is relative to the projects folder being indexed.
-    return root is not None and any(
-        fnmatch.fnmatch(candidate.relative_to(root).as_posix(), pattern)
-        for candidate in candidates
-        if candidate != root and candidate.is_relative_to(root)
-        for pattern in patterns
-    )
+    bases = [] if root is None else [root]
+    try:
+        bases.append(_projects_root().resolve())
+    except RuntimeError:
+        pass
+    # as given; with its folders resolved; and wherever the file itself points
+    spellings = {path, path.parent.resolve() / path.name, path.resolve()}
+    for candidate in {c for p in spellings for c in (p, *p.parents)}:
+        texts = [candidate.as_posix()]
+        texts += [
+            candidate.relative_to(base).as_posix()
+            for base in bases
+            if candidate != base and candidate.is_relative_to(base)
+        ]
+        if any(fnmatch.fnmatch(t, p) for t in texts for p in patterns):
+            return True
+    return False
+
+
+def _symlinks_last(found: Iterable[tuple]) -> list[tuple]:
+    """``(path, folder)`` pairs, real files first: of two names for one report the
+    real one is the one indexed."""
+    return sorted(found, key=lambda pair: pair[0].is_symlink())
 
 
 def report_id(path: Path, root: Path) -> str:

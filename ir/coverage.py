@@ -31,6 +31,7 @@ from .sources import (
     DFLT_EXCLUDE_DIRS,
     _is_excluded,
     _is_under_excluded,
+    _symlinks_last,
     _projects_root,
     package_repo_dirs,
     iter_extra_report_files,
@@ -149,30 +150,36 @@ def reports_coverage(
     excluded: dict[str, int] = {}
     missing: list[str] = []
     seen: set[str] = set()
+    taken: set[Path] = set()  # real files, as the build skips duplicates
     in_trees = (
         (path, folder)
         for folder in iter_report_doc_folders(root)
         for path in folder.rglob("*.md")
         if path.is_file()
     )
-    for files in (in_trees, iter_extra_report_files(extra_roots, missing_ok=True)):
-        for path, folder in files:
-            # The ids from_md_reports stores, so the disk↔index diff is exact.
-            rel = report_id(path, root)
-            if rel in seen:  # a file can't be double-counted across globs
-                continue
-            seen.add(rel)
+    extras = iter_extra_report_files(extra_roots, missing_ok=True)
+    for path, folder in _symlinks_last([*in_trees, *extras]):
+        # The ids from_md_reports stores, so the disk↔index diff is exact.
+        rel = report_id(path, root)
+        if rel in seen:  # a file can't be double-counted across globs
+            continue
+        seen.add(rel)
+        reason = report_exclude_reason(path, folder, exclude_dirs=exclude)
+        if reason is None and _is_under_excluded(path, patterns, root=root):
+            reason = "excluded_by_pattern"
+        if reason is not None:
             on_disk += 1
-            reason = report_exclude_reason(path, folder, exclude_dirs=exclude)
-            if reason is None and _is_under_excluded(path, patterns, root=root):
-                reason = "excluded_by_pattern"
-            if reason is not None:
-                excluded[reason] = excluded.get(reason, 0) + 1
-                continue
-            if rel in indexed_ids:
-                indexed += 1
-            else:
-                missing.append(rel)
+            excluded[reason] = excluded.get(reason, 0) + 1
+            continue
+        real = path.resolve()
+        if real in taken:
+            continue
+        taken.add(real)
+        on_disk += 1
+        if rel in indexed_ids:
+            indexed += 1
+        else:
+            missing.append(rel)
     missing.sort()
     return CoverageReport(
         name=name,
