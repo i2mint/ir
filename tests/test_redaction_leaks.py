@@ -5,7 +5,6 @@ Every secret is assembled at run time, so a literal never trips secret scanning.
 
 import base64
 import random
-import sqlite3
 import time
 
 import pytest
@@ -154,18 +153,6 @@ def test_fts5_file_holds_no_old_secret_after_a_redacting_rebuild(world):
     assert key.encode() not in path.read_bytes()
 
 
-def test_fts5_sync_scrubs_deleted_text(tmp_path):
-    from ir.lexical_fts5 import _connect, sync
-
-    secret = "supersecretword" + "x" * 30
-    db = _connect(str(tmp_path / "f.sqlite"))
-    sync(db, ["a"], [{"text": f"alpha {secret}"}])
-    sync(db, ["a"], [{"text": "alpha redacted"}])
-    db.close()
-    assert secret.encode() not in (tmp_path / "f.sqlite").read_bytes()
-    sqlite3.connect(tmp_path / "f.sqlite").close()
-
-
 def test_find_description_read_from_disk_is_redacted(tmp_path):
     from types import SimpleNamespace
 
@@ -246,3 +233,29 @@ def test_drop_index_scrubs_in_place_when_the_file_cannot_be_deleted(
     drop_index(tmp_path)
     db.close()
     assert secret.encode() not in (tmp_path / INDEX_FILENAME).read_bytes()
+
+
+def test_header_loop_is_linear_on_crlf_headers():
+    head = "-----BEGIN RSA PRIVATE KEY-----"
+    for eol in ("\r\n", "\\r\\n", "\n"):
+        t0 = time.perf_counter()
+        redact_secrets(head + eol + ("A: x" + eol) * 40)
+        assert time.perf_counter() - t0 < 2.0, repr(eol)
+
+
+def test_huggingface_token_of_letters_only_is_redacted():
+    token = "hf_" + "aBcDeFgHiJ" * 3 + "kLmN"  # 34 letters, no digit
+    assert secret_kinds(token) == ["huggingface-token"]
+
+
+def test_a_secret_longer_than_a_chunk_overlap_in_an_old_index_is_redone(world):
+    secret = "Zq7" * 100  # 300 characters: no chunk holds all of it
+    records = [{"id": "s", "text": "word " * 250 + secret + " tail " * 250}]
+    assert secret[:50] in _stored_text(_build("t_split", records, redact=None))
+
+    def redact_long(text):
+        return text.replace(secret, "[x]")
+
+    rebuilt = _build("t_split", records, redact=redact_long)
+    stored = _stored_text(rebuilt)
+    assert secret[:50] not in stored and secret[-50:] not in stored

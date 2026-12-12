@@ -17,7 +17,7 @@ from typing import Any
 _GAP = r"(?:\\n|\\r|\s)"
 # Exactly one line ending. A header line ends here and not at the next ``_GAP``, so
 # its trailing spaces cannot also be matched by the gap: that overlap was quadratic.
-_EOL = r"(?:\\r\\n|\\n|\\r|\r\n|\n|\r)"
+_EOL = r"(?:\\r\\n|\\n|\r\n|\n)"
 _BASE64 = r"[A-Za-z0-9+/=]"
 _KEY_END = r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
 # Not after a letter or digit. ``\b`` also fails after ``_``, which hid a token glued
@@ -33,7 +33,7 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
     # is left alone.
     "private-key": re.compile(
         r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
-        rf"{_GAP}+(?:[A-Za-z-]+: [^\n\\\r]*{_EOL}{_GAP}*)*"
+        rf"{_GAP}+(?:[A-Za-z-]+: [^\n\\\r]*{_EOL})*{_GAP}*"
         rf"(?:{_BASE64}{{16,}}(?:{_GAP}+|(?!{_BASE64})))+"
         rf"(?:{_BASE64}*{_GAP}*{_KEY_END})?"
     ),
@@ -47,7 +47,7 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
         rf"{_START}(?:gh[pousr]_[A-Za-z0-9]{{36,}}|github_pat_[A-Za-z0-9_]{{60,}})"
     ),
     "gitlab-token": re.compile(rf"{_START}glpat-[A-Za-z0-9_-]{{20,}}"),
-    # npm_ and hf_ also start ordinary identifiers: a real token has a digit.
+    # npm_ also starts ordinary identifiers: a real token has a digit.
     "npm-token": re.compile(
         rf"{_START}npm_(?=[A-Za-z]{{0,35}}\d)[A-Za-z0-9]{{36}}(?![A-Za-z0-9])"
     ),
@@ -62,9 +62,7 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
         r"https://hooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}"
     ),
     "google-api-key": re.compile(rf"{_START}AIza[0-9A-Za-z_-]{{35}}"),
-    "huggingface-token": re.compile(
-        rf"{_START}hf_(?=[A-Za-z]{{0,33}}\d)[A-Za-z0-9]{{34,}}"
-    ),
+    "huggingface-token": re.compile(rf"{_START}hf_[A-Za-z0-9]{{34}}(?![A-Za-z0-9])"),
     "pypi-token": re.compile(rf"{_START}pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{{50,}}"),
     "age-secret-key": re.compile(r"AGE-SECRET-KEY-1[0-9A-Z]{58}"),
     # Starts only at the beginning of a run of token characters, so a run is scanned once.

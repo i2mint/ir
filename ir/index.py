@@ -217,7 +217,11 @@ def build(
         )
         # Indexed under other redaction (or none): look once, redo only if needed.
         if unchanged and redact and prev.get("redact_id") != redact_id:
-            if holds_unredacted(prev):
+            # A token cut across a chunk edge matches no single stored chunk, so the
+            # whole text is looked at too.
+            if holds_unredacted(prev) or (
+                isinstance(raw, (str, Mapping)) and redact_values(raw, redact) != raw
+            ):
                 unchanged = False
                 scrub = True
             else:
