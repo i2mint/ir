@@ -60,7 +60,7 @@ from typing import Any
 
 from .base import SearchHit
 from .retrieve import Retriever
-from .secret_scan import redact_secrets
+from .secret_scan import redact_secrets, redact_values
 
 #: How many files one ``rg`` call is handed (keeps argv under the OS limit).
 DFLT_RG_BATCH = 500
@@ -486,11 +486,24 @@ def grep_hits(
             score=float(score),
             # grep reads raw files: redact before the cut, which could halve a key
             text=redact_secrets(first.strip())[:snippet_chars],
-            metadata={**meta_for(f, kept[f]), "n_matches": n},
+            # What the caller's ``metadata_of`` read from the file is redacted too;
+            # the path and filename stay, they are what a link needs.
+            metadata=_redacted_user_meta(meta_for(f, kept[f])) | {"n_matches": n},
             source=source,
         )
         for score, n, f, first in scored[:k]
     ]
+
+
+def _redacted_user_meta(meta: dict) -> dict:
+    """``meta`` with credentials redacted, except ``path`` and ``filename``."""
+    keep = {k: meta[k] for k in ("path", "filename") if k in meta}
+    return {
+        **redact_values(
+            {k: v for k, v in meta.items() if k not in keep}, redact_secrets
+        ),
+        **keep,
+    }
 
 
 def make_grep_retriever(

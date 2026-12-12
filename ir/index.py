@@ -26,6 +26,7 @@ import numpy as np
 
 from .base import Record, ledger_key
 from .embed import make_embedder, make_embedder_for_id
+from .lexical_fts5 import drop_index as drop_lexical_index
 from .secret_scan import redact_secrets, redact_values
 from .sources import CorpusSource
 from .store import CorpusStore
@@ -222,6 +223,10 @@ def build(
         if unchanged and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
+        # Redact the whole text first: cut into chunks, a key or a token would be
+        # split and no chunk would hold enough of it to be recognised.
+        if redact and isinstance(raw, str):
+            raw = redact(raw)
         plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
@@ -245,6 +250,7 @@ def build(
     # the old ones that are not reused, then update its ledger entry. A run
     # killed part-way never leaves an artifact ledgered without records.
     new_rows: dict[str, list] = defaultdict(list)
+    replaced = False  # whether any stored record gave way to a new one
     for item, text, vec in zip(flat, texts, vectors, strict=True):  # one per surface
         new_rows[item[0]].append((item, text, vec))
 
@@ -269,6 +275,7 @@ def build(
             )
             record_ids.append(rid)
         if prev:
+            replaced = True
             for rid in set(prev.get("record_ids", [])) - set(record_ids):
                 store.delete_record(rid)
         store.set_ledger_entry(
@@ -282,6 +289,11 @@ def build(
                 "redact_id": redact_id,
             },
         )
+
+    if redact and replaced:
+        # A persisted lexical index still holds the text these records had before.
+        # It is derived, and the next lexical="fts5" search rebuilds it.
+        drop_lexical_index(store.index_dir)
 
     if full:
         for key, entry in store.ledger_items():

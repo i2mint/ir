@@ -97,19 +97,20 @@ def audit_corpus(
         if found:
             secrets.setdefault(id_, set()).update(found)
     folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
+    shown_folders: Counter = Counter()  # two folders can redact to the same label
+    for folder, n in folders.items():
+        shown_folders[redact_secrets(folder)] += n
+    shown_secrets: dict[str, set[str]] = {}
+    for id_, kinds in secrets.items():
+        shown_secrets.setdefault(redact_secrets(id_), set()).update(kinds)
     return AuditReport(
         name,
         artifacts=len(paths),
-        folders={
-            redact_secrets(f): n
-            for f, n in sorted(folders.items(), key=lambda kv: (-kv[1], kv[0]))
-        },
+        folders=dict(sorted(shown_folders.items(), key=lambda kv: (-kv[1], kv[0]))),
         excluded=sorted(
             redact_secrets(id_)
             for id_, path in paths.items()
             if path and _is_under_excluded(Path(path), patterns, root=root)
         ),
-        secrets={
-            redact_secrets(id_): sorted(kinds) for id_, kinds in sorted(secrets.items())
-        },
+        secrets={id_: sorted(kinds) for id_, kinds in sorted(shown_secrets.items())},
     )

@@ -1,0 +1,205 @@
+"""Credentials that used to pass index-time redaction (issue #230): one test per case.
+
+Every secret is assembled at run time, so a literal never trips secret scanning.
+"""
+
+import base64
+import random
+import sqlite3
+import time
+
+import pytest
+
+import ir
+from ir.audit import audit_corpus
+from ir.secret_scan import redact_secrets, secret_kinds
+
+GH = "ghp_" + "Ab3" * 13  # 39 chars after the prefix
+
+
+def _pem_body(lines=24, seed=3):
+    rnd = random.Random(seed)
+    raw = bytes(rnd.randrange(256) for _ in range(48 * lines))
+    b64 = base64.b64encode(raw).decode()
+    return [b64[i : i + 64] for i in range(0, len(b64), 64)]
+
+
+def _pem(header=True):
+    body = "\n".join(_pem_body())
+    if not header:
+        return body
+    return f"-----BEGIN RSA PRIVATE KEY-----\n{body}\n-----END RSA PRIVATE KEY-----"
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    for var in ("CONFIG", "DATA", "CACHE"):
+        monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
+    return tmp_path
+
+
+def _build(name, records, **kwargs):
+    ir.registry.register(name, "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name=name, fetcher=lambda: records, metadata_keys=kwargs.pop("keys", [])
+    )
+    return ir.build(source, embedder="light", **kwargs)
+
+
+def _stored_text(corpus):
+    _ids, metas = corpus.store.metas()
+    return "\n".join(m.get("text", "") for m in metas)
+
+
+def test_long_pem_key_is_redacted_whole_not_chunk_by_chunk(world):
+    body = _pem_body()
+    corpus = _build("t_pem", [{"id": "k", "text": "notes\n" + _pem()}])
+    stored = _stored_text(corpus)
+    assert all(line not in stored for line in body)
+    assert "[redacted private-key]" in stored
+
+
+def test_token_cut_at_a_chunk_edge_is_redacted(world):
+    from ir.strategy import Chunked  # the default; the text is longer than a chunk
+
+    filler = "word " * 400
+    for pad in range(0, 40, 3):  # whatever the offset, no chunk keeps a token
+        text = filler[:pad] + f" {GH} " + filler
+        corpus = _build(f"t_edge{pad}", [{"id": "e", "text": text}])
+        assert GH[:20] not in _stored_text(corpus), pad
+    assert Chunked  # the strategy under test is the default one
+
+
+def test_headerless_pem_body_is_redacted():
+    body = "\n".join(_pem_body(6))
+    assert "private" not in redact_secrets("x\n" + body + "\ny").lower()
+    assert "pem-body" in secret_kinds(body)
+
+
+def test_quoted_pem_body_is_redacted():
+    body = "\n".join("> " + line for line in _pem_body(6))
+    assert "pem-body" in secret_kinds(body)
+
+
+def test_hex_hash_lines_are_not_a_key():
+    hashes = "\n".join(("ab12" * 16) for _ in range(5))
+    assert secret_kinds(hashes) == []
+
+
+def test_private_key_scan_is_linear():
+    header = "-----BEGIN RSA PRIVATE KEY-----\n"
+    times = []
+    for n in (4000, 16000):
+        text = header + "Proc-Type: 4,ENCRYPTED" + " " * n + "\nA: " + " " * n
+        t0 = time.perf_counter()
+        redact_secrets(text)
+        times.append(time.perf_counter() - t0)
+    assert times[1] < 2.0, times  # 16 KB took about 8 s when it was quadratic
+
+
+def test_pgp_private_block_is_redacted():
+    body = "\n".join(_pem_body(4))
+    text = f"-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n{body}\n-----END PGP PRIVATE KEY BLOCK-----"
+    assert redact_secrets(text) == "[redacted private-key]"
+
+
+@pytest.mark.parametrize(
+    "kind, secret",
+    [
+        ("github-token", "my_" + GH),
+        ("npm-token", "npm_" + "aB3" * 12),
+        ("gitlab-token", "glpat-" + "x1" * 12),
+        ("jwt", "eyJ" + "a" * 12 + ".eyJ" + "b" * 12 + "." + "c" * 12),
+        ("age-secret-key", "AGE-SECRET-KEY-1" + "Q" * 58),
+        ("elevenlabs-key", "sk_" + "0a" * 24),
+        (
+            "slack-webhook",
+            "https://hooks.slack.com/services/T"
+            + "0" * 8
+            + "/B"
+            + "1" * 8
+            + "/"
+            + "x" * 24,
+        ),
+    ],
+)
+def test_more_token_formats(kind, secret):
+    assert kind in secret_kinds(f"see {secret} here")
+
+
+def test_url_credentials_keep_the_host():
+    out = redact_secrets("clone https://bob:" + "hunter" + "2@example.org/repo.git")
+    assert out == "clone https://[redacted url-credentials]@example.org/repo.git"
+    assert secret_kinds("https://example.org:8080/path") == []
+
+
+def test_redact_id_changed_so_old_indexes_are_rechecked():
+    assert redact_secrets.redact_id != "secrets-1"
+
+
+def test_fts5_file_holds_no_old_secret_after_a_redacting_rebuild(world):
+    key = "AKIA" + "Q" * 16
+    records = [{"id": "n", "text": f"deploy with {key} today {'filler ' * 20}"}]
+    corpus = _build("t_fts", records, redact=None)
+    ir.search(corpus, "deploy", mode="lexical", lexical="fts5")  # writes the file
+    path = corpus.store.index_dir / "lexical_fts5.sqlite"
+    assert path.exists() and key.encode() in path.read_bytes()
+    _build("t_fts", records)  # default redaction rewrites the record
+    assert not path.exists() or key.encode() not in path.read_bytes()
+    again = _build("t_fts", records)  # nothing changed: the next search starts afresh
+    ir.search(again, "deploy", mode="lexical", lexical="fts5")
+    assert key.encode() not in path.read_bytes()
+
+
+def test_fts5_sync_scrubs_deleted_text(tmp_path):
+    from ir.lexical_fts5 import _connect, sync
+
+    secret = "supersecretword" + "x" * 30
+    db = _connect(str(tmp_path / "f.sqlite"))
+    sync(db, ["a"], [{"text": f"alpha {secret}"}])
+    sync(db, ["a"], [{"text": "alpha redacted"}])
+    db.close()
+    assert secret.encode() not in (tmp_path / "f.sqlite").read_bytes()
+    sqlite3.connect(tmp_path / "f.sqlite").close()
+
+
+def test_find_description_read_from_disk_is_redacted(tmp_path):
+    from types import SimpleNamespace
+
+    from ir.find import to_find_hit
+
+    md = tmp_path / "SKILL.md"
+    md.write_text(f"---\ndescription: use {GH} to deploy\n---\nbody\n")
+    d = SimpleNamespace(
+        artifact_id="s",
+        name="s",
+        source="skills",
+        metadata={"path": str(md)},
+        summary="",
+        score=1.0,
+    )
+    hit = to_find_hit(d, kinds={})
+    assert GH not in hit.description
+
+
+def test_grep_metadata_is_redacted(tmp_path):
+    from ir.grep import grep_hits
+
+    (tmp_path / "a.md").write_text("needle here\n")
+    hits = grep_hits(
+        "needle",
+        paths=None,
+        roots=[tmp_path],
+        metadata_of=lambda f: {"owner": f"holder of {GH}"},
+    )
+    assert hits and GH not in str(hits[0].metadata)
+
+
+def test_audit_merges_labels_that_redact_alike(world):
+    records = [
+        {"id": f"{GH[:-1]}{c}", "text": "AKIA" + "Q" * 16 + " here"} for c in "XY"
+    ]
+    corpus = _build("t_dup", records)
+    del corpus
+    report = audit_corpus("t_dup", scan=lambda t: ["aws-access-key"])
+    assert sum(1 for _ in report.secrets) == 1  # one label, not two overwritten

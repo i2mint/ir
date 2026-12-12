@@ -37,6 +37,7 @@ from typing import Any
 
 from .base import ledger_key
 from .config import excluded_patterns
+from .secret_scan import redact_secrets
 from .scopes import (
     Scope,
     corpus_kinds,
@@ -467,7 +468,8 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
     # is only where the query's words were.
     description = (
         meta.get("description")
-        or _file_description(local)
+        # Read live from disk, so it never went through the build's redaction.
+        or redact_secrets(_file_description(local))
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
     return FindHit(

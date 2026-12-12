@@ -73,6 +73,18 @@ def match_expression(
 SCHEMA_VERSION = 1
 
 
+def drop_index(index_dir: str | Path | None) -> None:
+    """Delete the index file (and its journal files) in ``index_dir``; it is derived.
+
+    Used when records were rewritten, so that text the corpus no longer holds (a
+    secret redacted by a later build) does not stay in the file's pages.
+    """
+    if index_dir is None:
+        return
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        Path(str(Path(index_dir) / INDEX_FILENAME) + suffix).unlink(missing_ok=True)
+
+
 def _connect(path: str) -> sqlite3.Connection:
     """Open (or create) the index file; rebuild it if its schema or tokenizer differ.
 
@@ -82,6 +94,8 @@ def _connect(path: str) -> sqlite3.Connection:
     db = sqlite3.connect(
         path, check_same_thread=False, timeout=30, isolation_level=None
     )
+    # Deleted text is overwritten with zeros, not left in free pages.
+    db.execute("PRAGMA secure_delete=ON")
     layout = f"{SCHEMA_VERSION}:{TOKENIZER}"
     try:
         db.execute("CREATE TABLE IF NOT EXISTS meta(layout TEXT)")
@@ -145,6 +159,9 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
     except BaseException:
         db.execute("ROLLBACK")
         raise
+    if drop:  # merge the FTS5 segments that still hold the old text, and free the pages
+        db.execute("INSERT INTO fts(fts) VALUES('optimize')")
+        db.execute("VACUUM")
     return {
         "added": len(new),
         "changed": len(changed),
