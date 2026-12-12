@@ -259,3 +259,24 @@ def test_a_secret_longer_than_a_chunk_overlap_in_an_old_index_is_redone(world):
     rebuilt = _build("t_split", records, redact=redact_long)
     stored = _stored_text(rebuilt)
     assert secret[:50] not in stored and secret[-50:] not in stored
+
+
+def test_private_key_scan_is_linear_on_whitespace_after_the_header():
+    head = "-----BEGIN RSA PRIVATE KEY-----"
+    for tail in (" ", "\n", "\r\n", "\\n"):
+        t0 = time.perf_counter()
+        redact_secrets(head + tail * 16000)
+        assert time.perf_counter() - t0 < 2.0, repr(tail)
+
+
+def test_fts5_file_is_scrubbed_when_the_leaking_file_was_edited_too(world):
+    key = "AKIA" + "Q" * 16
+    first = [{"id": "n", "text": f"deploy with {key} today {'filler ' * 20}"}]
+    corpus = _build("t_edit", first, redact=None)
+    ir.search(corpus, "deploy", mode="lexical", lexical="fts5")
+    path = corpus.store.index_dir / "lexical_fts5.sqlite"
+    assert key.lower().encode() in path.read_bytes()
+    edited = [{"id": "n", "text": f"deploy again with {key} today {'filler ' * 20}"}]
+    again = _build("t_edit", edited)  # edited and redacted in one build
+    ir.search(again, "deploy", mode="lexical", lexical="fts5")
+    assert key.lower().encode() not in path.read_bytes()

@@ -33,7 +33,7 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
     # is left alone.
     "private-key": re.compile(
         r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
-        rf"{_GAP}+(?:[A-Za-z-]+: [^\n\\\r]*{_EOL})*{_GAP}*"
+        rf"{_GAP}+(?:[A-Za-z-]+: [^\n\\\r]*{_EOL}{_GAP}*)*"
         rf"(?:{_BASE64}{{16,}}(?:{_GAP}+|(?!{_BASE64})))+"
         rf"(?:{_BASE64}*{_GAP}*{_KEY_END})?"
     ),

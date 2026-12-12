@@ -216,11 +216,16 @@ def build(
             and all(rid in stored_ids for rid in prev.get("record_ids", []))
         )
         # Indexed under other redaction (or none): look once, redo only if needed.
+        # Whatever was indexed before may sit in a derived lexical index, so that is
+        # dropped once, whether or not this artifact changed.
+        if redact and prev and prev.get("redact_id") != redact_id:
+            scrub = True
         if unchanged and redact and prev.get("redact_id") != redact_id:
             # A token cut across a chunk edge matches no single stored chunk, so the
             # whole text is looked at too.
             if holds_unredacted(prev) or (
-                isinstance(raw, (str, Mapping)) and redact_values(raw, redact) != raw
+                isinstance(raw, (str, Mapping))
+                and redact_values(raw, redact) != redact_values(raw, str)
             ):
                 unchanged = False
                 scrub = True
@@ -299,7 +304,7 @@ def build(
     if scrub:
         # Records were rewritten because they held a secret: a persisted lexical index
         # still holds that text. It is derived, and the next lexical="fts5" search
-        # rebuilds it. (Ordinary edits are scrubbed by that search's own sync.)
+        # rebuilds it.
         drop_lexical_index(store.index_dir)
 
     if full:
