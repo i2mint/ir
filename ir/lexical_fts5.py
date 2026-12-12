@@ -81,8 +81,22 @@ def drop_index(index_dir: str | Path | None) -> None:
     """
     if index_dir is None:
         return
-    for suffix in ("", "-wal", "-shm", "-journal"):
-        Path(str(Path(index_dir) / INDEX_FILENAME) + suffix).unlink(missing_ok=True)
+    path = str(Path(index_dir) / INDEX_FILENAME)
+    try:
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            Path(path + suffix).unlink(missing_ok=True)
+    except OSError:  # Windows will not delete a file another connection holds open
+        try:
+            db = sqlite3.connect(path, timeout=5, isolation_level=None)
+            try:
+                db.execute("PRAGMA secure_delete=ON")
+                for table in ("fts", "rec", "meta"):
+                    db.execute(f"DROP TABLE IF EXISTS {table}")
+                db.execute("VACUUM")
+            finally:
+                db.close()
+        except sqlite3.Error:
+            pass  # best effort: the next fts5 search syncs and scrubs what is left
 
 
 def _connect(path: str) -> sqlite3.Connection:

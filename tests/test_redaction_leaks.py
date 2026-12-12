@@ -225,3 +225,24 @@ def test_identifiers_that_start_like_a_token_are_left_alone():
         "cfg.npm_PackageConfigurationResolverForWorkspacesA",
     ):
         assert redact_secrets(name) == name
+
+
+def test_drop_index_scrubs_in_place_when_the_file_cannot_be_deleted(
+    tmp_path, monkeypatch
+):
+    """Windows refuses to delete a file another connection holds open."""
+    from pathlib import Path
+
+    from ir.lexical_fts5 import INDEX_FILENAME, _connect, drop_index, sync
+
+    secret = "supersecretword" + "x" * 30
+    db = _connect(str(tmp_path / INDEX_FILENAME))
+    sync(db, ["a"], [{"text": f"alpha {secret}"}])
+
+    def refuse(self, missing_ok=False):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    drop_index(tmp_path)
+    db.close()
+    assert secret.encode() not in (tmp_path / INDEX_FILENAME).read_bytes()
