@@ -121,12 +121,17 @@ def test_federated_floor_follows_each_corpus_defaults(tmp_path, monkeypatch):
     _isolate(tmp_path, monkeypatch)
     corpus = _build(tmp_path)
     corpus.store.set_search_defaults({"surface_weights": {"document": 2.0}})
-    # Weights rescale the scores, so no calibrated floor applies: warn, like the
-    # single-corpus form does, instead of gating on a mis-scaled floor.
+    # Weights rescale the scores and have a floor of their own: none is stored for
+    # these, so warn, like the single-corpus form does, instead of gating on the
+    # plain floor.
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         ir.discover(["notes"], "deploy", mode="dense", min_score="auto")
-    assert any("rescale" in str(w.message) for w in caught)
+    assert any(
+        "no calibration stored" in str(w.message)
+        and "surface_weights" in str(w.message)
+        for w in caught
+    )
 
 
 def test_unreadable_registry_does_not_break_search(tmp_path, monkeypatch):
