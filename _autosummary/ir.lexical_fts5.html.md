@@ -35,10 +35,11 @@ last query word also matches longer words), `match` (`"any"`, default, or
 
 ### Functions
 
-| [`fts5_backend`](#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index.   |
-|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| [`match_expression`](#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                        |
-| [`sync`](#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                        |
+| [`drop_index`](#ir.lexical_fts5.drop_index)(index_dir)                             | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| [`fts5_backend`](#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...) | A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
+| [`match_expression`](#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])      | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
+| [`sync`](#ir.lexical_fts5.sync)(db, ids, metas)                              | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
 
 ### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
 
@@ -54,6 +55,16 @@ Unicode word characters, folded, stemmed.
 
 * **Type:**
   The FTS5 tokenizer
+
+### ir.lexical_fts5.drop_index(index_dir)
+
+Delete the index file (and its journal files) in `index_dir`; it is derived.
+
+Used when records were rewritten, so that text the corpus no longer holds (a
+secret redacted by a later build) does not stay in the file’s pages.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### ir.lexical_fts5.fts5_backend(corpus, ids, metas, candidates, query, , fetch, cache_key=None, options=None)
 

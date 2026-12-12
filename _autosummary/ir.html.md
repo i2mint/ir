@@ -42,7 +42,7 @@ the reviewing search subagent shipped under `.claude/`.
 
 | [`resolve_reranker`](#ir.resolve_reranker)(spec)                             | The reranker `spec` names, or `None` when there is none to apply.                                                                               |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`calibration_key`](#ir.calibration_key)(mode[, tag, fusion])               | The key an abstention floor is stored and loaded under.                                                                                         |
+| [`calibration_key`](#ir.calibration_key)(mode[, tag, fusion, weights])      | The key an abstention floor is stored and loaded under.                                                                                         |
 | [`search_tool`](#ir.search_tool)(query, \*, corpus[, k, mode, ...])     | Search a named `ir` corpus and return a JSON-serializable result dict.                                                                          |
 | [`make_search`](#ir.make_search)(corpus, \*[, name, description, ...])  | Return a **corpus-bound** `search(query, k=...) -> dict` tool.                                                                                  |
 | [`with_synopsis`](#ir.with_synopsis)(strategy, \*[, synthesize, ...])     | Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.                                                                         |
@@ -1265,7 +1265,7 @@ Build (or update) a registered/preset corpus by *name*; returns a [`Corpus`](ir.
 `embedder` (e.g. `"light"` for the numpy-only hashing embedder),
 `full` (prune artifacts no longer in the source), and `batch_size`.
 
-### ir.calibration_key(mode, tag=None, , fusion=None)
+### ir.calibration_key(mode, tag=None, , fusion=None, weights=None)
 
 The key an abstention floor is stored and loaded under.
 
@@ -1273,7 +1273,9 @@ The key an abstention floor is stored and loaded under.
 working); `"<mode>+<tag>"` for a reranked one. A hybrid ranking fused other than
 by the default `"rrf"` scores on another scale, so its floor gets its own
 `"<mode>~<fusion>"` key (a reranked search is scored by the reranker, so its key
-ignores `fusion`).
+ignores `fusion` and `weights`). `surface_weights` rescale a first-stage score,
+so a weighted ranking’s floor gets its own `"...@<weights tag>"` key (see
+`weights_tag()`); no weights, no suffix, so existing floors keep working.
 
 ```pycon
 >>> calibration_key("hybrid")
@@ -1282,6 +1284,8 @@ ignores `fusion`).
 'hybrid+rerank-m+artifact'
 >>> calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")
 ('hybrid~blend', 'hybrid')
+>>> calibration_key("hybrid", weights={"deps": 2.0}) == "hybrid@" + weights_tag({"deps": 2.0})
+True
 ```
 
 * **Return type:**

@@ -303,22 +303,23 @@
 </span><span id="line-97">        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
 </span><span id="line-98">            <span class="n">secrets</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">id_</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
 </span><span id="line-99">    <span class="n">folders</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">_folder_of</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
-</span><span id="line-100">    <span class="k">return</span> <span class="n">AuditReport</span><span class="p">(</span>
-</span><span id="line-101">        <span class="n">name</span><span class="p">,</span>
-</span><span id="line-102">        <span class="n">artifacts</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">),</span>
-</span><span id="line-103">        <span class="n">folders</span><span class="o">=</span><span class="p">{</span>
-</span><span id="line-104">            <span class="n">redact_secrets</span><span class="p">(</span><span class="n">f</span><span class="p">):</span> <span class="n">n</span>
-</span><span id="line-105">            <span class="k">for</span> <span class="n">f</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">folders</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-</span><span id="line-106">        <span class="p">},</span>
-</span><span id="line-107">        <span class="n">excluded</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span>
-</span><span id="line-108">            <span class="n">redact_secrets</span><span class="p">(</span><span class="n">id_</span><span class="p">)</span>
-</span><span id="line-109">            <span class="k">for</span> <span class="n">id_</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span id="line-110">            <span class="k">if</span> <span class="n">path</span> <span class="ow">and</span> <span class="n">_is_under_excluded</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">patterns</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-111">        <span class="p">),</span>
-</span><span id="line-112">        <span class="n">secrets</span><span class="o">=</span><span class="p">{</span>
-</span><span id="line-113">            <span class="n">redact_secrets</span><span class="p">(</span><span class="n">id_</span><span class="p">):</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">kinds</span><span class="p">)</span> <span class="k">for</span> <span class="n">id_</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">secrets</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
-</span><span id="line-114">        <span class="p">},</span>
-</span><span id="line-115">    <span class="p">)</span></div>
+</span><span id="line-100">    <span class="n">shown_folders</span><span class="p">:</span> <span class="n">Counter</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span>  <span class="c1"># two folders can redact to the same label</span>
+</span><span id="line-101">    <span class="k">for</span> <span class="n">folder</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">folders</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-102">        <span class="n">shown_folders</span><span class="p">[</span><span class="n">redact_secrets</span><span class="p">(</span><span class="n">folder</span><span class="p">)]</span> <span class="o">+=</span> <span class="n">n</span>
+</span><span id="line-103">    <span class="n">shown_secrets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-104">    <span class="k">for</span> <span class="n">id_</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="n">secrets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-105">        <span class="n">shown_secrets</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">redact_secrets</span><span class="p">(</span><span class="n">id_</span><span class="p">),</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kinds</span><span class="p">)</span>
+</span><span id="line-106">    <span class="k">return</span> <span class="n">AuditReport</span><span class="p">(</span>
+</span><span id="line-107">        <span class="n">name</span><span class="p">,</span>
+</span><span id="line-108">        <span class="n">artifacts</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">),</span>
+</span><span id="line-109">        <span class="n">folders</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">shown_folders</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))),</span>
+</span><span id="line-110">        <span class="n">excluded</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span>
+</span><span id="line-111">            <span class="n">redact_secrets</span><span class="p">(</span><span class="n">id_</span><span class="p">)</span>
+</span><span id="line-112">            <span class="k">for</span> <span class="n">id_</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span id="line-113">            <span class="k">if</span> <span class="n">path</span> <span class="ow">and</span> <span class="n">_is_under_excluded</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">patterns</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-114">        <span class="p">),</span>
+</span><span id="line-115">        <span class="n">secrets</span><span class="o">=</span><span class="p">{</span><span class="n">id_</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">kinds</span><span class="p">)</span> <span class="k">for</span> <span class="n">id_</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">shown_secrets</span><span class="o">.</span><span class="n">items</span><span class="p">())},</span>
+</span><span id="line-116">    <span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -333,7 +334,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=68b33800"></script>
+    <script src="../../_static/documentation_options.js?v=cccbbc19"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

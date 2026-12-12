@@ -1,4 +1,4 @@
-> built 2026-12-08 12:26 UTC from e2f0c09 (master) · ir 0.1.124. Details: build_info.json
+> built 2026-12-12 11:47 UTC from 75c5540 (master) · ir 0.1.125. Details: build_info.json
 
 # index.html.md
 
@@ -734,7 +734,7 @@ whose indexed text holds a secret-shaped string (the secret is not printed).
 
 Build or incrementally update a registered (or preset) corpus.
 
-### ir.cli.calibrate_min_score(name, cases, , mode='hybrid', k=10, sensitivity_weight=0.5, persist=False, fusion='rrf', rerank=None, rerank_text='surface')
+### ir.cli.calibrate_min_score(name, cases, , mode='hybrid', k=10, sensitivity_weight=0.5, persist=False, fusion=None, rerank=None, rerank_text='surface')
 
 Calibrate the absolute abstention min_score floor for a corpus + mode.
 
@@ -761,7 +761,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
+### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -1647,7 +1647,7 @@ relevant tooling); `tangential`/`none` are non-relevant (gain `0`). These
 gains are the knob that lets nDCG rank a core-first ordering strictly above a
 uses-tools-first one at identical recall.
 
-### *class* ir.eval.MinScoreCalibration(corpus_name, mode, k, min_score, sensitivity, specificity, youden_j, balanced_accuracy, separable, sensitivity_weight, n_positive, n_abstention, n_retrieval_miss, positive_scores, abstention_scores, grid, reason, embedder_id=None, strategy='conservative', vd_degraded=False, rerank=None, fusion=None)
+### *class* ir.eval.MinScoreCalibration(corpus_name, mode, k, min_score, sensitivity, specificity, youden_j, balanced_accuracy, separable, sensitivity_weight, n_positive, n_abstention, n_retrieval_miss, positive_scores, abstention_scores, grid, reason, embedder_id=None, strategy='conservative', vd_degraded=False, rerank=None, fusion=None, surface_weights=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1795,6 +1795,10 @@ never committed to source control.
 
 * **Return type:**
   [`MinScoreCalibration`](_autosummary/ir.eval.html.md#ir.eval.MinScoreCalibration)
+
+#### surface_weights *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+the `surface_weights` it was calibrated under (their own floor), or `None`
 
 #### to_dict()
 
@@ -2454,7 +2458,7 @@ Count of artifacts at each level for `theme` (every level represented).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### ir.eval.load_calibration(corpus, mode, , rerank=None, rerank_text='surface', rerank_max_chars=2000, fusion=None)
+### ir.eval.load_calibration(corpus, mode, , rerank=None, rerank_text='surface', rerank_max_chars=2000, fusion=None, surface_weights=None)
 
 Load a persisted [`MinScoreCalibration`](_autosummary/ir.eval.html.md#ir.eval.MinScoreCalibration) for `(corpus, mode)`.
 
@@ -3889,7 +3893,7 @@ the reviewing search subagent shipped under `.claude/`.
 
 | [`resolve_reranker`](_autosummary/ir.html.md#ir.resolve_reranker)(spec)                             | The reranker `spec` names, or `None` when there is none to apply.                                                                               |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`calibration_key`](_autosummary/ir.html.md#ir.calibration_key)(mode[, tag, fusion])               | The key an abstention floor is stored and loaded under.                                                                                         |
+| [`calibration_key`](_autosummary/ir.html.md#ir.calibration_key)(mode[, tag, fusion, weights])      | The key an abstention floor is stored and loaded under.                                                                                         |
 | [`search_tool`](_autosummary/ir.html.md#ir.search_tool)(query, \*, corpus[, k, mode, ...])     | Search a named `ir` corpus and return a JSON-serializable result dict.                                                                          |
 | [`make_search`](_autosummary/ir.html.md#ir.make_search)(corpus, \*[, name, description, ...])  | Return a **corpus-bound** `search(query, k=...) -> dict` tool.                                                                                  |
 | [`with_synopsis`](_autosummary/ir.html.md#ir.with_synopsis)(strategy, \*[, synthesize, ...])     | Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.                                                                         |
@@ -5112,7 +5116,7 @@ Build (or update) a registered/preset corpus by *name*; returns a [`Corpus`](_au
 `embedder` (e.g. `"light"` for the numpy-only hashing embedder),
 `full` (prune artifacts no longer in the source), and `batch_size`.
 
-### ir.calibration_key(mode, tag=None, , fusion=None)
+### ir.calibration_key(mode, tag=None, , fusion=None, weights=None)
 
 The key an abstention floor is stored and loaded under.
 
@@ -5120,7 +5124,9 @@ The key an abstention floor is stored and loaded under.
 working); `"<mode>+<tag>"` for a reranked one. A hybrid ranking fused other than
 by the default `"rrf"` scores on another scale, so its floor gets its own
 `"<mode>~<fusion>"` key (a reranked search is scored by the reranker, so its key
-ignores `fusion`).
+ignores `fusion` and `weights`). `surface_weights` rescale a first-stage score,
+so a weighted ranking’s floor gets its own `"...@<weights tag>"` key (see
+`weights_tag()`); no weights, no suffix, so existing floors keep working.
 
 ```pycon
 >>> calibration_key("hybrid")
@@ -5129,6 +5135,8 @@ ignores `fusion`).
 'hybrid+rerank-m+artifact'
 >>> calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")
 ('hybrid~blend', 'hybrid')
+>>> calibration_key("hybrid", weights={"deps": 2.0}) == "hybrid@" + weights_tag({"deps": 2.0})
+True
 ```
 
 * **Return type:**
@@ -6577,10 +6585,11 @@ last query word also matches longer words), `match` (`"any"`, default, or
 
 ### Functions
 
-| [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index.   |
-|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                        |
-| [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                        |
+| [`drop_index`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.drop_index)(index_dir)                             | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...) | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
+| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])      | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
+| [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                              | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
 
 ### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
 
@@ -6596,6 +6605,16 @@ Unicode word characters, folded, stemmed.
 
 * **Type:**
   The FTS5 tokenizer
+
+### ir.lexical_fts5.drop_index(index_dir)
+
+Delete the index file (and its journal files) in `index_dir`; it is derived.
+
+Used when records were rewritten, so that text the corpus no longer holds (a
+secret redacted by a later build) does not stay in the file’s pages.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### ir.lexical_fts5.fts5_backend(corpus, ids, metas, candidates, query, , fetch, cache_key=None, options=None)
 
@@ -7519,7 +7538,8 @@ True
 | [`rerank_tag`](_autosummary/ir.rerank.html.md#ir.rerank.rerank_tag)(reranker[, rerank_text, max_chars]) | A short, key-safe identity for one reranked configuration (`None` if no rerank).                                                                          |
 | [`is_anonymous`](_autosummary/ir.rerank.html.md#ir.rerank.is_anonymous)(tag)                              | Does `tag` rest on an unnamed callable (so its calibration key may collide)?                                                                              |
 | [`spec_tag`](_autosummary/ir.rerank.html.md#ir.rerank.spec_tag)(spec[, rerank_text, max_chars])       | The tag a `rerank` spec *would* get, without loading a model; `None` if the spec cannot run here (a `"cross-encoder"` spec whose extra is not installed). |
-| [`calibration_key`](_autosummary/ir.rerank.html.md#ir.rerank.calibration_key)(mode[, tag, fusion])           | The key an abstention floor is stored and loaded under.                                                                                                   |
+| [`calibration_key`](_autosummary/ir.rerank.html.md#ir.rerank.calibration_key)(mode[, tag, fusion, weights])  | The key an abstention floor is stored and loaded under.                                                                                                   |
+| [`weights_tag`](_autosummary/ir.rerank.html.md#ir.rerank.weights_tag)(weights)                           | A short stable name for a `surface_weights` mapping, or `None` when it changes nothing.                                                                   |
 | [`passage_texts`](_autosummary/ir.rerank.html.md#ir.rerank.passage_texts)(corpus, candidates[, ...])       | The text the reranker scores for each candidate's store `meta` row.                                                                                       |
 
 ### ir.rerank.CROSS_ENCODER *= 'cross-encoder'*
@@ -7540,7 +7560,7 @@ The cross-encoder `rerank="cross-encoder"` resolves to (ef’s default).
 
 The built-in `rerank_text` choices (a callable is also accepted).
 
-### ir.rerank.calibration_key(mode, tag=None, , fusion=None)
+### ir.rerank.calibration_key(mode, tag=None, , fusion=None, weights=None)
 
 The key an abstention floor is stored and loaded under.
 
@@ -7548,7 +7568,9 @@ The key an abstention floor is stored and loaded under.
 working); `"<mode>+<tag>"` for a reranked one. A hybrid ranking fused other than
 by the default `"rrf"` scores on another scale, so its floor gets its own
 `"<mode>~<fusion>"` key (a reranked search is scored by the reranker, so its key
-ignores `fusion`).
+ignores `fusion` and `weights`). `surface_weights` rescale a first-stage score,
+so a weighted ranking’s floor gets its own `"...@<weights tag>"` key (see
+[`weights_tag()`](_autosummary/ir.rerank.html.md#ir.rerank.weights_tag)); no weights, no suffix, so existing floors keep working.
 
 ```pycon
 >>> calibration_key("hybrid")
@@ -7557,6 +7579,8 @@ ignores `fusion`).
 'hybrid+rerank-m+artifact'
 >>> calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")
 ('hybrid~blend', 'hybrid')
+>>> calibration_key("hybrid", weights={"deps": 2.0}) == "hybrid@" + weights_tag({"deps": 2.0})
+True
 ```
 
 * **Return type:**
@@ -7625,6 +7649,29 @@ The tag a `rerank` spec *would* get, without loading a model; `None` if the
 spec cannot run here (a `"cross-encoder"` spec whose extra is not installed).
 
 For lookups such as [`ir.eval.load_calibration()`](_autosummary/ir.eval.html.md#ir.eval.load_calibration), which need the key, not the model.
+
+### ir.rerank.weights_tag(weights)
+
+A short stable name for a `surface_weights` mapping, or `None` when it changes nothing.
+
+Weights equal to 1.0 are the default, so they are left out; the rest are sorted by
+kind, so the same weights always give the same tag.
+
+```pycon
+>>> weights_tag(None), weights_tag({}), weights_tag({"deps": 1.0})
+(None, None, None)
+>>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 2})
+True
+>>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 3.0})
+False
+```
+
+Weights on a kind the corpus lacks still change the tag (their floor is calibrated
+separately, which costs one calibration and changes no result), and `1.1` and
+`np.float32(1.1)` differ as the scores do.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/ir.retrieve.html.md
@@ -8010,8 +8057,9 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
     must be finite and non-negative. Meant for the non-negative scores of
     hybrid fusion and BM25 (a negative dense cosine moves *down* when
     multiplied by a weight above 1). Weighted scores are on a different scale
-    from unweighted ones, so a calibrated floor does not apply to them
-    (`discover(min_score="auto")` warns and skips it). Default `None`
+    from unweighted ones, so they have a calibrated floor of their own:
+    calibrate with the same `surface_weights` (`discover(min_score="auto")`
+    warns and does not abstain by score until you have). Default `None`
     weighs every surface equally, as before.
   * **variant_weight** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – *variants* (every produced query other than `query`, compared trimmed
     and case-folded) before the cross-query merge takes the best score per
@@ -8675,8 +8723,9 @@ Find and redact credential-shaped strings in text that is about to be indexed.
 
 Only formats with a recognisable prefix are matched, so ordinary prose, hashes and
 identifiers are left alone. This is a floor against a token pasted into a note, not
-a guarantee that an index holds no secret: a password in a sentence is not seen,
-nor is the middle of a private key split across chunks.
+a guarantee that an index holds no secret: a password in a sentence is not seen.
+Text is redacted whole, before it is cut into chunks, so a key or token cannot be
+split across chunks.
 
 ### Module Attributes
 
@@ -8690,11 +8739,11 @@ nor is the middle of a private key split across chunks.
 | [`redact_values`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values)(value, redact)           | `redact` applied to every string inside `value` (keys included).    |
 | [`secret_kinds`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.secret_kinds)(text, \*[, patterns])     | The kinds of secret found in `text` (never the secrets themselves). |
 
-### ir.secret_scan.SECRET_PATTERNS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)]* *= {'api-key-sk': re.compile('\\\\bsk-(?=[A-Za-z_-]{0,64}\\\\d)[A-Za-z0-9_-]{32,}'), 'aws-access-key': re.compile('\\\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'github-token': re.compile('\\\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\\\\b'), 'google-api-key': re.compile('\\\\bAIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('\\\\bhf_[A-Za-z0-9]{34,}\\\\b'), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\]\*(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+)\*(?:[A-Za-z0-9+/=]{16,}(?:(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-Za-z0-9+/=])))+(?:[A-Za-z0-9+/=]\*(?:\\\\\\\\n|\\\\\\), 'pypi-token': re.compile('\\\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}'), 'slack-token': re.compile('\\\\bxox[abprs]-[A-Za-z0-9-]{20,}'), 'stripe-key': re.compile('\\\\b[sr]k_live_[0-9a-zA-Z]{24,}\\\\b')}*
+### ir.secret_scan.SECRET_PATTERNS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)]* *= {'age-secret-key': re.compile('AGE-SECRET-KEY-1[0-9A-Z]{58}'), 'api-key-sk': re.compile('(?<![A-Za-z0-9])sk-(?=[A-Za-z_-]{0,64}\\\\d)[A-Za-z0-9_-]{32,}'), 'aws-access-key': re.compile('(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'elevenlabs-key': re.compile('(?<![A-Za-z0-9])sk_[a-f0-9]{48}\\\\b'), 'github-token': re.compile('(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})'), 'gitlab-token': re.compile('(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}'), 'google-api-key': re.compile('(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])'), 'jwt': re.compile('(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\\\\.eyJ[A-Za-z0-9_-]{10,}\\\\.[A-Za-z0-9_-]{10,}'), 'npm-token': re.compile('(?<![A-Za-z0-9])npm_(?=[A-Za-z]{0,35}\\\\d)[A-Za-z0-9]{36}(?![A-Za-z0-9])'), 'pem-body': re.compile('(?m)^(?=[^\\\\n]\*[A-Z])(?=[^\\\\n]\*[a-z])(?:[ \\\\t>#]\*[A-Za-z0-9+/]{40,76}[ \\\\t]\*\\\\r?\\\\n){3,}(?:[ \\\\t>#]\*[A-Za-z0-9+/]{2,76}={0,2}[ \\\\t]\*\\\\r?(?:\\\\n|\\\\Z))?', re.MULTILINE), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY(?: BLOCK)?-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\\\\\r]\*(?:\\\\\\\\r\\\\\\\\n|\\\\\\\\n|\\\\r\\\\n|\\\\n)(?:\\\\\\\\n|\\\\\\\\r|\\\\s)\*)\*(?:[A-Za-z0-9+/=]{16,}(?:(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-), 'pypi-token': re.compile('(?<![A-Za-z0-9])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}'), 'slack-token': re.compile('(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{20,}'), 'slack-webhook': re.compile('https://hooks\\\\.slack\\\\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}'), 'stripe-key': re.compile('(?<![A-Za-z0-9])[sr]k_live_[0-9a-zA-Z]{24,}'), 'url-credentials': re.compile('(?<=://)[^\\\\s/:@\\\\[\\\\]]{1,128}:[^\\\\s/@\\\\[\\\\]]{1,256}(?=@[A-Za-z0-9._\\\\[-])')}*
 
 `kind -> pattern`. Extend by passing your own mapping as `patterns=`.
 
-### ir.secret_scan.redact_secrets(text, \*, patterns={'api-key-sk': re.compile('\\\\bsk-(?=[A-Za-z_-]{0, 64}\\\\d)[A-Za-z0-9_-]{32, }'), 'aws-access-key': re.compile('\\\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'github-token': re.compile('\\\\b(?:gh[pousr]_[A-Za-z0-9]{36, }|github_pat_[A-Za-z0-9_]{60, })\\\\b'), 'google-api-key': re.compile('\\\\bAIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('\\\\bhf_[A-Za-z0-9]{34, }\\\\b'), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\]\*(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+)\*(?:[A-Za-z0-9+/ = ]{16, }(?: (?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-Za-z0-9+/ = ])))+(?:[A-Za-z0-9+/=]\*(?:\\\\\\\\n|\\\\\\), 'pypi-token': re.compile('\\\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50, }'), 'slack-token': re.compile('\\\\bxox[abprs]-[A-Za-z0-9-]{20, }'), 'stripe-key': re.compile('\\\\b[sr]k_live_[0-9a-zA-Z]{24, }\\\\b')})
+### ir.secret_scan.redact_secrets(text, \*, patterns={'age-secret-key': re.compile('AGE-SECRET-KEY-1[0-9A-Z]{58}'), 'api-key-sk': re.compile('(?<![A-Za-z0-9])sk-(? = [A-Za-z_-]{0, 64}\\\\d)[A-Za-z0-9_-]{32, }'), 'aws-access-key': re.compile('(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'elevenlabs-key': re.compile('(?<![A-Za-z0-9])sk_[a-f0-9]{48}\\\\b'), 'github-token': re.compile('(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36, }|github_pat_[A-Za-z0-9_]{60, })'), 'gitlab-token': re.compile('(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20, }'), 'google-api-key': re.compile('(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])'), 'jwt': re.compile('(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10, }\\\\.eyJ[A-Za-z0-9_-]{10, }\\\\.[A-Za-z0-9_-]{10, }'), 'npm-token': re.compile('(?<![A-Za-z0-9])npm_(? = [A-Za-z]{0, 35}\\\\d)[A-Za-z0-9]{36}(?![A-Za-z0-9])'), 'pem-body': re.compile('(?m)^(? = [^\\\\n]\*[A-Z])(?=[^\\\\n]\*[a-z])(?:[ \\\\t>#]\*[A-Za-z0-9+/]{40, 76}[ \\\\t]\*\\\\r?\\\\n){3, }(?: [ \\\\t>#]\*[A-Za-z0-9+/]{2, 76}={0, 2}[ \\\\t]\*\\\\r?(?: \\\\n|\\\\Z))?', re.MULTILINE), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY(?: BLOCK)?-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\\\\\r]\*(?:\\\\\\\\r\\\\\\\\n|\\\\\\\\n|\\\\r\\\\n|\\\\n)(?:\\\\\\\\n|\\\\\\\\r|\\\\s)\*)\*(?:[A-Za-z0-9+/ = ]{16, }(?: (?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-), 'pypi-token': re.compile('(?<![A-Za-z0-9])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50, }'), 'slack-token': re.compile('(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{20, }'), 'slack-webhook': re.compile('https://hooks\\\\.slack\\\\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20, }'), 'stripe-key': re.compile('(?<![A-Za-z0-9])[sr]k_live_[0-9a-zA-Z]{24, }'), 'url-credentials': re.compile('(?< = ://)[^\\\\s/:@\\\\[\\\\]]{1, 128}: [^\\\\s/@\\\\[\\\\]]{1, 256}(?=@[A-Za-z0-9._\\\\[-])')})
 
 `text` with each secret replaced by `[redacted <kind>]`.
 
@@ -8715,7 +8764,7 @@ Sets become lists, as they would when stored.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### ir.secret_scan.secret_kinds(text, \*, patterns={'api-key-sk': re.compile('\\\\bsk-(?=[A-Za-z_-]{0, 64}\\\\d)[A-Za-z0-9_-]{32, }'), 'aws-access-key': re.compile('\\\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'github-token': re.compile('\\\\b(?:gh[pousr]_[A-Za-z0-9]{36, }|github_pat_[A-Za-z0-9_]{60, })\\\\b'), 'google-api-key': re.compile('\\\\bAIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('\\\\bhf_[A-Za-z0-9]{34, }\\\\b'), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\]\*(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+)\*(?:[A-Za-z0-9+/ = ]{16, }(?: (?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-Za-z0-9+/ = ])))+(?:[A-Za-z0-9+/=]\*(?:\\\\\\\\n|\\\\\\), 'pypi-token': re.compile('\\\\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50, }'), 'slack-token': re.compile('\\\\bxox[abprs]-[A-Za-z0-9-]{20, }'), 'stripe-key': re.compile('\\\\b[sr]k_live_[0-9a-zA-Z]{24, }\\\\b')})
+### ir.secret_scan.secret_kinds(text, \*, patterns={'age-secret-key': re.compile('AGE-SECRET-KEY-1[0-9A-Z]{58}'), 'api-key-sk': re.compile('(?<![A-Za-z0-9])sk-(? = [A-Za-z_-]{0, 64}\\\\d)[A-Za-z0-9_-]{32, }'), 'aws-access-key': re.compile('(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'elevenlabs-key': re.compile('(?<![A-Za-z0-9])sk_[a-f0-9]{48}\\\\b'), 'github-token': re.compile('(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36, }|github_pat_[A-Za-z0-9_]{60, })'), 'gitlab-token': re.compile('(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20, }'), 'google-api-key': re.compile('(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])'), 'jwt': re.compile('(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10, }\\\\.eyJ[A-Za-z0-9_-]{10, }\\\\.[A-Za-z0-9_-]{10, }'), 'npm-token': re.compile('(?<![A-Za-z0-9])npm_(? = [A-Za-z]{0, 35}\\\\d)[A-Za-z0-9]{36}(?![A-Za-z0-9])'), 'pem-body': re.compile('(?m)^(? = [^\\\\n]\*[A-Z])(?=[^\\\\n]\*[a-z])(?:[ \\\\t>#]\*[A-Za-z0-9+/]{40, 76}[ \\\\t]\*\\\\r?\\\\n){3, }(?: [ \\\\t>#]\*[A-Za-z0-9+/]{2, 76}={0, 2}[ \\\\t]\*\\\\r?(?: \\\\n|\\\\Z))?', re.MULTILINE), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY(?: BLOCK)?-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\\\\\r]\*(?:\\\\\\\\r\\\\\\\\n|\\\\\\\\n|\\\\r\\\\n|\\\\n)(?:\\\\\\\\n|\\\\\\\\r|\\\\s)\*)\*(?:[A-Za-z0-9+/ = ]{16, }(?: (?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-), 'pypi-token': re.compile('(?<![A-Za-z0-9])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50, }'), 'slack-token': re.compile('(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{20, }'), 'slack-webhook': re.compile('https://hooks\\\\.slack\\\\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20, }'), 'stripe-key': re.compile('(?<![A-Za-z0-9])[sr]k_live_[0-9a-zA-Z]{24, }'), 'url-credentials': re.compile('(?< = ://)[^\\\\s/:@\\\\[\\\\]]{1, 128}: [^\\\\s/@\\\\[\\\\]]{1, 256}(?=@[A-Za-z0-9._\\\\[-])')})
 
 The kinds of secret found in `text` (never the secrets themselves).
 
@@ -10535,7 +10584,7 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-08 12:26 UTC** from commit <a href="https://github.com/i2mint/ir/commit/e2f0c0936b8c91f76691c9c94464abcb45d3a38d"><code>e2f0c09</code></a> on branch <code>master</code>, for **ir 0.1.124** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 11:47 UTC** from commit <a href="https://github.com/i2mint/ir/commit/75c5540e54cd66a287b3325973e69633f7aa181a"><code>75c5540</code></a> on branch <code>master</code>, for **ir 0.1.125** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10544,7 +10593,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/e2f0c0936b8c91f76691c9c94464abcb45d3a38d"><code>e2f0c0936b8c91f76691c9c94464abcb45d3a38d</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/75c5540e54cd66a287b3325973e69633f7aa181a"><code>75c5540e54cd66a287b3325973e69633f7aa181a</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10555,9 +10604,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48059259217">48059259217</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/48970339971">48970339971</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>e2f0c0936b8c91f76691c9c94464abcb45d3a38d</code> (in the history of the built commit) |
+| Event commit | <code>75c5540e54cd66a287b3325973e69633f7aa181a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10582,13 +10631,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.124/">0.1.124</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ir/0.1.125/">0.1.125</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e2f0c0936b8c91f76691c9c94464abcb45d3a38d
+git checkout 75c5540e54cd66a287b3325973e69633f7aa181a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

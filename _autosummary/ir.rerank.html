@@ -225,10 +225,13 @@ such a model as a callable, <code class="docutils literal notranslate"><span cla
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.rerank.spec_tag" title="ir.rerank.spec_tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spec_tag</span></code></a>(spec[, rerank_text, max_chars])</p></td>
 <td><p>The tag a <code class="docutils literal notranslate"><span class="pre">rerank</span></code> spec <em>would</em> get, without loading a model; <code class="docutils literal notranslate"><span class="pre">None</span></code> if the spec cannot run here (a <code class="docutils literal notranslate"><span class="pre">"cross-encoder"</span></code> spec whose extra is not installed).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.rerank.calibration_key" title="ir.rerank.calibration_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calibration_key</span></code></a>(mode[, tag, fusion])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.rerank.calibration_key" title="ir.rerank.calibration_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calibration_key</span></code></a>(mode[, tag, fusion, weights])</p></td>
 <td><p>The key an abstention floor is stored and loaded under.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.rerank.passage_texts" title="ir.rerank.passage_texts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">passage_texts</span></code></a>(corpus, candidates[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.rerank.weights_tag" title="ir.rerank.weights_tag"><code class="xref py py-obj docutils literal notranslate"><span class="pre">weights_tag</span></code></a>(weights)</p></td>
+<td><p>A short stable name for a <code class="docutils literal notranslate"><span class="pre">surface_weights</span></code> mapping, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it changes nothing.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.rerank.passage_texts" title="ir.rerank.passage_texts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">passage_texts</span></code></a>(corpus, candidates[, ...])</p></td>
 <td><p>The text the reranker scores for each candidate's store <code class="docutils literal notranslate"><span class="pre">meta</span></code> row.</p></td>
 </tr>
 </tbody>
@@ -257,19 +260,23 @@ surface boundary-agnostic, front-loaded point (name + description come first).</
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.rerank.calibration_key">
-<span class="sig-prename descclassname"><span class="pre">ir.rerank.</span></span><span class="sig-name descname"><span class="pre">calibration_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tag</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fusion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/rerank.html#calibration_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.rerank.calibration_key" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.rerank.calibration_key'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ir.rerank.</span></span><span class="sig-name descname"><span class="pre">calibration_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tag</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fusion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/rerank.html#calibration_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.rerank.calibration_key" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.rerank.calibration_key'">¶</a></dt>
 <dd><p>The key an abstention floor is stored and loaded under.</p>
 <p><code class="docutils literal notranslate"><span class="pre">mode</span></code> alone for a first-stage ranking (today’s behaviour, so existing floors keep
 working); <code class="docutils literal notranslate"><span class="pre">"&lt;mode&gt;+&lt;tag&gt;"</span></code> for a reranked one. A hybrid ranking fused other than
 by the default <code class="docutils literal notranslate"><span class="pre">"rrf"</span></code> scores on another scale, so its floor gets its own
 <code class="docutils literal notranslate"><span class="pre">"&lt;mode&gt;~&lt;fusion&gt;"</span></code> key (a reranked search is scored by the reranker, so its key
-ignores <code class="docutils literal notranslate"><span class="pre">fusion</span></code>).</p>
+ignores <code class="docutils literal notranslate"><span class="pre">fusion</span></code> and <code class="docutils literal notranslate"><span class="pre">weights</span></code>). <code class="docutils literal notranslate"><span class="pre">surface_weights</span></code> rescale a first-stage score,
+so a weighted ranking’s floor gets its own <code class="docutils literal notranslate"><span class="pre">"...@&lt;weights</span> <span class="pre">tag&gt;"</span></code> key (see
+<a class="reference internal" href="#ir.rerank.weights_tag" title="ir.rerank.weights_tag"><code class="xref py py-func docutils literal notranslate"><span class="pre">weights_tag()</span></code></a>); no weights, no suffix, so existing floors keep working.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">calibration_key</span><span class="p">(</span><span class="s2">"hybrid"</span><span class="p">)</span>
 </span><span id="line-2"><span class="go">'hybrid'</span>
 </span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">calibration_key</span><span class="p">(</span><span class="s2">"hybrid"</span><span class="p">,</span> <span class="s2">"rerank-m+artifact"</span><span class="p">)</span>
 </span><span id="line-4"><span class="go">'hybrid+rerank-m+artifact'</span>
 </span><span id="line-5"><span class="gp">&gt;&gt;&gt; </span><span class="n">calibration_key</span><span class="p">(</span><span class="s2">"hybrid"</span><span class="p">,</span> <span class="n">fusion</span><span class="o">=</span><span class="s2">"blend"</span><span class="p">),</span> <span class="n">calibration_key</span><span class="p">(</span><span class="s2">"hybrid"</span><span class="p">,</span> <span class="n">fusion</span><span class="o">=</span><span class="s2">"rrf"</span><span class="p">)</span>
 </span><span id="line-6"><span class="go">('hybrid~blend', 'hybrid')</span>
+</span><span id="line-7"><span class="gp">&gt;&gt;&gt; </span><span class="n">calibration_key</span><span class="p">(</span><span class="s2">"hybrid"</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="p">{</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">})</span> <span class="o">==</span> <span class="s2">"hybrid@"</span> <span class="o">+</span> <span class="n">weights_tag</span><span class="p">({</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">})</span>
+</span><span id="line-8"><span class="go">True</span>
 </span></code></pre></div>
 </div>
 <dl class="field-list simple">
@@ -352,6 +359,29 @@ spec cannot run here (a <code class="docutils literal notranslate"><span class="
 <dl class="field-list simple">
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.rerank.weights_tag">
+<span class="sig-prename descclassname"><span class="pre">ir.rerank.</span></span><span class="sig-name descname"><span class="pre">weights_tag</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">weights</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/rerank.html#weights_tag"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.rerank.weights_tag" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.rerank.weights_tag'">¶</a></dt>
+<dd><p>A short stable name for a <code class="docutils literal notranslate"><span class="pre">surface_weights</span></code> mapping, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it changes nothing.</p>
+<p>Weights equal to 1.0 are the default, so they are left out; the rest are sorted by
+kind, so the same weights always give the same tag.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">weights_tag</span><span class="p">(</span><span class="kc">None</span><span class="p">),</span> <span class="n">weights_tag</span><span class="p">({}),</span> <span class="n">weights_tag</span><span class="p">({</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">})</span>
+</span><span id="line-2"><span class="go">(None, None, None)</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">weights_tag</span><span class="p">({</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">})</span> <span class="o">==</span> <span class="n">weights_tag</span><span class="p">({</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mi">2</span><span class="p">})</span>
+</span><span id="line-4"><span class="go">True</span>
+</span><span id="line-5"><span class="gp">&gt;&gt;&gt; </span><span class="n">weights_tag</span><span class="p">({</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">})</span> <span class="o">==</span> <span class="n">weights_tag</span><span class="p">({</span><span class="s2">"deps"</span><span class="p">:</span> <span class="mf">3.0</span><span class="p">})</span>
+</span><span id="line-6"><span class="go">False</span>
+</span></code></pre></div>
+</div>
+<p>Weights on a kind the corpus lacks still change the tag (their floor is calibrated
+separately, which costs one calibration and changes no result), and <code class="docutils literal notranslate"><span class="pre">1.1</span></code> and
+<code class="docutils literal notranslate"><span class="pre">np.float32(1.1)</span></code> differ as the scores do.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -366,6 +396,7 @@ spec cannot run here (a <code class="docutils literal notranslate"><span class="
 <li><a :data-current="activeSection === '#ir.rerank.rerank_tag'" class="reference internal" href="#ir.rerank.rerank_tag"><code class="docutils literal notranslate"><span class="pre">rerank_tag()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.rerank.resolve_reranker'" class="reference internal" href="#ir.rerank.resolve_reranker"><code class="docutils literal notranslate"><span class="pre">resolve_reranker()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.rerank.spec_tag'" class="reference internal" href="#ir.rerank.spec_tag"><code class="docutils literal notranslate"><span class="pre">spec_tag()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.rerank.weights_tag'" class="reference internal" href="#ir.rerank.weights_tag"><code class="docutils literal notranslate"><span class="pre">weights_tag()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -379,7 +410,7 @@ spec cannot run here (a <code class="docutils literal notranslate"><span class="
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=68b33800"></script>
+<script src="../_static/documentation_options.js?v=cccbbc19"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -62,7 +62,8 @@ True
 | [`rerank_tag`](#ir.rerank.rerank_tag)(reranker[, rerank_text, max_chars]) | A short, key-safe identity for one reranked configuration (`None` if no rerank).                                                                          |
 | [`is_anonymous`](#ir.rerank.is_anonymous)(tag)                              | Does `tag` rest on an unnamed callable (so its calibration key may collide)?                                                                              |
 | [`spec_tag`](#ir.rerank.spec_tag)(spec[, rerank_text, max_chars])       | The tag a `rerank` spec *would* get, without loading a model; `None` if the spec cannot run here (a `"cross-encoder"` spec whose extra is not installed). |
-| [`calibration_key`](#ir.rerank.calibration_key)(mode[, tag, fusion])           | The key an abstention floor is stored and loaded under.                                                                                                   |
+| [`calibration_key`](#ir.rerank.calibration_key)(mode[, tag, fusion, weights])  | The key an abstention floor is stored and loaded under.                                                                                                   |
+| [`weights_tag`](#ir.rerank.weights_tag)(weights)                           | A short stable name for a `surface_weights` mapping, or `None` when it changes nothing.                                                                   |
 | [`passage_texts`](#ir.rerank.passage_texts)(corpus, candidates[, ...])       | The text the reranker scores for each candidate's store `meta` row.                                                                                       |
 
 ### ir.rerank.CROSS_ENCODER *= 'cross-encoder'*
@@ -83,7 +84,7 @@ The cross-encoder `rerank="cross-encoder"` resolves to (ef’s default).
 
 The built-in `rerank_text` choices (a callable is also accepted).
 
-### ir.rerank.calibration_key(mode, tag=None, , fusion=None)
+### ir.rerank.calibration_key(mode, tag=None, , fusion=None, weights=None)
 
 The key an abstention floor is stored and loaded under.
 
@@ -91,7 +92,9 @@ The key an abstention floor is stored and loaded under.
 working); `"<mode>+<tag>"` for a reranked one. A hybrid ranking fused other than
 by the default `"rrf"` scores on another scale, so its floor gets its own
 `"<mode>~<fusion>"` key (a reranked search is scored by the reranker, so its key
-ignores `fusion`).
+ignores `fusion` and `weights`). `surface_weights` rescale a first-stage score,
+so a weighted ranking’s floor gets its own `"...@<weights tag>"` key (see
+[`weights_tag()`](#ir.rerank.weights_tag)); no weights, no suffix, so existing floors keep working.
 
 ```pycon
 >>> calibration_key("hybrid")
@@ -100,6 +103,8 @@ ignores `fusion`).
 'hybrid+rerank-m+artifact'
 >>> calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")
 ('hybrid~blend', 'hybrid')
+>>> calibration_key("hybrid", weights={"deps": 2.0}) == "hybrid@" + weights_tag({"deps": 2.0})
+True
 ```
 
 * **Return type:**
@@ -168,3 +173,26 @@ The tag a `rerank` spec *would* get, without loading a model; `None` if the
 spec cannot run here (a `"cross-encoder"` spec whose extra is not installed).
 
 For lookups such as [`ir.eval.load_calibration()`](ir.eval.html.md#ir.eval.load_calibration), which need the key, not the model.
+
+### ir.rerank.weights_tag(weights)
+
+A short stable name for a `surface_weights` mapping, or `None` when it changes nothing.
+
+Weights equal to 1.0 are the default, so they are left out; the rest are sorted by
+kind, so the same weights always give the same tag.
+
+```pycon
+>>> weights_tag(None), weights_tag({}), weights_tag({"deps": 1.0})
+(None, None, None)
+>>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 2})
+True
+>>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 3.0})
+False
+```
+
+Weights on a kind the corpus lacks still change the tag (their floor is calibrated
+separately, which costs one calibration and changes no result), and `1.1` and
+`np.float32(1.1)` differ as the scores do.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

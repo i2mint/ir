@@ -22,5 +22,6 @@ ir.rerank
       is_anonymous
       spec_tag
       calibration_key
+      weights_tag
       passage_texts
    

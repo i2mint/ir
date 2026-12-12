@@ -16,6 +16,7 @@ ir.lexical\_fts5
 
    .. autosummary::
    
+      drop_index
       fts5_backend
       match_expression
       sync

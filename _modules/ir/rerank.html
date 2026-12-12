@@ -269,304 +269,343 @@
 </span><span id="line-68">    <span class="s2">"is_anonymous"</span><span class="p">,</span>
 </span><span id="line-69">    <span class="s2">"spec_tag"</span><span class="p">,</span>
 </span><span id="line-70">    <span class="s2">"calibration_key"</span><span class="p">,</span>
-</span><span id="line-71">    <span class="s2">"passage_texts"</span><span class="p">,</span>
-</span><span id="line-72"><span class="p">]</span>
-</span><span id="line-73">
-</span><span id="line-74"><span class="c1">#: The built-in ``rerank_text`` choices (a callable is also accepted).</span>
-</span><span id="line-75"><span class="n">RERANK_TEXTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"surface"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span>
-</span><span id="line-76">
-</span><span id="line-77"><span class="c1">#: The cross-encoder ``rerank="cross-encoder"`` resolves to (ef's default).</span>
-</span><span id="line-78"><span class="n">DFLT_RERANK_MODEL</span> <span class="o">=</span> <span class="s2">"cross-encoder/ms-marco-MiniLM-L-6-v2"</span>
-</span><span id="line-79">
-</span><span id="line-80"><span class="c1">#: Cap on the characters of one ``rerank_text="artifact"`` passage. Cross-encoders truncate</span>
-</span><span id="line-81"><span class="c1">#: at ~512 tokens anyway; the cap keeps the pair list cheap to build and the cut at a</span>
-</span><span id="line-82"><span class="c1">#: surface boundary-agnostic, front-loaded point (name + description come first).</span>
-</span><span id="line-83"><span class="n">DFLT_RERANK_MAX_CHARS</span> <span class="o">=</span> <span class="mi">2000</span>
-</span><span id="line-84">
-</span><span id="line-85"><span class="c1">#: The ``rerank=`` string that names ef's cross-encoder.</span>
-</span><span id="line-86"><span class="n">CROSS_ENCODER</span> <span class="o">=</span> <span class="s2">"cross-encoder"</span>
-</span><span id="line-87">
-</span><span id="line-88"><span class="n">_model_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-89"><span class="n">_cache_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
-</span><span id="line-90"><span class="n">_warned</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span id="line-91">
+</span><span id="line-71">    <span class="s2">"weights_tag"</span><span class="p">,</span>
+</span><span id="line-72">    <span class="s2">"passage_texts"</span><span class="p">,</span>
+</span><span id="line-73"><span class="p">]</span>
+</span><span id="line-74">
+</span><span id="line-75"><span class="c1">#: The built-in ``rerank_text`` choices (a callable is also accepted).</span>
+</span><span id="line-76"><span class="n">RERANK_TEXTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"surface"</span><span class="p">,</span> <span class="s2">"artifact"</span><span class="p">)</span>
+</span><span id="line-77">
+</span><span id="line-78"><span class="c1">#: The cross-encoder ``rerank="cross-encoder"`` resolves to (ef's default).</span>
+</span><span id="line-79"><span class="n">DFLT_RERANK_MODEL</span> <span class="o">=</span> <span class="s2">"cross-encoder/ms-marco-MiniLM-L-6-v2"</span>
+</span><span id="line-80">
+</span><span id="line-81"><span class="c1">#: Cap on the characters of one ``rerank_text="artifact"`` passage. Cross-encoders truncate</span>
+</span><span id="line-82"><span class="c1">#: at ~512 tokens anyway; the cap keeps the pair list cheap to build and the cut at a</span>
+</span><span id="line-83"><span class="c1">#: surface boundary-agnostic, front-loaded point (name + description come first).</span>
+</span><span id="line-84"><span class="n">DFLT_RERANK_MAX_CHARS</span> <span class="o">=</span> <span class="mi">2000</span>
+</span><span id="line-85">
+</span><span id="line-86"><span class="c1">#: The ``rerank=`` string that names ef's cross-encoder.</span>
+</span><span id="line-87"><span class="n">CROSS_ENCODER</span> <span class="o">=</span> <span class="s2">"cross-encoder"</span>
+</span><span id="line-88">
+</span><span id="line-89"><span class="n">_model_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-90"><span class="n">_cache_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+</span><span id="line-91"><span class="n">_warned</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 </span><span id="line-92">
-</span><span id="line-93"><span class="k">def</span><span class="w"> </span><span class="nf">_external_stacklevel</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-94"><span class="w">    </span><span class="sd">"""The ``stacklevel`` that attributes a warning to the first frame outside ``ir``."""</span>
-</span><span id="line-95">    <span class="n">package</span> <span class="o">=</span> <span class="vm">__file__</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"ir"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"ir"</span>
-</span><span id="line-96">    <span class="n">level</span><span class="p">,</span> <span class="n">frame</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">_getframe</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-</span><span id="line-97">    <span class="k">while</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_filename</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">package</span><span class="p">):</span>
-</span><span id="line-98">        <span class="n">frame</span><span class="p">,</span> <span class="n">level</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_back</span><span class="p">,</span> <span class="n">level</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span id="line-99">    <span class="k">return</span> <span class="n">level</span>
-</span><span id="line-100">
+</span><span id="line-93">
+</span><span id="line-94"><span class="k">def</span><span class="w"> </span><span class="nf">_external_stacklevel</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-95"><span class="w">    </span><span class="sd">"""The ``stacklevel`` that attributes a warning to the first frame outside ``ir``."""</span>
+</span><span id="line-96">    <span class="n">package</span> <span class="o">=</span> <span class="vm">__file__</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"ir"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"ir"</span>
+</span><span id="line-97">    <span class="n">level</span><span class="p">,</span> <span class="n">frame</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">sys</span><span class="o">.</span><span class="n">_getframe</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</span><span id="line-98">    <span class="k">while</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_filename</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">package</span><span class="p">):</span>
+</span><span id="line-99">        <span class="n">frame</span><span class="p">,</span> <span class="n">level</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_back</span><span class="p">,</span> <span class="n">level</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span id="line-100">    <span class="k">return</span> <span class="n">level</span>
 </span><span id="line-101">
-</span><span id="line-102"><span class="k">def</span><span class="w"> </span><span class="nf">_warn_once</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-103">    <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_warned</span><span class="p">:</span>
-</span><span id="line-104">        <span class="n">_warned</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-105">        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="n">_external_stacklevel</span><span class="p">())</span>
-</span><span id="line-106">
+</span><span id="line-102">
+</span><span id="line-103"><span class="k">def</span><span class="w"> </span><span class="nf">_warn_once</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-104">    <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_warned</span><span class="p">:</span>
+</span><span id="line-105">        <span class="n">_warned</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-106">        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="n">_external_stacklevel</span><span class="p">())</span>
 </span><span id="line-107">
+</span><span id="line-108">
 <div class="viewcode-block" id="resolve_reranker">
 <a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.resolve_reranker">[docs]</a>
-</span><span id="line-108"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_reranker</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-109"><span class="w">    </span><span class="sd">"""The reranker ``spec`` names, or ``None`` when there is none to apply.</span>
-</span><span id="line-110">
-</span><span id="line-111"><span class="sd">    ``spec`` is ``None`` (no rerank), any ``ef.Reranker`` callable (returned as is), or the</span>
-</span><span id="line-112"><span class="sd">    string ``"cross-encoder"`` / ``"cross-encoder:&lt;model&gt;"`` -- ef's sentence-transformers</span>
-</span><span id="line-113"><span class="sd">    cross-encoder, built lazily and cached per model name (loading one is the expensive</span>
-</span><span id="line-114"><span class="sd">    part). If its optional dependency is absent this warns once and returns ``None``, so</span>
-</span><span id="line-115"><span class="sd">    the caller degrades to first-stage ranking; resolve *before* deriving a calibration key</span>
-</span><span id="line-116"><span class="sd">    so the degraded run uses the plain key.</span>
-</span><span id="line-117">
-</span><span id="line-118"><span class="sd">    &gt;&gt;&gt; resolve_reranker(len) is len</span>
-</span><span id="line-119"><span class="sd">    True</span>
-</span><span id="line-120"><span class="sd">    &gt;&gt;&gt; resolve_reranker("nope")</span>
-</span><span id="line-121"><span class="sd">    Traceback (most recent call last):</span>
-</span><span id="line-122"><span class="sd">        ...</span>
-</span><span id="line-123"><span class="sd">    ValueError: unknown rerank spec 'nope'; expected a callable, 'cross-encoder' or 'cross-encoder:&lt;model&gt;'.</span>
-</span><span id="line-124"><span class="sd">    """</span>
-</span><span id="line-125">    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">callable</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
-</span><span id="line-126">        <span class="k">return</span> <span class="n">spec</span>
-</span><span id="line-127">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-128">        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rerank must be a callable or str, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-129">    <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
-</span><span id="line-130">    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">CROSS_ENCODER</span><span class="p">:</span>
-</span><span id="line-131">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-132">            <span class="sa">f</span><span class="s2">"unknown rerank spec </span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2">; expected a callable, "</span>
-</span><span id="line-133">            <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">CROSS_ENCODER</span><span class="si">}</span><span class="s2">' or '</span><span class="si">{</span><span class="n">CROSS_ENCODER</span><span class="si">}</span><span class="s2">:&lt;model&gt;'."</span>
-</span><span id="line-134">        <span class="p">)</span>
-</span><span id="line-135">    <span class="n">model</span> <span class="o">=</span> <span class="n">model</span> <span class="ow">or</span> <span class="n">DFLT_RERANK_MODEL</span>
-</span><span id="line-136">    <span class="k">with</span> <span class="n">_cache_lock</span><span class="p">:</span>
-</span><span id="line-137">        <span class="k">if</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">_model_cache</span><span class="p">:</span>
-</span><span id="line-138">            <span class="k">return</span> <span class="n">_model_cache</span><span class="p">[</span><span class="n">model</span><span class="p">]</span>
-</span><span id="line-139">        <span class="k">if</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">_warned</span><span class="p">:</span>  <span class="c1"># the extra is missing: do not retry the import per search</span>
-</span><span id="line-140">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-141">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-142">            <span class="kn">from</span><span class="w"> </span><span class="nn">ef</span><span class="w"> </span><span class="kn">import</span> <span class="n">cross_encoder_reranker</span>
-</span><span id="line-143">
-</span><span id="line-144">            <span class="n">raw</span> <span class="o">=</span> <span class="n">cross_encoder_reranker</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
-</span><span id="line-145">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span id="line-146">            <span class="n">_warn_once</span><span class="p">(</span>
-</span><span id="line-147">                <span class="n">model</span><span class="p">,</span>
-</span><span id="line-148">                <span class="sa">f</span><span class="s2">"rerank=</span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2"> needs sentence-transformers (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); install the "</span>
-</span><span id="line-149">                <span class="sa">f</span><span class="s2">"extra with `pip install 'ir[rerank]'`. Falling back to the "</span>
-</span><span id="line-150">                <span class="sa">f</span><span class="s2">"first-stage ranking (no rerank)."</span><span class="p">,</span>
-</span><span id="line-151">            <span class="p">)</span>
-</span><span id="line-152">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-153">        <span class="n">reranker</span> <span class="o">=</span> <span class="n">_sigmoid_scores</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">model</span><span class="p">)</span>
-</span><span id="line-154">        <span class="n">_model_cache</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">reranker</span>
-</span><span id="line-155">        <span class="k">return</span> <span class="n">reranker</span></div>
+</span><span id="line-109"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_reranker</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-110"><span class="w">    </span><span class="sd">"""The reranker ``spec`` names, or ``None`` when there is none to apply.</span>
+</span><span id="line-111">
+</span><span id="line-112"><span class="sd">    ``spec`` is ``None`` (no rerank), any ``ef.Reranker`` callable (returned as is), or the</span>
+</span><span id="line-113"><span class="sd">    string ``"cross-encoder"`` / ``"cross-encoder:&lt;model&gt;"`` -- ef's sentence-transformers</span>
+</span><span id="line-114"><span class="sd">    cross-encoder, built lazily and cached per model name (loading one is the expensive</span>
+</span><span id="line-115"><span class="sd">    part). If its optional dependency is absent this warns once and returns ``None``, so</span>
+</span><span id="line-116"><span class="sd">    the caller degrades to first-stage ranking; resolve *before* deriving a calibration key</span>
+</span><span id="line-117"><span class="sd">    so the degraded run uses the plain key.</span>
+</span><span id="line-118">
+</span><span id="line-119"><span class="sd">    &gt;&gt;&gt; resolve_reranker(len) is len</span>
+</span><span id="line-120"><span class="sd">    True</span>
+</span><span id="line-121"><span class="sd">    &gt;&gt;&gt; resolve_reranker("nope")</span>
+</span><span id="line-122"><span class="sd">    Traceback (most recent call last):</span>
+</span><span id="line-123"><span class="sd">        ...</span>
+</span><span id="line-124"><span class="sd">    ValueError: unknown rerank spec 'nope'; expected a callable, 'cross-encoder' or 'cross-encoder:&lt;model&gt;'.</span>
+</span><span id="line-125"><span class="sd">    """</span>
+</span><span id="line-126">    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">callable</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
+</span><span id="line-127">        <span class="k">return</span> <span class="n">spec</span>
+</span><span id="line-128">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-129">        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rerank must be a callable or str, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-130">    <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+</span><span id="line-131">    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">CROSS_ENCODER</span><span class="p">:</span>
+</span><span id="line-132">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-133">            <span class="sa">f</span><span class="s2">"unknown rerank spec </span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2">; expected a callable, "</span>
+</span><span id="line-134">            <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">CROSS_ENCODER</span><span class="si">}</span><span class="s2">' or '</span><span class="si">{</span><span class="n">CROSS_ENCODER</span><span class="si">}</span><span class="s2">:&lt;model&gt;'."</span>
+</span><span id="line-135">        <span class="p">)</span>
+</span><span id="line-136">    <span class="n">model</span> <span class="o">=</span> <span class="n">model</span> <span class="ow">or</span> <span class="n">DFLT_RERANK_MODEL</span>
+</span><span id="line-137">    <span class="k">with</span> <span class="n">_cache_lock</span><span class="p">:</span>
+</span><span id="line-138">        <span class="k">if</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">_model_cache</span><span class="p">:</span>
+</span><span id="line-139">            <span class="k">return</span> <span class="n">_model_cache</span><span class="p">[</span><span class="n">model</span><span class="p">]</span>
+</span><span id="line-140">        <span class="k">if</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">_warned</span><span class="p">:</span>  <span class="c1"># the extra is missing: do not retry the import per search</span>
+</span><span id="line-141">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-142">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-143">            <span class="kn">from</span><span class="w"> </span><span class="nn">ef</span><span class="w"> </span><span class="kn">import</span> <span class="n">cross_encoder_reranker</span>
+</span><span id="line-144">
+</span><span id="line-145">            <span class="n">raw</span> <span class="o">=</span> <span class="n">cross_encoder_reranker</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+</span><span id="line-146">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span id="line-147">            <span class="n">_warn_once</span><span class="p">(</span>
+</span><span id="line-148">                <span class="n">model</span><span class="p">,</span>
+</span><span id="line-149">                <span class="sa">f</span><span class="s2">"rerank=</span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2"> needs sentence-transformers (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); install the "</span>
+</span><span id="line-150">                <span class="sa">f</span><span class="s2">"extra with `pip install 'ir[rerank]'`. Falling back to the "</span>
+</span><span id="line-151">                <span class="sa">f</span><span class="s2">"first-stage ranking (no rerank)."</span><span class="p">,</span>
+</span><span id="line-152">            <span class="p">)</span>
+</span><span id="line-153">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-154">        <span class="n">reranker</span> <span class="o">=</span> <span class="n">_sigmoid_scores</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">model</span><span class="p">)</span>
+</span><span id="line-155">        <span class="n">_model_cache</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">reranker</span>
+</span><span id="line-156">        <span class="k">return</span> <span class="n">reranker</span></div>
 
-</span><span id="line-156">
 </span><span id="line-157">
-</span><span id="line-158"><span class="k">def</span><span class="w"> </span><span class="nf">_sigmoid_scores</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
-</span><span id="line-159"><span class="w">    </span><span class="sd">"""``raw`` with its logits squashed into ``(0, 1)`` (see the module docstring)."""</span>
-</span><span id="line-160">
-</span><span id="line-161">    <span class="k">def</span><span class="w"> </span><span class="nf">reranker</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">segments</span><span class="p">):</span>
-</span><span id="line-162">        <span class="k">return</span> <span class="p">[</span><span class="n">_sigmoid</span><span class="p">(</span><span class="n">score</span><span class="p">)</span> <span class="k">for</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">segments</span><span class="p">)]</span>
-</span><span id="line-163">
-</span><span id="line-164">    <span class="n">reranker</span><span class="o">.</span><span class="n">model_name</span> <span class="o">=</span> <span class="n">model</span>  <span class="c1"># type: ignore[attr-defined]</span>
-</span><span id="line-165">    <span class="n">reranker</span><span class="o">.</span><span class="n">rerank_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">+sigmoid"</span>  <span class="c1"># type: ignore[attr-defined]</span>
-</span><span id="line-166">    <span class="k">return</span> <span class="n">reranker</span>
-</span><span id="line-167">
+</span><span id="line-158">
+</span><span id="line-159"><span class="k">def</span><span class="w"> </span><span class="nf">_sigmoid_scores</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
+</span><span id="line-160"><span class="w">    </span><span class="sd">"""``raw`` with its logits squashed into ``(0, 1)`` (see the module docstring)."""</span>
+</span><span id="line-161">
+</span><span id="line-162">    <span class="k">def</span><span class="w"> </span><span class="nf">reranker</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">segments</span><span class="p">):</span>
+</span><span id="line-163">        <span class="k">return</span> <span class="p">[</span><span class="n">_sigmoid</span><span class="p">(</span><span class="n">score</span><span class="p">)</span> <span class="k">for</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">segments</span><span class="p">)]</span>
+</span><span id="line-164">
+</span><span id="line-165">    <span class="n">reranker</span><span class="o">.</span><span class="n">model_name</span> <span class="o">=</span> <span class="n">model</span>  <span class="c1"># type: ignore[attr-defined]</span>
+</span><span id="line-166">    <span class="n">reranker</span><span class="o">.</span><span class="n">rerank_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">+sigmoid"</span>  <span class="c1"># type: ignore[attr-defined]</span>
+</span><span id="line-167">    <span class="k">return</span> <span class="n">reranker</span>
 </span><span id="line-168">
-</span><span id="line-169"><span class="k">def</span><span class="w"> </span><span class="nf">_sigmoid</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-170">    <span class="n">x</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-</span><span id="line-171">    <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-172">        <span class="n">x</span> <span class="o">!=</span> <span class="n">x</span>
-</span><span id="line-173">    <span class="p">):</span>  <span class="c1"># NaN: an unscorable pair must not outrank everything (min/max would say 60)</span>
-</span><span id="line-174">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span id="line-175">    <span class="n">x</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="mf">60.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">60.0</span><span class="p">,</span> <span class="n">x</span><span class="p">))</span>
-</span><span id="line-176">    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">math</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">x</span><span class="p">))</span>
-</span><span id="line-177">
+</span><span id="line-169">
+</span><span id="line-170"><span class="k">def</span><span class="w"> </span><span class="nf">_sigmoid</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-171">    <span class="n">x</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+</span><span id="line-172">    <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-173">        <span class="n">x</span> <span class="o">!=</span> <span class="n">x</span>
+</span><span id="line-174">    <span class="p">):</span>  <span class="c1"># NaN: an unscorable pair must not outrank everything (min/max would say 60)</span>
+</span><span id="line-175">        <span class="k">return</span> <span class="mf">0.0</span>
+</span><span id="line-176">    <span class="n">x</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="mf">60.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">60.0</span><span class="p">,</span> <span class="n">x</span><span class="p">))</span>
+</span><span id="line-177">    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">math</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">x</span><span class="p">))</span>
 </span><span id="line-178">
-</span><span id="line-179"><span class="c1">#: Marks a tag resting on an unnamed callable. ``~`` is never produced by :func:`_slug`</span>
-</span><span id="line-180"><span class="c1">#: (it escapes it), so no real model name or ``rerank_id`` can spell it.</span>
-</span><span id="line-181"><span class="n">ANONYMOUS</span> <span class="o">=</span> <span class="s2">"~anonymous"</span>
-</span><span id="line-182">
-</span><span id="line-183"><span class="c1">#: Longest tag kept verbatim: a calibration key is a file name on the file store.</span>
-</span><span id="line-184"><span class="n">MAX_TAG_CHARS</span> <span class="o">=</span> <span class="mi">120</span>
-</span><span id="line-185">
+</span><span id="line-179">
+</span><span id="line-180"><span class="c1">#: Marks a tag resting on an unnamed callable. ``~`` is never produced by :func:`_slug`</span>
+</span><span id="line-181"><span class="c1">#: (it escapes it), so no real model name or ``rerank_id`` can spell it.</span>
+</span><span id="line-182"><span class="n">ANONYMOUS</span> <span class="o">=</span> <span class="s2">"~anonymous"</span>
+</span><span id="line-183">
+</span><span id="line-184"><span class="c1">#: Longest tag kept verbatim: a calibration key is a file name on the file store.</span>
+</span><span id="line-185"><span class="n">MAX_TAG_CHARS</span> <span class="o">=</span> <span class="mi">120</span>
 </span><span id="line-186">
-</span><span id="line-187"><span class="k">def</span><span class="w"> </span><span class="nf">_slug</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-188"><span class="w">    </span><span class="sd">"""``text`` as key-safe characters, losslessly: ``org/m`` and ``org-m`` stay apart."""</span>
-</span><span id="line-189">    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Za-z0-9.-]"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"_</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">())</span><span class="si">:</span><span class="s2">x</span><span class="si">}</span><span class="s2">_"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"_"</span>
-</span><span id="line-190">
+</span><span id="line-187">
+</span><span id="line-188"><span class="k">def</span><span class="w"> </span><span class="nf">_slug</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-189"><span class="w">    </span><span class="sd">"""``text`` as key-safe characters, losslessly: ``org/m`` and ``org-m`` stay apart."""</span>
+</span><span id="line-190">    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Za-z0-9.-]"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"_</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">())</span><span class="si">:</span><span class="s2">x</span><span class="si">}</span><span class="s2">_"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"_"</span>
 </span><span id="line-191">
-</span><span id="line-192"><span class="k">def</span><span class="w"> </span><span class="nf">_identity</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-193"><span class="w">    </span><span class="sd">"""A stable name for a reranker / text callable, or ``ANONYMOUS``.</span>
-</span><span id="line-194">
-</span><span id="line-195"><span class="sd">    ``rerank_id`` (set it on your callable) beats ``model_name`` beats ``__name__``.</span>
-</span><span id="line-196"><span class="sd">    Lambdas, ``functools.partial``, bare instances, closures made by a factory and bound</span>
-</span><span id="line-197"><span class="sd">    methods have no stable name -- two of them would share one calibration key while</span>
-</span><span id="line-198"><span class="sd">    scoring on different scales -- unless they carry a ``rerank_id`` / ``model_name``.</span>
-</span><span id="line-199"><span class="sd">    """</span>
-</span><span id="line-200">    <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rerank_id"</span><span class="p">,</span> <span class="s2">"model_name"</span><span class="p">):</span>
-</span><span id="line-201">        <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">attr</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-202">        <span class="k">if</span> <span class="n">value</span><span class="p">:</span>
-</span><span id="line-203">            <span class="k">return</span> <span class="n">_slug</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
-</span><span id="line-204">    <span class="n">name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-205">    <span class="n">qualname</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__qualname__"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-206">    <span class="n">unstable</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-207">        <span class="ow">not</span> <span class="n">name</span>
-</span><span id="line-208">        <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"&lt;lambda&gt;"</span><span class="p">,</span> <span class="s2">"partial"</span><span class="p">)</span>
-</span><span id="line-209">        <span class="ow">or</span> <span class="s2">"&lt;locals&gt;"</span> <span class="ow">in</span> <span class="n">qualname</span>
-</span><span id="line-210">        <span class="ow">or</span> <span class="n">inspect</span><span class="o">.</span><span class="n">ismethod</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
-</span><span id="line-211">    <span class="p">)</span>
-</span><span id="line-212">    <span class="k">if</span> <span class="n">unstable</span><span class="p">:</span>
-</span><span id="line-213">        <span class="k">return</span> <span class="n">ANONYMOUS</span>
-</span><span id="line-214">    <span class="n">module</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__module__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-215">    <span class="k">return</span> <span class="n">_slug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">module</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">qualname</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">name</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">module</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
-</span><span id="line-216">
+</span><span id="line-192">
+</span><span id="line-193"><span class="k">def</span><span class="w"> </span><span class="nf">_identity</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-194"><span class="w">    </span><span class="sd">"""A stable name for a reranker / text callable, or ``ANONYMOUS``.</span>
+</span><span id="line-195">
+</span><span id="line-196"><span class="sd">    ``rerank_id`` (set it on your callable) beats ``model_name`` beats ``__name__``.</span>
+</span><span id="line-197"><span class="sd">    Lambdas, ``functools.partial``, bare instances, closures made by a factory and bound</span>
+</span><span id="line-198"><span class="sd">    methods have no stable name -- two of them would share one calibration key while</span>
+</span><span id="line-199"><span class="sd">    scoring on different scales -- unless they carry a ``rerank_id`` / ``model_name``.</span>
+</span><span id="line-200"><span class="sd">    """</span>
+</span><span id="line-201">    <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rerank_id"</span><span class="p">,</span> <span class="s2">"model_name"</span><span class="p">):</span>
+</span><span id="line-202">        <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">attr</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-203">        <span class="k">if</span> <span class="n">value</span><span class="p">:</span>
+</span><span id="line-204">            <span class="k">return</span> <span class="n">_slug</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+</span><span id="line-205">    <span class="n">name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-206">    <span class="n">qualname</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__qualname__"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-207">    <span class="n">unstable</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-208">        <span class="ow">not</span> <span class="n">name</span>
+</span><span id="line-209">        <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"&lt;lambda&gt;"</span><span class="p">,</span> <span class="s2">"partial"</span><span class="p">)</span>
+</span><span id="line-210">        <span class="ow">or</span> <span class="s2">"&lt;locals&gt;"</span> <span class="ow">in</span> <span class="n">qualname</span>
+</span><span id="line-211">        <span class="ow">or</span> <span class="n">inspect</span><span class="o">.</span><span class="n">ismethod</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+</span><span id="line-212">    <span class="p">)</span>
+</span><span id="line-213">    <span class="k">if</span> <span class="n">unstable</span><span class="p">:</span>
+</span><span id="line-214">        <span class="k">return</span> <span class="n">ANONYMOUS</span>
+</span><span id="line-215">    <span class="n">module</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__module__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-216">    <span class="k">return</span> <span class="n">_slug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">module</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">qualname</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">name</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">module</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
 </span><span id="line-217">
+</span><span id="line-218">
 <div class="viewcode-block" id="rerank_tag">
 <a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.rerank_tag">[docs]</a>
-</span><span id="line-218"><span class="k">def</span><span class="w"> </span><span class="nf">rerank_tag</span><span class="p">(</span>
-</span><span id="line-219">    <span class="n">reranker</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-220">    <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span>
-</span><span id="line-221">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-222">    <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span><span class="p">,</span>
-</span><span id="line-223"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-224"><span class="w">    </span><span class="sd">"""A short, key-safe identity for one reranked configuration (``None`` if no rerank).</span>
-</span><span id="line-225">
-</span><span id="line-226"><span class="sd">    Built from the reranker's identity (see :func:`_identity`), the ``rerank_text`` choice</span>
-</span><span id="line-227"><span class="sd">    and, for ``"artifact"``, a non-default ``max_chars`` -- everything that changes the</span>
-</span><span id="line-228"><span class="sd">    score scale. An unnamed reranker or text callable puts ``~anonymous`` in its tag, which</span>
-</span><span id="line-229"><span class="sd">    ir refuses to persist a floor under (:func:`is_anonymous`). A tag longer than</span>
-</span><span id="line-230"><span class="sd">    ``MAX_TAG_CHARS`` is shortened with a hash of the whole, so it stays a usable file name.</span>
-</span><span id="line-231"><span class="sd">    """</span>
-</span><span id="line-232">    <span class="k">if</span> <span class="n">reranker</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-233">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-234">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-235">        <span class="n">text</span> <span class="o">=</span> <span class="n">_slug</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">)</span>
-</span><span id="line-236">        <span class="k">if</span> <span class="n">rerank_text</span> <span class="o">==</span> <span class="s2">"artifact"</span> <span class="ow">and</span> <span class="n">max_chars</span> <span class="o">!=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span><span class="p">:</span>
-</span><span id="line-237">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">max_chars</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-238">    <span class="k">else</span><span class="p">:</span>
-</span><span id="line-239">        <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"fn-</span><span class="si">{</span><span class="n">_identity</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-240">    <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"rerank-</span><span class="si">{</span><span class="n">_identity</span><span class="p">(</span><span class="n">reranker</span><span class="p">)</span><span class="si">}</span><span class="s2">+</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-241">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_TAG_CHARS</span><span class="p">:</span>
-</span><span id="line-242">        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">tag</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
-</span><span id="line-243">        <span class="c1"># Keep the marker: anonymity must survive the cut.</span>
-</span><span id="line-244">        <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"rerank-</span><span class="si">{</span><span class="n">ANONYMOUS</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ANONYMOUS</span> <span class="ow">in</span> <span class="n">tag</span> <span class="k">else</span> <span class="n">tag</span><span class="p">[:</span> <span class="n">MAX_TAG_CHARS</span> <span class="o">-</span> <span class="mi">13</span><span class="p">]</span>
-</span><span id="line-245">        <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-246">    <span class="k">return</span> <span class="n">tag</span></div>
+</span><span id="line-219"><span class="k">def</span><span class="w"> </span><span class="nf">rerank_tag</span><span class="p">(</span>
+</span><span id="line-220">    <span class="n">reranker</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-221">    <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span>
+</span><span id="line-222">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-223">    <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span><span class="p">,</span>
+</span><span id="line-224"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-225"><span class="w">    </span><span class="sd">"""A short, key-safe identity for one reranked configuration (``None`` if no rerank).</span>
+</span><span id="line-226">
+</span><span id="line-227"><span class="sd">    Built from the reranker's identity (see :func:`_identity`), the ``rerank_text`` choice</span>
+</span><span id="line-228"><span class="sd">    and, for ``"artifact"``, a non-default ``max_chars`` -- everything that changes the</span>
+</span><span id="line-229"><span class="sd">    score scale. An unnamed reranker or text callable puts ``~anonymous`` in its tag, which</span>
+</span><span id="line-230"><span class="sd">    ir refuses to persist a floor under (:func:`is_anonymous`). A tag longer than</span>
+</span><span id="line-231"><span class="sd">    ``MAX_TAG_CHARS`` is shortened with a hash of the whole, so it stays a usable file name.</span>
+</span><span id="line-232"><span class="sd">    """</span>
+</span><span id="line-233">    <span class="k">if</span> <span class="n">reranker</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-234">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-235">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-236">        <span class="n">text</span> <span class="o">=</span> <span class="n">_slug</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">)</span>
+</span><span id="line-237">        <span class="k">if</span> <span class="n">rerank_text</span> <span class="o">==</span> <span class="s2">"artifact"</span> <span class="ow">and</span> <span class="n">max_chars</span> <span class="o">!=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span><span class="p">:</span>
+</span><span id="line-238">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">max_chars</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-239">    <span class="k">else</span><span class="p">:</span>
+</span><span id="line-240">        <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"fn-</span><span class="si">{</span><span class="n">_identity</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-241">    <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"rerank-</span><span class="si">{</span><span class="n">_identity</span><span class="p">(</span><span class="n">reranker</span><span class="p">)</span><span class="si">}</span><span class="s2">+</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-242">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_TAG_CHARS</span><span class="p">:</span>
+</span><span id="line-243">        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">tag</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+</span><span id="line-244">        <span class="c1"># Keep the marker: anonymity must survive the cut.</span>
+</span><span id="line-245">        <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"rerank-</span><span class="si">{</span><span class="n">ANONYMOUS</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">ANONYMOUS</span> <span class="ow">in</span> <span class="n">tag</span> <span class="k">else</span> <span class="n">tag</span><span class="p">[:</span> <span class="n">MAX_TAG_CHARS</span> <span class="o">-</span> <span class="mi">13</span><span class="p">]</span>
+</span><span id="line-246">        <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-247">    <span class="k">return</span> <span class="n">tag</span></div>
 
-</span><span id="line-247">
 </span><span id="line-248">
+</span><span id="line-249">
 <div class="viewcode-block" id="is_anonymous">
 <a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.is_anonymous">[docs]</a>
-</span><span id="line-249"><span class="k">def</span><span class="w"> </span><span class="nf">is_anonymous</span><span class="p">(</span><span class="n">tag</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-250"><span class="w">    </span><span class="sd">"""Does ``tag`` rest on an unnamed callable (so its calibration key may collide)?"""</span>
-</span><span id="line-251">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ANONYMOUS</span> <span class="ow">in</span> <span class="n">tag</span></div>
+</span><span id="line-250"><span class="k">def</span><span class="w"> </span><span class="nf">is_anonymous</span><span class="p">(</span><span class="n">tag</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-251"><span class="w">    </span><span class="sd">"""Does ``tag`` rest on an unnamed callable (so its calibration key may collide)?"""</span>
+</span><span id="line-252">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ANONYMOUS</span> <span class="ow">in</span> <span class="n">tag</span></div>
 
-</span><span id="line-252">
 </span><span id="line-253">
-</span><span id="line-254"><span class="k">def</span><span class="w"> </span><span class="nf">_has_sentence_transformers</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-255"><span class="w">    </span><span class="sd">"""Is the optional extra importable? (Without importing it: that loads torch.)"""</span>
-</span><span id="line-256">    <span class="k">if</span> <span class="s2">"sentence_transformers"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
-</span><span id="line-257">        <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">[</span><span class="s2">"sentence_transformers"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span id="line-258">    <span class="k">return</span> <span class="n">importlib</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">find_spec</span><span class="p">(</span><span class="s2">"sentence_transformers"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span id="line-259">
+</span><span id="line-254">
+</span><span id="line-255"><span class="k">def</span><span class="w"> </span><span class="nf">_has_sentence_transformers</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-256"><span class="w">    </span><span class="sd">"""Is the optional extra importable? (Without importing it: that loads torch.)"""</span>
+</span><span id="line-257">    <span class="k">if</span> <span class="s2">"sentence_transformers"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+</span><span id="line-258">        <span class="k">return</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">[</span><span class="s2">"sentence_transformers"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span id="line-259">    <span class="k">return</span> <span class="n">importlib</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">find_spec</span><span class="p">(</span><span class="s2">"sentence_transformers"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 </span><span id="line-260">
+</span><span id="line-261">
 <div class="viewcode-block" id="spec_tag">
 <a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.spec_tag">[docs]</a>
-</span><span id="line-261"><span class="k">def</span><span class="w"> </span><span class="nf">spec_tag</span><span class="p">(</span>
-</span><span id="line-262">    <span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span>
-</span><span id="line-263"><span class="p">):</span>
-</span><span id="line-264"><span class="w">    </span><span class="sd">"""The tag a ``rerank`` spec *would* get, without loading a model; ``None`` if the</span>
-</span><span id="line-265"><span class="sd">    spec cannot run here (a ``"cross-encoder"`` spec whose extra is not installed).</span>
-</span><span id="line-266">
-</span><span id="line-267"><span class="sd">    For lookups such as :func:`ir.eval.load_calibration`, which need the key, not the model.</span>
-</span><span id="line-268"><span class="sd">    """</span>
-</span><span id="line-269">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-270">        <span class="k">return</span> <span class="n">rerank_tag</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span>
-</span><span id="line-271">    <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
-</span><span id="line-272">    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">CROSS_ENCODER</span><span class="p">:</span>
-</span><span id="line-273">        <span class="n">resolve_reranker</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>  <span class="c1"># raises the usual error</span>
-</span><span id="line-274">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_has_sentence_transformers</span><span class="p">():</span>
-</span><span id="line-275">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-276">    <span class="n">ghost</span> <span class="o">=</span> <span class="n">types</span><span class="o">.</span><span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">rerank_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">DFLT_RERANK_MODEL</span><span class="si">}</span><span class="s2">+sigmoid"</span><span class="p">)</span>
-</span><span id="line-277">    <span class="k">return</span> <span class="n">rerank_tag</span><span class="p">(</span><span class="n">ghost</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span></div>
+</span><span id="line-262"><span class="k">def</span><span class="w"> </span><span class="nf">spec_tag</span><span class="p">(</span>
+</span><span id="line-263">    <span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span>
+</span><span id="line-264"><span class="p">):</span>
+</span><span id="line-265"><span class="w">    </span><span class="sd">"""The tag a ``rerank`` spec *would* get, without loading a model; ``None`` if the</span>
+</span><span id="line-266"><span class="sd">    spec cannot run here (a ``"cross-encoder"`` spec whose extra is not installed).</span>
+</span><span id="line-267">
+</span><span id="line-268"><span class="sd">    For lookups such as :func:`ir.eval.load_calibration`, which need the key, not the model.</span>
+</span><span id="line-269"><span class="sd">    """</span>
+</span><span id="line-270">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-271">        <span class="k">return</span> <span class="n">rerank_tag</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span>
+</span><span id="line-272">    <span class="n">name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">model</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+</span><span id="line-273">    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">CROSS_ENCODER</span><span class="p">:</span>
+</span><span id="line-274">        <span class="n">resolve_reranker</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>  <span class="c1"># raises the usual error</span>
+</span><span id="line-275">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_has_sentence_transformers</span><span class="p">():</span>
+</span><span id="line-276">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-277">    <span class="n">ghost</span> <span class="o">=</span> <span class="n">types</span><span class="o">.</span><span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">rerank_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">DFLT_RERANK_MODEL</span><span class="si">}</span><span class="s2">+sigmoid"</span><span class="p">)</span>
+</span><span id="line-278">    <span class="k">return</span> <span class="n">rerank_tag</span><span class="p">(</span><span class="n">ghost</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span></div>
 
-</span><span id="line-278">
 </span><span id="line-279">
+</span><span id="line-280">
+<div class="viewcode-block" id="weights_tag">
+<a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.weights_tag">[docs]</a>
+</span><span id="line-281"><span class="k">def</span><span class="w"> </span><span class="nf">weights_tag</span><span class="p">(</span><span class="n">weights</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-282"><span class="w">    </span><span class="sd">"""A short stable name for a ``surface_weights`` mapping, or ``None`` when it changes nothing.</span>
+</span><span id="line-283">
+</span><span id="line-284"><span class="sd">    Weights equal to 1.0 are the default, so they are left out; the rest are sorted by</span>
+</span><span id="line-285"><span class="sd">    kind, so the same weights always give the same tag.</span>
+</span><span id="line-286">
+</span><span id="line-287"><span class="sd">    &gt;&gt;&gt; weights_tag(None), weights_tag({}), weights_tag({"deps": 1.0})</span>
+</span><span id="line-288"><span class="sd">    (None, None, None)</span>
+</span><span id="line-289"><span class="sd">    &gt;&gt;&gt; weights_tag({"deps": 2.0}) == weights_tag({"deps": 2})</span>
+</span><span id="line-290"><span class="sd">    True</span>
+</span><span id="line-291"><span class="sd">    &gt;&gt;&gt; weights_tag({"deps": 2.0}) == weights_tag({"deps": 3.0})</span>
+</span><span id="line-292"><span class="sd">    False</span>
+</span><span id="line-293">
+</span><span id="line-294"><span class="sd">    Weights on a kind the corpus lacks still change the tag (their floor is calibrated</span>
+</span><span id="line-295"><span class="sd">    separately, which costs one calibration and changes no result), and ``1.1`` and</span>
+</span><span id="line-296"><span class="sd">    ``np.float32(1.1)`` differ as the scores do.</span>
+</span><span id="line-297"><span class="sd">    """</span>
+</span><span id="line-298">    <span class="n">items</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span id="line-299">        <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">weights</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">!=</span> <span class="mf">1.0</span>
+</span><span id="line-300">    <span class="p">)</span>
+</span><span id="line-301">    <span class="k">if</span> <span class="ow">not</span> <span class="n">items</span><span class="p">:</span>
+</span><span id="line-302">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-303">    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">items</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">8</span><span class="p">]</span></div>
+
+</span><span id="line-304">
+</span><span id="line-305">
 <div class="viewcode-block" id="calibration_key">
 <a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.calibration_key">[docs]</a>
-</span><span id="line-280"><span class="k">def</span><span class="w"> </span><span class="nf">calibration_key</span><span class="p">(</span>
-</span><span id="line-281">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fusion</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-282"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-283"><span class="w">    </span><span class="sd">"""The key an abstention floor is stored and loaded under.</span>
-</span><span id="line-284">
-</span><span id="line-285"><span class="sd">    ``mode`` alone for a first-stage ranking (today's behaviour, so existing floors keep</span>
-</span><span id="line-286"><span class="sd">    working); ``"&lt;mode&gt;+&lt;tag&gt;"`` for a reranked one. A hybrid ranking fused other than</span>
-</span><span id="line-287"><span class="sd">    by the default ``"rrf"`` scores on another scale, so its floor gets its own</span>
-</span><span id="line-288"><span class="sd">    ``"&lt;mode&gt;~&lt;fusion&gt;"`` key (a reranked search is scored by the reranker, so its key</span>
-</span><span id="line-289"><span class="sd">    ignores ``fusion``).</span>
-</span><span id="line-290">
-</span><span id="line-291"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid")</span>
-</span><span id="line-292"><span class="sd">    'hybrid'</span>
-</span><span id="line-293"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid", "rerank-m+artifact")</span>
-</span><span id="line-294"><span class="sd">    'hybrid+rerank-m+artifact'</span>
-</span><span id="line-295"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")</span>
-</span><span id="line-296"><span class="sd">    ('hybrid~blend', 'hybrid')</span>
-</span><span id="line-297"><span class="sd">    """</span>
-</span><span id="line-298">    <span class="k">if</span> <span class="n">tag</span><span class="p">:</span>
-</span><span id="line-299">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">+</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-300">    <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"hybrid"</span> <span class="ow">and</span> <span class="n">fusion</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"rrf"</span><span class="p">):</span>
-</span><span id="line-301">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">~</span><span class="si">{</span><span class="n">fusion</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-302">    <span class="k">return</span> <span class="n">mode</span></div>
+</span><span id="line-306"><span class="k">def</span><span class="w"> </span><span class="nf">calibration_key</span><span class="p">(</span>
+</span><span id="line-307">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-308">    <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-309">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-310">    <span class="n">fusion</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-311">    <span class="n">weights</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-312"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-313"><span class="w">    </span><span class="sd">"""The key an abstention floor is stored and loaded under.</span>
+</span><span id="line-314">
+</span><span id="line-315"><span class="sd">    ``mode`` alone for a first-stage ranking (today's behaviour, so existing floors keep</span>
+</span><span id="line-316"><span class="sd">    working); ``"&lt;mode&gt;+&lt;tag&gt;"`` for a reranked one. A hybrid ranking fused other than</span>
+</span><span id="line-317"><span class="sd">    by the default ``"rrf"`` scores on another scale, so its floor gets its own</span>
+</span><span id="line-318"><span class="sd">    ``"&lt;mode&gt;~&lt;fusion&gt;"`` key (a reranked search is scored by the reranker, so its key</span>
+</span><span id="line-319"><span class="sd">    ignores ``fusion`` and ``weights``). ``surface_weights`` rescale a first-stage score,</span>
+</span><span id="line-320"><span class="sd">    so a weighted ranking's floor gets its own ``"...@&lt;weights tag&gt;"`` key (see</span>
+</span><span id="line-321"><span class="sd">    :func:`weights_tag`); no weights, no suffix, so existing floors keep working.</span>
+</span><span id="line-322">
+</span><span id="line-323"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid")</span>
+</span><span id="line-324"><span class="sd">    'hybrid'</span>
+</span><span id="line-325"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid", "rerank-m+artifact")</span>
+</span><span id="line-326"><span class="sd">    'hybrid+rerank-m+artifact'</span>
+</span><span id="line-327"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")</span>
+</span><span id="line-328"><span class="sd">    ('hybrid~blend', 'hybrid')</span>
+</span><span id="line-329"><span class="sd">    &gt;&gt;&gt; calibration_key("hybrid", weights={"deps": 2.0}) == "hybrid@" + weights_tag({"deps": 2.0})</span>
+</span><span id="line-330"><span class="sd">    True</span>
+</span><span id="line-331"><span class="sd">    """</span>
+</span><span id="line-332">    <span class="k">if</span> <span class="n">tag</span><span class="p">:</span>
+</span><span id="line-333">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">+</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-334">    <span class="n">key</span> <span class="o">=</span> <span class="n">mode</span>
+</span><span id="line-335">    <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"hybrid"</span> <span class="ow">and</span> <span class="n">fusion</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"rrf"</span><span class="p">):</span>
+</span><span id="line-336">        <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">~</span><span class="si">{</span><span class="n">fusion</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-337">    <span class="n">suffix</span> <span class="o">=</span> <span class="n">weights_tag</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span>
+</span><span id="line-338">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">suffix</span> <span class="k">else</span> <span class="n">key</span></div>
 
-</span><span id="line-303">
-</span><span id="line-304">
+</span><span id="line-339">
+</span><span id="line-340">
 <div class="viewcode-block" id="passage_texts">
 <a class="viewcode-back" href="../../_autosummary/ir.rerank.html#ir.passage_texts">[docs]</a>
-</span><span id="line-305"><span class="k">def</span><span class="w"> </span><span class="nf">passage_texts</span><span class="p">(</span>
-</span><span id="line-306">    <span class="n">corpus</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-</span><span id="line-307">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
-</span><span id="line-308">    <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span>
-</span><span id="line-309">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-310">    <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span><span class="p">,</span>
-</span><span id="line-311"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-312"><span class="w">    </span><span class="sd">"""The text the reranker scores for each candidate's store ``meta`` row.</span>
-</span><span id="line-313">
-</span><span id="line-314"><span class="sd">    ``"surface"`` is the matched surface's own text. ``"artifact"`` stitches every stored</span>
-</span><span id="line-315"><span class="sd">    surface of the candidate's artifact in plan order (chunk overlap deduped, as in</span>
-</span><span id="line-316"><span class="sd">    :mod:`ir.expand`) (siblings looked up once per</span>
-</span><span id="line-317"><span class="sd">    artifact, through the ledger) and cuts at ``max_chars``; an artifact the ledger does not</span>
-</span><span id="line-318"><span class="sd">    know falls back to its matched surface. A callable is called as ``rerank_text(corpus,</span>
-</span><span id="line-319"><span class="sd">    meta)``.</span>
-</span><span id="line-320"><span class="sd">    """</span>
-</span><span id="line-321">    <span class="k">if</span> <span class="n">max_chars</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-322">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rerank_max_chars must be positive, got </span><span class="si">{</span><span class="n">max_chars</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-323">    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">):</span>
-</span><span id="line-324">        <span class="k">return</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">meta</span><span class="p">))</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
-</span><span id="line-325">    <span class="k">if</span> <span class="n">rerank_text</span> <span class="o">==</span> <span class="s2">"surface"</span><span class="p">:</span>
-</span><span id="line-326">        <span class="k">return</span> <span class="p">[</span><span class="n">meta</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
-</span><span id="line-327">    <span class="k">if</span> <span class="n">rerank_text</span> <span class="o">!=</span> <span class="s2">"artifact"</span><span class="p">:</span>
-</span><span id="line-328">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-329">            <span class="sa">f</span><span class="s2">"unknown rerank_text </span><span class="si">{</span><span class="n">rerank_text</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">RERANK_TEXTS</span><span class="si">}</span><span class="s2"> "</span>
-</span><span id="line-330">            <span class="sa">f</span><span class="s2">"or a callable (corpus, meta) -&gt; str."</span>
-</span><span id="line-331">        <span class="p">)</span>
-</span><span id="line-332">    <span class="kn">from</span><span class="w"> </span><span class="nn">.expand</span><span class="w"> </span><span class="kn">import</span> <span class="n">_stitch</span>
-</span><span id="line-333">    <span class="kn">from</span><span class="w"> </span><span class="nn">.retrieve</span><span class="w"> </span><span class="kn">import</span> <span class="n">records_for_artifact</span>
-</span><span id="line-334">
-</span><span id="line-335">    <span class="n">whole</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-336">
-</span><span id="line-337">    <span class="k">def</span><span class="w"> </span><span class="nf">artifact_text</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-338">        <span class="n">artifact_id</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"artifact_id"</span><span class="p">]</span>
-</span><span id="line-339">        <span class="k">if</span> <span class="n">artifact_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">whole</span><span class="p">:</span>
-</span><span id="line-340">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-341">                <span class="n">records</span> <span class="o">=</span> <span class="n">records_for_artifact</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">artifact_id</span><span class="p">)</span>
-</span><span id="line-342">            <span class="k">except</span> <span class="p">(</span>
-</span><span id="line-343">                <span class="ne">KeyError</span>
-</span><span id="line-344">            <span class="p">):</span>  <span class="c1"># no ledger entry, or a stale one: fall back to the surface</span>
-</span><span id="line-345">                <span class="n">records</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-346">            <span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">text</span><span class="p">]</span>
-</span><span id="line-347">            <span class="n">stitched</span> <span class="o">=</span> <span class="n">_stitch</span><span class="p">(</span><span class="n">records</span><span class="p">)</span> <span class="k">if</span> <span class="n">records</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span id="line-348">            <span class="n">whole</span><span class="p">[</span><span class="n">artifact_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">stitched</span><span class="p">[:</span><span class="n">max_chars</span><span class="p">]</span> <span class="ow">or</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
-</span><span id="line-349">        <span class="k">return</span> <span class="n">whole</span><span class="p">[</span><span class="n">artifact_id</span><span class="p">]</span>
-</span><span id="line-350">
-</span><span id="line-351">    <span class="k">return</span> <span class="p">[</span><span class="n">artifact_text</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span></div>
+</span><span id="line-341"><span class="k">def</span><span class="w"> </span><span class="nf">passage_texts</span><span class="p">(</span>
+</span><span id="line-342">    <span class="n">corpus</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span id="line-343">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+</span><span id="line-344">    <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span>
+</span><span id="line-345">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-346">    <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_RERANK_MAX_CHARS</span><span class="p">,</span>
+</span><span id="line-347"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-348"><span class="w">    </span><span class="sd">"""The text the reranker scores for each candidate's store ``meta`` row.</span>
+</span><span id="line-349">
+</span><span id="line-350"><span class="sd">    ``"surface"`` is the matched surface's own text. ``"artifact"`` stitches every stored</span>
+</span><span id="line-351"><span class="sd">    surface of the candidate's artifact in plan order (chunk overlap deduped, as in</span>
+</span><span id="line-352"><span class="sd">    :mod:`ir.expand`) (siblings looked up once per</span>
+</span><span id="line-353"><span class="sd">    artifact, through the ledger) and cuts at ``max_chars``; an artifact the ledger does not</span>
+</span><span id="line-354"><span class="sd">    know falls back to its matched surface. A callable is called as ``rerank_text(corpus,</span>
+</span><span id="line-355"><span class="sd">    meta)``.</span>
+</span><span id="line-356"><span class="sd">    """</span>
+</span><span id="line-357">    <span class="k">if</span> <span class="n">max_chars</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-358">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rerank_max_chars must be positive, got </span><span class="si">{</span><span class="n">max_chars</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-359">    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">):</span>
+</span><span id="line-360">        <span class="k">return</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">rerank_text</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">meta</span><span class="p">))</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
+</span><span id="line-361">    <span class="k">if</span> <span class="n">rerank_text</span> <span class="o">==</span> <span class="s2">"surface"</span><span class="p">:</span>
+</span><span id="line-362">        <span class="k">return</span> <span class="p">[</span><span class="n">meta</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
+</span><span id="line-363">    <span class="k">if</span> <span class="n">rerank_text</span> <span class="o">!=</span> <span class="s2">"artifact"</span><span class="p">:</span>
+</span><span id="line-364">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-365">            <span class="sa">f</span><span class="s2">"unknown rerank_text </span><span class="si">{</span><span class="n">rerank_text</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">RERANK_TEXTS</span><span class="si">}</span><span class="s2"> "</span>
+</span><span id="line-366">            <span class="sa">f</span><span class="s2">"or a callable (corpus, meta) -&gt; str."</span>
+</span><span id="line-367">        <span class="p">)</span>
+</span><span id="line-368">    <span class="kn">from</span><span class="w"> </span><span class="nn">.expand</span><span class="w"> </span><span class="kn">import</span> <span class="n">_stitch</span>
+</span><span id="line-369">    <span class="kn">from</span><span class="w"> </span><span class="nn">.retrieve</span><span class="w"> </span><span class="kn">import</span> <span class="n">records_for_artifact</span>
+</span><span id="line-370">
+</span><span id="line-371">    <span class="n">whole</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-372">
+</span><span id="line-373">    <span class="k">def</span><span class="w"> </span><span class="nf">artifact_text</span><span class="p">(</span><span class="n">meta</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-374">        <span class="n">artifact_id</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"artifact_id"</span><span class="p">]</span>
+</span><span id="line-375">        <span class="k">if</span> <span class="n">artifact_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">whole</span><span class="p">:</span>
+</span><span id="line-376">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-377">                <span class="n">records</span> <span class="o">=</span> <span class="n">records_for_artifact</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">artifact_id</span><span class="p">)</span>
+</span><span id="line-378">            <span class="k">except</span> <span class="p">(</span>
+</span><span id="line-379">                <span class="ne">KeyError</span>
+</span><span id="line-380">            <span class="p">):</span>  <span class="c1"># no ledger entry, or a stale one: fall back to the surface</span>
+</span><span id="line-381">                <span class="n">records</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-382">            <span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">text</span><span class="p">]</span>
+</span><span id="line-383">            <span class="n">stitched</span> <span class="o">=</span> <span class="n">_stitch</span><span class="p">(</span><span class="n">records</span><span class="p">)</span> <span class="k">if</span> <span class="n">records</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-384">            <span class="n">whole</span><span class="p">[</span><span class="n">artifact_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">stitched</span><span class="p">[:</span><span class="n">max_chars</span><span class="p">]</span> <span class="ow">or</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
+</span><span id="line-385">        <span class="k">return</span> <span class="n">whole</span><span class="p">[</span><span class="n">artifact_id</span><span class="p">]</span>
+</span><span id="line-386">
+</span><span id="line-387">    <span class="k">return</span> <span class="p">[</span><span class="n">artifact_text</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span> <span class="k">for</span> <span class="n">meta</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -581,7 +620,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=68b33800"></script>
+    <script src="../../_static/documentation_options.js?v=cccbbc19"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -188,13 +188,16 @@ last query word also matches longer words), <code class="docutils literal notran
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.lexical_fts5.fts5_backend" title="ir.lexical_fts5.fts5_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fts5_backend</span></code></a>(corpus, ids, metas, candidates, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.lexical_fts5.drop_index" title="ir.lexical_fts5.drop_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drop_index</span></code></a>(index_dir)</p></td>
+<td><p>Delete the index file (and its journal files) in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>; it is derived.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.lexical_fts5.fts5_backend" title="ir.lexical_fts5.fts5_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fts5_backend</span></code></a>(corpus, ids, metas, candidates, ...)</p></td>
 <td><p>A <a class="reference internal" href="ir.retrieve.html#ir.retrieve.LexicalBackend" title="ir.retrieve.LexicalBackend"><code class="xref py py-data docutils literal notranslate"><span class="pre">ir.retrieve.LexicalBackend</span></code></a> over the persisted FTS5 index.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.lexical_fts5.match_expression" title="ir.lexical_fts5.match_expression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">match_expression</span></code></a>(query, *[, prefix, match])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.lexical_fts5.match_expression" title="ir.lexical_fts5.match_expression"><code class="xref py py-obj docutils literal notranslate"><span class="pre">match_expression</span></code></a>(query, *[, prefix, match])</p></td>
 <td><p>The FTS5 <code class="docutils literal notranslate"><span class="pre">MATCH</span></code> text for <em>query</em>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has no words.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.lexical_fts5.sync" title="ir.lexical_fts5.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>(db, ids, metas)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.lexical_fts5.sync" title="ir.lexical_fts5.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>(db, ids, metas)</p></td>
 <td><p>Make the index equal to <code class="docutils literal notranslate"><span class="pre">(ids,</span> <span class="pre">metas)</span></code>; returns <code class="docutils literal notranslate"><span class="pre">{added,</span> <span class="pre">changed,</span> <span class="pre">removed,</span> <span class="pre">kept}</span></code>.</p></td>
 </tr>
 </tbody>
@@ -216,6 +219,18 @@ last query word also matches longer words), <code class="docutils literal notran
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The FTS5 tokenizer</p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.lexical_fts5.drop_index">
+<span class="sig-prename descclassname"><span class="pre">ir.lexical_fts5.</span></span><span class="sig-name descname"><span class="pre">drop_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index_dir</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/lexical_fts5.html#drop_index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.lexical_fts5.drop_index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.lexical_fts5.drop_index'">¶</a></dt>
+<dd><p>Delete the index file (and its journal files) in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>; it is derived.</p>
+<p>Used when records were rewritten, so that text the corpus no longer holds (a
+secret redacted by a later build) does not stay in the file’s pages.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -261,6 +276,7 @@ and a killed sync leaves the previous index intact.</p>
 <li><a :data-current="activeSection === '#ir.lexical_fts5.INDEX_FILENAME'" class="reference internal" href="#ir.lexical_fts5.INDEX_FILENAME"><code class="docutils literal notranslate"><span class="pre">INDEX_FILENAME</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.lexical_fts5.SCHEMA_VERSION'" class="reference internal" href="#ir.lexical_fts5.SCHEMA_VERSION"><code class="docutils literal notranslate"><span class="pre">SCHEMA_VERSION</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.lexical_fts5.TOKENIZER'" class="reference internal" href="#ir.lexical_fts5.TOKENIZER"><code class="docutils literal notranslate"><span class="pre">TOKENIZER</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.lexical_fts5.drop_index'" class="reference internal" href="#ir.lexical_fts5.drop_index"><code class="docutils literal notranslate"><span class="pre">drop_index()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.lexical_fts5.fts5_backend'" class="reference internal" href="#ir.lexical_fts5.fts5_backend"><code class="docutils literal notranslate"><span class="pre">fts5_backend()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.lexical_fts5.match_expression'" class="reference internal" href="#ir.lexical_fts5.match_expression"><code class="docutils literal notranslate"><span class="pre">match_expression()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.lexical_fts5.sync'" class="reference internal" href="#ir.lexical_fts5.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
@@ -277,7 +293,7 @@ and a killed sync leaves the previous index intact.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=68b33800"></script>
+<script src="../_static/documentation_options.js?v=cccbbc19"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
