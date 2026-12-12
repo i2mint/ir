@@ -290,6 +290,10 @@ def weights_tag(weights: Mapping[str, float] | None) -> str | None:
     True
     >>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 3.0})
     False
+
+    Weights on a kind the corpus lacks still change the tag (their floor is calibrated
+    separately, which costs one calibration and changes no result), and ``1.1`` and
+    ``np.float32(1.1)`` differ as the scores do.
     """
     items = sorted(
         (str(k), float(v)) for k, v in (weights or {}).items() if float(v) != 1.0

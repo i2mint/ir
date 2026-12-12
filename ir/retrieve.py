@@ -766,8 +766,9 @@ def search(
         must be finite and non-negative. Meant for the non-negative scores of
         hybrid fusion and BM25 (a negative dense cosine moves *down* when
         multiplied by a weight above 1). Weighted scores are on a different scale
-        from unweighted ones, so a calibrated floor does not apply to them
-        (``discover(min_score="auto")`` warns and skips it). Default ``None``
+        from unweighted ones, so they have a calibrated floor of their own:
+        calibrate with the same ``surface_weights`` (``discover(min_score="auto")``
+        warns and does not abstain by score until you have). Default ``None``
         weighs every surface equally, as before.
     variant_weight : in ``[0, 1]``: demotes the scores of the formulator's
         *variants* (every produced query other than ``query``, compared trimmed

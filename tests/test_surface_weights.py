@@ -258,3 +258,35 @@ def test_weighted_calibration_without_persist_still_reports_a_floor():
     ]
     # Without persist it still reports a floor for the caller to use.
     ev.calibrate_min_score(corpus, cases, mode="hybrid", surface_weights={"deps": 2.0})
+
+
+def test_calibration_uses_the_corpus_search_defaults_and_numpy_weights_persist():
+    import numpy as np
+
+    from ir import eval as ev
+    from ir.rerank import calibration_key
+
+    corpus = _corpus()
+    corpus.store.set_search_defaults({"surface_weights": {"deps": 2.0}})
+    cases = [
+        ev.DiscoveryCase(query=QUERY, gold=("allude",)),
+        ev.DiscoveryCase(query="bake bread", gold=()),
+    ]
+    # no weights passed: the corpus default decides the key, as it does for a search
+    ev.calibrate_min_score(corpus, cases, mode="hybrid", persist=True)
+    assert corpus.store.calibration_modes() == [
+        calibration_key("hybrid", weights={"deps": 2.0})
+    ]
+    assert ev.load_calibration(corpus, "hybrid", surface_weights={"deps": 2.0})
+    # an explicit "no weights" is the plain scale: it does not find the weighted floor
+    assert ev.load_calibration(corpus, "hybrid", surface_weights={}) is None
+    # numpy weights are accepted and stored as plain floats
+    ev.calibrate_min_score(
+        corpus,
+        cases,
+        mode="hybrid",
+        persist=True,
+        surface_weights={"deps": np.float32(3.0)},
+    )
+    key = calibration_key("hybrid", weights={"deps": 3.0})
+    assert corpus.store.get_calibration(key)["surface_weights"] == {"deps": 3.0}

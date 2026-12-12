@@ -79,7 +79,8 @@ from .rerank import (
     resolve_reranker,
     spec_tag,
 )
-from .retrieve import Retriever
+from .retrieve import Retriever, _check_surface_weights
+from .search_defaults import apply_search_defaults
 from .retrieve import search as _search
 from .select import DFLT_GAP_RATIO, DFLT_MAX_K, DFLT_REL_THRESHOLD
 
@@ -1607,6 +1608,10 @@ def calibrate_min_score(
         a :class:`MinScoreCalibration`.
     """
     corpus = _as_corpus(corpus)
+    # Calibrate under what a search would use: the corpus's own defaults (fusion,
+    # surface_weights) decide which scale the scores are on, and so which key the
+    # floor lives under. An explicit argument, even an empty one, wins.
+    apply_search_defaults(corpus, search_kw, mode=mode)
     if floor_grid is not None:
         floor_grid = list(floor_grid)
         bad = [f for f in floor_grid if not math.isfinite(f)]
@@ -1640,7 +1645,7 @@ def calibrate_min_score(
             f"the {mode!r} floor. Calibrate without persist=True and pass the returned "
             f"min_score to discover yourself."
         )
-    weights = search_kw.get("surface_weights") or None
+    weights = _check_surface_weights(search_kw.get("surface_weights")) or None
     if persist and is_anonymous(rerank_id):
         raise ValueError(
             "cannot persist a floor for a reranker without a stable identity (a lambda, "

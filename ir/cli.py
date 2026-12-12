@@ -641,7 +641,13 @@ def info(name):
     cfg = corpus.store.get_config()
     reg = registry.get(name)
     calibrated = corpus.store.calibration_modes()
-    floors = {m: corpus.store.get_calibration(m).get("min_score") for m in calibrated}
+    floors = {}
+    for m in calibrated:
+        rec = corpus.store.get_calibration(m)
+        weights = rec.get("surface_weights")
+        # a weighted floor's key is a tag; say which weights it is for
+        label = f"{m} (surface_weights={weights})" if weights else m
+        floors[label] = rec.get("min_score")
     cal = f"\nmin_score floors: {floors}" if floors else ""
     pol = registry.policy_for(name)
     state = corpus.store.get_maintenance_state()
