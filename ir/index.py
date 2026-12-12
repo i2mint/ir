@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import threading
 from collections import OrderedDict, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -26,6 +27,7 @@ import numpy as np
 
 from .base import Record, ledger_key
 from .embed import make_embedder, make_embedder_for_id
+from .lexical_fts5 import drop_index as drop_lexical_index
 from .secret_scan import redact_secrets, redact_values
 from .sources import CorpusSource
 from .store import CorpusStore
@@ -196,6 +198,7 @@ def build(
 
     seen: set[str] = set()
     changed: dict[str, tuple] = {}
+    scrub = False  # whether a record was redone only to take a secret out of it
     # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
@@ -213,15 +216,30 @@ def build(
             and all(rid in stored_ids for rid in prev.get("record_ids", []))
         )
         # Indexed under other redaction (or none): look once, redo only if needed.
+        # Whatever was indexed before may sit in a derived lexical index, so that is
+        # dropped once, whether or not this artifact changed.
+        if redact and prev and prev.get("redact_id") != redact_id:
+            scrub = True
         if unchanged and redact and prev.get("redact_id") != redact_id:
-            if holds_unredacted(prev):
+            # A token cut across a chunk edge matches no single stored chunk, so the
+            # whole text is looked at too.
+            if holds_unredacted(prev) or (
+                isinstance(raw, (str, Mapping))
+                and redact_values(raw, redact) != redact_values(raw, str)
+            ):
                 unchanged = False
+                scrub = True
             else:
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
         # Unchanged + no edges to refresh → nothing to do for this artifact.
         if unchanged and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
+        # Redact the whole text first: cut into chunks, a key or a token would be
+        # split and no chunk would hold enough of it to be recognised.
+        # A source's raw is a string or a mapping of strings (text, readme, ...).
+        if redact and isinstance(raw, (str, Mapping)):
+            raw = redact_values(raw, redact)
         plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
@@ -282,6 +300,12 @@ def build(
                 "redact_id": redact_id,
             },
         )
+
+    if scrub:
+        # Records were rewritten because they held a secret: a persisted lexical index
+        # still holds that text. It is derived, and the next lexical="fts5" search
+        # rebuilds it.
+        drop_lexical_index(store.index_dir)
 
     if full:
         for key, entry in store.ledger_items():
