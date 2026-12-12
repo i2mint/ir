@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import threading
 from collections import OrderedDict, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -197,6 +198,7 @@ def build(
 
     seen: set[str] = set()
     changed: dict[str, tuple] = {}
+    scrub = False  # whether a record was redone only to take a secret out of it
     # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
@@ -217,6 +219,7 @@ def build(
         if unchanged and redact and prev.get("redact_id") != redact_id:
             if holds_unredacted(prev):
                 unchanged = False
+                scrub = True
             else:
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
         # Unchanged + no edges to refresh → nothing to do for this artifact.
@@ -225,8 +228,9 @@ def build(
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
         # Redact the whole text first: cut into chunks, a key or a token would be
         # split and no chunk would hold enough of it to be recognised.
-        if redact and isinstance(raw, str):
-            raw = redact(raw)
+        # A source's raw is a string or a mapping of strings (text, readme, ...).
+        if redact and isinstance(raw, (str, Mapping)):
+            raw = redact_values(raw, redact)
         plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
@@ -250,7 +254,6 @@ def build(
     # the old ones that are not reused, then update its ledger entry. A run
     # killed part-way never leaves an artifact ledgered without records.
     new_rows: dict[str, list] = defaultdict(list)
-    replaced = False  # whether any stored record gave way to a new one
     for item, text, vec in zip(flat, texts, vectors, strict=True):  # one per surface
         new_rows[item[0]].append((item, text, vec))
 
@@ -275,7 +278,6 @@ def build(
             )
             record_ids.append(rid)
         if prev:
-            replaced = True
             for rid in set(prev.get("record_ids", [])) - set(record_ids):
                 store.delete_record(rid)
         store.set_ledger_entry(
@@ -290,9 +292,10 @@ def build(
             },
         )
 
-    if redact and replaced:
-        # A persisted lexical index still holds the text these records had before.
-        # It is derived, and the next lexical="fts5" search rebuilds it.
+    if scrub:
+        # Records were rewritten because they held a secret: a persisted lexical index
+        # still holds that text. It is derived, and the next lexical="fts5" search
+        # rebuilds it. (Ordinary edits are scrubbed by that search's own sync.)
         drop_lexical_index(store.index_dir)
 
     if full:

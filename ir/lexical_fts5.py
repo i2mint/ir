@@ -159,9 +159,8 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
     except BaseException:
         db.execute("ROLLBACK")
         raise
-    if drop:  # merge the FTS5 segments that still hold the old text, and free the pages
+    if drop:  # merge the segments that still hold the old text (secure_delete zeroes what is freed)
         db.execute("INSERT INTO fts(fts) VALUES('optimize')")
-        db.execute("VACUUM")
     return {
         "added": len(new),
         "changed": len(changed),

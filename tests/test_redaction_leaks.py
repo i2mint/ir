@@ -56,18 +56,16 @@ def test_long_pem_key_is_redacted_whole_not_chunk_by_chunk(world):
     corpus = _build("t_pem", [{"id": "k", "text": "notes\n" + _pem()}])
     stored = _stored_text(corpus)
     assert all(line not in stored for line in body)
-    assert "[redacted private-key]" in stored
+    assert stored.count("[redacted private-key]") == 1
+    assert "pem-body" not in stored  # redacted whole, not chunk by chunk
 
 
 def test_token_cut_at_a_chunk_edge_is_redacted(world):
-    from ir.strategy import Chunked  # the default; the text is longer than a chunk
-
-    filler = "word " * 400
-    for pad in range(0, 40, 3):  # whatever the offset, no chunk keeps a token
+    filler = "word " * 600
+    for pad in range(1000, 1300):  # the chunk edge lies in here, whatever the strategy
         text = filler[:pad] + f" {GH} " + filler
-        corpus = _build(f"t_edge{pad}", [{"id": "e", "text": text}])
-        assert GH[:20] not in _stored_text(corpus), pad
-    assert Chunked  # the strategy under test is the default one
+        stored = _stored_text(_build("t_edge", [{"id": "e", "text": text}]))
+        assert GH[:10] not in stored and GH[-10:] not in stored, pad
 
 
 def test_headerless_pem_body_is_redacted():
@@ -133,8 +131,13 @@ def test_url_credentials_keep_the_host():
     assert secret_kinds("https://example.org:8080/path") == []
 
 
-def test_redact_id_changed_so_old_indexes_are_rechecked():
-    assert redact_secrets.redact_id != "secrets-1"
+def test_unredacted_records_are_redone_by_the_next_build(world):
+    key = "AKIA" + "Q" * 16
+    records = [{"id": "n", "text": f"deploy with {key} today"}]
+    assert key in _stored_text(_build("t_redo", records, redact=None))
+    assert key not in _stored_text(
+        _build("t_redo", records)
+    )  # same text, new redaction
 
 
 def test_fts5_file_holds_no_old_secret_after_a_redacting_rebuild(world):
@@ -196,10 +199,29 @@ def test_grep_metadata_is_redacted(tmp_path):
 
 
 def test_audit_merges_labels_that_redact_alike(world):
-    records = [
-        {"id": f"{GH[:-1]}{c}", "text": "AKIA" + "Q" * 16 + " here"} for c in "XY"
-    ]
-    corpus = _build("t_dup", records)
-    del corpus
-    report = audit_corpus("t_dup", scan=lambda t: ["aws-access-key"])
-    assert sum(1 for _ in report.secrets) == 1  # one label, not two overwritten
+    records = [{"id": f"{GH[:-1]}{c}", "text": "text"} for c in "XY"]
+    _build("t_dup", records)
+    kinds = iter([["aws-access-key"], ["jwt"]])
+    report = audit_corpus("t_dup", scan=lambda t: next(kinds))
+    # one label holding both ids' kinds: the second no longer overwrites the first
+    assert list(report.secrets.values()) == [["aws-access-key", "jwt"]]
+
+
+def test_scans_are_linear_on_adversarial_runs():
+    for text in ("eyJ-" * 16000, ("Ab3" * 20 + "\r\n") * 1000):
+        t0 = time.perf_counter()
+        redact_secrets(text)
+        assert time.perf_counter() - t0 < 2.0
+
+
+def test_crlf_pem_body_is_redacted():
+    body = "\r\n".join(_pem_body(6)) + "\r\n"
+    assert redact_secrets(body).strip() == "[redacted pem-body]"
+
+
+def test_identifiers_that_start_like_a_token_are_left_alone():
+    for name in (
+        "load_hf_AutoModelForSequenceClassificationPipeline",
+        "cfg.npm_PackageConfigurationResolverForWorkspacesA",
+    ):
+        assert redact_secrets(name) == name

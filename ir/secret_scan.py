@@ -25,6 +25,7 @@ _KEY_END = r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
 _START = r"(?<![A-Za-z0-9])"
 # A PEM body line: 40-76 base64 characters, optionally quoted (``> ``, ``# ``).
 _PEM_LINE = r"[ \t>#]*[A-Za-z0-9+/]{40,76}[ \t]*\r?\n"
+_PEM_LAST = r"[ \t>#]*[A-Za-z0-9+/]{2,76}={0,2}[ \t]*\r?(?:\n|\Z)"
 
 #: ``kind -> pattern``. Extend by passing your own mapping as ``patterns=``.
 SECRET_PATTERNS: Mapping[str, re.Pattern] = {
@@ -39,14 +40,17 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
     # Key material with no header, as when the header sits in an earlier chunk or
     # was never indexed: several consecutive full base64 lines.
     "pem-body": re.compile(
-        rf"(?m)^(?=[^\n]*[A-Z])(?=[^\n]*[a-z])(?:{_PEM_LINE}){{3,}}[ \t>#]*[A-Za-z0-9+/]{{2,76}}={{0,2}}[ \t]*$"
+        rf"(?m)^(?=[^\n]*[A-Z])(?=[^\n]*[a-z])(?:{_PEM_LINE}){{3,}}(?:{_PEM_LAST})?"
     ),
     "aws-access-key": re.compile(rf"{_START}(?:AKIA|ASIA)[0-9A-Z]{{16}}\b"),
     "github-token": re.compile(
         rf"{_START}(?:gh[pousr]_[A-Za-z0-9]{{36,}}|github_pat_[A-Za-z0-9_]{{60,}})"
     ),
     "gitlab-token": re.compile(rf"{_START}glpat-[A-Za-z0-9_-]{{20,}}"),
-    "npm-token": re.compile(rf"{_START}npm_[A-Za-z0-9]{{36}}"),
+    # npm_ and hf_ also start ordinary identifiers: a real token has a digit.
+    "npm-token": re.compile(
+        rf"{_START}npm_(?=[A-Za-z]{{0,35}}\d)[A-Za-z0-9]{{36}}(?![A-Za-z0-9])"
+    ),
     # A digit is required: a long hyphenated slug starting "sk-" is not a key.
     "api-key-sk": re.compile(
         rf"{_START}sk-(?=[A-Za-z_-]{{0,64}}\d)[A-Za-z0-9_-]{{32,}}"
@@ -58,11 +62,14 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
         r"https://hooks\.slack\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}"
     ),
     "google-api-key": re.compile(rf"{_START}AIza[0-9A-Za-z_-]{{35}}"),
-    "huggingface-token": re.compile(rf"{_START}hf_[A-Za-z0-9]{{34,}}"),
+    "huggingface-token": re.compile(
+        rf"{_START}hf_(?=[A-Za-z]{{0,33}}\d)[A-Za-z0-9]{{34,}}"
+    ),
     "pypi-token": re.compile(rf"{_START}pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{{50,}}"),
     "age-secret-key": re.compile(r"AGE-SECRET-KEY-1[0-9A-Z]{58}"),
+    # Starts only at the beginning of a run of token characters, so a run is scanned once.
     "jwt": re.compile(
-        rf"{_START}eyJ[A-Za-z0-9_-]{{10,}}\.eyJ[A-Za-z0-9_-]{{10,}}\.[A-Za-z0-9_-]{{10,}}"
+        r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
     ),
     # Only the ``user:password`` of ``scheme://user:password@host``; the host stays.
     "url-credentials": re.compile(
