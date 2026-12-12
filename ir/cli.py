@@ -43,6 +43,7 @@ from .embed import EmbedderError
 from .eval import DFLT_CALIB_SENSITIVITY_WEIGHT
 from .index import build as _build
 from .index import open_corpus
+from .rerank import weights_tag
 
 
 def _empty_corpus_msg(name) -> str:
@@ -349,7 +350,7 @@ def discover(
     strategy="conservative",
     disclose=False,
     min_score=None,
-    fusion="rrf",
+    fusion=None,
     rerank=None,
     rerank_text="surface",
     expand=False,
@@ -399,7 +400,8 @@ def discover(
         strategy=strategy,
         disclose_level="body" if disclose else "metadata",
         min_score=floor,
-        fusion=fusion,
+        # unset: the corpus's own default (or rrf) decides, as it does for ir.discover
+        **({"fusion": fusion} if fusion else {}),
         **_rerank_kw(rerank, rerank_text),
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
@@ -641,7 +643,17 @@ def info(name):
     cfg = corpus.store.get_config()
     reg = registry.get(name)
     calibrated = corpus.store.calibration_modes()
-    floors = {m: corpus.store.get_calibration(m).get("min_score") for m in calibrated}
+    floors = {}
+    for m in calibrated:
+        rec = corpus.store.get_calibration(m)
+        weights = (
+            rec.get("surface_weights")
+            if weights_tag(rec.get("surface_weights"))
+            else None
+        )
+        # a weighted floor's key is a tag; say which weights it is for
+        label = f"{m} (surface_weights={weights})" if weights else m
+        floors[label] = rec.get("min_score")
     cal = f"\nmin_score floors: {floors}" if floors else ""
     pol = registry.policy_for(name)
     state = corpus.store.get_maintenance_state()
@@ -944,7 +956,7 @@ def calibrate_min_score(
     k=10,
     sensitivity_weight=DFLT_CALIB_SENSITIVITY_WEIGHT,
     persist=False,
-    fusion="rrf",
+    fusion=None,
     rerank=None,
     rerank_text="surface",
 ):
@@ -980,13 +992,15 @@ def calibrate_min_score(
         k=int(k),
         sensitivity_weight=float(sensitivity_weight),
         persist=bool(persist),
-        fusion=fusion,
+        **({"fusion": fusion} if fusion else {}),
         **_rerank_kw(rerank, rerank_text),
     )
     out = str(calib)
     if persist and calib.min_score is not None:
         fusion_hint = (
-            f" --fusion {fusion}" if mode == "hybrid" and fusion != "rrf" else ""
+            f" --fusion {calib.fusion}"
+            if mode == "hybrid" and calib.fusion not in (None, "rrf")
+            else ""
         ) + (f" --rerank {rerank}" if rerank else "")
         out += (
             f"\n  persisted → ir discover {name} ... --mode {mode}{fusion_hint} "

@@ -68,6 +68,7 @@ __all__ = [
     "is_anonymous",
     "spec_tag",
     "calibration_key",
+    "weights_tag",
     "passage_texts",
 ]
 
@@ -277,8 +278,37 @@ def spec_tag(
     return rerank_tag(ghost, rerank_text, max_chars=max_chars)
 
 
+def weights_tag(weights: Mapping[str, float] | None) -> str | None:
+    """A short stable name for a ``surface_weights`` mapping, or ``None`` when it changes nothing.
+
+    Weights equal to 1.0 are the default, so they are left out; the rest are sorted by
+    kind, so the same weights always give the same tag.
+
+    >>> weights_tag(None), weights_tag({}), weights_tag({"deps": 1.0})
+    (None, None, None)
+    >>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 2})
+    True
+    >>> weights_tag({"deps": 2.0}) == weights_tag({"deps": 3.0})
+    False
+
+    Weights on a kind the corpus lacks still change the tag (their floor is calibrated
+    separately, which costs one calibration and changes no result), and ``1.1`` and
+    ``np.float32(1.1)`` differ as the scores do.
+    """
+    items = sorted(
+        (str(k), float(v)) for k, v in (weights or {}).items() if float(v) != 1.0
+    )
+    if not items:
+        return None
+    return hashlib.sha1(repr(items).encode()).hexdigest()[:8]
+
+
 def calibration_key(
-    mode: str, tag: str | None = None, *, fusion: str | None = None
+    mode: str,
+    tag: str | None = None,
+    *,
+    fusion: str | None = None,
+    weights: Mapping[str, float] | None = None,
 ) -> str:
     """The key an abstention floor is stored and loaded under.
 
@@ -286,7 +316,9 @@ def calibration_key(
     working); ``"<mode>+<tag>"`` for a reranked one. A hybrid ranking fused other than
     by the default ``"rrf"`` scores on another scale, so its floor gets its own
     ``"<mode>~<fusion>"`` key (a reranked search is scored by the reranker, so its key
-    ignores ``fusion``).
+    ignores ``fusion`` and ``weights``). ``surface_weights`` rescale a first-stage score,
+    so a weighted ranking's floor gets its own ``"...@<weights tag>"`` key (see
+    :func:`weights_tag`); no weights, no suffix, so existing floors keep working.
 
     >>> calibration_key("hybrid")
     'hybrid'
@@ -294,12 +326,16 @@ def calibration_key(
     'hybrid+rerank-m+artifact'
     >>> calibration_key("hybrid", fusion="blend"), calibration_key("hybrid", fusion="rrf")
     ('hybrid~blend', 'hybrid')
+    >>> calibration_key("hybrid", weights={"deps": 2.0}) == "hybrid@" + weights_tag({"deps": 2.0})
+    True
     """
     if tag:
         return f"{mode}+{tag}"
+    key = mode
     if mode == "hybrid" and fusion not in (None, "rrf"):
-        return f"{mode}~{fusion}"
-    return mode
+        key = f"{mode}~{fusion}"
+    suffix = weights_tag(weights)
+    return f"{key}@{suffix}" if suffix else key
 
 
 def passage_texts(

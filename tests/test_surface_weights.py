@@ -172,7 +172,7 @@ def test_numpy_weights_are_accepted():
     assert [h.artifact_id for h in as_float] == [h.artifact_id for h in as_numpy]
 
 
-def test_discover_auto_floor_is_skipped_for_weighted_scores(recwarn):
+def test_discover_auto_floor_for_weighted_scores_is_its_own(recwarn):
     corpus = _corpus()
     corpus.store.set_calibration(
         "hybrid", {"min_score": 99.0, "embedder_id": corpus.embedder_id}
@@ -186,11 +186,54 @@ def test_discover_auto_floor_is_skipped_for_weighted_scores(recwarn):
         min_score="auto",
         surface_weights={"deps": 2.0},
     )
+    # the plain floor is not the weighted one: none stored for these weights, so the
+    # search does not abstain by absolute score, and says why
     assert not weighted.abstained
-    assert any("rescale the scores" in str(w.message) for w in recwarn)
+    assert any("no calibration stored" in str(w.message) for w in recwarn)
 
 
-def test_a_rescaled_calibration_cannot_overwrite_the_plain_floor():
+def test_a_weighted_floor_is_persisted_under_its_own_key_and_applied():
+    from ir import eval as ev
+    from ir.rerank import calibration_key
+
+    corpus = _corpus()
+    cases = [
+        ev.DiscoveryCase(query=QUERY, gold=("allude",)),
+        ev.DiscoveryCase(query="bake bread", gold=()),
+    ]
+    weights = {"deps": 2.0}
+    calib = ev.calibrate_min_score(
+        corpus, cases, mode="hybrid", persist=True, surface_weights=weights
+    )
+    key = calibration_key("hybrid", weights=weights)
+    assert key != "hybrid" and corpus.store.calibration_modes() == [key]
+    assert corpus.store.get_calibration(key)["surface_weights"] == weights
+    assert (
+        ev.load_calibration(corpus, "hybrid", surface_weights=weights).min_score
+        == calib.min_score
+    )
+    assert ev.load_calibration(corpus, "hybrid") is None  # the plain floor is untouched
+    # a different weighting does not find it
+    assert ev.load_calibration(corpus, "hybrid", surface_weights={"deps": 3.0}) is None
+    # discover loads it, so the weighted search no longer skips the floor
+    corpus.store.set_calibration(
+        key, {**corpus.store.get_calibration(key), "min_score": 99.0}
+    )
+    weighted = ir.discover(
+        corpus, QUERY, mode="hybrid", min_score="auto", surface_weights=weights
+    )
+    assert weighted.abstained
+
+
+def test_weights_tag_ignores_default_weights_and_order():
+    from ir.rerank import calibration_key, weights_tag
+
+    assert weights_tag({"a": 1.0}) is None
+    assert weights_tag({"a": 2.0, "b": 3.0}) == weights_tag({"b": 3, "a": 2})
+    assert calibration_key("hybrid", weights={"a": 1.0}) == "hybrid"  # today's keys
+
+
+def test_dep_boost_floor_still_cannot_be_persisted():
     from ir import eval as ev
 
     corpus = _corpus()
@@ -200,8 +243,50 @@ def test_a_rescaled_calibration_cannot_overwrite_the_plain_floor():
     ]
     with pytest.raises(ValueError, match="cannot persist"):
         ev.calibrate_min_score(
-            corpus, cases, mode="hybrid", persist=True, surface_weights={"deps": 2.0}
+            corpus, cases, mode="hybrid", persist=True, dep_boost=0.5
         )
     assert corpus.store.calibration_modes() == []
+
+
+def test_weighted_calibration_without_persist_still_reports_a_floor():
+    from ir import eval as ev
+
+    corpus = _corpus()
+    cases = [
+        ev.DiscoveryCase(query=QUERY, gold=("allude",)),
+        ev.DiscoveryCase(query="bake bread", gold=()),
+    ]
     # Without persist it still reports a floor for the caller to use.
     ev.calibrate_min_score(corpus, cases, mode="hybrid", surface_weights={"deps": 2.0})
+
+
+def test_calibration_uses_the_corpus_search_defaults_and_numpy_weights_persist():
+    import numpy as np
+
+    from ir import eval as ev
+    from ir.rerank import calibration_key
+
+    corpus = _corpus()
+    corpus.store.set_search_defaults({"surface_weights": {"deps": 2.0}})
+    cases = [
+        ev.DiscoveryCase(query=QUERY, gold=("allude",)),
+        ev.DiscoveryCase(query="bake bread", gold=()),
+    ]
+    # no weights passed: the corpus default decides the key, as it does for a search
+    ev.calibrate_min_score(corpus, cases, mode="hybrid", persist=True)
+    assert corpus.store.calibration_modes() == [
+        calibration_key("hybrid", weights={"deps": 2.0})
+    ]
+    assert ev.load_calibration(corpus, "hybrid", surface_weights={"deps": 2.0})
+    # an explicit "no weights" is the plain scale: it does not find the weighted floor
+    assert ev.load_calibration(corpus, "hybrid", surface_weights={}) is None
+    # numpy weights are accepted and stored as plain floats
+    ev.calibrate_min_score(
+        corpus,
+        cases,
+        mode="hybrid",
+        persist=True,
+        surface_weights={"deps": np.float32(3.0)},
+    )
+    key = calibration_key("hybrid", weights={"deps": 3.0})
+    assert corpus.store.get_calibration(key)["surface_weights"] == {"deps": 3.0}

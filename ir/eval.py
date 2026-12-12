@@ -78,8 +78,10 @@ from .rerank import (
     rerank_tag,
     resolve_reranker,
     spec_tag,
+    weights_tag,
 )
-from .retrieve import Retriever
+from .retrieve import Retriever, _check_surface_weights
+from .search_defaults import apply_search_defaults
 from .retrieve import search as _search
 from .select import DFLT_GAP_RATIO, DFLT_MAX_K, DFLT_REL_THRESHOLD
 
@@ -1437,6 +1439,8 @@ class MinScoreCalibration:
     vd_degraded: bool = False
     rerank: str | None = None
     fusion: str | None = None
+    #: the ``surface_weights`` it was calibrated under (their own floor), or ``None``
+    surface_weights: Mapping[str, float] | None = None
 
     def to_dict(self) -> dict:
         """JSON-serializable form (for persistence and the qh / HTTP surface)."""
@@ -1463,6 +1467,9 @@ class MinScoreCalibration:
             "vd_degraded": self.vd_degraded,
             "rerank": self.rerank,
             "fusion": self.fusion,
+            "surface_weights": dict(self.surface_weights)
+            if self.surface_weights
+            else None,
         }
 
     @classmethod
@@ -1493,6 +1500,7 @@ class MinScoreCalibration:
             vd_degraded=bool(d.get("vd_degraded", False)),
             rerank=d.get("rerank"),
             fusion=d.get("fusion"),
+            surface_weights=d.get("surface_weights") or None,
         )
 
     def save(self, corpus: Any) -> "MinScoreCalibration":
@@ -1510,7 +1518,13 @@ class MinScoreCalibration:
                 "set a `rerank_id` attribute on it."
             )
         corpus.store.set_calibration(
-            calibration_key(self.mode, self.rerank, fusion=self.fusion), self.to_dict()
+            calibration_key(
+                self.mode,
+                self.rerank,
+                fusion=self.fusion,
+                weights=self.surface_weights,
+            ),
+            self.to_dict(),
         )
         return self
 
@@ -1595,6 +1609,10 @@ def calibrate_min_score(
         a :class:`MinScoreCalibration`.
     """
     corpus = _as_corpus(corpus)
+    # Calibrate under what a search would use: the corpus's own defaults (fusion,
+    # surface_weights) decide which scale the scores are on, and so which key the
+    # floor lives under. An explicit argument, even an empty one, wins.
+    apply_search_defaults(corpus, search_kw, mode=mode)
     if floor_grid is not None:
         floor_grid = list(floor_grid)
         bad = [f for f in floor_grid if not math.isfinite(f)]
@@ -1619,14 +1637,18 @@ def calibrate_min_score(
         search_kw.get("rerank_text", "surface"),
         max_chars=search_kw.get("rerank_max_chars", DFLT_RERANK_MAX_CHARS),
     )
-    rescaled = [kw for kw in ("surface_weights", "dep_boost") if search_kw.get(kw)]
-    if persist and rescaled:
+    # surface_weights have their own floor (calibration_key's weights suffix), so a
+    # weighted floor cannot overwrite the plain one; dep_boost still has none.
+    if persist and search_kw.get("dep_boost"):
         raise ValueError(
-            f"cannot persist a floor calibrated with {' and '.join(rescaled)}: floors "
-            f"are stored per mode and reranker only, so it would overwrite the plain "
-            f"{mode!r} floor. Calibrate without persist=True and pass the returned "
+            f"cannot persist a floor calibrated with dep_boost: floors are stored per "
+            f"mode, reranker, fusion and surface_weights only, so it would overwrite "
+            f"the {mode!r} floor. Calibrate without persist=True and pass the returned "
             f"min_score to discover yourself."
         )
+    weights = _check_surface_weights(search_kw.get("surface_weights")) or None
+    if weights_tag(weights) is None:  # all 1.0: the plain scale, the plain key
+        weights = None
     if persist and is_anonymous(rerank_id):
         raise ValueError(
             "cannot persist a floor for a reranker without a stable identity (a lambda, "
@@ -1693,6 +1715,7 @@ def calibrate_min_score(
             vd_degraded=vd_degraded,
             rerank=rerank_id,
             fusion=search_kw.get("fusion"),
+            surface_weights=weights,
         )
 
     floors = (
@@ -1724,6 +1747,7 @@ def calibrate_min_score(
         vd_degraded=vd_degraded,
         rerank=rerank_id,
         fusion=search_kw.get("fusion"),
+        surface_weights=weights,
     )
     if persist:
         calib.save(corpus)
@@ -1738,6 +1762,7 @@ def load_calibration(
     rerank_text: Any = "surface",
     rerank_max_chars: int = DFLT_RERANK_MAX_CHARS,
     fusion: str | None = None,
+    surface_weights: Mapping[str, float] | None = None,
 ) -> MinScoreCalibration | None:
     """Load a persisted :class:`MinScoreCalibration` for ``(corpus, mode)``.
 
@@ -1756,7 +1781,9 @@ def load_calibration(
             return None
     else:
         tag = None
-    rec = corpus.store.get_calibration(calibration_key(mode, tag, fusion=fusion))
+    rec = corpus.store.get_calibration(
+        calibration_key(mode, tag, fusion=fusion, weights=surface_weights)
+    )
     return MinScoreCalibration.from_dict(rec) if rec else None
 
 

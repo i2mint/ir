@@ -978,11 +978,14 @@ def _drop_auto_floor_if_rescaled(min_score: Any, search_kw: Mapping) -> Any:
     """``min_score`` without its ``"auto"`` floors when the search rescales scores.
 
     Calibrated floors are stored per mode and reranker, never per
-    ``surface_weights`` / ``dep_boost`` / ``variant_weight``, so applying one to rescaled scores would
+    ``dep_boost`` / ``variant_weight``, so applying one to rescaled scores would
     abstain on a mis-scaled floor. Like a stale floor, this warns and degrades to
     no absolute abstention; explicit numeric floors are the caller's and stay.
+    ``surface_weights`` are not in this list: their floor is stored under its own key
+    (:func:`ir.rerank.calibration_key`), and :func:`_resolve_auto_min_score` warns when
+    none was calibrated for them.
     """
-    rescaled = [kw for kw in ("surface_weights", "dep_boost") if search_kw.get(kw)]
+    rescaled = ["dep_boost"] if search_kw.get("dep_boost") else []
     if search_kw.get("variant_weight", 1.0) != 1.0:
         rescaled.append("variant_weight")
     if not rescaled:
@@ -1023,7 +1026,12 @@ def _warn_auto_floor_on_rank_fusion(mode: str, fusion: str) -> None:
 
 
 def _resolve_auto_min_score(
-    corpus: Any, mode: str, rerank: str | None = None, *, fusion: str | None = None
+    corpus: Any,
+    mode: str,
+    rerank: str | None = None,
+    *,
+    fusion: str | None = None,
+    weights: Mapping[str, float] | None = None,
 ) -> float | None:
     """Load the calibrated abstention floor for ``(corpus, mode)``, or ``None``.
 
@@ -1042,7 +1050,7 @@ def _resolve_auto_min_score(
     # stacklevel=3: warn → _resolve_auto_min_score → discover → the user's call.
     store = getattr(corpus, "store", None)
     get = getattr(store, "get_calibration", None)
-    key = calibration_key(mode, rerank, fusion=fusion)
+    key = calibration_key(mode, rerank, fusion=fusion, weights=weights)
     name = getattr(corpus, "name", "?")
     if is_anonymous(rerank):
         warnings.warn(
@@ -1060,14 +1068,18 @@ def _resolve_auto_min_score(
             f"with ir.eval.calibrate_min_score(corpus, cases, mode={mode!r}, "
             f"persist=True"
             f"{', with the same rerank=/rerank_text=' if rerank else ''}"
-            f"{f', fusion={fusion!r}' if key.startswith(mode + '~') else ''}).",
+            f"{f', fusion={fusion!r}' if '~' in key else ''}"
+            f"{f', surface_weights={dict(weights)!r}' if '@' in key else ''}).",
             stacklevel=3,
         )
         return None
     # The key is a file name: make sure the record found there is really this
     # configuration's (a case-insensitive file system folds distinct keys together).
     stored_key = calibration_key(
-        rec.get("mode", mode), rec.get("rerank"), fusion=rec.get("fusion")
+        rec.get("mode", mode),
+        rec.get("rerank"),
+        fusion=rec.get("fusion"),
+        weights=rec.get("surface_weights"),
     )
     if rec.get("rerank") != rerank or stored_key != key:
         warnings.warn(
@@ -1308,7 +1320,11 @@ def discover(
         ):  # a reranked search is scored by the reranker, not by the fusion
             _warn_auto_floor_on_rank_fusion(mode, search_kw.get("fusion", "rrf"))
         min_score = _resolve_auto_min_score(
-            corpus, mode, rerank_id, fusion=search_kw.get("fusion")
+            corpus,
+            mode,
+            rerank_id,
+            fusion=search_kw.get("fusion"),
+            weights=search_kw.get("surface_weights"),
         )
 
     hits = _search(
@@ -1373,11 +1389,17 @@ def _resolve_federated_floors(
 
     def auto_floor(c):
         # Each corpus's own search defaults decide the fusion its floor is keyed on,
-        # and whether weights rescale its scores (then no calibrated floor applies).
+        # and which weights its floor is calibrated under.
         kw = apply_search_defaults(c, dict(search_kw or {"fusion": fusion}), mode=mode)
         if _drop_auto_floor_if_rescaled("auto", kw) != "auto":
             return None
-        return _resolve_auto_min_score(c, mode, rerank, fusion=kw.get("fusion"))
+        return _resolve_auto_min_score(
+            c,
+            mode,
+            rerank,
+            fusion=kw.get("fusion"),
+            weights=kw.get("surface_weights"),
+        )
 
     if isinstance(min_score, (bool, int, float)):
         raise ValueError(
