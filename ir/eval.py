@@ -78,6 +78,7 @@ from .rerank import (
     rerank_tag,
     resolve_reranker,
     spec_tag,
+    weights_tag,
 )
 from .retrieve import Retriever, _check_surface_weights
 from .search_defaults import apply_search_defaults
@@ -1646,6 +1647,8 @@ def calibrate_min_score(
             f"min_score to discover yourself."
         )
     weights = _check_surface_weights(search_kw.get("surface_weights")) or None
+    if weights_tag(weights) is None:  # all 1.0: the plain scale, the plain key
+        weights = None
     if persist and is_anonymous(rerank_id):
         raise ValueError(
             "cannot persist a floor for a reranker without a stable identity (a lambda, "

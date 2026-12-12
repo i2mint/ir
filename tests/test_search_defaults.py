@@ -140,3 +140,25 @@ def test_unreadable_registry_does_not_break_search(tmp_path, monkeypatch):
     registry_file = ir.config.registry_path()
     registry_file.write_text("{ not json")
     assert corpus.search("deploy", k=1)
+
+
+def test_cli_calibrate_and_discover_follow_the_corpus_fusion_default(
+    tmp_path, monkeypatch
+):
+    """The CLI no longer pins fusion to rrf, so a corpus defaulting to blend is
+    calibrated and discovered under the same key as through the Python API."""
+    from ir import cli
+    from ir.rerank import calibration_key
+
+    _isolate(tmp_path, monkeypatch)
+    corpus = _build(tmp_path)
+    corpus.store.set_search_defaults({"fusion": "blend"})
+    cases = tmp_path / "cases.json"
+    cases.write_text(
+        '{"query": "deploy the app", "gold": ["deploy.md"]}\n'
+        '{"query": "zzz unrelated", "gold": []}\n'
+    )
+    cli.calibrate_min_score("notes", str(cases), mode="hybrid", persist=True)
+    assert corpus.store.calibration_modes() == [
+        calibration_key("hybrid", fusion="blend")
+    ]

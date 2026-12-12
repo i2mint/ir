@@ -1389,7 +1389,7 @@ def _resolve_federated_floors(
 
     def auto_floor(c):
         # Each corpus's own search defaults decide the fusion its floor is keyed on,
-        # and whether weights rescale its scores (then no calibrated floor applies).
+        # and which weights its floor is calibrated under.
         kw = apply_search_defaults(c, dict(search_kw or {"fusion": fusion}), mode=mode)
         if _drop_auto_floor_if_rescaled("auto", kw) != "auto":
             return None
