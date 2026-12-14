@@ -4,7 +4,7 @@ import pytest
 
 import ir
 from ir.audit import NO_PATH, audit_corpus
-from ir.secret_scan import redact_secrets, secret_kinds
+from ir.secret_scan import redact_location, redact_secrets, secret_kinds
 
 # Assembled at run time: a literal would trip a repository's own secret scanning.
 KEY = "AKIA" + "Q" * 16
@@ -134,3 +134,49 @@ def test_redact_values_keeps_namedtuples_and_cleans_keys():
     Pair = namedtuple("Pair", "a b")
     out = redact_values({KEY: Pair({KEY}, 1)}, redact_secrets)
     assert KEY not in str(out) and isinstance(next(iter(out.values())), Pair)
+
+
+def test_a_docs_slug_that_looks_like_an_openai_key_is_not_redacted():
+    """Issue #234: ``sk-learn-pipeline-1-2-...`` is a path segment, not a key."""
+    slug = "sk-learn-pipeline-1-2-0-user-guide-for-the-long-running-jobs"
+    assert redact_secrets(slug) == slug
+    assert secret_kinds(slug) == []
+    # the real shapes are still found: upper-case body, or one hex run
+    assert "api-key-sk" in secret_kinds("sk-proj-" + "aB3x" * 20)
+    assert "api-key-sk" in secret_kinds("sk-" + "9f" * 16)
+
+
+def test_paths_and_links_in_metadata_keep_what_only_a_key_heuristic_would_take(world):
+    slug = "sk-" + "Learn-pipeline-1-2-" * 3  # an upper-case slug: the key shape
+    slug_path = str(world / "t" / "pkg" / slug / "a.md")
+    records = [{"id": "n", "text": "x", "path": slug_path, "url": "https://example.org/" + slug}]
+    ir.registry.register("t_loc", "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name="t_loc", fetcher=lambda: records, metadata_keys=["path", "url"]
+    )
+    corpus = ir.build(source, embedder="light")
+    _ids, metas = corpus.store.metas()
+    stored = metas[0]["metadata"]
+    assert stored["path"] == slug_path and stored["url"] == "https://example.org/" + slug
+    # a real credential in a link is still taken out
+    link = "https://bob:" + "hunter" + "2@example.org/x"
+    assert "hunter" not in redact_location(link)
+
+
+@pytest.mark.parametrize(
+    "example",
+    [
+        "postgres://user:pass@localhost/db",
+        "postgres://user:${DB_PASSWORD}@db.example.org:5432/app",
+        "mysql://root:<password>@host/db",
+        "redis://default:$REDIS_PASSWORD@cache:6379",
+        "amqp://guest:xxxxxx@broker/",
+    ],
+)
+def test_url_credential_placeholders_are_documentation_not_secrets(example):
+    assert redact_secrets(example) == example
+
+
+def test_a_real_password_in_a_connection_string_is_still_redacted():
+    out = redact_secrets("postgres://app:" + "s3cr3t" + "Pw9@db.example.org/app")
+    assert out == "postgres://[redacted url-credentials]@db.example.org/app"
