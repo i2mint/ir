@@ -89,6 +89,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.cli.html">ir.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.config.html">ir.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.coverage.html">ir.coverage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.documents.html">ir.documents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.embed.html">ir.embed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.eval.html">ir.eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.eval_gen.html">ir.eval_gen</a></li>
@@ -286,6 +287,23 @@ test double to avoid the <code class="docutils literal notranslate"><span class=
 reference (<a class="reference internal" href="#ir.sources.resolve_fetcher" title="ir.sources.resolve_fetcher"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve_fetcher()</span></code></a>), the form a registry entry can carry,
 so another package can own the transcripts this corpus indexes. Otherwise
 records come from <code class="xref py py-func docutils literal notranslate"><span class="pre">priv.claude_transcripts.turn_pair_records()</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="ir.sources.CorpusSource.from_documents">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_documents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extensions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extract</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_progress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_documents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.CorpusSource.from_documents" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.CorpusSource.from_documents'">¶</a></dt>
+<dd><p>A folder of PDF and Office documents as a corpus (text extracted, cached).</p>
+<p>The counterpart of <a class="reference internal" href="#ir.sources.CorpusSource.from_files" title="ir.sources.CorpusSource.from_files"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_files()</span></code></a> for binary documents: <code class="docutils literal notranslate"><span class="pre">extract</span></code> (default
+the in-process converters of <code class="docutils literal notranslate"><span class="pre">contaix</span></code>/<code class="docutils literal notranslate"><span class="pre">dn</span></code>, no OCR, no LLM) turns each file into text; the text is
+cached outside the folder by path, size and modification time, so a rebuild
+re-extracts only changed files. <code class="docutils literal notranslate"><span class="pre">exclude</span></code> (<code class="docutils literal notranslate"><span class="pre">relative_path</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>) is
+applied to folders and files before anything is opened. A file that cannot be
+read is skipped, not fatal: see <a class="reference internal" href="ir.documents.html#ir.documents.DocumentTexts" title="ir.documents.DocumentTexts"><code class="xref py py-class docutils literal notranslate"><span class="pre">ir.documents.DocumentTexts</span></code></a> (kept as
+<code class="docutils literal notranslate"><span class="pre">source.scope</span></code>) and its <code class="docutils literal notranslate"><span class="pre">failures</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -679,6 +697,7 @@ seam accepts a name rather than an object.</p>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource'" class="reference internal" href="#ir.sources.CorpusSource"><code class="docutils literal notranslate"><span class="pre">CorpusSource</span></code></a><ul>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.change_signal'" class="reference internal" href="#ir.sources.CorpusSource.change_signal"><code class="docutils literal notranslate"><span class="pre">CorpusSource.change_signal()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_claude_sessions'" class="reference internal" href="#ir.sources.CorpusSource.from_claude_sessions"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_claude_sessions()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_documents'" class="reference internal" href="#ir.sources.CorpusSource.from_documents"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_documents()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_files'" class="reference internal" href="#ir.sources.CorpusSource.from_files"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_files()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_mapping'" class="reference internal" href="#ir.sources.CorpusSource.from_mapping"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_mapping()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_mcp_tools'" class="reference internal" href="#ir.sources.CorpusSource.from_mcp_tools"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_mcp_tools()</span></code></a></li>
@@ -721,7 +740,7 @@ seam accepts a name rather than an object.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=fb333673"></script>
+<script src="../_static/documentation_options.js?v=5f4bb26a"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

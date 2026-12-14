@@ -119,6 +119,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.cli.html">ir.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.config.html">ir.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.coverage.html">ir.coverage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.documents.html">ir.documents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.embed.html">ir.embed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.eval.html">ir.eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.eval_gen.html">ir.eval_gen</a></li>
@@ -301,6 +302,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.config.html#ir.config.cache_dir">cache_dir() (in module ir.config)</a>
 </li>
+      <li><a href="_autosummary/ir.documents.html#ir.documents.CACHE_VERSION">CACHE_VERSION (in module ir.documents)</a>
+</li>
       <li><a href="_autosummary/ir.cli.html#ir.cli.calibrate_min_score">calibrate_min_score() (in module ir.cli)</a>
 
       <ul style="list-style-type:none">
@@ -466,6 +469,8 @@
         <li><a href="_autosummary/ir.graph.html#ir.graph.default_edge_extractor">(in module ir.graph)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.documents.html#ir.documents.default_extract">default_extract() (in module ir.documents)</a>
+</li>
       <li><a href="_autosummary/ir.querylog.html#ir.querylog.default_log">default_log() (in module ir.querylog)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.default_policy_for_kind">default_policy_for_kind() (in module ir)</a>
@@ -552,6 +557,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.documents.html#ir.documents.DFLT_EXTENSIONS">DFLT_EXTENSIONS (in module ir.documents)</a>
+</li>
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_FETCH_FACTOR">DFLT_FETCH_FACTOR (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_K">DFLT_K (in module ir.find)</a>
@@ -631,6 +638,10 @@
       <li><a href="_autosummary/ir.eval.html#ir.eval.NamedSets.distractors">distractors (ir.eval.NamedSets attribute)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.NamedSetReport.distractors_seen">distractors_seen (ir.eval.NamedSetReport attribute)</a>
+</li>
+      <li><a href="_autosummary/ir.documents.html#ir.documents.DocumentExtractionError">DocumentExtractionError</a>
+</li>
+      <li><a href="_autosummary/ir.documents.html#ir.documents.DocumentTexts">DocumentTexts (class in ir.documents)</a>
 </li>
       <li><a href="_autosummary/ir.find.html#ir.find.drop_excluded">drop_excluded() (in module ir.find)</a>
 </li>
@@ -760,8 +771,6 @@
         <li><a href="_autosummary/ir.sources.html#ir.sources.CorpusSource.from_claude_sessions">(ir.sources.CorpusSource class method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.eval.html#ir.eval.DiscoveryCase.from_dict">from_dict() (ir.eval.DiscoveryCase class method)</a>
 
       <ul style="list-style-type:none">
@@ -770,6 +779,14 @@
         <li><a href="_autosummary/ir.eval.html#ir.eval.NamedSets.from_dict">(ir.eval.NamedSets class method)</a>
 </li>
         <li><a href="_autosummary/ir.eval.html#ir.eval.PackageRelevanceCase.from_dict">(ir.eval.PackageRelevanceCase class method)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.html#ir.CorpusSource.from_documents">from_documents() (ir.CorpusSource class method)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.sources.html#ir.sources.CorpusSource.from_documents">(ir.sources.CorpusSource class method)</a>
 </li>
       </ul></li>
       <li><a href="_autosummary/ir.html#ir.CorpusSource.from_files">from_files() (ir.CorpusSource class method)</a>
@@ -932,6 +949,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.find.html#ir.find.has_find_case">has_find_case() (in module ir.find)</a>
 </li>
+      <li><a href="_autosummary/ir.documents.html#ir.documents.DocumentTexts.held">held (ir.documents.DocumentTexts property)</a>
+</li>
       <li><a href="_autosummary/ir.synonyms_eval.html#ir.synonyms_eval.HELPS">HELPS (in module ir.synonyms_eval)</a>
 </li>
       <li><a href="_autosummary/ir.synonyms_eval.html#ir.synonyms_eval.HURTS">HURTS (in module ir.synonyms_eval)</a>
@@ -1031,6 +1050,13 @@
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/ir.coverage.html#module-ir.coverage">module</a>
+</li>
+      </ul></li>
+      <li>
+    ir.documents
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.documents.html#module-ir.documents">module</a>
 </li>
       </ul></li>
       <li>
@@ -1258,6 +1284,8 @@
       <li><a href="_autosummary/ir.html#ir.CorpusSource.items">items() (ir.CorpusSource method)</a>
 
       <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.documents.html#ir.documents.DocumentTexts.items">(ir.documents.DocumentTexts method)</a>
+</li>
         <li><a href="_autosummary/ir.sources.html#ir.sources.CorpusSource.items">(ir.sources.CorpusSource method)</a>
 </li>
       </ul></li>
@@ -1596,6 +1624,8 @@
         <li><a href="_autosummary/ir.config.html#module-ir.config">ir.config</a>
 </li>
         <li><a href="_autosummary/ir.coverage.html#module-ir.coverage">ir.coverage</a>
+</li>
+        <li><a href="_autosummary/ir.documents.html#module-ir.documents">ir.documents</a>
 </li>
         <li><a href="_autosummary/ir.embed.html#module-ir.embed">ir.embed</a>
 </li>
@@ -2451,7 +2481,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=fb333673"></script>
+    <script src="_static/documentation_options.js?v=5f4bb26a"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

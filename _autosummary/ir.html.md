@@ -327,6 +327,21 @@ records come from `priv.claude_transcripts.turn_pair_records()`.
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
+#### *classmethod* from_documents(root, , name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
+
+A folder of PDF and Office documents as a corpus (text extracted, cached).
+
+The counterpart of [`from_files()`](#ir.CorpusSource.from_files) for binary documents: `extract` (default
+the in-process converters of `contaix`/`dn`, no OCR, no LLM) turns each file into text; the text is
+cached outside the folder by path, size and modification time, so a rebuild
+re-extracts only changed files. `exclude` (`relative_path -> bool`) is
+applied to folders and files before anything is opened. A file that cannot be
+read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html.md#ir.documents.DocumentTexts) (kept as
+`source.scope`) and its `failures`.
+
+* **Return type:**
+  [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
+
 #### *classmethod* from_files(root, , name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
@@ -2283,6 +2298,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`cli`](ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                            |
 | [`config`](ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                                     |
 | [`coverage`](ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                                     |
+| [`documents`](ir.documents.html.md#module-ir.documents)             | A folder of PDF and Office documents as a mapping of `relative path -> text`.                                                |
 | [`embed`](ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                                     |
 | [`eval`](ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                                    |
 | [`eval_gen`](ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](ir.eval.html.md#module-ir.eval).       |

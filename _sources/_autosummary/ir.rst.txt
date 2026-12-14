@@ -101,6 +101,7 @@
    cli
    config
    coverage
+   documents
    embed
    eval
    eval_gen

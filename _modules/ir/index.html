@@ -119,6 +119,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.cli.html">ir.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.config.html">ir.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.coverage.html">ir.coverage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.documents.html">ir.documents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.embed.html">ir.embed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.eval.html">ir.eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.eval_gen.html">ir.eval_gen</a></li>
@@ -463,221 +464,225 @@
 </span><span id="line-254">        <span class="k">if</span> <span class="n">edge_extractor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="line-255">            <span class="n">store</span><span class="o">.</span><span class="n">set_links</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">edge_extractor</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">fields</span><span class="p">))</span>
 </span><span id="line-256">
-</span><span id="line-257">    <span class="c1"># Embed all surfaces of changed artifacts together (cache makes this cheap).</span>
-</span><span id="line-258">    <span class="n">flat</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-259">        <span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span>
-</span><span id="line-260">        <span class="k">for</span> <span class="n">artifact_id</span><span class="p">,</span> <span class="p">(</span><span class="n">_k</span><span class="p">,</span> <span class="n">_v</span><span class="p">,</span> <span class="n">_p</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">_f</span><span class="p">)</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span id="line-261">        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">surface</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">surfaces</span><span class="p">)</span>
-</span><span id="line-262">    <span class="p">]</span>
-</span><span id="line-263">    <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">redact</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">redact</span> <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">flat</span><span class="p">]</span>
-</span><span id="line-264">    <span class="n">vectors</span> <span class="o">=</span> <span class="n">_embed_batched</span><span class="p">(</span><span class="n">emb</span><span class="p">,</span> <span class="n">texts</span><span class="p">,</span> <span class="s2">"document"</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">)</span>
-</span><span id="line-265">
-</span><span id="line-266">    <span class="c1"># Replace each changed artifact atomically: write its new records, then drop</span>
-</span><span id="line-267">    <span class="c1"># the old ones that are not reused, then update its ledger entry. A run</span>
-</span><span id="line-268">    <span class="c1"># killed part-way never leaves an artifact ledgered without records.</span>
-</span><span id="line-269">    <span class="n">new_rows</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-270">    <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">vec</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="n">texts</span><span class="p">,</span> <span class="n">vectors</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>  <span class="c1"># one per surface</span>
-</span><span id="line-271">        <span class="n">new_rows</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">vec</span><span class="p">))</span>
-</span><span id="line-272">
-</span><span id="line-273">    <span class="k">for</span> <span class="n">artifact_id</span><span class="p">,</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">version</span><span class="p">,</span> <span class="n">prev</span><span class="p">,</span> <span class="n">_plan</span><span class="p">,</span> <span class="n">fields</span><span class="p">)</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="line-274">        <span class="n">record_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-275">        <span class="k">for</span> <span class="p">(</span><span class="n">_aid</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">surface</span><span class="p">),</span> <span class="n">text</span><span class="p">,</span> <span class="n">vec</span> <span class="ow">in</span> <span class="n">new_rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="p">[]):</span>
-</span><span id="line-276">            <span class="n">rid</span> <span class="o">=</span> <span class="n">Record</span><span class="o">.</span><span class="n">make_id</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">surface</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
-</span><span id="line-277">            <span class="n">extra</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">metadata</span><span class="p">)</span>
-</span><span id="line-278">            <span class="k">if</span> <span class="n">redact</span><span class="p">:</span>
-</span><span id="line-279">                <span class="n">extra</span> <span class="o">=</span> <span class="n">redact_values</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">redact</span><span class="p">,</span> <span class="n">by_key</span><span class="o">=</span><span class="n">by_key</span><span class="p">)</span>
-</span><span id="line-280">            <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">fields</span><span class="p">,</span> <span class="o">**</span><span class="n">extra</span><span class="p">}</span>
-</span><span id="line-281">            <span class="n">store</span><span class="o">.</span><span class="n">put_record</span><span class="p">(</span>
-</span><span id="line-282">                <span class="n">Record</span><span class="p">(</span>
-</span><span id="line-283">                    <span class="nb">id</span><span class="o">=</span><span class="n">rid</span><span class="p">,</span>
-</span><span id="line-284">                    <span class="n">artifact_id</span><span class="o">=</span><span class="n">artifact_id</span><span class="p">,</span>
-</span><span id="line-285">                    <span class="n">surface_kind</span><span class="o">=</span><span class="n">surface</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
-</span><span id="line-286">                    <span class="n">surface_index</span><span class="o">=</span><span class="n">i</span><span class="p">,</span>
-</span><span id="line-287">                    <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
-</span><span id="line-288">                    <span class="n">vector</span><span class="o">=</span><span class="n">vec</span><span class="p">,</span>
-</span><span id="line-289">                    <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
-</span><span id="line-290">                <span class="p">)</span>
-</span><span id="line-291">            <span class="p">)</span>
-</span><span id="line-292">            <span class="n">record_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
-</span><span id="line-293">        <span class="k">if</span> <span class="n">prev</span><span class="p">:</span>
-</span><span id="line-294">            <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"record_ids"</span><span class="p">,</span> <span class="p">[]))</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">record_ids</span><span class="p">):</span>
-</span><span id="line-295">                <span class="n">store</span><span class="o">.</span><span class="n">delete_record</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
-</span><span id="line-296">        <span class="n">store</span><span class="o">.</span><span class="n">set_ledger_entry</span><span class="p">(</span>
-</span><span id="line-297">            <span class="n">key</span><span class="p">,</span>
-</span><span id="line-298">            <span class="p">{</span>
-</span><span id="line-299">                <span class="s2">"artifact_id"</span><span class="p">:</span> <span class="n">artifact_id</span><span class="p">,</span>
-</span><span id="line-300">                <span class="s2">"version"</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>
-</span><span id="line-301">                <span class="s2">"embedder_id"</span><span class="p">:</span> <span class="n">emb_id</span><span class="p">,</span>
-</span><span id="line-302">                <span class="s2">"strategy_id"</span><span class="p">:</span> <span class="n">strat_id</span><span class="p">,</span>
-</span><span id="line-303">                <span class="s2">"record_ids"</span><span class="p">:</span> <span class="n">record_ids</span><span class="p">,</span>
-</span><span id="line-304">                <span class="s2">"redact_id"</span><span class="p">:</span> <span class="n">redact_id</span><span class="p">,</span>
-</span><span id="line-305">            <span class="p">},</span>
-</span><span id="line-306">        <span class="p">)</span>
-</span><span id="line-307">
-</span><span id="line-308">    <span class="k">if</span> <span class="n">scrub</span><span class="p">:</span>
-</span><span id="line-309">        <span class="c1"># Records were rewritten because they held a secret: a persisted lexical index</span>
-</span><span id="line-310">        <span class="c1"># still holds that text. It is derived, and the next lexical="fts5" search</span>
-</span><span id="line-311">        <span class="c1"># rebuilds it.</span>
-</span><span id="line-312">        <span class="n">drop_lexical_index</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">index_dir</span><span class="p">)</span>
-</span><span id="line-313">
-</span><span id="line-314">    <span class="k">if</span> <span class="n">full</span><span class="p">:</span>
-</span><span id="line-315">        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">store</span><span class="o">.</span><span class="n">ledger_items</span><span class="p">():</span>
-</span><span id="line-316">            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"artifact_id"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span id="line-317">                <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"record_ids"</span><span class="p">,</span> <span class="p">[]):</span>
-</span><span id="line-318">                    <span class="n">store</span><span class="o">.</span><span class="n">delete_record</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
-</span><span id="line-319">                <span class="n">store</span><span class="o">.</span><span class="n">delete_ledger_entry</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-320">                <span class="n">store</span><span class="o">.</span><span class="n">delete_links</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"artifact_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span id="line-321">
-</span><span id="line-322">    <span class="n">normalize</span> <span class="o">=</span> <span class="n">strategy_normalizer</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">indexing_strategy</span><span class="p">)</span>
-</span><span id="line-323">    <span class="n">config</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-324">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-</span><span id="line-325">        <span class="s2">"embedder_spec"</span><span class="p">:</span> <span class="n">spec</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"custom"</span><span class="p">,</span>
-</span><span id="line-326">        <span class="s2">"embedder_id"</span><span class="p">:</span> <span class="n">emb_id</span><span class="p">,</span>
-</span><span id="line-327">    <span class="p">}</span>
-</span><span id="line-328">    <span class="k">if</span> <span class="n">normalize</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-329">        <span class="c1"># A reference reopens as itself; a callable can only be named, so a</span>
-</span><span id="line-330">        <span class="c1"># reopened corpus can say why its queries are no longer folded.</span>
-</span><span id="line-331">        <span class="n">config</span><span class="p">[</span><span class="s2">"query_normalize"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-332">            <span class="n">normalize</span>
-</span><span id="line-333">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
-</span><span id="line-334">            <span class="k">else</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">indexing_strategy</span><span class="p">,</span> <span class="s2">"normalize_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)}</span>
-</span><span id="line-335">        <span class="p">)</span>
-</span><span id="line-336">    <span class="n">store</span><span class="o">.</span><span class="n">set_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-</span><span id="line-337">    <span class="n">query_normalize</span> <span class="o">=</span> <span class="n">_resolve_query_normalize</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-338">    <span class="k">return</span> <span class="n">Corpus</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">emb</span><span class="p">,</span> <span class="n">emb_id</span><span class="p">,</span> <span class="n">query_normalize</span><span class="p">)</span></div>
+</span><span id="line-257">    <span class="c1"># A scope may name artifacts it could not read this time (a document that failed to</span>
+</span><span id="line-258">    <span class="c1"># extract): their earlier records stay until they are gone from the source.</span>
+</span><span id="line-259">    <span class="n">seen</span> <span class="o">|=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">scope</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">,</span> <span class="p">()))</span>
+</span><span id="line-260">
+</span><span id="line-261">    <span class="c1"># Embed all surfaces of changed artifacts together (cache makes this cheap).</span>
+</span><span id="line-262">    <span class="n">flat</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-263">        <span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span>
+</span><span id="line-264">        <span class="k">for</span> <span class="n">artifact_id</span><span class="p">,</span> <span class="p">(</span><span class="n">_k</span><span class="p">,</span> <span class="n">_v</span><span class="p">,</span> <span class="n">_p</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">_f</span><span class="p">)</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span id="line-265">        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">surface</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">surfaces</span><span class="p">)</span>
+</span><span id="line-266">    <span class="p">]</span>
+</span><span id="line-267">    <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">redact</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">redact</span> <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">flat</span><span class="p">]</span>
+</span><span id="line-268">    <span class="n">vectors</span> <span class="o">=</span> <span class="n">_embed_batched</span><span class="p">(</span><span class="n">emb</span><span class="p">,</span> <span class="n">texts</span><span class="p">,</span> <span class="s2">"document"</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">)</span>
+</span><span id="line-269">
+</span><span id="line-270">    <span class="c1"># Replace each changed artifact atomically: write its new records, then drop</span>
+</span><span id="line-271">    <span class="c1"># the old ones that are not reused, then update its ledger entry. A run</span>
+</span><span id="line-272">    <span class="c1"># killed part-way never leaves an artifact ledgered without records.</span>
+</span><span id="line-273">    <span class="n">new_rows</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-274">    <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">vec</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="n">texts</span><span class="p">,</span> <span class="n">vectors</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>  <span class="c1"># one per surface</span>
+</span><span id="line-275">        <span class="n">new_rows</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">item</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">vec</span><span class="p">))</span>
+</span><span id="line-276">
+</span><span id="line-277">    <span class="k">for</span> <span class="n">artifact_id</span><span class="p">,</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">version</span><span class="p">,</span> <span class="n">prev</span><span class="p">,</span> <span class="n">_plan</span><span class="p">,</span> <span class="n">fields</span><span class="p">)</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-278">        <span class="n">record_ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-279">        <span class="k">for</span> <span class="p">(</span><span class="n">_aid</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">surface</span><span class="p">),</span> <span class="n">text</span><span class="p">,</span> <span class="n">vec</span> <span class="ow">in</span> <span class="n">new_rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="p">[]):</span>
+</span><span id="line-280">            <span class="n">rid</span> <span class="o">=</span> <span class="n">Record</span><span class="o">.</span><span class="n">make_id</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">surface</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+</span><span id="line-281">            <span class="n">extra</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">surface</span><span class="o">.</span><span class="n">metadata</span><span class="p">)</span>
+</span><span id="line-282">            <span class="k">if</span> <span class="n">redact</span><span class="p">:</span>
+</span><span id="line-283">                <span class="n">extra</span> <span class="o">=</span> <span class="n">redact_values</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">redact</span><span class="p">,</span> <span class="n">by_key</span><span class="o">=</span><span class="n">by_key</span><span class="p">)</span>
+</span><span id="line-284">            <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">fields</span><span class="p">,</span> <span class="o">**</span><span class="n">extra</span><span class="p">}</span>
+</span><span id="line-285">            <span class="n">store</span><span class="o">.</span><span class="n">put_record</span><span class="p">(</span>
+</span><span id="line-286">                <span class="n">Record</span><span class="p">(</span>
+</span><span id="line-287">                    <span class="nb">id</span><span class="o">=</span><span class="n">rid</span><span class="p">,</span>
+</span><span id="line-288">                    <span class="n">artifact_id</span><span class="o">=</span><span class="n">artifact_id</span><span class="p">,</span>
+</span><span id="line-289">                    <span class="n">surface_kind</span><span class="o">=</span><span class="n">surface</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
+</span><span id="line-290">                    <span class="n">surface_index</span><span class="o">=</span><span class="n">i</span><span class="p">,</span>
+</span><span id="line-291">                    <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
+</span><span id="line-292">                    <span class="n">vector</span><span class="o">=</span><span class="n">vec</span><span class="p">,</span>
+</span><span id="line-293">                    <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
+</span><span id="line-294">                <span class="p">)</span>
+</span><span id="line-295">            <span class="p">)</span>
+</span><span id="line-296">            <span class="n">record_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
+</span><span id="line-297">        <span class="k">if</span> <span class="n">prev</span><span class="p">:</span>
+</span><span id="line-298">            <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"record_ids"</span><span class="p">,</span> <span class="p">[]))</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">record_ids</span><span class="p">):</span>
+</span><span id="line-299">                <span class="n">store</span><span class="o">.</span><span class="n">delete_record</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
+</span><span id="line-300">        <span class="n">store</span><span class="o">.</span><span class="n">set_ledger_entry</span><span class="p">(</span>
+</span><span id="line-301">            <span class="n">key</span><span class="p">,</span>
+</span><span id="line-302">            <span class="p">{</span>
+</span><span id="line-303">                <span class="s2">"artifact_id"</span><span class="p">:</span> <span class="n">artifact_id</span><span class="p">,</span>
+</span><span id="line-304">                <span class="s2">"version"</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>
+</span><span id="line-305">                <span class="s2">"embedder_id"</span><span class="p">:</span> <span class="n">emb_id</span><span class="p">,</span>
+</span><span id="line-306">                <span class="s2">"strategy_id"</span><span class="p">:</span> <span class="n">strat_id</span><span class="p">,</span>
+</span><span id="line-307">                <span class="s2">"record_ids"</span><span class="p">:</span> <span class="n">record_ids</span><span class="p">,</span>
+</span><span id="line-308">                <span class="s2">"redact_id"</span><span class="p">:</span> <span class="n">redact_id</span><span class="p">,</span>
+</span><span id="line-309">            <span class="p">},</span>
+</span><span id="line-310">        <span class="p">)</span>
+</span><span id="line-311">
+</span><span id="line-312">    <span class="k">if</span> <span class="n">scrub</span><span class="p">:</span>
+</span><span id="line-313">        <span class="c1"># Records were rewritten because they held a secret: a persisted lexical index</span>
+</span><span id="line-314">        <span class="c1"># still holds that text. It is derived, and the next lexical="fts5" search</span>
+</span><span id="line-315">        <span class="c1"># rebuilds it.</span>
+</span><span id="line-316">        <span class="n">drop_lexical_index</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">index_dir</span><span class="p">)</span>
+</span><span id="line-317">
+</span><span id="line-318">    <span class="k">if</span> <span class="n">full</span><span class="p">:</span>
+</span><span id="line-319">        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">store</span><span class="o">.</span><span class="n">ledger_items</span><span class="p">():</span>
+</span><span id="line-320">            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"artifact_id"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span id="line-321">                <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"record_ids"</span><span class="p">,</span> <span class="p">[]):</span>
+</span><span id="line-322">                    <span class="n">store</span><span class="o">.</span><span class="n">delete_record</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
+</span><span id="line-323">                <span class="n">store</span><span class="o">.</span><span class="n">delete_ledger_entry</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-324">                <span class="n">store</span><span class="o">.</span><span class="n">delete_links</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"artifact_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span id="line-325">
+</span><span id="line-326">    <span class="n">normalize</span> <span class="o">=</span> <span class="n">strategy_normalizer</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">indexing_strategy</span><span class="p">)</span>
+</span><span id="line-327">    <span class="n">config</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-328">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+</span><span id="line-329">        <span class="s2">"embedder_spec"</span><span class="p">:</span> <span class="n">spec</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"custom"</span><span class="p">,</span>
+</span><span id="line-330">        <span class="s2">"embedder_id"</span><span class="p">:</span> <span class="n">emb_id</span><span class="p">,</span>
+</span><span id="line-331">    <span class="p">}</span>
+</span><span id="line-332">    <span class="k">if</span> <span class="n">normalize</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-333">        <span class="c1"># A reference reopens as itself; a callable can only be named, so a</span>
+</span><span id="line-334">        <span class="c1"># reopened corpus can say why its queries are no longer folded.</span>
+</span><span id="line-335">        <span class="n">config</span><span class="p">[</span><span class="s2">"query_normalize"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-336">            <span class="n">normalize</span>
+</span><span id="line-337">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+</span><span id="line-338">            <span class="k">else</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">indexing_strategy</span><span class="p">,</span> <span class="s2">"normalize_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)}</span>
+</span><span id="line-339">        <span class="p">)</span>
+</span><span id="line-340">    <span class="n">store</span><span class="o">.</span><span class="n">set_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+</span><span id="line-341">    <span class="n">query_normalize</span> <span class="o">=</span> <span class="n">_resolve_query_normalize</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-342">    <span class="k">return</span> <span class="n">Corpus</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">emb</span><span class="p">,</span> <span class="n">emb_id</span><span class="p">,</span> <span class="n">query_normalize</span><span class="p">)</span></div>
 
-</span><span id="line-339">
-</span><span id="line-340">
-</span><span id="line-341"><span class="k">def</span><span class="w"> </span><span class="nf">_resolve_query_normalize</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-342"><span class="w">    </span><span class="sd">"""A ``str -&gt; str`` from a stored or given normalizer, or ``None`` (with a warning).</span>
 </span><span id="line-343">
-</span><span id="line-344"><span class="sd">    *normalize* is a callable, a ``"module:attr"`` reference, the</span>
-</span><span id="line-345"><span class="sd">    ``{"id": ...}`` stub :func:`build` stores for a callable, or ``None``.</span>
-</span><span id="line-346"><span class="sd">    """</span>
-</span><span id="line-347">    <span class="k">if</span> <span class="n">normalize</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">callable</span><span class="p">(</span><span class="n">normalize</span><span class="p">):</span>
-</span><span id="line-348">        <span class="k">return</span> <span class="n">normalize</span>
-</span><span id="line-349">    <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-</span><span id="line-350">
-</span><span id="line-351">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-352">        <span class="kn">from</span><span class="w"> </span><span class="nn">.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_fetcher</span>
-</span><span id="line-353">
-</span><span id="line-354">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-355">            <span class="k">return</span> <span class="n">resolve_fetcher</span><span class="p">(</span><span class="n">normalize</span><span class="p">)</span>
-</span><span id="line-356">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a renamed module must not make it unopenable</span>
-</span><span id="line-357">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-358">                <span class="sa">f</span><span class="s2">"corpus </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: its query normalizer </span><span class="si">{</span><span class="n">normalize</span><span class="si">!r}</span><span class="s2"> cannot be "</span>
-</span><span id="line-359">                <span class="sa">f</span><span class="s2">"imported (</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">), so its queries are not folded."</span><span class="p">,</span>
-</span><span id="line-360">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-</span><span id="line-361">            <span class="p">)</span>
-</span><span id="line-362">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-363">    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-364">        <span class="sa">f</span><span class="s2">"corpus </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> folded its indexed text with a callable normalizer "</span>
-</span><span id="line-365">        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="p">(</span><span class="n">normalize</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'unnamed'</span><span class="si">}</span><span class="s2">) that cannot be reopened, so "</span>
-</span><span id="line-366">        <span class="s2">"its queries are not folded. Give the strategy normalize= as a "</span>
-</span><span id="line-367">        <span class="s2">"'module:attr' reference, or pass query_normalize= to open_corpus."</span><span class="p">,</span>
-</span><span id="line-368">        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-</span><span id="line-369">    <span class="p">)</span>
-</span><span id="line-370">    <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-371">
-</span><span id="line-372">
+</span><span id="line-344">
+</span><span id="line-345"><span class="k">def</span><span class="w"> </span><span class="nf">_resolve_query_normalize</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-346"><span class="w">    </span><span class="sd">"""A ``str -&gt; str`` from a stored or given normalizer, or ``None`` (with a warning).</span>
+</span><span id="line-347">
+</span><span id="line-348"><span class="sd">    *normalize* is a callable, a ``"module:attr"`` reference, the</span>
+</span><span id="line-349"><span class="sd">    ``{"id": ...}`` stub :func:`build` stores for a callable, or ``None``.</span>
+</span><span id="line-350"><span class="sd">    """</span>
+</span><span id="line-351">    <span class="k">if</span> <span class="n">normalize</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">callable</span><span class="p">(</span><span class="n">normalize</span><span class="p">):</span>
+</span><span id="line-352">        <span class="k">return</span> <span class="n">normalize</span>
+</span><span id="line-353">    <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+</span><span id="line-354">
+</span><span id="line-355">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">normalize</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-356">        <span class="kn">from</span><span class="w"> </span><span class="nn">.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_fetcher</span>
+</span><span id="line-357">
+</span><span id="line-358">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-359">            <span class="k">return</span> <span class="n">resolve_fetcher</span><span class="p">(</span><span class="n">normalize</span><span class="p">)</span>
+</span><span id="line-360">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a renamed module must not make it unopenable</span>
+</span><span id="line-361">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-362">                <span class="sa">f</span><span class="s2">"corpus </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: its query normalizer </span><span class="si">{</span><span class="n">normalize</span><span class="si">!r}</span><span class="s2"> cannot be "</span>
+</span><span id="line-363">                <span class="sa">f</span><span class="s2">"imported (</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">), so its queries are not folded."</span><span class="p">,</span>
+</span><span id="line-364">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+</span><span id="line-365">            <span class="p">)</span>
+</span><span id="line-366">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-367">    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-368">        <span class="sa">f</span><span class="s2">"corpus </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> folded its indexed text with a callable normalizer "</span>
+</span><span id="line-369">        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="p">(</span><span class="n">normalize</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'unnamed'</span><span class="si">}</span><span class="s2">) that cannot be reopened, so "</span>
+</span><span id="line-370">        <span class="s2">"its queries are not folded. Give the strategy normalize= as a "</span>
+</span><span id="line-371">        <span class="s2">"'module:attr' reference, or pass query_normalize= to open_corpus."</span><span class="p">,</span>
+</span><span id="line-372">        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+</span><span id="line-373">    <span class="p">)</span>
+</span><span id="line-374">    <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-375">
+</span><span id="line-376">
 <div class="viewcode-block" id="open_corpus">
 <a class="viewcode-back" href="../../_autosummary/ir.index.html#ir.open_corpus">[docs]</a>
-</span><span id="line-373"><span class="k">def</span><span class="w"> </span><span class="nf">open_corpus</span><span class="p">(</span>
-</span><span id="line-374">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">embedder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">query_normalize</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-375"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Corpus</span><span class="p">:</span>
-</span><span id="line-376"><span class="w">    </span><span class="sd">"""Reopen a previously built corpus by name.</span>
-</span><span id="line-377">
-</span><span id="line-378"><span class="sd">    The embedding model is **lazily** resolved (see :class:`_LazyEmbedder`): the</span>
-</span><span id="line-379"><span class="sd">    returned corpus knows its ``embedder_id`` from stored config immediately, but</span>
-</span><span id="line-380"><span class="sd">    only loads the model when a dense/hybrid query actually embeds. So ``ir ls``,</span>
-</span><span id="line-381"><span class="sd">    ``ir info``, and lexical-only search open a corpus without the model-load</span>
-</span><span id="line-382"><span class="sd">    cost. Pass ``embedder=`` to override the stored spec.</span>
-</span><span id="line-383">
-</span><span id="line-384"><span class="sd">    Without an override the corpus is **pinned to the embedder it was built</span>
-</span><span id="line-385"><span class="sd">    with** (its stored ``embedder_id``), not re-resolved from the spec: a spec</span>
-</span><span id="line-386"><span class="sd">    like ``"default"`` means different models on machines with and without</span>
-</span><span id="line-387"><span class="sd">    ``sentence-transformers``, which would make the query vectors incompatible</span>
-</span><span id="line-388"><span class="sd">    with the index.</span>
-</span><span id="line-389">
-</span><span id="line-390"><span class="sd">    The query normalizer the corpus was built with (see :class:`Corpus`) is</span>
-</span><span id="line-391"><span class="sd">    reopened from its stored ``"module:attr"`` reference; pass</span>
-</span><span id="line-392"><span class="sd">    ``query_normalize=`` (a callable or a reference) to override it.</span>
-</span><span id="line-393"><span class="sd">    """</span>
-</span><span id="line-394">    <span class="n">store</span> <span class="o">=</span> <span class="n">CorpusStore</span><span class="o">.</span><span class="n">local</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-395">    <span class="n">cfg</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get_config</span><span class="p">()</span>
-</span><span id="line-396">    <span class="n">normalize</span> <span class="o">=</span> <span class="n">_resolve_query_normalize</span><span class="p">(</span>
-</span><span id="line-397">        <span class="n">query_normalize</span> <span class="k">if</span> <span class="n">query_normalize</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_normalize"</span><span class="p">),</span>
-</span><span id="line-398">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-</span><span id="line-399">    <span class="p">)</span>
-</span><span id="line-400">    <span class="n">spec</span> <span class="o">=</span> <span class="n">embedder</span> <span class="k">if</span> <span class="n">embedder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder_spec"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)</span>
-</span><span id="line-401">    <span class="n">emb_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span id="line-402">    <span class="n">pinned_id</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">embedder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">emb_id</span>
-</span><span id="line-403">    <span class="k">return</span> <span class="n">Corpus</span><span class="p">(</span>
-</span><span id="line-404">        <span class="n">name</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">_LazyEmbedder</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">pinned_id</span><span class="o">=</span><span class="n">pinned_id</span><span class="p">),</span> <span class="n">emb_id</span><span class="p">,</span> <span class="n">normalize</span>
-</span><span id="line-405">    <span class="p">)</span></div>
+</span><span id="line-377"><span class="k">def</span><span class="w"> </span><span class="nf">open_corpus</span><span class="p">(</span>
+</span><span id="line-378">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">embedder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">query_normalize</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-379"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Corpus</span><span class="p">:</span>
+</span><span id="line-380"><span class="w">    </span><span class="sd">"""Reopen a previously built corpus by name.</span>
+</span><span id="line-381">
+</span><span id="line-382"><span class="sd">    The embedding model is **lazily** resolved (see :class:`_LazyEmbedder`): the</span>
+</span><span id="line-383"><span class="sd">    returned corpus knows its ``embedder_id`` from stored config immediately, but</span>
+</span><span id="line-384"><span class="sd">    only loads the model when a dense/hybrid query actually embeds. So ``ir ls``,</span>
+</span><span id="line-385"><span class="sd">    ``ir info``, and lexical-only search open a corpus without the model-load</span>
+</span><span id="line-386"><span class="sd">    cost. Pass ``embedder=`` to override the stored spec.</span>
+</span><span id="line-387">
+</span><span id="line-388"><span class="sd">    Without an override the corpus is **pinned to the embedder it was built</span>
+</span><span id="line-389"><span class="sd">    with** (its stored ``embedder_id``), not re-resolved from the spec: a spec</span>
+</span><span id="line-390"><span class="sd">    like ``"default"`` means different models on machines with and without</span>
+</span><span id="line-391"><span class="sd">    ``sentence-transformers``, which would make the query vectors incompatible</span>
+</span><span id="line-392"><span class="sd">    with the index.</span>
+</span><span id="line-393">
+</span><span id="line-394"><span class="sd">    The query normalizer the corpus was built with (see :class:`Corpus`) is</span>
+</span><span id="line-395"><span class="sd">    reopened from its stored ``"module:attr"`` reference; pass</span>
+</span><span id="line-396"><span class="sd">    ``query_normalize=`` (a callable or a reference) to override it.</span>
+</span><span id="line-397"><span class="sd">    """</span>
+</span><span id="line-398">    <span class="n">store</span> <span class="o">=</span> <span class="n">CorpusStore</span><span class="o">.</span><span class="n">local</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-399">    <span class="n">cfg</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get_config</span><span class="p">()</span>
+</span><span id="line-400">    <span class="n">normalize</span> <span class="o">=</span> <span class="n">_resolve_query_normalize</span><span class="p">(</span>
+</span><span id="line-401">        <span class="n">query_normalize</span> <span class="k">if</span> <span class="n">query_normalize</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_normalize"</span><span class="p">),</span>
+</span><span id="line-402">        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span id="line-403">    <span class="p">)</span>
+</span><span id="line-404">    <span class="n">spec</span> <span class="o">=</span> <span class="n">embedder</span> <span class="k">if</span> <span class="n">embedder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder_spec"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)</span>
+</span><span id="line-405">    <span class="n">emb_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span id="line-406">    <span class="n">pinned_id</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">embedder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">emb_id</span>
+</span><span id="line-407">    <span class="k">return</span> <span class="n">Corpus</span><span class="p">(</span>
+</span><span id="line-408">        <span class="n">name</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">_LazyEmbedder</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">pinned_id</span><span class="o">=</span><span class="n">pinned_id</span><span class="p">),</span> <span class="n">emb_id</span><span class="p">,</span> <span class="n">normalize</span>
+</span><span id="line-409">    <span class="p">)</span></div>
 
-</span><span id="line-406">
-</span><span id="line-407">
-</span><span id="line-408"><span class="c1">#: Records :func:`open_corpus_reused` keeps open in total, least recently used</span>
-</span><span id="line-409"><span class="c1">#: going first (the one just asked for always stays). A kept corpus holds its</span>
-</span><span id="line-410"><span class="c1">#: texts, vectors and lexical indexes in memory; ``0`` disables reuse.</span>
-</span><span id="line-411"><span class="n">REUSE_MAX_RECORDS</span> <span class="o">=</span> <span class="mi">250_000</span>
-</span><span id="line-412">
-</span><span id="line-413"><span class="c1">#: ``(directory, name) -&gt; (token, corpus, number of records)``</span>
-</span><span id="line-414"><span class="n">_reused</span><span class="p">:</span> <span class="s2">"OrderedDict[tuple[str, str], tuple[tuple, Corpus, int]]"</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
-</span><span id="line-415"><span class="n">_reused_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+</span><span id="line-410">
+</span><span id="line-411">
+</span><span id="line-412"><span class="c1">#: Records :func:`open_corpus_reused` keeps open in total, least recently used</span>
+</span><span id="line-413"><span class="c1">#: going first (the one just asked for always stays). A kept corpus holds its</span>
+</span><span id="line-414"><span class="c1">#: texts, vectors and lexical indexes in memory; ``0`` disables reuse.</span>
+</span><span id="line-415"><span class="n">REUSE_MAX_RECORDS</span> <span class="o">=</span> <span class="mi">250_000</span>
 </span><span id="line-416">
-</span><span id="line-417">
-</span><span id="line-418"><span class="k">def</span><span class="w"> </span><span class="nf">_reuse_token</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">CorpusStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-419"><span class="w">    </span><span class="sd">"""What changes when the stored corpus does (``None``: it could not be seen).</span>
+</span><span id="line-417"><span class="c1">#: ``(directory, name) -&gt; (token, corpus, number of records)``</span>
+</span><span id="line-418"><span class="n">_reused</span><span class="p">:</span> <span class="s2">"OrderedDict[tuple[str, str], tuple[tuple, Corpus, int]]"</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+</span><span id="line-419"><span class="n">_reused_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
 </span><span id="line-420">
-</span><span id="line-421"><span class="sd">    The write stamp, the config, and the records directory's modification time for</span>
-</span><span id="line-422"><span class="sd">    a writer that does not stamp (an older ``ir``).</span>
-</span><span id="line-423"><span class="sd">    """</span>
-</span><span id="line-424">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">write_stamp</span><span class="p">()</span>
-</span><span id="line-425">    <span class="k">if</span> <span class="n">stamp</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-426">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-427">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-428">        <span class="n">modified</span> <span class="o">=</span> <span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">index_dir</span> <span class="o">/</span> <span class="s2">"meta"</span><span class="p">)</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime_ns</span>
-</span><span id="line-429">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span id="line-421">
+</span><span id="line-422"><span class="k">def</span><span class="w"> </span><span class="nf">_reuse_token</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">CorpusStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-423"><span class="w">    </span><span class="sd">"""What changes when the stored corpus does (``None``: it could not be seen).</span>
+</span><span id="line-424">
+</span><span id="line-425"><span class="sd">    The write stamp, the config, and the records directory's modification time for</span>
+</span><span id="line-426"><span class="sd">    a writer that does not stamp (an older ``ir``).</span>
+</span><span id="line-427"><span class="sd">    """</span>
+</span><span id="line-428">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">write_stamp</span><span class="p">()</span>
+</span><span id="line-429">    <span class="k">if</span> <span class="n">stamp</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="line-430">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-431">    <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">get_config</span><span class="p">(),</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
-</span><span id="line-432">    <span class="k">return</span> <span class="n">stamp</span><span class="p">,</span> <span class="n">modified</span><span class="p">,</span> <span class="n">config</span>
-</span><span id="line-433">
-</span><span id="line-434">
+</span><span id="line-431">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-432">        <span class="n">modified</span> <span class="o">=</span> <span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">index_dir</span> <span class="o">/</span> <span class="s2">"meta"</span><span class="p">)</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime_ns</span>
+</span><span id="line-433">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span id="line-434">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-435">    <span class="n">config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">get_config</span><span class="p">(),</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
+</span><span id="line-436">    <span class="k">return</span> <span class="n">stamp</span><span class="p">,</span> <span class="n">modified</span><span class="p">,</span> <span class="n">config</span>
+</span><span id="line-437">
+</span><span id="line-438">
 <div class="viewcode-block" id="open_corpus_reused">
 <a class="viewcode-back" href="../../_autosummary/ir.index.html#ir.open_corpus_reused">[docs]</a>
-</span><span id="line-435"><span class="k">def</span><span class="w"> </span><span class="nf">open_corpus_reused</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Corpus</span><span class="p">:</span>
-</span><span id="line-436"><span class="w">    </span><span class="sd">""":func:`open_corpus`, but the same object while the stored corpus is unchanged.</span>
-</span><span id="line-437">
-</span><span id="line-438"><span class="sd">    A :class:`Corpus` keeps its vectors and lexical index once a query has built</span>
-</span><span id="line-439"><span class="sd">    them, so asking by name many times in one process pays for them once. The</span>
-</span><span id="line-440"><span class="sd">    object is replaced when records are written (by any process) or the corpus</span>
-</span><span id="line-441"><span class="sd">    config changes. For read-only use: ``discover``, ``search`` and ``find`` by</span>
-</span><span id="line-442"><span class="sd">    name use it.</span>
-</span><span id="line-443"><span class="sd">    """</span>
-</span><span id="line-444">    <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-445">    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">index_dir</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
-</span><span id="line-446">    <span class="n">token</span> <span class="o">=</span> <span class="n">_reuse_token</span><span class="p">(</span><span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="p">)</span> <span class="k">if</span> <span class="n">REUSE_MAX_RECORDS</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-447">    <span class="k">with</span> <span class="n">_reused_lock</span><span class="p">:</span>
-</span><span id="line-448">        <span class="n">kept</span> <span class="o">=</span> <span class="n">_reused</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-449">        <span class="k">if</span> <span class="n">token</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kept</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kept</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">token</span><span class="p">:</span>
-</span><span id="line-450">            <span class="n">_reused</span><span class="o">.</span><span class="n">move_to_end</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-451">            <span class="k">return</span> <span class="n">kept</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-</span><span id="line-452">        <span class="n">_reused</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-453">    <span class="k">if</span> <span class="n">token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-454">        <span class="k">return</span> <span class="n">corpus</span>
-</span><span id="line-455">    <span class="c1"># Opened again, after the token: a build finishing in between must not leave an</span>
-</span><span id="line-456">    <span class="c1"># old config cached under the new token.</span>
-</span><span id="line-457">    <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-458">    <span class="n">size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
-</span><span id="line-459">    <span class="k">with</span> <span class="n">_reused_lock</span><span class="p">:</span>
-</span><span id="line-460">        <span class="n">_reused</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">corpus</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
-</span><span id="line-461">        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">_reused</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">_reused</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">&gt;</span> <span class="p">(</span>
-</span><span id="line-462">            <span class="n">REUSE_MAX_RECORDS</span>
-</span><span id="line-463">        <span class="p">):</span>
-</span><span id="line-464">            <span class="n">_reused</span><span class="o">.</span><span class="n">popitem</span><span class="p">(</span><span class="n">last</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span id="line-465">    <span class="k">return</span> <span class="n">corpus</span></div>
+</span><span id="line-439"><span class="k">def</span><span class="w"> </span><span class="nf">open_corpus_reused</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Corpus</span><span class="p">:</span>
+</span><span id="line-440"><span class="w">    </span><span class="sd">""":func:`open_corpus`, but the same object while the stored corpus is unchanged.</span>
+</span><span id="line-441">
+</span><span id="line-442"><span class="sd">    A :class:`Corpus` keeps its vectors and lexical index once a query has built</span>
+</span><span id="line-443"><span class="sd">    them, so asking by name many times in one process pays for them once. The</span>
+</span><span id="line-444"><span class="sd">    object is replaced when records are written (by any process) or the corpus</span>
+</span><span id="line-445"><span class="sd">    config changes. For read-only use: ``discover``, ``search`` and ``find`` by</span>
+</span><span id="line-446"><span class="sd">    name use it.</span>
+</span><span id="line-447"><span class="sd">    """</span>
+</span><span id="line-448">    <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-449">    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">index_dir</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
+</span><span id="line-450">    <span class="n">token</span> <span class="o">=</span> <span class="n">_reuse_token</span><span class="p">(</span><span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="p">)</span> <span class="k">if</span> <span class="n">REUSE_MAX_RECORDS</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-451">    <span class="k">with</span> <span class="n">_reused_lock</span><span class="p">:</span>
+</span><span id="line-452">        <span class="n">kept</span> <span class="o">=</span> <span class="n">_reused</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-453">        <span class="k">if</span> <span class="n">token</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kept</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kept</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">token</span><span class="p">:</span>
+</span><span id="line-454">            <span class="n">_reused</span><span class="o">.</span><span class="n">move_to_end</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-455">            <span class="k">return</span> <span class="n">kept</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="line-456">        <span class="n">_reused</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-457">    <span class="k">if</span> <span class="n">token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-458">        <span class="k">return</span> <span class="n">corpus</span>
+</span><span id="line-459">    <span class="c1"># Opened again, after the token: a build finishing in between must not leave an</span>
+</span><span id="line-460">    <span class="c1"># old config cached under the new token.</span>
+</span><span id="line-461">    <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-462">    <span class="n">size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+</span><span id="line-463">    <span class="k">with</span> <span class="n">_reused_lock</span><span class="p">:</span>
+</span><span id="line-464">        <span class="n">_reused</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">corpus</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
+</span><span id="line-465">        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">_reused</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">_reused</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">&gt;</span> <span class="p">(</span>
+</span><span id="line-466">            <span class="n">REUSE_MAX_RECORDS</span>
+</span><span id="line-467">        <span class="p">):</span>
+</span><span id="line-468">            <span class="n">_reused</span><span class="o">.</span><span class="n">popitem</span><span class="p">(</span><span class="n">last</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-469">    <span class="k">return</span> <span class="n">corpus</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -692,7 +697,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=fb333673"></script>
+    <script src="../../_static/documentation_options.js?v=5f4bb26a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

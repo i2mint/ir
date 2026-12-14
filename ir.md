@@ -1,4 +1,4 @@
-> built 2026-12-14 03:01 UTC from 9bb7b7b (master) · ir 0.1.126. Details: build_info.json
+> built 2026-12-14 03:37 UTC from ab8d14b (master) · ir 0.1.127. Details: build_info.json
 
 # index.html.md
 
@@ -22,7 +22,8 @@ import ir
 # Define a corpus, build the index (incremental), then discover.
 source = ir.CorpusSource.from_skills()  # your agent skills (read through `priv`)
 # Other sources: from_packages(), from_md_reports(), from_claude_sessions(),
-# from_files(root), from_mapping(docs, name=...), from_mcp_tools(tools),
+# from_files(root), from_documents(root)  # PDF/Office folders (pip install ir[documents]),
+# from_mapping(docs, name=...), from_mcp_tools(tools),
 # from_records(fetcher="mypkg.recall:records")  # records another package owns
 corpus = ir.build(source)  # embed + persist under XDG dirs
 result = ir.discover(corpus, "how do I deploy the app to the server")
@@ -1171,6 +1172,131 @@ too.
 
 * **Return type:**
   [`CoverageReport`](_autosummary/ir.coverage.html.md#ir.coverage.CoverageReport)
+
+
+# _autosummary/ir.documents.html.md
+
+# ir.documents
+
+A folder of PDF and Office documents as a mapping of `relative path -> text`.
+
+[`DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts) is what [`ir.CorpusSource.from_documents()`](_autosummary/ir.html.md#ir.CorpusSource.from_documents) indexes, the way
+`from_files` indexes a folder of text files. Three things set it apart from a plain
+file mapping:
+
+- **Extraction is a seam.** `extract(path) -> text` defaults to [`default_extract()`](_autosummary/ir.documents.html.md#ir.documents.default_extract)
+  (the in-process converters of `contaix`/`dn`, PDF without OCR, imported on first use, so `import ir` stays light);
+  pass your own to use another converter. No LLM is involved.
+- **Extracted text is cached outside the indexed folder** (under `ir`’s cache
+  directory by default), keyed by path, size and modification time, so a rebuild
+  re-extracts only the files that changed.
+- **A file that cannot be read does not fail the build, nor drop what was indexed.** A
+  scanned PDF with no text, a password-protected file or a corrupt one is skipped and
+  listed in `DocumentTexts.failures` with the reason; its earlier index records
+  stay ([`DocumentTexts.held`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts.held)) until the file is gone from the folder. A missing
+  converter (`ImportError`), or every file failing, stops the build instead.
+
+`exclude` is applied to folders (their relative path with a trailing `/`) and to
+files (their relative path), before anything inside is opened, so an excluded folder is
+never read. A predicate meant for files only should return `False` for a path ending
+in `/`. Symbolic links are not followed.
+
+```pycon
+>>> import tempfile, pathlib
+>>> root = pathlib.Path(tempfile.mkdtemp())
+>>> (root / "a.pdf").write_bytes(b"x")
+1
+>>> docs = DocumentTexts(root, extract=lambda p: "hello " + p.name, cache=False)
+>>> dict(docs)
+{'a.pdf': 'hello a.pdf'}
+```
+
+### Module Attributes
+
+| [`DFLT_EXTENSIONS`](_autosummary/ir.documents.html.md#ir.documents.DFLT_EXTENSIONS)   | What the in-process converters read.                                      |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`CACHE_VERSION`](_autosummary/ir.documents.html.md#ir.documents.CACHE_VERSION)     | Bump when the cached text's shape changes, so old entries are not reused. |
+
+### Functions
+
+| [`default_extract`](_autosummary/ir.documents.html.md#ir.documents.default_extract)(path)   | The text of the document at `path`, as markdown, by an in-process converter.   |
+|--------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+
+### Classes
+
+| [`DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts)(root, \*[, extensions, ...])   | `{relative path: extracted text}` over a folder tree; text is extracted lazily.   |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`DocumentExtractionError`](_autosummary/ir.documents.html.md#ir.documents.DocumentExtractionError)   | Every document in the folder failed, so the cause is shared (a missing converter, an unreadable folder): the build stops rather than index nothing.   |
+|----------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### ir.documents.CACHE_VERSION *= '1'*
+
+Bump when the cached text’s shape changes, so old entries are not reused.
+
+### ir.documents.DFLT_EXTENSIONS *= ('.pdf', '.docx', '.pptx', '.xlsx')*
+
+What the in-process converters read. E-books, ODT and RTF go through `pandoc` or
+`calibre` with no time limit: ask for them with `extensions=` and an `extract=`.
+
+### *exception* ir.documents.DocumentExtractionError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+Every document in the folder failed, so the cause is shared (a missing converter,
+an unreadable folder): the build stops rather than index nothing.
+
+### *class* ir.documents.DocumentTexts(root, \*, extensions=('.pdf', '.docx', '.pptx', '.xlsx'), exclude=None, extract=<function default_extract>, cache=True, on_progress=None)
+
+Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+
+`{relative path: extracted text}` over a folder tree; text is extracted lazily.
+
+* **Parameters:**
+  * **root** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – the folder to read.
+  * **extensions** ([`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]) – file suffixes to take (case-insensitive).
+  * **exclude** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `relative_path -> bool`; true for a folder (path with a trailing
+    `/`) or a file to skip. A folder is tested before it is entered.
+  * **extract** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `Path -> str`; see [`default_extract()`](_autosummary/ir.documents.html.md#ir.documents.default_extract).
+  * **cache** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – `True` for the default cache folder, a path for another one, `False`
+    for none.
+  * **on_progress** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`None`](https://docs.python.org/3/builtins/constants.html#None)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `(done, total, relative_path)` called after each file; an error
+    it raises is reported as a warning and does not stop the build.
+
+`failures` maps the relative path of each file that could not be extracted (or
+that held no text) to the reason; it is reset by each pass over the folder.
+`held` is the same set of paths, for the build to keep their earlier records.
+
+#### *property* held *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+their earlier index records are kept.
+
+* **Type:**
+  Paths that failed this pass
+
+#### items()
+
+`(relative path, text)` for every readable document, with progress.
+
+Raises [`DocumentExtractionError`](_autosummary/ir.documents.html.md#ir.documents.DocumentExtractionError) after the last file when there were
+documents and none could be read: a build must not prune an index over that.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### ir.documents.default_extract(path)
+
+The text of the document at `path`, as markdown, by an in-process converter.
+
+`dn` (`contaix`’s converters) for PDF (no OCR), Word, Excel and PowerPoint; a converter that
+fails raises (its bytes are never read as text). Another suffix raises `ValueError`:
+pass your own `extract=`. Raises `ImportError` with the install hint when
+`contaix` is missing.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/ir.embed.html.md
@@ -4178,6 +4304,21 @@ records come from `priv.claude_transcripts.turn_pair_records()`.
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
+#### *classmethod* from_documents(root, , name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
+
+A folder of PDF and Office documents as a corpus (text extracted, cached).
+
+The counterpart of [`from_files()`](_autosummary/ir.html.md#ir.CorpusSource.from_files) for binary documents: `extract` (default
+the in-process converters of `contaix`/`dn`, no OCR, no LLM) turns each file into text; the text is
+cached outside the folder by path, size and modification time, so a rebuild
+re-extracts only changed files. `exclude` (`relative_path -> bool`) is
+applied to folders and files before anything is opened. A file that cannot be
+read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts) (kept as
+`source.scope`) and its `failures`.
+
+* **Return type:**
+  [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
+
 #### *classmethod* from_files(root, , name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
@@ -6134,6 +6275,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`cli`](_autosummary/ir.cli.html.md#module-ir.cli)                         | Command-line surface for `ir` (dispatched by cw).                                                                            |
 | [`config`](_autosummary/ir.config.html.md#module-ir.config)                   | Filesystem locations and process-wide defaults for `ir`.                                                                     |
 | [`coverage`](_autosummary/ir.coverage.html.md#module-ir.coverage)               | Corpus-coverage diagnostic — what's on disk vs. what's actually indexed.                                                     |
+| [`documents`](_autosummary/ir.documents.html.md#module-ir.documents)             | A folder of PDF and Office documents as a mapping of `relative path -> text`.                                                |
 | [`embed`](_autosummary/ir.embed.html.md#module-ir.embed)                     | Embedder resolution for `ir` — a decent local default, a light fallback.                                                     |
 | [`eval`](_autosummary/ir.eval.html.md#module-ir.eval)                       | Capability-discovery evaluation — measuring how well a corpus is *found*.                                                    |
 | [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval).       |
@@ -8903,6 +9045,21 @@ records come from `priv.claude_transcripts.turn_pair_records()`.
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
+#### *classmethod* from_documents(root, , name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
+
+A folder of PDF and Office documents as a corpus (text extracted, cached).
+
+The counterpart of [`from_files()`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource.from_files) for binary documents: `extract` (default
+the in-process converters of `contaix`/`dn`, no OCR, no LLM) turns each file into text; the text is
+cached outside the folder by path, size and modification time, so a rebuild
+re-extracts only changed files. `exclude` (`relative_path -> bool`) is
+applied to folders and files before anything is opened. A file that cannot be
+read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts) (kept as
+`source.scope`) and its `failures`.
+
+* **Return type:**
+  [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
+
 #### *classmethod* from_files(root, , name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
@@ -10613,18 +10770,16 @@ single function serves any corpus.
 
 # About this build
 
-This documentation was built on **2026-12-14 03:01 UTC** from commit <a href="https://github.com/i2mint/ir/commit/9bb7b7b538716913d338b651a6c36b0f2d55fcf4"><code>9bb7b7b</code></a> on branch <code>master</code>, for **ir 0.1.126** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 03:37 UTC** from commit <a href="https://github.com/i2mint/ir/commit/ab8d14b1a8653739c929f1b931178f8726010191"><code>ab8d14b</code></a> on branch <code>master</code>, for **ir 0.1.127** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.126) is behind the latest release on PyPI (0.1.127): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                  |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/ir/commit/9bb7b7b538716913d338b651a6c36b0f2d55fcf4"><code>9bb7b7b538716913d338b651a6c36b0f2d55fcf4</code></a> |
+| Commit              | <a href="https://github.com/i2mint/ir/commit/ab8d14b1a8653739c929f1b931178f8726010191"><code>ab8d14b1a8653739c929f1b931178f8726010191</code></a> |
 | Branch              | <code>master</code>                                                                                                                              |
 | Tags at this commit | none                                                                                                                                             |
 | Working tree        | clean                                                                                                                                            |
@@ -10635,9 +10790,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/ir</code>                                                                     |
-| Run          | <a href="https://github.com/i2mint/ir/actions/runs/49202194558">49202194558</a>            |
+| Run          | <a href="https://github.com/i2mint/ir/actions/runs/49206331806">49206331806</a>            |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>9bb7b7b538716913d338b651a6c36b0f2d55fcf4</code> (in the history of the built commit) |
+| Event commit | <code>ab8d14b1a8653739c929f1b931178f8726010191</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -10662,13 +10817,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.127/">0.1.127</a>, newer than the documented version (0.1.126).
+Latest release: <a href="https://pypi.org/project/ir/0.1.127/">0.1.127</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 9bb7b7b538716913d338b651a6c36b0f2d55fcf4
+git checkout ab8d14b1a8653739c929f1b931178f8726010191
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

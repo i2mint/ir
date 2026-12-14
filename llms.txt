@@ -13,6 +13,7 @@
 - [ir.cli](_autosummary/ir.cli.html.md): Command-line surface for &#96;ir&#96; (dispatched by cw).
 - [ir.config](_autosummary/ir.config.html.md): Filesystem locations and process-wide defaults for &#96;ir&#96;.
 - [ir.coverage](_autosummary/ir.coverage.html.md): Corpus-coverage diagnostic — what’s on disk vs. what’s actually indexed.
+- [ir.documents](_autosummary/ir.documents.html.md): A folder of PDF and Office documents as a mapping of &#96;relative path -&gt; text&#96;.
 - [ir.embed](_autosummary/ir.embed.html.md): Embedder resolution for &#96;ir&#96; — a decent local default, a light fallback.
 - [ir.eval](_autosummary/ir.eval.html.md): Capability-discovery evaluation — measuring how well a corpus is &#42;found&#42;.
 - [ir.eval_gen](_autosummary/ir.eval_gen.html.md): LLM-backed generation of evaluation cases for &#96;ir.eval&#96;.
@@ -44,7 +45,7 @@
 - [ir.tiers](_autosummary/ir.tiers.html.md): Ordered tiers in front of the fused ranking of &#96;ir.find.find()&#96;.
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over &#96;ir&#96; — plain functions returning JSON-ready
 - [For AI agents](ai-agents.html.md): &#96;ir&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 03:01 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 03:37 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
 
 ## Optional
 

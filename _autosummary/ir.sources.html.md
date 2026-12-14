@@ -93,6 +93,21 @@ records come from `priv.claude_transcripts.turn_pair_records()`.
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
+#### *classmethod* from_documents(root, , name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
+
+A folder of PDF and Office documents as a corpus (text extracted, cached).
+
+The counterpart of [`from_files()`](#ir.sources.CorpusSource.from_files) for binary documents: `extract` (default
+the in-process converters of `contaix`/`dn`, no OCR, no LLM) turns each file into text; the text is
+cached outside the folder by path, size and modification time, so a rebuild
+re-extracts only changed files. `exclude` (`relative_path -> bool`) is
+applied to folders and files before anything is opened. A file that cannot be
+read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html.md#ir.documents.DocumentTexts) (kept as
+`source.scope`) and its `failures`.
+
+* **Return type:**
+  [`CorpusSource`](#ir.sources.CorpusSource)
+
 #### *classmethod* from_files(root, , name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).

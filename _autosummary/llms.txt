@@ -11,6 +11,7 @@
 - [ir.cli](ir.cli.html.md): Command-line surface for &#96;ir&#96; (dispatched by cw).
 - [ir.config](ir.config.html.md): Filesystem locations and process-wide defaults for &#96;ir&#96;.
 - [ir.coverage](ir.coverage.html.md): Corpus-coverage diagnostic — what’s on disk vs. what’s actually indexed.
+- [ir.documents](ir.documents.html.md): A folder of PDF and Office documents as a mapping of &#96;relative path -&gt; text&#96;.
 - [ir.embed](ir.embed.html.md): Embedder resolution for &#96;ir&#96; — a decent local default, a light fallback.
 - [ir.eval](ir.eval.html.md): Capability-discovery evaluation — measuring how well a corpus is &#42;found&#42;.
 - [ir.eval_gen](ir.eval_gen.html.md): LLM-backed generation of evaluation cases for &#96;ir.eval&#96;.

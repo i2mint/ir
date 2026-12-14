@@ -1,0 +1,31 @@
+ir.documents
+============
+
+.. automodule:: ir.documents
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_EXTENSIONS
+      CACHE_VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_extract
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      DocumentTexts
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      DocumentExtractionError
+   
