@@ -254,6 +254,10 @@ def build(
         if edge_extractor is not None:
             store.set_links(artifact_id, edge_extractor(artifact_id, fields))
 
+    # A scope may name artifacts it could not read this time (a document that failed to
+    # extract): their earlier records stay until they are gone from the source.
+    seen |= set(getattr(source.scope, "held", ()))
+
     # Embed all surfaces of changed artifacts together (cache makes this cheap).
     flat = [
         (artifact_id, i, surface)

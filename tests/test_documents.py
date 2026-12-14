@@ -6,7 +6,7 @@ The documents are synthetic: a hand-built PDF and a DOCX written by ``python-doc
 import pytest
 
 import ir
-from ir.documents import DocumentTexts
+from ir.documents import DocumentExtractionError, DocumentTexts
 from ir.store import CorpusStore
 
 
@@ -79,7 +79,7 @@ def test_an_excluded_folder_is_never_opened(world):
     root = _folder(world)
     extractor = Recorder()
     docs = DocumentTexts(
-        root, extract=extractor, cache=False, exclude=lambda rel: rel == "private"
+        root, extract=extractor, cache=False, exclude=lambda rel: rel == "private/"
     )
     assert dict(docs.items()) == {
         "papers/a.pdf": "text of a.pdf",
@@ -116,10 +116,116 @@ def test_a_file_that_cannot_be_read_is_reported_not_fatal(world):
     assert "password protected" in docs.failures["papers/b.docx"]
 
 
-def test_a_document_without_text_is_reported(world):
+def test_a_document_without_text_is_reported_and_remembered(world):
     root = _folder(world)
-    docs = DocumentTexts(root, extract=lambda p: "  \n", cache=False)
-    assert dict(docs.items()) == {} and len(docs.failures) == 3
+    calls = []
+
+    def scanned_one(path):
+        calls.append(path.name)
+        return "  \n" if path.name == "a.pdf" else f"text of {path.name}"
+
+    cache = world / "c"
+    docs = DocumentTexts(root, extract=scanned_one, cache=cache)
+    assert sorted(dict(docs.items())) == ["papers/b.docx", "private/secret.pdf"]
+    assert "no text" in docs.failures["papers/a.pdf"]
+    list(DocumentTexts(root, extract=scanned_one, cache=cache).items())
+    assert calls.count("a.pdf") == 1  # the empty result was cached too
+
+
+def test_every_document_failing_stops_the_build_instead_of_pruning_an_index(world):
+    root = _folder(world)
+    docs = DocumentTexts(root, extract=lambda p: "  ", cache=False)
+    with pytest.raises(DocumentExtractionError, match="none of the 3 documents"):
+        list(docs.items())
+
+
+def test_a_missing_converter_is_not_a_per_file_failure(world):
+    root = _folder(world)
+
+    def missing(path):
+        raise ImportError("needs contaix")
+
+    with pytest.raises(ImportError):
+        list(DocumentTexts(root, extract=missing, cache=False).items())
+
+
+def test_a_file_that_fails_keeps_its_earlier_index_records(world):
+    root = _folder(world)
+    source = ir.CorpusSource.from_documents(root, name="t_held", extract=Recorder())
+    store = CorpusStore.memory()
+    ir.build(source, store=store, embedder="light")
+    before = {e["artifact_id"] for _k, e in store.ledger_items()}
+    assert "papers/b.docx" in before
+    flaky = ir.CorpusSource.from_documents(
+        root, name="t_held", extract=Recorder(fail={"b.docx"}), cache=False
+    )
+    ir.build(flaky, store=store, embedder="light")
+    assert {e["artifact_id"] for _k, e in store.ledger_items()} == before
+    assert "papers/b.docx" in flaky.scope.failures
+    (root / "papers" / "b.docx").unlink()  # gone from the folder: now it is pruned
+    ir.build(flaky, store=store, embedder="light")
+    assert "papers/b.docx" not in {e["artifact_id"] for _k, e in store.ledger_items()}
+
+
+def test_exclude_sees_folders_with_a_trailing_slash(world):
+    root = _folder(world)
+    seen = []
+    docs = DocumentTexts(
+        root, extract=Recorder(), cache=False, exclude=lambda r: seen.append(r) or False
+    )
+    list(docs)
+    assert "papers/" in seen and "private/" in seen and "papers/a.pdf" in seen
+
+
+def test_a_corrupt_cache_entry_is_a_miss_not_a_failure(world):
+    root = _folder(world)
+    cache = world / "c2"
+    list(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    for entry in cache.glob("*.json"):
+        entry.write_text("{not json")
+    again = DocumentTexts(root, extract=Recorder(), cache=cache)
+    assert len(dict(again.items())) == 3 and again.failures == {}
+
+
+def test_membership_does_not_extract_and_symlinks_are_not_followed(world):
+    root = _folder(world)
+    outside = world / "outside.pdf"
+    outside.write_bytes(b"%PDF outside")
+    (root / "link.pdf").symlink_to(outside)
+    (root / "linkdir").symlink_to(world, target_is_directory=True)
+    extractor = Recorder()
+    docs = DocumentTexts(root, extract=extractor, cache=False)
+    assert "papers/a.pdf" in docs and "nope.pdf" not in docs and extractor.seen == []
+    assert "link.pdf" not in docs and "linkdir/outside.pdf" not in docs
+    assert "link.pdf" not in list(docs)
+
+
+def test_failures_are_reset_by_each_pass(world):
+    root = _folder(world)
+    state = {"fail": True}
+
+    def sometimes(path):
+        if state["fail"] and path.name == "a.pdf":
+            raise OSError("resource busy")
+        return "text"
+
+    docs = DocumentTexts(root, extract=sometimes, cache=False)
+    list(docs.items())
+    assert docs.failures
+    state["fail"] = False
+    list(docs.items())
+    assert docs.failures == {}
+
+
+def test_an_error_in_the_progress_callback_does_not_stop_the_build(world):
+    root = _folder(world)
+
+    def boom(*args):
+        raise RuntimeError("ui closed")
+
+    docs = DocumentTexts(root, extract=Recorder(), cache=False, on_progress=boom)
+    with pytest.warns(UserWarning, match="ignored"):
+        assert len(dict(docs.items())) == 3
 
 
 def test_progress_is_reported_per_file(world):
@@ -138,7 +244,7 @@ def test_from_documents_builds_a_searchable_corpus_and_rebuilds_without_extracti
     root = _folder(world)
     extractor = Recorder()
     source = ir.CorpusSource.from_documents(
-        root, name="t_docs", extract=extractor, exclude=lambda rel: rel == "private"
+        root, name="t_docs", extract=extractor, exclude=lambda rel: rel == "private/"
     )
     corpus = ir.build(source, store=CorpusStore.memory(), embedder="light")
     hit = ir.search(corpus, "b.docx", mode="lexical", k=2)[0]
