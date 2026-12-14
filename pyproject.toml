@@ -68,10 +68,21 @@ dev = [
     "ruff>=0.1.0",
     "hatchling",
     "bm25s",
+    "python-docx",  # builds the synthetic .docx of tests/test_documents.py
 ]
 docs = [
     "sphinx>=6.0",
     "sphinx-rtd-theme>=1.0",
+]
+documents = [
+    "contaix",
+    # dn drops a converter whose library is missing: name what the default suffixes need.
+    "pypdf",
+    "mammoth",
+    "openpyxl",
+    "pandas",
+    "tabulate",
+    "python-pptx",
 ]
 rerank = [
     "ef[sentence-transformers]",
@@ -143,8 +154,9 @@ doctest_optionflags = [
 project_name = "ir"
 
 [tool.wads.ci.install]
-# The dev extra brings hatchling, so the sdist-contents test runs in CI.
-extras = "dev"
+# The dev extra brings hatchling, so the sdist-contents test runs in CI; documents, the
+# converters the from_documents test reads real PDF/DOCX files with.
+extras = "dev,documents"
 
 [tool.wads.ci.commands]
 pre_test = []

@@ -458,6 +458,53 @@ class CorpusSource:
         )
 
     @classmethod
+    def from_documents(
+        cls,
+        root: str | Path,
+        *,
+        name: str | None = None,
+        extensions: tuple[str, ...] | None = None,
+        exclude: Callable[[str], bool] | None = None,
+        extract: Callable[[Path], str] | None = None,
+        cache: bool | str | Path = True,
+        on_progress: Callable[[int, int, str], None] | None = None,
+        strategy: IndexingStrategy | None = None,
+        **kwargs,
+    ) -> "CorpusSource":
+        """A folder of PDF and Office documents as a corpus (text extracted, cached).
+
+        The counterpart of :meth:`from_files` for binary documents: ``extract`` (default
+        the in-process converters of ``contaix``/``dn``, no OCR, no LLM) turns each file into text; the text is
+        cached outside the folder by path, size and modification time, so a rebuild
+        re-extracts only changed files. ``exclude`` (``relative_path -> bool``) is
+        applied to folders and files before anything is opened. A file that cannot be
+        read is skipped, not fatal: see :class:`ir.documents.DocumentTexts` (kept as
+        ``source.scope``) and its ``failures``.
+        """
+        from .documents import DFLT_EXTENSIONS, DocumentTexts, default_extract
+
+        root = Path(root).expanduser().absolute()
+        scope = DocumentTexts(
+            root,
+            extensions=extensions or DFLT_EXTENSIONS,
+            exclude=exclude,
+            extract=extract or default_extract,
+            cache=cache,
+            on_progress=on_progress,
+        )
+
+        def metadata_of(aid, raw):
+            return {"path": str(root / aid), "filename": os.path.basename(aid)}
+
+        return cls(
+            name=name or root.name,
+            scope=scope,
+            indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
+            metadata_of=metadata_of,
+            **kwargs,
+        )
+
+    @classmethod
     def from_md_reports(
         cls,
         *,
