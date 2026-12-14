@@ -148,12 +148,14 @@ def test_a_docs_slug_that_looks_like_an_openai_key_is_not_redacted():
         "sk-or-v1-" + "0123456789abcdef" * 4,
         "sk-lf-" + "-".join(["12345678", "9abc", "def0", "1234", "56789abcdef0"]),
         "sk-" + "9f" * 16 + "-tail",
+        "sk-" + "9f" * 16 + "-old-key-revoked",  # words after a hex key
+        "sk-helicone-3y2dwva-ucdawlq-p2yedly-7d3ypwi",
     ):
         assert "api-key-sk" in secret_kinds(f"key {key} end"), key
 
 
 def test_paths_and_links_in_metadata_keep_what_only_a_key_heuristic_would_take(world):
-    slug = "sk-" + "Learn-pipeline-1-2-" * 3  # an upper-case slug: the key shape
+    slug = "sk-" + "learn-pipeline-1-2-" * 3  # a docs slug
     slug_path = str(world / "t" / "pkg" / slug / "a.md")
     records = [
         {
@@ -225,11 +227,17 @@ def test_a_key_in_a_links_query_string_is_redacted_but_the_path_is_kept():
 def test_redaction_stays_linear_on_hostile_text():
     import time
 
-    for text in ("://a:{" * 20000, "sk-" * 40000, "://a:<" * 20000, "://a:${" * 20000):
+    def seconds(text):
         started = time.perf_counter()
         redact_secrets(text)
         redact_location(text)
-        assert time.perf_counter() - started < 5, text[:10]
+        return time.perf_counter() - started
+
+    for unit in ("://a:{", "sk-", "://a:<", "://a:${", "sk-a-b-c-", "sk-1abc-"):
+        small, large = seconds(unit * 5000), seconds(unit * 20000)
+        assert large < 5 and large < 12 * max(small, 0.01), (
+            unit
+        )  # 4x text, nowhere near 16x
 
 
 def test_grep_metadata_redacts_credentials_in_paths_but_keeps_slugs():

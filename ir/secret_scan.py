@@ -34,8 +34,9 @@ _PEM_LAST = r"[ \t>#]*[A-Za-z0-9+/]{2,76}={0,2}[ \t]*\r?(?:\n|\Z)"
 _PLACEHOLDER_PASSWORD = (
     r"(?:(?i:pass(?:word|wd)?|secret|changeme|example|your[-_]?(?:password|pass|secret|key|token)"
     r"|x{3,})|\*{3,}|\.{3,}"
-    r"|<[^>@\s]{1,64}>|\{[^}@\s]{1,64}\}|\$\{[^}@\s]{1,64}\}"
-    r"|\$[A-Z_][A-Z0-9_]{0,63}|%[A-Za-z_][A-Za-z0-9_]{0,63}%)"
+    r"|<[A-Za-z_][A-Za-z0-9_-]{0,63}>|\{[A-Za-z_][A-Za-z0-9_-]{0,63}\}"
+    r"|\$\{[A-Za-z_][A-Za-z0-9_-]{0,63}\}|\$[A-Z_][A-Z0-9_]{0,63}"
+    r"|%[A-Za-z_][A-Za-z0-9_]{0,63}%)"
 )
 
 #: ``kind -> pattern``. Extend by passing your own mapping as ``patterns=``.
@@ -62,14 +63,17 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
     "npm-token": re.compile(
         rf"{_START}npm_(?=[A-Za-z]{{0,35}}\d)[A-Za-z0-9]{{36}}(?![A-Za-z0-9])"
     ),
-    # A digit is required in the first 64 characters. A lower-case token made of three
-    # or more hyphenated words (``sk-learn-pipeline-1-2-user-guide-...``) is a docs slug,
-    # not a key; a key's segments (``sk-or-v1-<hex>``, ``sk-lf-<uuid>``) are not words.
-    # The lookaheads are bounded so a run of ``sk-`` prefixes is scanned in linear time.
+    # A digit is required in the first 64 characters. A lower-case token of three or more
+    # hyphenated words (``sk-learn-pipeline-1-2-user-guide-...``) is a docs slug, not a
+    # key, unless one of its segments is a 7+ character mix of letters and digits (random
+    # key material: ``sk-helicone-3y2dwva-...``, a hex key followed by words). A key's
+    # other segments (``sk-or-v1-<hex>``, ``sk-lf-<uuid>``) are not words. The lookaheads
+    # are bounded so a run of ``sk-`` prefixes is scanned in linear time.
     "api-key-sk": re.compile(
         rf"{_START}sk-(?=[A-Za-z_-]{{0,64}}\d)"
         r"(?!(?=[a-z0-9_-]{32,300}(?![A-Za-z0-9_-]))"
-        r"(?=(?:[a-z0-9_-]{0,100}?(?<![a-z0-9])[a-z]{3,}(?![a-z0-9])){3}))"
+        r"(?=(?:[a-z0-9_-]{0,100}?(?<![a-z0-9])[a-z]{3,}(?![a-z0-9])){3})"
+        r"(?![a-z0-9_-]{0,300}?(?<![a-z0-9])(?=[a-z0-9]{7})(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])))"
         r"[A-Za-z0-9_-]{32,}"
     ),
     "elevenlabs-key": re.compile(rf"{_START}sk_[a-f0-9]{{48}}\b"),
@@ -125,8 +129,8 @@ def redact_secrets(
 redact_secrets.redact_id = "secrets-3"
 
 #: Kinds a *location* (a path or a link) cannot hold: a docs path segment can look like
-#: a key or a PEM body, and redacting it breaks the link, the folder counts and filters.
-_NOT_IN_LOCATIONS = frozenset({"api-key-sk", "pem-body", "private-key"})
+#: a PEM body, and redacting it breaks the link, the folder counts and filters.
+_NOT_IN_LOCATIONS = frozenset({"pem-body", "private-key"})
 
 #: Metadata keys whose value is a filesystem path or a link.
 LOCATION_KEYS = (
@@ -151,15 +155,18 @@ def redact_location(text: str) -> str:
     >>> redact_location("https://bob:" + "hunter" + "2@example.org/x")
     'https://[redacted url-credentials]@example.org/x'
     """
-    cut = re.search(r"[?#]", text)
-    head, tail = (text[: cut.start()], text[cut.start() :]) if cut else (text, "")
-    head = redact_secrets(
-        head,
+    # Location patterns over the whole text first: a password may hold a ``#`` or ``?``,
+    # which would otherwise cut it off from its ``://`` and ``@``.
+    text = redact_secrets(
+        text,
         patterns={
             k: v for k, v in SECRET_PATTERNS.items() if k not in _NOT_IN_LOCATIONS
         },
     )
-    return head + redact_secrets(tail) if tail else head
+    cut = re.search(r"[?#]", text)
+    if not cut:
+        return text
+    return text[: cut.start()] + redact_secrets(text[cut.start() :])
 
 
 #: The ``by_key`` for :func:`redact_values` when ``redact`` is :func:`redact_secrets`.
