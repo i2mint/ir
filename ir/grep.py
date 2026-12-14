@@ -60,7 +60,7 @@ from typing import Any
 
 from .base import SearchHit
 from .retrieve import Retriever
-from .secret_scan import redact_secrets, redact_values
+from .secret_scan import LOCATION_REDACTORS, redact_secrets, redact_values
 
 #: How many files one ``rg`` call is handed (keeps argv under the OS limit).
 DFLT_RG_BATCH = 500
@@ -496,14 +496,8 @@ def grep_hits(
 
 
 def _redacted_user_meta(meta: dict) -> dict:
-    """``meta`` with credentials redacted, except ``path`` and ``filename``."""
-    keep = {k: meta[k] for k in ("path", "filename") if k in meta}
-    return {
-        **redact_values(
-            {k: v for k, v in meta.items() if k not in keep}, redact_secrets
-        ),
-        **keep,
-    }
+    """``meta`` with credentials redacted; a path or link only by what a location can hold."""
+    return redact_values(meta, redact_secrets, by_key=LOCATION_REDACTORS)
 
 
 def make_grep_retriever(

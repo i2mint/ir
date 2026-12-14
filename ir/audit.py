@@ -16,7 +16,7 @@ from typing import Any
 
 from .config import excluded_patterns
 from .find import LOCAL_PATH_KEYS, open_built_corpus
-from .secret_scan import redact_secrets, secret_kinds
+from .secret_scan import redact_location, secret_kinds
 from .sources import _is_under_excluded, _projects_root
 
 #: Folder levels shown: ``<letter>/<repo>`` under the projects folder.
@@ -99,16 +99,16 @@ def audit_corpus(
     folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
     shown_folders: Counter = Counter()  # two folders can redact to the same label
     for folder, n in folders.items():
-        shown_folders[redact_secrets(folder)] += n
+        shown_folders[redact_location(folder)] += n
     shown_secrets: dict[str, set[str]] = {}
     for id_, kinds in secrets.items():
-        shown_secrets.setdefault(redact_secrets(id_), set()).update(kinds)
+        shown_secrets.setdefault(redact_location(id_), set()).update(kinds)
     return AuditReport(
         name,
         artifacts=len(paths),
         folders=dict(sorted(shown_folders.items(), key=lambda kv: (-kv[1], kv[0]))),
         excluded=sorted(
-            redact_secrets(id_)
+            redact_location(id_)
             for id_, path in paths.items()
             if path and _is_under_excluded(Path(path), patterns, root=root)
         ),

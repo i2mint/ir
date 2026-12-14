@@ -27,6 +27,18 @@ _START = r"(?<![A-Za-z0-9])"
 _PEM_LINE = r"[ \t>#]*[A-Za-z0-9+/]{40,76}[ \t]*\r?\n"
 _PEM_LAST = r"[ \t>#]*[A-Za-z0-9+/]{2,76}={0,2}[ \t]*\r?(?:\n|\Z)"
 
+# A whole password that only stands for one.
+# Bounded and without whitespace: a long run of ``{`` must not make the scan quadratic.
+# An environment-variable reference is upper-case (``$DB_PASSWORD``): ``$uperS3cret`` is
+# a password.
+_PLACEHOLDER_PASSWORD = (
+    r"(?:(?i:pass(?:word|wd)?|secret|changeme|example|your[-_]?(?:password|pass|secret|key|token)"
+    r"|x{3,})|\*{3,}|\.{3,}"
+    r"|<[A-Za-z_][A-Za-z0-9_-]{0,63}>|\{[A-Za-z_][A-Za-z0-9_-]{0,63}\}"
+    r"|\$\{[A-Za-z_][A-Za-z0-9_-]{0,63}\}|\$[A-Z_][A-Z0-9_]{0,63}"
+    r"|%[A-Za-z_][A-Za-z0-9_]{0,63}%)"
+)
+
 #: ``kind -> pattern``. Extend by passing your own mapping as ``patterns=``.
 SECRET_PATTERNS: Mapping[str, re.Pattern] = {
     # The header must be followed by key material: code that only names the header
@@ -51,9 +63,18 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
     "npm-token": re.compile(
         rf"{_START}npm_(?=[A-Za-z]{{0,35}}\d)[A-Za-z0-9]{{36}}(?![A-Za-z0-9])"
     ),
-    # A digit is required: a long hyphenated slug starting "sk-" is not a key.
+    # A digit is required in the first 64 characters. A lower-case token of three or more
+    # hyphenated words (``sk-learn-pipeline-1-2-user-guide-...``) is a docs slug, not a
+    # key, unless one of its segments is a 7+ character mix of letters and digits (random
+    # key material: ``sk-helicone-3y2dwva-...``, a hex key followed by words). A key's
+    # other segments (``sk-or-v1-<hex>``, ``sk-lf-<uuid>``) are not words. The lookaheads
+    # are bounded so a run of ``sk-`` prefixes is scanned in linear time.
     "api-key-sk": re.compile(
-        rf"{_START}sk-(?=[A-Za-z_-]{{0,64}}\d)[A-Za-z0-9_-]{{32,}}"
+        rf"{_START}sk-(?=[A-Za-z_-]{{0,64}}\d)"
+        r"(?!(?=[a-z0-9_-]{32,300}(?![A-Za-z0-9_-]))"
+        r"(?=(?:[a-z0-9_-]{0,100}?(?<![a-z0-9])[a-z]{3,}(?![a-z0-9])){3})"
+        r"(?![a-z0-9_-]{0,300}?(?<![a-z0-9])(?=[a-z0-9]{7})(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])))"
+        r"[A-Za-z0-9_-]{32,}"
     ),
     "elevenlabs-key": re.compile(rf"{_START}sk_[a-f0-9]{{48}}\b"),
     "stripe-key": re.compile(rf"{_START}[sr]k_live_[0-9a-zA-Z]{{24,}}"),
@@ -70,8 +91,11 @@ SECRET_PATTERNS: Mapping[str, re.Pattern] = {
         r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
     ),
     # Only the ``user:password`` of ``scheme://user:password@host``; the host stays.
+    # A password that is plainly a placeholder (``pass``, ``<password>``, ``${DB_PASSWORD}``,
+    # ``xxxx``) is documentation of a form, not a credential, and is left in place.
     "url-credentials": re.compile(
-        r"(?<=://)[^\s/:@\[\]]{1,128}:[^\s/@\[\]]{1,256}(?=@[A-Za-z0-9._\[-])"
+        r"(?<=://)[^\s/:@\[\]]{1,128}:" + rf"(?!{_PLACEHOLDER_PASSWORD}(?=@))"
+        r"[^\s/@\[\]]{1,256}(?=@[A-Za-z0-9._\[-])"
     ),
 }
 
@@ -102,22 +126,74 @@ def redact_secrets(
 
 #: Identity of the default redaction: bump it when the patterns change, so that
 #: the next build looks again at what is already indexed.
-redact_secrets.redact_id = "secrets-2"
+redact_secrets.redact_id = "secrets-3"
+
+#: Kinds a *location* (a path or a link) cannot hold: a docs path segment can look like
+#: a PEM body, and redacting it breaks the link, the folder counts and filters.
+_NOT_IN_LOCATIONS = frozenset({"pem-body", "private-key"})
+
+#: Metadata keys whose value is a filesystem path or a link.
+LOCATION_KEYS = (
+    "local_path",
+    "path",
+    "skill_path",
+    "filename",
+    "url",
+    "html_url",
+    "link",
+)
 
 
-def redact_values(value: Any, redact) -> Any:
+def redact_location(text: str) -> str:
+    """:func:`redact_secrets` for a path or a link: only formats a location can hold.
+
+    The part before any ``?`` or ``#`` is a path, which cannot hold a key-shaped slug or a
+    PEM body; a query string or fragment can carry a real key, and gets every pattern.
+
+    >>> redact_location("docs/sk-learn-pipeline-1-2-3-a-very-long-slug-indeed/readme.md")
+    'docs/sk-learn-pipeline-1-2-3-a-very-long-slug-indeed/readme.md'
+    >>> redact_location("https://bob:" + "hunter" + "2@example.org/x")
+    'https://[redacted url-credentials]@example.org/x'
+    """
+    # Location patterns over the whole text first: a password may hold a ``#`` or ``?``,
+    # which would otherwise cut it off from its ``://`` and ``@``.
+    text = redact_secrets(
+        text,
+        patterns={
+            k: v for k, v in SECRET_PATTERNS.items() if k not in _NOT_IN_LOCATIONS
+        },
+    )
+    cut = re.search(r"[?#]", text)
+    if not cut:
+        return text
+    return text[: cut.start()] + redact_secrets(text[cut.start() :])
+
+
+#: The ``by_key`` for :func:`redact_values` when ``redact`` is :func:`redact_secrets`.
+LOCATION_REDACTORS = {key: redact_location for key in LOCATION_KEYS}
+
+
+def redact_values(
+    value: Any, redact, *, by_key: Mapping[str, Any] | None = None
+) -> Any:
     """``redact`` applied to every string inside ``value`` (keys included).
 
-    Sets become lists, as they would when stored.
+    A string held under a key of ``by_key`` goes through that key's own redactor
+    instead (see :data:`LOCATION_REDACTORS`). Sets become lists, as they would when stored.
     """
     if isinstance(value, str):
         return redact(value)
     if isinstance(value, Mapping):
         return {
-            redact_values(k, redact): redact_values(v, redact) for k, v in value.items()
+            redact_values(k, redact, by_key=by_key): (
+                by_key[k](v)
+                if by_key and isinstance(k, str) and k in by_key and isinstance(v, str)
+                else redact_values(v, redact, by_key=by_key)
+            )
+            for k, v in value.items()
         }
     if isinstance(value, (list, tuple, set, frozenset)):
-        items = [redact_values(v, redact) for v in value]
+        items = [redact_values(v, redact, by_key=by_key) for v in value]
         if hasattr(value, "_make"):  # a namedtuple
             return value._make(items)
         return tuple(items) if isinstance(value, tuple) else items

@@ -28,7 +28,7 @@ import numpy as np
 from .base import Record, ledger_key
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import drop_index as drop_lexical_index
-from .secret_scan import redact_secrets, redact_values
+from .secret_scan import LOCATION_REDACTORS, redact_secrets, redact_values
 from .sources import CorpusSource
 from .store import CorpusStore
 from .strategy import is_simple_param, strategy_normalizer
@@ -187,12 +187,16 @@ def build(
         else None
     )
 
+    # Paths and links keep what only a key-shaped heuristic would redact (only the
+    # default redaction knows which those are).
+    by_key = LOCATION_REDACTORS if redact is redact_secrets else None
+
     def holds_unredacted(entry) -> bool:
         """Whether a record stored for ``entry`` would be changed by ``redact``."""
         for rid in entry.get("record_ids", []):
             meta = store.meta[rid]
             stored = (meta.get("text", ""), meta.get("metadata", {}))
-            if redact_values(stored, redact) != stored:
+            if redact_values(stored, redact, by_key=by_key) != stored:
                 return True
         return False
 
@@ -225,7 +229,7 @@ def build(
             # whole text is looked at too.
             if holds_unredacted(prev) or (
                 isinstance(raw, (str, Mapping))
-                and redact_values(raw, redact) != redact_values(raw, str)
+                and redact_values(raw, redact, by_key=by_key) != redact_values(raw, str)
             ):
                 unchanged = False
                 scrub = True
@@ -239,12 +243,12 @@ def build(
         # split and no chunk would hold enough of it to be recognised.
         # A source's raw is a string or a mapping of strings (text, readme, ...).
         if redact and isinstance(raw, (str, Mapping)):
-            raw = redact_values(raw, redact)
+            raw = redact_values(raw, redact, by_key=by_key)
         plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
         if redact:
-            fields = redact_values(dict(fields), redact)
+            fields = redact_values(dict(fields), redact, by_key=by_key)
         if not unchanged:
             changed[artifact_id] = (key, version, prev, plan, fields)
         if edge_extractor is not None:
@@ -272,7 +276,7 @@ def build(
             rid = Record.make_id(artifact_id, surface.kind, i)
             extra = dict(surface.metadata)
             if redact:
-                extra = redact_values(extra, redact)
+                extra = redact_values(extra, redact, by_key=by_key)
             metadata = {**fields, **extra}
             store.put_record(
                 Record(
