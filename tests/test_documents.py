@@ -1,0 +1,171 @@
+"""``CorpusSource.from_documents``: a folder of PDF and Office files as a corpus (#236).
+
+The documents are synthetic: a hand-built PDF and a DOCX written by ``python-docx``.
+"""
+
+import pytest
+
+import ir
+from ir.documents import DocumentTexts
+from ir.store import CorpusStore
+
+
+def _pdf(text: str) -> bytes:
+    """A one-page PDF whose page shows ``text`` (a minimal, valid file)."""
+    stream = f"BT /F1 18 Tf 72 720 Td ({text}) Tj ET".encode()
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offsets:
+        out += b"%010d 00000 n \n" % off
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objs) + 1,
+        xref,
+    )
+    return out
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    for var in ("CONFIG", "DATA", "CACHE"):
+        monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
+    return tmp_path
+
+
+def _folder(tmp_path):
+    root = tmp_path / "library"
+    (root / "papers").mkdir(parents=True)
+    (root / "private").mkdir()
+    (root / "papers" / "a.pdf").write_bytes(b"%PDF fake")
+    (root / "papers" / "b.docx").write_bytes(b"PK fake")
+    (root / "private" / "secret.pdf").write_bytes(b"%PDF secret")
+    (root / "notes.txt").write_text("not a document extension")
+    return root
+
+
+class Recorder:
+    """An ``extract`` that records which files it was asked to read."""
+
+    def __init__(self, fail=()):
+        self.seen, self.fail = [], set(fail)
+
+    def __call__(self, path):
+        self.seen.append(path.name)
+        if path.name in self.fail:
+            raise ValueError("password protected")
+        return f"text of {path.name}"
+
+
+def test_only_document_extensions_are_listed_and_hidden_folders_skipped(world):
+    root = _folder(world)
+    (root / ".hidden").mkdir()
+    (root / ".hidden" / "h.pdf").write_bytes(b"x")
+    docs = DocumentTexts(root, extract=Recorder(), cache=False)
+    assert sorted(docs) == ["papers/a.pdf", "papers/b.docx", "private/secret.pdf"]
+
+
+def test_an_excluded_folder_is_never_opened(world):
+    root = _folder(world)
+    extractor = Recorder()
+    docs = DocumentTexts(
+        root, extract=extractor, cache=False, exclude=lambda rel: rel == "private"
+    )
+    assert dict(docs.items()) == {
+        "papers/a.pdf": "text of a.pdf",
+        "papers/b.docx": "text of b.docx",
+    }
+    assert "secret.pdf" not in extractor.seen
+    with pytest.raises(KeyError):  # by key too, not only by walking
+        docs["private/secret.pdf"]
+
+
+def test_a_second_run_extracts_nothing_and_a_changed_file_is_redone(world):
+    root = _folder(world)
+    first = DocumentTexts(root, extract=Recorder(), cache=world / "cache-a")
+    assert len(dict(first.items())) == 3 and first.extracted == 3
+    second = DocumentTexts(root, extract=Recorder(), cache=world / "cache-a")
+    assert len(dict(second.items())) == 3 and second.extracted == 0
+    (root / "papers" / "a.pdf").write_bytes(b"%PDF a longer, changed file")
+    third = DocumentTexts(root, extract=Recorder(), cache=world / "cache-a")
+    assert len(dict(third.items())) == 3 and third.extracted == 1
+
+
+def test_the_default_cache_lives_outside_the_indexed_folder(world):
+    root = _folder(world)
+    docs = DocumentTexts(root, extract=Recorder())
+    dict(docs.items())
+    assert not any(p.suffix == ".json" for p in root.rglob("*"))
+    assert list((world / "cache" / "documents").rglob("*.json"))
+
+
+def test_a_file_that_cannot_be_read_is_reported_not_fatal(world):
+    root = _folder(world)
+    docs = DocumentTexts(root, extract=Recorder(fail={"b.docx"}), cache=False)
+    assert sorted(dict(docs.items())) == ["papers/a.pdf", "private/secret.pdf"]
+    assert "password protected" in docs.failures["papers/b.docx"]
+
+
+def test_a_document_without_text_is_reported(world):
+    root = _folder(world)
+    docs = DocumentTexts(root, extract=lambda p: "  \n", cache=False)
+    assert dict(docs.items()) == {} and len(docs.failures) == 3
+
+
+def test_progress_is_reported_per_file(world):
+    root = _folder(world)
+    seen = []
+    docs = DocumentTexts(
+        root, extract=Recorder(), cache=False, on_progress=lambda *a: seen.append(a)
+    )
+    list(docs.items())
+    assert [s[:2] for s in seen] == [(1, 3), (2, 3), (3, 3)]
+
+
+def test_from_documents_builds_a_searchable_corpus_and_rebuilds_without_extracting(
+    world,
+):
+    root = _folder(world)
+    extractor = Recorder()
+    source = ir.CorpusSource.from_documents(
+        root, name="t_docs", extract=extractor, exclude=lambda rel: rel == "private"
+    )
+    corpus = ir.build(source, store=CorpusStore.memory(), embedder="light")
+    hit = ir.search(corpus, "b.docx", mode="lexical", k=2)[0]
+    assert hit.artifact_id == "papers/b.docx"
+    assert hit.metadata["filename"] == "b.docx"
+    seen = len(extractor.seen)
+    ir.build(source, store=CorpusStore.memory(), embedder="light")
+    assert len(extractor.seen) == seen  # the second build re-extracted nothing
+
+
+def test_real_pdf_and_docx_are_found_by_a_phrase_from_each(world):
+    pytest.importorskip("contaix")
+    docx = pytest.importorskip("docx")
+    pytest.importorskip("pypdf")
+    root = world / "real"
+    root.mkdir()
+    (root / "report.pdf").write_bytes(_pdf("quasar turbine calibration"))
+    document = docx.Document()
+    document.add_paragraph("lighthouse maintenance schedule")
+    document.save(root / "memo.docx")
+    source = ir.CorpusSource.from_documents(root, name="t_real")
+    corpus = ir.build(source, store=CorpusStore.memory(), embedder="light")
+    assert (
+        ir.search(corpus, "quasar", mode="lexical", k=1)[0].artifact_id == "report.pdf"
+    )
+    assert (
+        ir.search(corpus, "lighthouse", mode="lexical", k=1)[0].artifact_id
+        == "memo.docx"
+    )
+    assert source.scope.failures == {}

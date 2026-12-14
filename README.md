@@ -16,7 +16,8 @@ import ir
 # Define a corpus, build the index (incremental), then discover.
 source = ir.CorpusSource.from_skills()  # your agent skills (read through `priv`)
 # Other sources: from_packages(), from_md_reports(), from_claude_sessions(),
-# from_files(root), from_mapping(docs, name=...), from_mcp_tools(tools),
+# from_files(root), from_documents(root)  # PDF/Office folders (pip install ir[documents]),
+# from_mapping(docs, name=...), from_mcp_tools(tools),
 # from_records(fetcher="mypkg.recall:records")  # records another package owns
 corpus = ir.build(source)  # embed + persist under XDG dirs
 result = ir.discover(corpus, "how do I deploy the app to the server")
