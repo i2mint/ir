@@ -5,7 +5,7 @@
 file mapping:
 
 - **Extraction is a seam.** ``extract(path) -> text`` defaults to :func:`default_extract`
-  (``contaix.bytes_to_markdown``, imported on first use, so ``import ir`` stays light);
+  (the in-process converters of ``contaix``/``dn``, PDF without OCR, imported on first use, so ``import ir`` stays light);
   pass your own to use another converter. No LLM is involved.
 - **Extracted text is cached outside the indexed folder** (under ``ir``'s cache
   directory by default), keyed by path, size and modification time, so a rebuild
@@ -44,7 +44,7 @@ from .config import cache_dir, safe_name
 
 #: What the in-process converters read. E-books, ODT and RTF go through ``pandoc`` or
 #: ``calibre`` with no time limit: ask for them with ``extensions=`` and an ``extract=``.
-DFLT_EXTENSIONS = (".pdf", ".docx", ".doc", ".pptx", ".xlsx")
+DFLT_EXTENSIONS = (".pdf", ".docx", ".pptx", ".xlsx")
 
 #: Bump when the cached text's shape changes, so old entries are not reused.
 CACHE_VERSION = "1"
@@ -82,7 +82,7 @@ _SUFFIXES = frozenset({"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"})
 def default_extract(path: Path) -> str:
     """The text of the document at ``path``, as markdown, by an in-process converter.
 
-    ``contaix``'s converters for PDF (no OCR), Word, Excel and PowerPoint; a converter that
+    ``dn`` (``contaix``'s converters) for PDF (no OCR), Word, Excel and PowerPoint; a converter that
     fails raises (its bytes are never read as text). Another suffix raises ``ValueError``:
     pass your own ``extract=``. Raises ``ImportError`` with the install hint when
     ``contaix`` is missing.
@@ -90,6 +90,12 @@ def default_extract(path: Path) -> str:
     converters = _in_process_converters()
     converter = converters.get(path.suffix.lower().lstrip("."))
     if converter is None:
+        suffix = path.suffix.lower().lstrip(".")
+        if suffix in _SUFFIXES:  # dn dropped it: its library is not installed
+            raise ImportError(
+                f"no converter for {path.suffix!r} files: their library is missing; "
+                "pip install ir[documents]  (or pass extract=)"
+            )
         raise ValueError(f"no in-process converter for {path.suffix!r}: pass extract=")
     return converter(path.read_bytes())
 
@@ -150,10 +156,20 @@ class DocumentTexts(Mapping):
 
     def _paths(self) -> list[str]:
         """Relative paths of the documents to read, sorted, ``exclude`` applied first."""
+        if not self.root.is_dir():
+            raise DocumentExtractionError(
+                f"{self.root} is not a folder this process can read"
+            )
+
+        def unreadable(error: OSError):
+            raise DocumentExtractionError(
+                f"cannot read {error.filename}: {error}"
+            ) from error
+
         found = []
-        for base, dirs, files in os.walk(
-            self.root
-        ):  # symlinked folders are not entered
+        # Symlinked folders are not entered. A folder that cannot be listed stops the
+        # build: skipping it would drop its documents from the index.
+        for base, dirs, files in os.walk(self.root, onerror=unreadable):
             rel_base = Path(base).relative_to(self.root).as_posix()
             prefix = "" if rel_base == "." else rel_base + "/"
             dirs[:] = sorted(
@@ -175,7 +191,13 @@ class DocumentTexts(Mapping):
     def _listed(self, rel: str) -> bool:
         """Whether ``rel`` is a document the walk would list (without walking)."""
         parts = Path(rel).parts
-        if not parts or Path(rel).is_absolute() or ".." in parts:
+        if (
+            not parts
+            or Path(rel).is_absolute()
+            or ".." in parts
+            or "." in parts
+            or rel != "/".join(parts)  # one spelling per file: no ``a//b`` or ``a\\b``
+        ):
             return False
         if any(p.startswith(".") for p in parts) or not rel.lower().endswith(
             self.extensions

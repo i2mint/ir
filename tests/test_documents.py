@@ -3,6 +3,8 @@
 The documents are synthetic: a hand-built PDF and a DOCX written by ``python-docx``.
 """
 
+import os
+
 import pytest
 
 import ir
@@ -258,6 +260,7 @@ def test_from_documents_builds_a_searchable_corpus_and_rebuilds_without_extracti
 def test_real_pdf_and_docx_are_found_by_a_phrase_from_each(world):
     pytest.importorskip("contaix")
     docx = pytest.importorskip("docx")
+    pytest.importorskip("mammoth")
     pytest.importorskip("pypdf")
     root = world / "real"
     root.mkdir()
@@ -275,3 +278,70 @@ def test_real_pdf_and_docx_are_found_by_a_phrase_from_each(world):
         == "memo.docx"
     )
     assert source.scope.failures == {}
+
+
+def test_an_unreadable_or_missing_root_stops_the_build_instead_of_emptying_the_index(
+    world,
+):
+    root = _folder(world)
+    source = ir.CorpusSource.from_documents(root, name="t_gone", extract=Recorder())
+    store = CorpusStore.memory()
+    ir.build(source, store=store, embedder="light")
+    before = sorted(e["artifact_id"] for _k, e in store.ledger_items())
+    moved = root.rename(world / "moved")
+    with pytest.raises(DocumentExtractionError, match="not a folder"):
+        ir.build(source, store=store, embedder="light")
+    assert sorted(e["artifact_id"] for _k, e in store.ledger_items()) == before
+    moved.rename(root)
+
+
+def test_all_files_failing_leaves_an_existing_index_untouched(world):
+    root = _folder(world)
+    store = CorpusStore.memory()
+    ir.build(
+        ir.CorpusSource.from_documents(root, name="t_all", extract=Recorder()),
+        store=store,
+        embedder="light",
+    )
+    before = sorted(e["artifact_id"] for _k, e in store.ledger_items())
+    broken = ir.CorpusSource.from_documents(
+        root,
+        name="t_all",
+        extract=Recorder(fail={"a.pdf", "b.docx", "secret.pdf"}),
+        cache=False,
+    )
+    with pytest.raises(DocumentExtractionError):
+        ir.build(broken, store=store, embedder="light")
+    assert sorted(e["artifact_id"] for _k, e in store.ledger_items()) == before
+
+
+def test_only_one_spelling_of_a_path_names_a_document(world):
+    docs = DocumentTexts(_folder(world), extract=Recorder(), cache=False)
+    for alias in (
+        "./papers/a.pdf",
+        "papers//a.pdf",
+        "papers\\a.pdf",
+        "../library/papers/a.pdf",
+    ):
+        assert alias not in docs
+
+
+def test_a_known_suffix_without_its_library_is_a_missing_converter(world, monkeypatch):
+    from ir import documents
+
+    monkeypatch.setattr(documents, "_in_process_converters", lambda: {})
+    with pytest.raises(ImportError, match="ir\\[documents\\]"):
+        documents.default_extract(world / "x.pdf")
+
+
+def test_a_folder_that_cannot_be_listed_stops_the_build(world):
+    root = _folder(world)
+    locked = root / "papers"
+    locked.chmod(0)
+    try:
+        if os.access(locked, os.R_OK):  # running as root: permissions do not bind
+            pytest.skip("permissions are not enforced for this user")
+        with pytest.raises(DocumentExtractionError, match="cannot read"):
+            list(DocumentTexts(root, extract=Recorder(), cache=False))
+    finally:
+        locked.chmod(0o755)

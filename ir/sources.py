@@ -474,7 +474,7 @@ class CorpusSource:
         """A folder of PDF and Office documents as a corpus (text extracted, cached).
 
         The counterpart of :meth:`from_files` for binary documents: ``extract`` (default
-        ``contaix.bytes_to_markdown``, no LLM) turns each file into text; the text is
+        the in-process converters of ``contaix``/``dn``, no OCR, no LLM) turns each file into text; the text is
         cached outside the folder by path, size and modification time, so a rebuild
         re-extracts only changed files. ``exclude`` (``relative_path -> bool``) is
         applied to folders and files before anything is opened. A file that cannot be
