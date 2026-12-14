@@ -3,6 +3,7 @@
 The documents are synthetic: a hand-built PDF and a DOCX written by ``python-docx``.
 """
 
+import importlib
 import os
 
 import pytest
@@ -257,11 +258,20 @@ def test_from_documents_builds_a_searchable_corpus_and_rebuilds_without_extracti
     assert len(extractor.seen) == seen  # the second build re-extracted nothing
 
 
+def _need_in_ci(module):
+    """``importorskip`` locally; in CI (which installs the ``documents`` extra) a missing
+    library is a failure, so the real-document path cannot silently stop being tested."""
+    if os.environ.get("CI"):
+        return importlib.import_module(module)
+    return pytest.importorskip(module)
+
+
 def test_real_pdf_and_docx_are_found_by_a_phrase_from_each(world):
-    pytest.importorskip("contaix")
-    docx = pytest.importorskip("docx")
-    pytest.importorskip("mammoth")
-    pytest.importorskip("pypdf")
+    need = _need_in_ci
+    need("contaix")
+    docx = need("docx")
+    need("mammoth")
+    need("pypdf")
     root = world / "real"
     root.mkdir()
     (root / "report.pdf").write_bytes(_pdf("quasar turbine calibration"))

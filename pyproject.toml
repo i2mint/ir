@@ -76,6 +76,13 @@ docs = [
 ]
 documents = [
     "contaix",
+    # dn drops a converter whose library is missing: name what the default suffixes need.
+    "pypdf",
+    "mammoth",
+    "openpyxl",
+    "pandas",
+    "tabulate",
+    "python-pptx",
 ]
 rerank = [
     "ef[sentence-transformers]",
