@@ -141,15 +141,28 @@ def test_a_docs_slug_that_looks_like_an_openai_key_is_not_redacted():
     slug = "sk-learn-pipeline-1-2-0-user-guide-for-the-long-running-jobs"
     assert redact_secrets(slug) == slug
     assert secret_kinds(slug) == []
-    # the real shapes are still found: upper-case body, or one hex run
-    assert "api-key-sk" in secret_kinds("sk-proj-" + "aB3x" * 20)
-    assert "api-key-sk" in secret_kinds("sk-" + "9f" * 16)
+    # the real shapes are still found, lower-case and hyphenated ones too
+    for key in (
+        "sk-proj-" + "aB3x" * 20,
+        "sk-" + "9f" * 16,
+        "sk-or-v1-" + "0123456789abcdef" * 4,
+        "sk-lf-" + "-".join(["12345678", "9abc", "def0", "1234", "56789abcdef0"]),
+        "sk-" + "9f" * 16 + "-tail",
+    ):
+        assert "api-key-sk" in secret_kinds(f"key {key} end"), key
 
 
 def test_paths_and_links_in_metadata_keep_what_only_a_key_heuristic_would_take(world):
     slug = "sk-" + "Learn-pipeline-1-2-" * 3  # an upper-case slug: the key shape
     slug_path = str(world / "t" / "pkg" / slug / "a.md")
-    records = [{"id": "n", "text": "x", "path": slug_path, "url": "https://example.org/" + slug}]
+    records = [
+        {
+            "id": "n",
+            "text": "x",
+            "path": slug_path,
+            "url": "https://example.org/" + slug,
+        }
+    ]
     ir.registry.register("t_loc", "records", fetcher="unused:records")
     source = ir.CorpusSource.from_records(
         name="t_loc", fetcher=lambda: records, metadata_keys=["path", "url"]
@@ -157,7 +170,9 @@ def test_paths_and_links_in_metadata_keep_what_only_a_key_heuristic_would_take(w
     corpus = ir.build(source, embedder="light")
     _ids, metas = corpus.store.metas()
     stored = metas[0]["metadata"]
-    assert stored["path"] == slug_path and stored["url"] == "https://example.org/" + slug
+    assert (
+        stored["path"] == slug_path and stored["url"] == "https://example.org/" + slug
+    )
     # a real credential in a link is still taken out
     link = "https://bob:" + "hunter" + "2@example.org/x"
     assert "hunter" not in redact_location(link)
@@ -180,3 +195,49 @@ def test_url_credential_placeholders_are_documentation_not_secrets(example):
 def test_a_real_password_in_a_connection_string_is_still_redacted():
     out = redact_secrets("postgres://app:" + "s3cr3t" + "Pw9@db.example.org/app")
     assert out == "postgres://[redacted url-credentials]@db.example.org/app"
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "$uper" + "S3cret",
+        "YourDog" + "2024",
+        "your_s3" + "cret_pw",
+        "passw" + "0rd",
+        "secret" + "123",
+        "xxx" + "1",
+    ],
+)
+def test_a_real_password_that_resembles_a_placeholder_is_still_redacted(password):
+    assert "[redacted url-credentials]" in redact_secrets(
+        f"postgres://app:{password}@db.example.org/x"
+    )
+
+
+def test_a_key_in_a_links_query_string_is_redacted_but_the_path_is_kept():
+    key = "sk-proj-" + "aB3x" * 20
+    out = redact_location(
+        f"https://api.example.org/sk-learn-pipeline-1-2-0-guide-to-the-long-jobs?key={key}"
+    )
+    assert "sk-learn-pipeline" in out and key not in out
+
+
+def test_redaction_stays_linear_on_hostile_text():
+    import time
+
+    for text in ("://a:{" * 20000, "sk-" * 40000, "://a:<" * 20000, "://a:${" * 20000):
+        started = time.perf_counter()
+        redact_secrets(text)
+        redact_location(text)
+        assert time.perf_counter() - started < 5, text[:10]
+
+
+def test_grep_metadata_redacts_credentials_in_paths_but_keeps_slugs():
+    from ir.grep import _redacted_user_meta
+
+    meta = {
+        "path": "/docs/sk-learn-pipeline-1-2-0-guide-to-the-long-jobs/a.md",
+        "url": "https://bob:" + "hunter" + "2@example.org/x",
+    }
+    out = _redacted_user_meta(meta)
+    assert out["path"] == meta["path"] and "hunter" not in out["url"]
