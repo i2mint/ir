@@ -9,7 +9,10 @@ split across chunks.
 
 from __future__ import annotations
 
+import hashlib
+import math
 import re
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -124,9 +127,140 @@ def redact_secrets(
     return text
 
 
+# --------------------------------------------------------------------------- #
+# The broad detector: what may be a secret the known formats do not name
+# --------------------------------------------------------------------------- #
+
+#: Shannon entropy, in bits per character, from which a run of characters reads as random:
+#: 32 random letters and digits have about 4.5, a long identifier about 4.
+_MIN_ENTROPY = 4.2
+
+_SECRET_NAME = (
+    r"(?P<name>(?i:password|passwd|passphrase|pwd|(?<![a-z])pass|secret|token|credential"
+    r"|(?:api|access|private|auth|account|encryption|signing)[ _-]?key))"
+    r"(?P<suffix>[A-Za-z0-9_-]{0,32}|(?i:[ ]key))"
+)
+#: Looked at, not consumed: under ``secrets:`` the next line has a name of its own.
+_VALUE = r"(?=(?P<value>[^\s\"'`,;(){}\[\]<>|*]{6,256}))"
+_NAMED_VALUES = (
+    # ``password: x``, ``**API key**: x``, ``| token | x |``, ``DB_PASS="x"``,
+    # ``<secret>x</secret>``, or the value on the next line. Every repetition is bounded,
+    # so the scan stays linear.
+    re.compile(
+        _SECRET_NAME + r"[*_`\"' \t|]{0,6}(?:=>|:=|[:=|>])[*_`\"' \t|]{0,6}"
+        r"(?:\r?\n[ \t]{0,8})?" + _VALUE
+    ),
+    # ``--password x``
+    re.compile(r"(?<![^\s\"'`])--?[a-z-]{0,24}" + _SECRET_NAME + r"[ ][\"']?" + _VALUE),
+)
+#: What a name ends with when it holds something about a secret and not the secret.
+_ABOUT_A_SECRET = re.compile(
+    r"(?i)(?:i[sz]e|i[sz]er|i[sz]ation|s|[_-]?(?:path|file|dir|url|uri|hash|id|type|name"
+    r"|len|length|count|limit|model))$"
+)
+#: The plurals that do hold secrets (``tokens`` and ``keys`` are mostly counted).
+_PLURAL = re.compile(r"(?i)(?:password|credential)s")
+#: What can be digits only. A ``pass`` followed by a number is a pass over some data.
+_MAY_BE_DIGITS = re.compile(r"(?i)password|passwd|passphrase|pwd")
+_ENV_REFERENCE = re.compile(r"\$[a-z_][a-z0-9_]*")
+_PLACEHOLDER = re.compile(_PLACEHOLDER_PASSWORD)
+_DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+
+_RANDOM_RUN = re.compile(r"(?<![A-Za-z0-9_+=/-])[A-Za-z0-9_+=/-]{32,}")
+_HASH = re.compile(r"[0-9a-f-]+|sha(?:1|256|384|512)-.*", re.DOTALL)
+_WORD_PART = re.compile(r"(?<![A-Za-z0-9+])[A-Za-z]?[a-z]{3,}(?![A-Za-z0-9+])")
+_KEY_LINE = re.compile(
+    r"(?m)^[ \t>#*-]{0,16}([A-Za-z0-9+/]{60,76}={0,2})[ \t]{0,16}\r?$"
+)
+
+
+def _entropy(run: str) -> float:
+    """Shannon entropy of ``run``'s characters, in bits per character."""
+    counts, n = Counter(run).values(), len(run)
+    return -sum(c / n * math.log2(c / n) for c in counts)
+
+
+def _is_named_value(match: re.Match) -> bool:
+    """Whether what a password-like name is given could be one: not a word or a link."""
+    name, suffix, value = match.group("name", "suffix", "value")
+    if _ABOUT_A_SECRET.search(suffix) and not _PLURAL.fullmatch(name + suffix):
+        return False
+    return bool(
+        (re.search(r"[A-Za-z]", value) or _MAY_BE_DIGITS.fullmatch(name))
+        and re.search(r"[0-9]", value)
+        and "://" not in value
+        and value[0] not in "/~"
+        and not _PLACEHOLDER.fullmatch(value)
+        and not _ENV_REFERENCE.fullmatch(value)
+        and not _DOTTED_NAME.fullmatch(value)
+    )
+
+
+def _is_random(run: str) -> bool:
+    """Whether ``run`` reads as a random token, and not a hash, a path or an identifier."""
+    if _HASH.fullmatch(run) or not re.search("[0-9]", run):
+        return False
+    if not re.search("[A-Z]", run):  # lower case and digits: only without separators
+        return run.isalnum() and _entropy(run) >= _MIN_ENTROPY
+    return (
+        bool(re.search("[a-z]", run))
+        and _entropy(run) >= _MIN_ENTROPY
+        and not _WORD_PART.search(run)
+    )
+
+
+def suspect_kinds(text: str) -> list[str]:
+    """What in ``text`` may be a secret that :data:`SECRET_PATTERNS` does not name.
+
+    Broad on purpose, so it reports things that are no secret; for an audit a person
+    reads (:func:`ir.audit.audit_corpus`), never for redacting. What a known pattern
+    finds is left out. The kinds: ``named-value`` (a value with a digit, given to
+    something called a password, token, secret or key), ``random-string`` (a long run of
+    high entropy; a hash is not one) and ``key-line`` (a full base64 line on its own).
+    A password made of letters only is not seen: it reads as any other word.
+
+    >>> suspect_kinds("db password: " + "hunter" + "2x")
+    ['named-value']
+    >>> suspect_kinds("password: ${DB_PASSWORD}, token = config.token, max_tokens=4096")
+    []
+    """
+    text = redact_secrets(text)
+    found = {
+        "named-value": any(
+            _is_named_value(m) for p in _NAMED_VALUES for m in p.finditer(text)
+        ),
+        "random-string": any(map(_is_random, _RANDOM_RUN.findall(text))),
+        "key-line": any(
+            re.search("[A-Z]", line)
+            and re.search("[a-z]", line)
+            and re.search("[0-9]", line)
+            for line in _KEY_LINE.findall(text)
+        ),
+    }
+    return [kind for kind, is_found in found.items() if is_found]
+
+
+def mask_random_strings(text: str) -> str:
+    """``text`` with each long random string replaced by the start of its hash.
+
+    >>> mask_random_strings("a plain title")
+    'a plain title'
+    """
+
+    def mask(match: re.Match) -> str:
+        run = match.group()
+        if not _is_random(run):
+            return run
+        return f"[random string, sha1 {hashlib.sha1(run.encode()).hexdigest()[:8]}]"
+
+    return _RANDOM_RUN.sub(mask, text)
+
+
+#: How the identity of every version of the default redaction starts.
+DEFAULT_REDACT_ID = "secrets-"
 #: Identity of the default redaction: bump it when the patterns change, so that
 #: the next build looks again at what is already indexed.
-redact_secrets.redact_id = "secrets-3"
+redact_secrets.redact_id = DEFAULT_REDACT_ID + "3"
 
 #: Kinds a *location* (a path or a link) cannot hold: a docs path segment can look like
 #: a PEM body, and redacting it breaks the link, the folder counts and filters.

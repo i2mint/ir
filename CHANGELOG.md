@@ -10,6 +10,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
+- `ir audit` also lists what may be a secret that no known pattern names, for a person to look at (`AuditReport.suspects`, `ir.secret_scan.suspect_kinds`: a value given to something called a password, token or key; a long random string; a base64 key line), and says that its count of secret-shaped strings covers known patterns only ([#234](https://github.com/i2mint/ir/issues/234))
 - `fuse_hits(ties="min")`: a source's equal raw scores share their best rank (1, 1, 3) instead of being numbered in list order, so a source that ties often no longer decides the order by input position. The default, `"ordinal"`, is unchanged ([#242](https://github.com/i2mint/ir/issues/242))
 - `ir improve [--since 7d] [--apply]`: the search-improvement loop. Replays logged misses with `ir find`, classifies them (fixed, ranked low, stale alias, index gap, unjudged), keeps synonym-ledger entries only when the miss ranks higher and `ir eval find local` does not drop, adds the misses as cases, writes index gaps and stale aliases as proposals to a JSON-lines file (`--desk`: to an equerry desk), re-tests older entries, and appends a metrics row per run. Shipped skill `search-improve` ([#218](https://github.com/i2mint/ir/issues/218))
 - `find(formulate=...)`: `ir find` searches the synonym ledger's variants of the query too (identity while the ledger is empty) and names them; `add_synonyms(verified=...)` ([#218](https://github.com/i2mint/ir/issues/218))
@@ -23,6 +24,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Changed
 
+- The old words of a document that was pruned or edited leave the FTS5 file during the build, and no longer linger in it after a sync (a process that still holds the earlier corpus open can write them back until it reopens it); `ir find` applies to a description read from a file the redaction its corpus was built with ([#234](https://github.com/i2mint/ir/issues/234))
 - `ir find` expands each query from the synonym ledger by default (identity while the ledger is empty or names none of its words; `formulate=None` turns it off). `ir eval find` does not, unless given `formulate=`, so its numbers stay reproducible ([#218](https://github.com/i2mint/ir/issues/218))
 - `ir find` shows a Markdown hit's frontmatter `description` (agents, skills) instead of the line its matched chunk starts with ([#218](https://github.com/i2mint/ir/issues/218))
 

@@ -99,6 +99,69 @@ def drop_index(index_dir: str | Path | None) -> None:
             pass  # best effort: the next fts5 search syncs and scrubs what is left
 
 
+def _write_rows(
+    db: sqlite3.Connection, *, drop: Sequence[int], put: Mapping[str, str]
+) -> None:
+    """Delete the rows ``drop`` (rowids), then add ``put`` (``{record id: text}``).
+
+    FTS5 only marks a deleted row: its words stay in the file until the index's segments
+    are merged, which ``optimize`` does at once (0.7 s for a 90 MB file).
+    """
+    rowids = [(rowid,) for rowid in drop]
+    db.executemany("DELETE FROM fts WHERE rowid=?", rowids)
+    db.executemany("DELETE FROM rec WHERE rowid=?", rowids)
+    for rid, text in put.items():
+        cur = db.execute(
+            "INSERT INTO rec(record_id, stamp) VALUES (?, ?)", (rid, _stamp(text))
+        )
+        db.execute("INSERT INTO fts(rowid, text) VALUES (?, ?)", (cur.lastrowid, text))
+    if rowids:
+        db.execute("INSERT INTO fts(fts) VALUES('optimize')")
+
+
+def apply_changes(
+    index_dir: str | Path | None, changes: Mapping[str, str | None]
+) -> None:
+    """Bring the index file in ``index_dir``, if there is one, up to a build's ``changes``.
+
+    ``changes`` is ``{record id: its new text, or None when it is gone}``. Only records
+    the file holds are touched: the words of a pruned or edited document leave it now and
+    not at the next ``lexical="fts5"`` search, which adds the new records. A record whose
+    text is the same is left alone, so a corpus already open keeps finding it. A file that
+    another process holds locked is left to that next search, as is one whose build was
+    killed before this call; one that cannot be read is dropped, since it is derived.
+    """
+    if index_dir is None or not changes:
+        return
+    path = Path(index_dir) / INDEX_FILENAME
+    if not path.exists():
+        return
+    try:
+        db = _connect(str(path))
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            held = {
+                rid: (rowid, stamp)
+                for rowid, rid, stamp in db.execute(
+                    "SELECT rowid, record_id, stamp FROM rec"
+                )
+                if rid in changes
+            }
+            stale = {
+                rid: rowid
+                for rid, (rowid, stamp) in held.items()
+                if changes[rid] is None or _stamp(changes[rid]) != stamp
+            }
+            put = {rid: changes[rid] for rid in stale if changes[rid] is not None}
+            _write_rows(db, drop=list(stale.values()), put=put)
+            db.execute("COMMIT")
+        finally:
+            db.close()  # an open transaction is rolled back
+    except (sqlite3.Error, RuntimeError) as error:
+        if "locked" not in str(error):
+            drop_index(index_dir)
+
+
 def _connect(path: str) -> sqlite3.Connection:
     """Open (or create) the index file; rebuild it if its schema or tokenizer differ.
 
@@ -136,6 +199,9 @@ def _connect(path: str) -> sqlite3.Connection:
             f"for the tokenizer {TOKENIZER!r}); this one is {sqlite3.sqlite_version}: {e}. "
             "Use lexical='bm25' (the default)."
         ) from e
+    except sqlite3.Error:  # not a database: Windows cannot delete it while it is open
+        db.close()
+        raise
     return db
 
 
@@ -157,18 +223,11 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
             if rid in wanted and st != _stamp(wanted[rid])
         ]
         new = [rid for rid in wanted if rid not in have]
-        drop = [(have[rid][0],) for rid in gone + changed]
-        db.executemany("DELETE FROM fts WHERE rowid=?", drop)
-        db.executemany("DELETE FROM rec WHERE rowid=?", drop)
-        for rid in new + changed:
-            cur = db.execute(
-                "INSERT INTO rec(record_id, stamp) VALUES (?, ?)",
-                (rid, _stamp(wanted[rid])),
-            )
-            db.execute(
-                "INSERT INTO fts(rowid, text) VALUES (?, ?)",
-                (cur.lastrowid, wanted[rid]),
-            )
+        _write_rows(
+            db,
+            drop=[have[rid][0] for rid in gone + changed],
+            put={rid: wanted[rid] for rid in new + changed},
+        )
         db.execute("COMMIT")
     except BaseException:
         db.execute("ROLLBACK")
