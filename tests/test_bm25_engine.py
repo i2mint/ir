@@ -52,6 +52,25 @@ def _lexical(corpus, query, engine, monkeypatch, **kwargs):
     return retrieve.search(corpus, query, mode="lexical", k=TOP, fetch_k=TOP, **kwargs)
 
 
+def _assert_same_ranking(fast, slow, corpus, query, monkeypatch, **kwargs):
+    """Same hits in the same order, except where scores tie to float32 rounding.
+
+    The corpus is ir's own source, so an edit can make two chunks tie that closely, and
+    either may then come first: each hit must have the score the Python engine gives to
+    that same chunk, and the scores must agree place by place.
+    """
+    monkeypatch.setattr(retrieve, "BM25_ENGINE", "python")
+    n = len(corpus)
+    every = retrieve.search(
+        corpus, query, mode="lexical", k=n, fetch_k=n, per_artifact=False, **kwargs
+    )
+    python_score = dict(zip(_ids(every), (h.score for h in every), strict=True))
+    assert len(fast) == len(slow) == len(set(_ids(fast)))
+    for a, b, id_ in zip(fast, slow, _ids(fast), strict=True):
+        assert a.score == pytest.approx(python_score[id_], rel=1e-6)
+        assert a.score == pytest.approx(b.score, rel=1e-6)
+
+
 def test_auto_resolves_to_python_without_bm25s(monkeypatch):
     import builtins
 
@@ -74,9 +93,7 @@ def test_bm25s_engine_gives_the_python_engines_top_50(corpus, query, monkeypatch
     slow = _lexical(corpus, query, "python", monkeypatch)
     fast = _lexical(corpus, query, "bm25s", monkeypatch)
     assert slow, "the fixture query should match something"
-    assert _ids(fast) == _ids(slow)
-    for a, b in zip(fast, slow, strict=True):
-        assert a.score == pytest.approx(b.score, rel=1e-5)
+    _assert_same_ranking(fast, slow, corpus, query, monkeypatch)
 
 
 def test_per_query_okapi_parameters_agree_too(corpus, monkeypatch):
@@ -84,7 +101,7 @@ def test_per_query_okapi_parameters_agree_too(corpus, monkeypatch):
     params = {"bm25": {"k1": 1.2, "b": 0.5}}
     slow = _lexical(corpus, QUERIES[1], "python", monkeypatch, **params)
     fast = _lexical(corpus, QUERIES[1], "bm25s", monkeypatch, **params)
-    assert _ids(fast) == _ids(slow)
+    _assert_same_ranking(fast, slow, corpus, QUERIES[1], monkeypatch, **params)
 
 
 def test_switching_engines_does_not_reuse_the_other_engines_index(

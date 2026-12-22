@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import threading
-from collections import OrderedDict, defaultdict
+from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -38,7 +38,7 @@ from .secret_scan import (
 )
 from .sources import CorpusSource
 from .store import CorpusStore
-from .strategy import is_simple_param, strategy_normalizer
+from .strategy import is_simple_param, normalizing_strategy
 
 
 def _strategy_id(strategy) -> str:
@@ -92,11 +92,22 @@ def _redaction_of(store: CorpusStore) -> str | None:
     the ledger, not from the last build: ``redact=None`` leaves what an earlier build
     redacted as it is.
     """
-    ids = {entry.get("redact_id") for _key, entry in store.ledger_items()} - {None}
-    if not ids:
+    used = {
+        _redaction_kind(entry.get("redact_id")) for _k, entry in store.ledger_items()
+    }
+    return next((kind for kind in ("custom", "default") if kind in used), None)
+
+
+def _redaction_kind(redact_id: str | None) -> str | None:
+    """``"default"``, ``"custom"`` or ``None`` for the redaction called ``redact_id``."""
+    if redact_id is None:
         return None
-    default = all(str(i).startswith(DEFAULT_REDACT_ID) for i in ids)
-    return "default" if default else "custom"
+    return "default" if str(redact_id).startswith(DEFAULT_REDACT_ID) else "custom"
+
+
+#: Embedding batches a build collects before it writes them. More than one, so that
+#: artifacts of uneven size still fill most batches.
+_BATCHES_PER_WRITE = 4
 
 
 def _as_stored(value: Any) -> Any:
@@ -184,7 +195,10 @@ def build(
     store : the persistence backend (default: file-backed under XDG data dir).
     embedder : override the source's embedder spec.
     full : when True (default), prune artifacts no longer in the source.
-    batch_size : embedding batch size.
+    batch_size : embedding batch size. Artifacts are embedded and written every few
+        batches, so a build that is killed, or whose source raises, is continued by the
+        next one (all at the end when the embedder or the normalizer changed, which
+        keeps the old index searchable until then).
     redact : applied to the text and metadata strings of every new or changed
         artifact before they are embedded and stored (default: credential-shaped
         strings are replaced, see :mod:`ir.secret_scan`); ``None`` stores them as
@@ -214,6 +228,50 @@ def build(
         if redact
         else None
     )
+    if redact and redact_id is None:  # ``None`` means no redaction
+        redact_id = "custom"
+
+    normalizer = normalizing_strategy(source.indexing_strategy)
+    normalize = getattr(normalizer, "normalize", None)
+    config = {
+        "name": source.name,
+        "embedder_spec": spec if isinstance(spec, str) else "custom",
+        "embedder_id": emb_id,
+    }
+    if normalize is not None:
+        # A reference reopens as itself; a callable can only be named, so a
+        # reopened corpus can say why its queries are no longer folded.
+        config["query_normalize"] = (
+            normalize
+            if isinstance(normalize, str)
+            else {"id": getattr(normalizer, "normalize_id", None)}
+        )
+
+    held = store.get_config()
+    # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
+    # it must be re-embedded, not skipped because its version still matches.
+    stored_ids = set(store.record_ids())
+    is_marked = False
+
+    def mark_unfinished() -> None:
+        """Say in the stored config, before the first change, that a build is under way.
+
+        A build that finds the mark follows one that was stopped, whose removed words
+        may still be in the lexical index. A first build writes its whole config, so that
+        what a stopped one leaves reopens with its embedder and its normalizer.
+        """
+        nonlocal is_marked
+        if is_marked:
+            return
+        is_marked = True
+        now = dict(held if stored_ids else config)
+        used = {_redaction_kind(redact_id)}
+        if stored_ids:
+            used.add(held.get("redact", "default"))
+        # Until the end some records went through one and some through the other: a
+        # reader of the source files must apply the stricter.
+        now["redact"] = next((k for k in ("custom", "default") if k in used), None)
+        store.set_config({**now, "unfinished": True})
 
     # Paths and links keep what only a key-shaped heuristic would redact (only the
     # default redaction knows which those are).
@@ -227,7 +285,7 @@ def build(
         calls).
         """
         before = entry.get("redact_id")
-        if before and not str(before).startswith(DEFAULT_REDACT_ID):
+        if _redaction_kind(before) == "custom":
             return True  # a custom redaction leaves no mark to look for
         # A token cut across a chunk edge matches no single stored chunk, so the whole
         # text is looked at too.
@@ -265,12 +323,76 @@ def build(
         ]
         return _as_stored(stored) == _as_stored(surfaces)
 
+    rewritten: set[str] = set()  # ids of records that were there, now gone or replaced
+
+    def write(changes: dict[str, tuple]) -> None:
+        """Embed the surfaces of ``changes`` and replace each artifact's records.
+
+        One artifact at a time: its new records, then the old ones that are not
+        reused, then its ledger entry. Until then it is ledgered as unfinished, under
+        every id it may hold, so a build killed in between redoes that artifact, loses
+        no record, and continues after it.
+        """
+        texts = [text for *_, rows in changes.values() for _k, _i, text, _m in rows]
+        vectors = _embed_batched(emb, texts, "document", batch_size)
+        if len(vectors) != len(texts):
+            raise ValueError(
+                f"the embedder gave {len(vectors)} vectors for {len(texts)} texts"
+            )
+        vectors = iter(vectors)
+        if changes:
+            mark_unfinished()
+        for artifact_id, (key, version, prev, surfaces) in changes.items():
+            record_ids = [Record.make_id(artifact_id, k, i) for k, i, *_ in surfaces]
+            before = (prev or {}).get("record_ids", [])
+            store.set_ledger_entry(
+                key,
+                {
+                    **(prev or {"artifact_id": artifact_id}),
+                    "version": None,
+                    "strategy_id": None,
+                    "record_ids": list(dict.fromkeys([*before, *record_ids])),
+                },
+            )
+            for rid, (kind, i, text, metadata) in zip(
+                record_ids, surfaces, strict=True
+            ):
+                store.put_record(
+                    Record(
+                        id=rid,
+                        artifact_id=artifact_id,
+                        surface_kind=kind,
+                        surface_index=i,
+                        text=text,
+                        vector=next(vectors),
+                        metadata=metadata,
+                    )
+                )
+            for rid in set(before) - set(record_ids):
+                store.delete_record(rid)
+            rewritten.update(before)
+            store.set_ledger_entry(
+                key,
+                {
+                    "artifact_id": artifact_id,
+                    "version": version,
+                    "embedder_id": emb_id,
+                    "strategy_id": strat_id,
+                    "record_ids": record_ids,
+                    "redact_id": redact_id,
+                },
+            )
+
     seen: set[str] = set()
-    changed: dict[str, tuple] = {}
+    changed: dict[str, tuple] = {}  # read, not written yet
     scrub = False  # whether an artifact was indexed under other redaction
-    # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
-    # it must be re-embedded, not skipped because its version still matches.
-    stored_ids = set(store.record_ids())
+    # Changes are written as they come, so that a large source is not held in memory and
+    # a killed build keeps what it did. Not when the embedder or the normalizer changes:
+    # records of both kinds side by side would break searches until the build ends.
+    as_they_come = not stored_ids or all(
+        held.get(k) == config.get(k) for k in ("embedder_id", "query_normalize")
+    )
+    n_waiting = 0  # surfaces in ``changed``
 
     for artifact_id, raw in source.items():
         seen.add(artifact_id)
@@ -289,6 +411,7 @@ def build(
         # dropped once, whether or not this artifact changed.
         if redact and prev and prev.get("redact_id") != redact_id:
             scrub = True
+            mark_unfinished()
         compare = False  # whether what is stored must be compared with a new plan
         if unchanged and redact and prev.get("redact_id") != redact_id:
             compare = may_differ(prev, raw)
@@ -316,105 +439,40 @@ def build(
                 unchanged = False
         if not unchanged:
             changed[artifact_id] = (key, version, prev, surfaces)
+            n_waiting += len(surfaces)
         if edge_extractor is not None:
             store.set_links(artifact_id, edge_extractor(artifact_id, fields))
+        if as_they_come and n_waiting >= batch_size * _BATCHES_PER_WRITE:
+            write(changed)
+            changed, n_waiting = {}, 0
 
     # A scope may name artifacts it could not read this time (a document that failed to
     # extract): their earlier records stay until they are gone from the source.
     seen |= set(getattr(source.scope, "held", ()))
 
-    # Embed all surfaces of changed artifacts together (cache makes this cheap).
-    flat = [
-        (artifact_id, surface)
-        for artifact_id, (_k, _v, _p, surfaces) in changed.items()
-        for surface in surfaces
-    ]
-    texts = [text for _, (_kind, _i, text, _m) in flat]
-    vectors = _embed_batched(emb, texts, "document", batch_size)
+    write(changed)
 
-    # Replace each changed artifact atomically: write its new records, then drop
-    # the old ones that are not reused, then update its ledger entry. A run
-    # killed part-way never leaves an artifact ledgered without records.
-    new_rows: dict[str, list] = defaultdict(list)
-    for (artifact_id, surface), vec in zip(flat, vectors, strict=True):
-        new_rows[artifact_id].append((surface, vec))
-
-    # {id of a record that was there: its new text, or None when it is gone}
-    lexical_changes: dict[str, str | None] = {}
-    for artifact_id, (key, version, prev, _surfaces) in changed.items():
-        rows = new_rows.get(artifact_id, [])
-        record_ids = [Record.make_id(artifact_id, kind, i) for (kind, i, *_), _ in rows]
-        before = (prev or {}).get("record_ids", [])
-        # Until its last record is written the artifact is ledgered as unfinished, under
-        # every id it may hold: a build killed in between redoes it and loses no record.
-        store.set_ledger_entry(
-            key,
-            {
-                **(prev or {"artifact_id": artifact_id}),
-                "version": None,
-                "strategy_id": None,
-                "record_ids": list(dict.fromkeys([*before, *record_ids])),
-            },
-        )
-        for rid, ((kind, i, text, metadata), vec) in zip(record_ids, rows, strict=True):
-            store.put_record(
-                Record(
-                    id=rid,
-                    artifact_id=artifact_id,
-                    surface_kind=kind,
-                    surface_index=i,
-                    text=text,
-                    vector=vec,
-                    metadata=metadata,
-                )
-            )
-        texts_now = {rid: row[0][2] for rid, row in zip(record_ids, rows, strict=True)}
-        for rid in before:
-            lexical_changes[rid] = texts_now.get(rid)
-            if rid not in texts_now:
-                store.delete_record(rid)
-        store.set_ledger_entry(
-            key,
-            {
-                "artifact_id": artifact_id,
-                "version": version,
-                "embedder_id": emb_id,
-                "strategy_id": strat_id,
-                "record_ids": record_ids,
-                "redact_id": redact_id,
-            },
-        )
-
-    if scrub:
-        # A persisted lexical index may still hold text from before the redaction. It is
-        # derived, and the next lexical="fts5" search rebuilds it.
+    if scrub or held.get("unfinished"):
+        # A persisted lexical index may still hold text from before the redaction, or
+        # words that a stopped build removed. It is derived, and the next lexical="fts5"
+        # search rebuilds it.
         drop_lexical_index(store.index_dir)
 
     if full:
         for key, entry in store.ledger_items():
             if entry.get("artifact_id") not in seen:
+                mark_unfinished()
                 for rid in entry.get("record_ids", []):
-                    lexical_changes[rid] = None
                     store.delete_record(rid)
-                store.delete_ledger_entry(key)
+                rewritten.update(entry.get("record_ids", []))
                 store.delete_links(entry.get("artifact_id", ""))
-    apply_lexical_changes(store.index_dir, lexical_changes)
+                store.delete_ledger_entry(key)
+    apply_lexical_changes(
+        store.index_dir, rewritten, text_of=lambda rid: store.meta[rid]["text"]
+    )
 
-    normalize = strategy_normalizer(source.indexing_strategy)
-    config = {
-        "name": source.name,
-        "embedder_spec": spec if isinstance(spec, str) else "custom",
-        "embedder_id": emb_id,
-        "redact": _redaction_of(store) if len(store.ledger) else "default",
-    }
-    if normalize is not None:
-        # A reference reopens as itself; a callable can only be named, so a
-        # reopened corpus can say why its queries are no longer folded.
-        config["query_normalize"] = (
-            normalize
-            if isinstance(normalize, str)
-            else {"id": getattr(source.indexing_strategy, "normalize_id", None)}
-        )
+    # What a reader of the source files must apply to show what the index may.
+    config["redact"] = _redaction_of(store) if len(store.ledger) else "default"
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
     return Corpus(source.name, store, emb, emb_id, query_normalize)

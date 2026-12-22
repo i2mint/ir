@@ -31,7 +31,7 @@ import hashlib
 import re
 import sqlite3
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -120,18 +120,22 @@ def _write_rows(
 
 
 def apply_changes(
-    index_dir: str | Path | None, changes: Mapping[str, str | None]
+    index_dir: str | Path | None,
+    record_ids: Collection[str],
+    *,
+    text_of: Callable[[str], str],
 ) -> None:
-    """Bring the index file in ``index_dir``, if there is one, up to a build's ``changes``.
+    """Bring the index file in ``index_dir``, if there is one, up to a build's changes.
 
-    ``changes`` is ``{record id: its new text, or None when it is gone}``. Only records
-    the file holds are touched: the words of a pruned or edited document leave it now and
-    not at the next ``lexical="fts5"`` search, which adds the new records. A record whose
-    text is the same is left alone, so a corpus already open keeps finding it. A file that
-    another process holds locked is left to that next search, as is one whose build was
-    killed before this call; one that cannot be read is dropped, since it is derived.
+    ``record_ids`` were removed or rewritten; ``text_of(record_id)`` is the text one has
+    now (a ``KeyError`` when it is gone). Only records the file holds are touched: the
+    words of a pruned or edited document leave it now and not at the next
+    ``lexical="fts5"`` search, which adds the new records. A record whose text is the same
+    is left alone, so a corpus already open keeps finding it. A file that another process
+    holds locked is left to that next search; one that cannot be read is dropped, since it
+    is derived.
     """
-    if index_dir is None or not changes:
+    if index_dir is None or not record_ids:
         return
     path = Path(index_dir) / INDEX_FILENAME
     if not path.exists():
@@ -140,20 +144,20 @@ def apply_changes(
         db = _connect(str(path))
         try:
             db.execute("BEGIN IMMEDIATE")
-            held = {
-                rid: (rowid, stamp)
-                for rowid, rid, stamp in db.execute(
-                    "SELECT rowid, record_id, stamp FROM rec"
-                )
-                if rid in changes
-            }
-            stale = {
-                rid: rowid
-                for rid, (rowid, stamp) in held.items()
-                if changes[rid] is None or _stamp(changes[rid]) != stamp
-            }
-            put = {rid: changes[rid] for rid in stale if changes[rid] is not None}
-            _write_rows(db, drop=list(stale.values()), put=put)
+            drop, put = [], {}
+            rows = db.execute("SELECT rowid, record_id, stamp FROM rec").fetchall()
+            for rowid, rid, stamp in rows:
+                if rid not in record_ids:
+                    continue
+                try:
+                    text = text_of(rid)
+                except KeyError:
+                    drop.append(rowid)
+                    continue
+                if _stamp(text) != stamp:
+                    drop.append(rowid)
+                    put[rid] = text
+            _write_rows(db, drop=drop, put=put)
             db.execute("COMMIT")
         finally:
             db.close()  # an open transaction is rolled back

@@ -323,7 +323,7 @@ def test_an_unreadable_fts5_file_is_dropped_not_kept(tmp_path):
     from ir.lexical_fts5 import INDEX_FILENAME, apply_changes
 
     (tmp_path / INDEX_FILENAME).write_bytes(b"not a database, holds a password" * 50)
-    apply_changes(tmp_path, {"a": None})
+    apply_changes(tmp_path, {"a"}, text_of={}.__getitem__)
     assert not (tmp_path / INDEX_FILENAME).exists()
 
 
@@ -339,7 +339,7 @@ def test_a_locked_fts5_file_is_left_to_the_next_search(tmp_path, monkeypatch):
         sqlite3, "connect", lambda *a, **kw: connect(*a, **{**kw, "timeout": 0.05})
     )
     db.execute("BEGIN IMMEDIATE")  # another process is writing
-    fts.apply_changes(tmp_path, {"a": None})
+    fts.apply_changes(tmp_path, {"a"}, text_of={}.__getitem__)
     db.execute("COMMIT")
     assert (tmp_path / fts.INDEX_FILENAME).exists()
     assert db.execute("SELECT count(*) FROM rec").fetchone() == (1,)
@@ -633,11 +633,12 @@ def test_a_redaction_mark_cut_by_a_chunk_edge_is_found(world):
     assert "[red" not in _stored_text(build())
 
 
-def test_a_custom_redaction_may_have_any_id(world):
+@pytest.mark.parametrize("redact_id", [7, 0, "", None])
+def test_a_custom_redaction_may_have_any_id(world, redact_id):
     def custom(text):
         return text.replace("Ada", "A.")
 
-    custom.redact_id = 7
+    custom.redact_id = redact_id
     records = [{"id": "s", "text": "by Ada"}]
     _build("t_seven", records, redact=custom)
     assert "by Ada" in _stored_text(_build("t_seven", records))
