@@ -215,7 +215,8 @@ def _tie_sources(order):
 
 def _fused_ids(sources, **kw):
     return [
-        h.artifact_id for h in fuse_hits(sources, identity=lambda h: h.artifact_id, **kw)
+        h.artifact_id
+        for h in fuse_hits(sources, identity=lambda h: h.artifact_id, **kw)
     ]
 
 
@@ -229,7 +230,8 @@ def test_fuse_hits_ties_min_ignores_the_input_order():
 def test_fuse_hits_ties_default_numbers_equal_scores_in_list_order():
     sources = _tie_sources("abcdef")
     assert _fused_ids(sources) == _fused_ids(sources, ties="ordinal")
-    assert _fused_ids(sources) != _fused_ids(_tie_sources("fedcba"))
+    assert _fused_ids(sources) == list("facbde")
+    assert _fused_ids(_tie_sources("fedcba")) != list("facbde")
     ranks = [h.metadata["source_rank"] for h in fuse_hits({"s": [], **sources})]
     assert sorted(ranks) == sorted([1, 2, 3, 4, 5, 6] * 2)
 
@@ -239,6 +241,34 @@ def test_fuse_hits_ties_min_skips_the_shared_ranks():
     fused = fuse_hits({"tied": tied, "other": [_hit("z", 3.0)]}, ties="min")
     ranks = {h.artifact_id: h.metadata["source_rank"] for h in fused}
     assert ranks == {"a": 1, "b": 1, "c": 3, "z": 1}
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_fuse_hits_ties_min_a_fully_tied_source_changes_nothing(position):
+    sources = [
+        ("a", [_hit("p", 0.9), _hit("q", 0.8), _hit("r", 0.1)]),
+        ("b", [_hit("q", 0.9), _hit("p", 0.8), _hit("r", 0.1)]),
+    ]
+    alone = _fused_ids(dict(sources), ties="min")
+    sources.insert(position, ("flat", [_hit(i, 0.0) for i in "rqp"]))
+    assert _fused_ids(dict(sources), ties="min") == alone == ["p", "q", "r"]
+    # ... and what stands for an item is the hit of a source that ranked it
+    fused = fuse_hits(dict(sources), identity=lambda h: h.artifact_id, ties="min")
+    assert {h.source for h in fused} <= {"a", "b"}
+
+
+def test_fuse_hits_ties_min_tied_identity_duplicates_ignore_the_input_order():
+    tied = [_hit("a1", 0.5), _hit("z1", 0.5), _hit("m", 0.5)]
+    page = {"a1": "P", "z1": "P"}
+    results = [
+        fuse_hits(
+            {"s": hits, "other": [_hit("x", 1.0)]},
+            identity=lambda h: page.get(h.artifact_id),
+            ties="min",
+        )
+        for hits in (tied, tied[::-1])
+    ]
+    assert results[0] == results[1]
 
 
 def test_fuse_hits_ties_never_change_an_untied_ranking():
