@@ -10,6 +10,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
+- `fuse_hits(ties="min")`: a source's equal raw scores share their best rank (1, 1, 3) instead of being numbered in list order, so a source that ties often no longer decides the order by input position. The default, `"ordinal"`, is unchanged ([#242](https://github.com/i2mint/ir/issues/242))
 - `ir improve [--since 7d] [--apply]`: the search-improvement loop. Replays logged misses with `ir find`, classifies them (fixed, ranked low, stale alias, index gap, unjudged), keeps synonym-ledger entries only when the miss ranks higher and `ir eval find local` does not drop, adds the misses as cases, writes index gaps and stale aliases as proposals to a JSON-lines file (`--desk`: to an equerry desk), re-tests older entries, and appends a metrics row per run. Shipped skill `search-improve` ([#218](https://github.com/i2mint/ir/issues/218))
 - `find(formulate=...)`: `ir find` searches the synonym ledger's variants of the query too (identity while the ledger is empty) and names them; `add_synonyms(verified=...)` ([#218](https://github.com/i2mint/ir/issues/218))
 
