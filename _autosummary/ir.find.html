@@ -243,22 +243,25 @@ indexes is measured before and after. <code class="docutils literal notranslate"
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.find.identity_keys" title="ir.find.identity_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">identity_keys</span></code></a>(hit)</p></td>
 <td><p>Keys under which two hits are the same thing: a local directory, a GitHub repo.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.load_find_cases" title="ir.find.load_find_cases"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_find_cases</span></code></a>(cases)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.live_redactor" title="ir.find.live_redactor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">live_redactor</span></code></a>(corpus)</p></td>
+<td><p>What to apply to text read from a source file of <code class="docutils literal notranslate"><span class="pre">corpus</span></code> before showing it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.load_find_cases" title="ir.find.load_find_cases"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_find_cases</span></code></a>(cases)</p></td>
 <td><p>Read a find case file (JSON lines: <code class="docutils literal notranslate"><span class="pre">{"query",</span> <span class="pre">"gold",</span> <span class="pre">"scope"?,</span> <span class="pre">"note"?}</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.local_cases_path" title="ir.find.local_cases_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_cases_path</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.local_cases_path" title="ir.find.local_cases_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_cases_path</span></code></a>()</p></td>
 <td><p>An install's own find cases: <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/find_cases.jsonl</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.merge_same_thing" title="ir.find.merge_same_thing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_same_thing</span></code></a>(hits, *[, keys])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.merge_same_thing" title="ir.find.merge_same_thing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_same_thing</span></code></a>(hits, *[, keys])</p></td>
 <td><p>Collapse hits that share an identity key; each result keeps its best rank.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.open_built_corpus" title="ir.find.open_built_corpus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_built_corpus</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.open_built_corpus" title="ir.find.open_built_corpus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_built_corpus</span></code></a>(name)</p></td>
 <td><p>The built corpus <code class="docutils literal notranslate"><span class="pre">name</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is not registered or not built.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.target_ranks" title="ir.find.target_ranks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target_ranks</span></code></a>(hits, gold)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.target_ranks" title="ir.find.target_ranks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">target_ranks</span></code></a>(hits, gold)</p></td>
 <td><p>The 1-based rank of the first result holding any alias of each target (or None).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.to_find_hit" title="ir.find.to_find_hit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_find_hit</span></code></a>(disclosure, *, kinds)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.to_find_hit" title="ir.find.to_find_hit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_find_hit</span></code></a>(disclosure, *, kinds[, redact])</p></td>
 <td><p>A <a class="reference internal" href="ir.html#ir.Disclosure" title="ir.select.Disclosure"><code class="xref py py-class docutils literal notranslate"><span class="pre">Disclosure</span></code></a> as a <a class="reference internal" href="#ir.find.FindHit" title="ir.find.FindHit"><code class="xref py py-class docutils literal notranslate"><span class="pre">FindHit</span></code></a> (kind from its corpus).</p></td>
 </tr>
 </tbody>
@@ -569,6 +572,20 @@ package directory’s git <code class="docutils literal notranslate"><span class
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.find.live_redactor">
+<span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">live_redactor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">corpus</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/find.html#live_redactor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.live_redactor" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.live_redactor'">¶</a></dt>
+<dd><p>What to apply to text read from a source file of <code class="docutils literal notranslate"><span class="pre">corpus</span></code> before showing it.</p>
+<p>The redaction its build used: the default one (also for a corpus that does not say),
+nothing for a corpus built with <code class="docutils literal notranslate"><span class="pre">redact=None</span></code>. A custom callable cannot be reopened
+from the store, so its corpus’s files are not quoted (<code class="docutils literal notranslate"><span class="pre">""</span></code>): the indexed text, which
+did go through it, is shown instead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.find.load_find_cases">
 <span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">load_find_cases</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cases</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/find.html#load_find_cases"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.load_find_cases" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.load_find_cases'">¶</a></dt>
 <dd><p>Read a find case file (JSON lines: <code class="docutils literal notranslate"><span class="pre">{"query",</span> <span class="pre">"gold",</span> <span class="pre">"scope"?,</span> <span class="pre">"note"?}</span></code>).</p>
@@ -631,8 +648,10 @@ store that exists but cannot be opened raises: it is broken, not absent, and
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.find.to_find_hit">
-<span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">to_find_hit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">disclosure</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/find.html#to_find_hit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.to_find_hit" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.to_find_hit'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">to_find_hit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">disclosure</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">redact</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">redact_secrets&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/find.html#to_find_hit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.to_find_hit" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.to_find_hit'">¶</a></dt>
 <dd><p>A <a class="reference internal" href="ir.html#ir.Disclosure" title="ir.select.Disclosure"><code class="xref py py-class docutils literal notranslate"><span class="pre">Disclosure</span></code></a> as a <a class="reference internal" href="#ir.find.FindHit" title="ir.find.FindHit"><code class="xref py py-class docutils literal notranslate"><span class="pre">FindHit</span></code></a> (kind from its corpus).</p>
+<p><code class="docutils literal notranslate"><span class="pre">redact</span></code> is applied to a description read from the file itself, which never went
+through the build’s redaction (see <a class="reference internal" href="#ir.find.live_redactor" title="ir.find.live_redactor"><code class="xref py py-func docutils literal notranslate"><span class="pre">live_redactor()</span></code></a>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.find.FindHit" title="ir.find.FindHit"><code class="xref py py-class docutils literal notranslate"><span class="pre">FindHit</span></code></a></span></p>
@@ -668,6 +687,7 @@ store that exists but cannot be opened raises: it is broken, not absent, and
 <li><a :data-current="activeSection === '#ir.find.git_origin'" class="reference internal" href="#ir.find.git_origin"><code class="docutils literal notranslate"><span class="pre">git_origin()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.has_find_case'" class="reference internal" href="#ir.find.has_find_case"><code class="docutils literal notranslate"><span class="pre">has_find_case()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.identity_keys'" class="reference internal" href="#ir.find.identity_keys"><code class="docutils literal notranslate"><span class="pre">identity_keys()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.find.live_redactor'" class="reference internal" href="#ir.find.live_redactor"><code class="docutils literal notranslate"><span class="pre">live_redactor()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.load_find_cases'" class="reference internal" href="#ir.find.load_find_cases"><code class="docutils literal notranslate"><span class="pre">load_find_cases()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.local_cases_path'" class="reference internal" href="#ir.find.local_cases_path"><code class="docutils literal notranslate"><span class="pre">local_cases_path()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.merge_same_thing'" class="reference internal" href="#ir.find.merge_same_thing"><code class="docutils literal notranslate"><span class="pre">merge_same_thing()</span></code></a></li>
@@ -687,7 +707,7 @@ store that exists but cannot be opened raises: it is broken, not absent, and
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=b75111a8"></script>
+<script src="../_static/documentation_options.js?v=132995b1"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

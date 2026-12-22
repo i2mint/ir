@@ -44,7 +44,7 @@
 - [ir.tiers](_autosummary/ir.tiers.html.md): Ordered tiers in front of the fused ranking of ir.find.find().
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 00:52 UTC from commit fda3c8b on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:08 UTC from commit 36020cf on branch master, for ir 0....
 
 ## Optional
 

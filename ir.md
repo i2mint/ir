@@ -1,4 +1,4 @@
-> built 2026-12-22 00:52 UTC from fda3c8b (master) · ir 0.1.128. Details: build_info.json
+> built 2026-12-22 01:08 UTC from 36020cf (master) · ir 0.1.129. Details: build_info.json
 
 # index.html.md
 
@@ -2776,13 +2776,16 @@ What each corpus holds: which folders, and what should not be in it.
 A search can put anything indexed in front of an assistant, which may pass it on.
 [`audit_corpus()`](_autosummary/ir.audit.html.md#ir.audit.audit_corpus) lets the owner see the reach of a corpus: artifacts per folder,
 artifacts under a folder the exclude file names (indexed before it was listed), and
-artifacts whose indexed text holds something shaped like a secret.
+artifacts whose indexed text holds something shaped like a secret. The build redacts
+the known formats with the same patterns, so finding none of those says little: a second,
+broader detector ([`suspect_kinds()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.suspect_kinds)) lists what a person should look at.
 
 ### Module Attributes
 
-| [`DFLT_DEPTH`](_autosummary/ir.audit.html.md#ir.audit.DFLT_DEPTH)   | `<letter>/<repo>` under the projects folder.   |
-|---------------------------------------------------------------|------------------------------------------------|
-| [`NO_PATH`](_autosummary/ir.audit.html.md#ir.audit.NO_PATH)      | Label of artifacts that record no local file.  |
+| [`DFLT_DEPTH`](_autosummary/ir.audit.html.md#ir.audit.DFLT_DEPTH)         | `<letter>/<repo>` under the projects folder.                        |
+|---------------------------------------------------------------------|---------------------------------------------------------------------|
+| [`MAX_SHOWN_SUSPECTS`](_autosummary/ir.audit.html.md#ir.audit.MAX_SHOWN_SUSPECTS) | Suspects printed per corpus; `AuditReport.suspects` holds them all. |
+| [`NO_PATH`](_autosummary/ir.audit.html.md#ir.audit.NO_PATH)            | Label of artifacts that record no local file.                       |
 
 ### Functions
 
@@ -2794,7 +2797,7 @@ artifacts whose indexed text holds something shaped like a secret.
 | [`AuditReport`](_autosummary/ir.audit.html.md#ir.audit.AuditReport)(name[, built, artifacts, ...])   | One corpus: artifact counts by folder, and the artifacts to look at.   |
 |-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
 
-### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict())
+### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict(), suspects=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2807,13 +2810,22 @@ One corpus: artifact counts by folder, and the artifacts to look at.
 * **Type:**
   Folder levels shown
 
+### ir.audit.MAX_SHOWN_SUSPECTS *= 20*
+
+Suspects printed per corpus; `AuditReport.suspects` holds them all.
+
 ### ir.audit.NO_PATH *= '(no local path)'*
 
 Label of artifacts that record no local file.
 
-### ir.audit.audit_corpus(name, \*, depth=2, projects_root=None, patterns=None, open_corpus=<function open_built_corpus>, scan=<function secret_kinds>)
+### ir.audit.audit_corpus(name, \*, depth=2, projects_root=None, patterns=None, open_corpus=<function open_built_corpus>, scan=<function secret_kinds>, suspect=<function suspect_kinds>)
 
 Audit the built corpus `name`. Reads every record; writes nothing.
+
+`scan` names the secrets of known formats; `suspect` the broader finds for a
+person to look at (`None` skips them). `suspect` is not given the paths and
+links of a record’s metadata, whose slugs and ids look random. In the ids and folders
+of the report, what a rule takes for a secret is masked.
 
 * **Return type:**
   [`AuditReport`](_autosummary/ir.audit.html.md#ir.audit.AuditReport)
@@ -3088,7 +3100,7 @@ ir eval find shipped                            # score `ir find` on a find case
 Show what a corpus holds (every registered one without a name).
 
 Artifacts by folder, those under a folder the exclude file names, and those
-whose indexed text holds a secret-shaped string (the secret is not printed).
+whose indexed text holds a secret-shaped string (what was found is not printed).
 –depth is the number of folder levels shown.
 
 ### ir.cli.build(name, `*`, embedder=None, full=True)
@@ -5387,12 +5399,13 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](_autosummary/ir.find.html.md#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
 | [`identity_keys`](_autosummary/ir.find.html.md#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`live_redactor`](_autosummary/ir.find.html.md#ir.find.live_redactor)(corpus)                                | What to apply to text read from a source file of `corpus` before showing it.                                                                                      |
 | [`load_find_cases`](_autosummary/ir.find.html.md#ir.find.load_find_cases)(cases)                               | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
 | [`local_cases_path`](_autosummary/ir.find.html.md#ir.find.local_cases_path)()                                   | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
 | [`merge_same_thing`](_autosummary/ir.find.html.md#ir.find.merge_same_thing)(hits, \*[, keys])                   | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
 | [`open_built_corpus`](_autosummary/ir.find.html.md#ir.find.open_built_corpus)(name)                              | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
 | [`target_ranks`](_autosummary/ir.find.html.md#ir.find.target_ranks)(hits, gold)                             | The 1-based rank of the first result holding any alias of each target (or None).                                                                                  |
-| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds)                   | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
+| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds[, redact])         | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
 
 ### Classes
 
@@ -5646,6 +5659,18 @@ package directory’s git `origin` is that repository.
 * **Return type:**
   [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### ir.find.live_redactor(corpus)
+
+What to apply to text read from a source file of `corpus` before showing it.
+
+The redaction its build used: the default one (also for a corpus that does not say),
+nothing for a corpus built with `redact=None`. A custom callable cannot be reopened
+from the store, so its corpus’s files are not quoted (`""`): the indexed text, which
+did go through it, is shown instead.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### ir.find.load_find_cases(cases)
 
 Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).
@@ -5695,9 +5720,12 @@ The 1-based rank of the first result holding any alias of each target (or None).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-### ir.find.to_find_hit(disclosure, `*`, kinds)
+### ir.find.to_find_hit(disclosure, \*, kinds, redact=<function redact_secrets>)
 
 A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus).
+
+`redact` is applied to a description read from the file itself, which never went
+through the build’s redaction (see [`live_redactor()`](_autosummary/ir.find.html.md#ir.find.live_redactor)).
 
 * **Return type:**
   [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)
@@ -6752,8 +6780,9 @@ last query word also matches longer words), `match` (`"any"`, default, or
 
 ### Functions
 
-| [`drop_index`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.drop_index)(index_dir)                             | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
+| [`apply_changes`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.apply_changes)(index_dir, changes)                 | Bring the index file in `index_dir`, if there is one, up to a build's `changes`.                                                        |
 |----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| [`drop_index`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.drop_index)(index_dir)                             | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
 | [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...) | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
 | [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])      | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
 | [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                              | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
@@ -6772,6 +6801,20 @@ Unicode word characters, folded, stemmed.
 
 * **Type:**
   The FTS5 tokenizer
+
+### ir.lexical_fts5.apply_changes(index_dir, changes)
+
+Bring the index file in `index_dir`, if there is one, up to a build’s `changes`.
+
+`changes` is `{record id: its new text, or None when it is gone}`. Only records
+the file holds are touched: the words of a pruned or edited document leave it now and
+not at the next `lexical="fts5"` search, which adds the new records. A record whose
+text is the same is left alone, so a corpus already open keeps finding it. A file that
+another process holds locked is left to that next search, as is one whose build was
+killed before this call; one that cannot be read is dropped, since it is derived.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### ir.lexical_fts5.drop_index(index_dir)
 
@@ -8936,16 +8979,23 @@ split across chunks.
 
 | [`SECRET_PATTERNS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.SECRET_PATTERNS)    | `kind -> pattern`.                                                                                                                                                    |
 |---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DEFAULT_REDACT_ID`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.DEFAULT_REDACT_ID)  | How the identity of every version of the default redaction starts.                                                                                                    |
 | [`LOCATION_KEYS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.LOCATION_KEYS)      | Metadata keys whose value is a filesystem path or a link.                                                                                                             |
 | [`LOCATION_REDACTORS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.LOCATION_REDACTORS) | The `by_key` for [`redact_values()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values) when `redact` is [`redact_secrets()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets). |
 
 ### Functions
 
-| [`redact_location`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_location)(text)                      | [`redact_secrets()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets) for a path or a link: only formats a location can hold.   |
-|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| [`redact_secrets`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets)(text, \*[, patterns])       | `text` with each secret replaced by `[redacted <kind>]`.                                                                    |
-| [`redact_values`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values)(value, redact, \*[, by_key]) | `redact` applied to every string inside `value` (keys included).                                                            |
-| [`secret_kinds`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.secret_kinds)(text, \*[, patterns])         | The kinds of secret found in `text` (never the secrets themselves).                                                         |
+| [`mask_random_strings`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.mask_random_strings)(text)                  | `text` with each long random string replaced by the start of its hash.                                                    |
+|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`redact_location`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_location)(text)                      | [`redact_secrets()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets) for a path or a link: only formats a location can hold. |
+| [`redact_secrets`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets)(text, \*[, patterns])       | `text` with each secret replaced by `[redacted <kind>]`.                                                                  |
+| [`redact_values`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values)(value, redact, \*[, by_key]) | `redact` applied to every string inside `value` (keys included).                                                          |
+| [`secret_kinds`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.secret_kinds)(text, \*[, patterns])         | The kinds of secret found in `text` (never the secrets themselves).                                                       |
+| [`suspect_kinds`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.suspect_kinds)(text)                        | What in `text` may be a secret that [`SECRET_PATTERNS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.SECRET_PATTERNS) does not name.       |
+
+### ir.secret_scan.DEFAULT_REDACT_ID *= 'secrets-'*
+
+How the identity of every version of the default redaction starts.
 
 ### ir.secret_scan.LOCATION_KEYS *= ('local_path', 'path', 'skill_path', 'filename', 'url', 'html_url', 'link')*
 
@@ -8958,6 +9008,18 @@ The `by_key` for [`redact_values()`](_autosummary/ir.secret_scan.html.md#ir.secr
 ### ir.secret_scan.SECRET_PATTERNS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)]* *= {'age-secret-key': re.compile('AGE-SECRET-KEY-1[0-9A-Z]{58}'), 'api-key-sk': re.compile('(?<![A-Za-z0-9])sk-(?=[A-Za-z_-]{0,64}\\\\d)(?!(?=[a-z0-9_-]{32,300}(?![A-Za-z0-9_-]))(?=(?:[a-z0-9_-]{0,100}?(?<![a-z0-9])[a-z]{3,}(?![a-z0-9])){3})(?![a-z0-9_-]{0,300}?(?<![a-z0-9])(?=[a-z0-9]{7})(?=), 'aws-access-key': re.compile('(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'elevenlabs-key': re.compile('(?<![A-Za-z0-9])sk_[a-f0-9]{48}\\\\b'), 'github-token': re.compile('(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})'), 'gitlab-token': re.compile('(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}'), 'google-api-key': re.compile('(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])'), 'jwt': re.compile('(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\\\\.eyJ[A-Za-z0-9_-]{10,}\\\\.[A-Za-z0-9_-]{10,}'), 'npm-token': re.compile('(?<![A-Za-z0-9])npm_(?=[A-Za-z]{0,35}\\\\d)[A-Za-z0-9]{36}(?![A-Za-z0-9])'), 'pem-body': re.compile('(?m)^(?=[^\\\\n]\*[A-Z])(?=[^\\\\n]\*[a-z])(?:[ \\\\t>#]\*[A-Za-z0-9+/]{40,76}[ \\\\t]\*\\\\r?\\\\n){3,}(?:[ \\\\t>#]\*[A-Za-z0-9+/]{2,76}={0,2}[ \\\\t]\*\\\\r?(?:\\\\n|\\\\Z))?', re.MULTILINE), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY(?: BLOCK)?-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\\\\\r]\*(?:\\\\\\\\r\\\\\\\\n|\\\\\\\\n|\\\\r\\\\n|\\\\n)(?:\\\\\\\\n|\\\\\\\\r|\\\\s)\*)\*(?:[A-Za-z0-9+/=]{16,}(?:(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-), 'pypi-token': re.compile('(?<![A-Za-z0-9])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}'), 'slack-token': re.compile('(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{20,}'), 'slack-webhook': re.compile('https://hooks\\\\.slack\\\\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}'), 'stripe-key': re.compile('(?<![A-Za-z0-9])[sr]k_live_[0-9a-zA-Z]{24,}'), 'url-credentials': re.compile('(?<=://)[^\\\\s/:@\\\\[\\\\]]{1,128}:(?!(?:(?i:pass(?:word|wd)?|secret|changeme|example|your[-_]?(?:password|pass|secret|key|token)|x{3,})|\\\\\*{3,}|\\\\.{3,}|<[A-Za-z_][A-Za-z0-9_-]{0,63}>|\\\\{[A-Za-z_][A-Za-z)}*
 
 `kind -> pattern`. Extend by passing your own mapping as `patterns=`.
+
+### ir.secret_scan.mask_random_strings(text)
+
+`text` with each long random string replaced by the start of its hash.
+
+```pycon
+>>> mask_random_strings("a plain title")
+'a plain title'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.secret_scan.redact_location(text)
 
@@ -9005,6 +9067,27 @@ The kinds of secret found in `text` (never the secrets themselves).
 ```pycon
 >>> secret_kinds("key = AKIA" + "A" * 16), secret_kinds("nothing here")
 (['aws-access-key'], [])
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.secret_scan.suspect_kinds(text)
+
+What in `text` may be a secret that [`SECRET_PATTERNS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.SECRET_PATTERNS) does not name.
+
+Broad on purpose, so it reports things that are no secret; for an audit a person
+reads ([`ir.audit.audit_corpus()`](_autosummary/ir.audit.html.md#ir.audit.audit_corpus)), never for redacting. What a known pattern
+finds is left out. The kinds: `named-value` (a value with a digit, given to
+something called a password, token, secret or key), `random-string` (a long run of
+high entropy; a hash is not one) and `key-line` (a full base64 line on its own).
+A password made of letters only is not seen: it reads as any other word.
+
+```pycon
+>>> suspect_kinds("db password: " + "hunter" + "2x")
+['named-value']
+>>> suspect_kinds("password: ${DB_PASSWORD}, token = config.token, max_tokens=4096")
+[]
 ```
 
 * **Return type:**
@@ -10901,18 +10984,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:52 UTC** from commit fda3c8b on branch master, for **ir 0.1.128** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:08 UTC** from commit 36020cf on branch master, for **ir 0.1.129** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.128) is behind the latest release on PyPI (0.1.129): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fda3c8b56b24e0ad121d6d20ded3ce0403bf072e |
+| Commit              | 36020cfe1a5855fc57c7f28f653547714a3cd2fa |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10923,9 +11004,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50938818449                                                                   |
+| Run          | 50941372310                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | fda3c8b56b24e0ad121d6d20ded3ce0403bf072e (in the history of the built commit) |
+| Event commit | 36020cfe1a5855fc57c7f28f653547714a3cd2fa (in the history of the built commit) |
 
 ## Tools
 
@@ -10950,13 +11031,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.129, newer than the documented version (0.1.128).
+Latest release: 0.1.129, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout fda3c8b56b24e0ad121d6d20ded3ce0403bf072e
+git checkout 36020cfe1a5855fc57c7f28f653547714a3cd2fa
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

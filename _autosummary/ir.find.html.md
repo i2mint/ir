@@ -52,12 +52,13 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`git_origin`](#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
 | [`identity_keys`](#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`live_redactor`](#ir.find.live_redactor)(corpus)                                | What to apply to text read from a source file of `corpus` before showing it.                                                                                      |
 | [`load_find_cases`](#ir.find.load_find_cases)(cases)                               | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
 | [`local_cases_path`](#ir.find.local_cases_path)()                                   | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
 | [`merge_same_thing`](#ir.find.merge_same_thing)(hits, \*[, keys])                   | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
 | [`open_built_corpus`](#ir.find.open_built_corpus)(name)                              | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
 | [`target_ranks`](#ir.find.target_ranks)(hits, gold)                             | The 1-based rank of the first result holding any alias of each target (or None).                                                                                  |
-| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds)                   | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
+| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds[, redact])         | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
 
 ### Classes
 
@@ -311,6 +312,18 @@ package directory’s git `origin` is that repository.
 * **Return type:**
   [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### ir.find.live_redactor(corpus)
+
+What to apply to text read from a source file of `corpus` before showing it.
+
+The redaction its build used: the default one (also for a corpus that does not say),
+nothing for a corpus built with `redact=None`. A custom callable cannot be reopened
+from the store, so its corpus’s files are not quoted (`""`): the indexed text, which
+did go through it, is shown instead.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### ir.find.load_find_cases(cases)
 
 Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).
@@ -360,9 +373,12 @@ The 1-based rank of the first result holding any alias of each target (or None).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-### ir.find.to_find_hit(disclosure, `*`, kinds)
+### ir.find.to_find_hit(disclosure, \*, kinds, redact=<function redact_secrets>)
 
 A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus).
+
+`redact` is applied to a description read from the file itself, which never went
+through the build’s redaction (see [`live_redactor()`](#ir.find.live_redactor)).
 
 * **Return type:**
   [`FindHit`](#ir.find.FindHit)

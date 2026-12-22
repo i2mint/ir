@@ -34,6 +34,7 @@ ir.find
       git_origin
       has_find_case
       identity_keys
+      live_redactor
       load_find_cases
       local_cases_path
       merge_same_thing

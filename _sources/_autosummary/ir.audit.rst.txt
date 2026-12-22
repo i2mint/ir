@@ -9,6 +9,7 @@ ir.audit
    .. autosummary::
    
       DFLT_DEPTH
+      MAX_SHOWN_SUSPECTS
       NO_PATH
    
    .. rubric:: Functions
