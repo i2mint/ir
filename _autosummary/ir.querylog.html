@@ -106,6 +106,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.policy.html">ir.policy</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">ir.querylog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.registry.html">ir.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.related.html">ir.related</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.requirements.html">ir.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.rerank.html">ir.rerank</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.retrieve.html">ir.retrieve</a></li>
@@ -163,7 +164,8 @@ and reports: deciding what to change belongs to the loop that consumes the repor
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">find</span></code>: <code class="docutils literal notranslate"><span class="pre">query_id,</span> <span class="pre">ts,</span> <span class="pre">caller,</span> <span class="pre">session,</span> <span class="pre">query,</span> <span class="pre">scopes,</span> <span class="pre">corpora,</span> <span class="pre">k,</span> <span class="pre">mode,</span> <span class="pre">hits</span>
 <span class="pre">[{source,</span> <span class="pre">id,</span> <span class="pre">score}],</span> <span class="pre">outcome</span> <span class="pre">(hits</span> <span class="pre">|</span> <span class="pre">abstained</span> <span class="pre">|</span> <span class="pre">zero</span> <span class="pre">|</span> <span class="pre">timeout</span> <span class="pre">|</span> <span class="pre">error),</span> <span class="pre">skipped_scopes,</span>
-<span class="pre">skipped_corpora,</span> <span class="pre">latency_ms</span></code> (and <code class="docutils literal notranslate"><span class="pre">error</span></code> when the outcome is one);</p></li>
+<span class="pre">skipped_corpora,</span> <span class="pre">latency_ms</span></code> (and <code class="docutils literal notranslate"><span class="pre">error</span></code> when the outcome is one; <code class="docutils literal notranslate"><span class="pre">verb</span></code> when the
+search was a step of another verb, as <code class="docutils literal notranslate"><span class="pre">related</span></code>);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">feedback</span></code>: <code class="docutils literal notranslate"><span class="pre">query_id,</span> <span class="pre">ts,</span> <span class="pre">caller,</span> <span class="pre">wanted,</span> <span class="pre">wrong,</span> <span class="pre">found_elsewhere</span></code>.</p></li>
 </ul>
 <p>The log is a seam (<code class="docutils literal notranslate"><span class="pre">log=</span></code>): anything with <code class="docutils literal notranslate"><span class="pre">append(record)</span></code> and iteration over
@@ -449,7 +451,7 @@ one caller must be to form a reformulation chain (a bare number is seconds).</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=3b84622e"></script>
+<script src="../_static/documentation_options.js?v=d39ec1ec"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

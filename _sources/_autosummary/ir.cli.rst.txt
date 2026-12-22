@@ -25,6 +25,7 @@ ir.cli
       misses
       neighbors
       register
+      related
       rm
       schedule
       search

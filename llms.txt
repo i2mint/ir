@@ -29,6 +29,7 @@
 - [ir.policy](_autosummary/ir.policy.html.md): Per-corpus policy — how a corpus is segmented/stored and what background work it gets.
 - [ir.querylog](_autosummary/ir.querylog.html.md): The query log: one record per search, the explicit feedback on it, and the miss report.
 - [ir.registry](_autosummary/ir.registry.html.md): Named-corpus registry — persistent, reusable corpus definitions.
+- [ir.related](_autosummary/ir.related.html.md): What is related to what a search finds: the search picks the start, the links go on (issue #241).
 - [ir.requirements](_autosummary/ir.requirements.html.md): Dependency check for ir: name what is missing and how to install it.
 - [ir.rerank](_autosummary/ir.rerank.html.md): The precision stage: a cross-encoder rerank over the first-stage candidates.
 - [ir.retrieve](_autosummary/ir.retrieve.html.md): Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.
@@ -46,7 +47,7 @@
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 - [ir.visibility](_autosummary/ir.visibility.html.md): Who may see a corpus, and which corpora an audience may search (issue #215).
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 14:46 UTC from commit 70e0dfd on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 15:06 UTC from commit 87e2d5a on branch master, for ir 0....
 
 ## Optional
 

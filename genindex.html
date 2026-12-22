@@ -136,6 +136,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.policy.html">ir.policy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.querylog.html">ir.querylog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.registry.html">ir.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.related.html">ir.related</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.requirements.html">ir.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.rerank.html">ir.rerank</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.retrieve.html">ir.retrieve</a></li>
@@ -531,6 +532,8 @@
 </li>
       <li><a href="_autosummary/ir.links.html#ir.links.describe">describe() (in module ir.links)</a>
 </li>
+      <li><a href="_autosummary/ir.related.html#ir.related.describe_related">describe_related() (in module ir.related)</a>
+</li>
       <li><a href="_autosummary/ir.improve.html#ir.improve.desk_item">desk_item() (in module ir.improve)</a>
 </li>
       <li><a href="_autosummary/ir.eval_gen.html#ir.eval_gen.DFLT_ABSTENTION_FRAC">DFLT_ABSTENTION_FRAC (in module ir.eval_gen)</a>
@@ -569,14 +572,18 @@
         <li><a href="_autosummary/ir.sources.html#ir.sources.DFLT_EXCLUDE_DIRS">(in module ir.sources)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.documents.html#ir.documents.DFLT_EXTENSIONS">DFLT_EXTENSIONS (in module ir.documents)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_FETCH_FACTOR">DFLT_FETCH_FACTOR (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_K">DFLT_K (in module ir.find)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.related.html#ir.related.DFLT_K">(in module ir.related)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_K_VALUES">DFLT_K_VALUES (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.DFLT_LABEL">DFLT_LABEL (in module ir.schedule)</a>
@@ -604,6 +611,8 @@
       <li><a href="_autosummary/ir.rerank.html#ir.rerank.DFLT_RERANK_MAX_CHARS">DFLT_RERANK_MAX_CHARS (in module ir.rerank)</a>
 </li>
       <li><a href="_autosummary/ir.rerank.html#ir.rerank.DFLT_RERANK_MODEL">DFLT_RERANK_MODEL (in module ir.rerank)</a>
+</li>
+      <li><a href="_autosummary/ir.related.html#ir.related.DFLT_RESTART">DFLT_RESTART (in module ir.related)</a>
 </li>
       <li><a href="_autosummary/ir.grep.html#ir.grep.DFLT_RG_BATCH">DFLT_RG_BATCH (in module ir.grep)</a>
 </li>
@@ -1206,6 +1215,13 @@
 </li>
       </ul></li>
       <li>
+    ir.related
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.related.html#module-ir.related">module</a>
+</li>
+      </ul></li>
+      <li>
     ir.requirements
 
       <ul style="list-style-type:none">
@@ -1432,12 +1448,16 @@
       </ul></li>
       <li><a href="_autosummary/ir.find.html#ir.find.LINK_KEYS">LINK_KEYS (in module ir.find)</a>
 </li>
-      <li><a href="_autosummary/ir.links.html#ir.links.LinkDocument">LinkDocument (class in ir.links)</a>
+      <li><a href="_autosummary/ir.links.html#ir.links.link_rank">link_rank() (in module ir.links)</a>
 </li>
-      <li><a href="_autosummary/ir.links.html#ir.links.LinkExtractor">LinkExtractor (in module ir.links)</a>
+      <li><a href="_autosummary/ir.links.html#ir.links.link_record">link_record() (in module ir.links)</a>
+</li>
+      <li><a href="_autosummary/ir.links.html#ir.links.LinkDocument">LinkDocument (class in ir.links)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.links.html#ir.links.LinkExtractor">LinkExtractor (in module ir.links)</a>
+</li>
       <li><a href="_autosummary/ir.links.html#ir.links.LinkGraph">LinkGraph (class in ir.links)</a>
 </li>
       <li><a href="_autosummary/ir.links.html#ir.links.links_of">links_of() (in module ir.links)</a>
@@ -1733,6 +1753,8 @@
 </li>
         <li><a href="_autosummary/ir.registry.html#module-ir.registry">ir.registry</a>
 </li>
+        <li><a href="_autosummary/ir.related.html#module-ir.related">ir.related</a>
+</li>
         <li><a href="_autosummary/ir.requirements.html#module-ir.requirements">ir.requirements</a>
 </li>
         <li><a href="_autosummary/ir.rerank.html#module-ir.rerank">ir.rerank</a>
@@ -1820,6 +1842,8 @@
       <li><a href="_autosummary/ir.graph.html#ir.graph.normalize_dist_name">normalize_dist_name() (in module ir.graph)</a>
 </li>
       <li><a href="_autosummary/ir.strategy.html#ir.strategy.normalizing_strategy">normalizing_strategy() (in module ir.strategy)</a>
+</li>
+      <li><a href="_autosummary/ir.links.html#ir.links.notes_on">notes_on() (in module ir.links)</a>
 </li>
   </ul></td>
   </tr>
@@ -2035,6 +2059,12 @@
         <li><a href="_autosummary/ir.policy.html#ir.policy.ReindexPolicy">(class in ir.policy)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.cli.html#ir.cli.related">related() (in module ir.cli)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.related.html#ir.related.related">(in module ir.related)</a>
+</li>
+      </ul></li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.RELEVANCE_LEVELS">RELEVANCE_LEVELS (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.remove">remove() (in module ir.schedule)</a>
@@ -2045,10 +2075,10 @@
 </li>
       <li><a href="_autosummary/ir.synonyms_eval.html#ir.synonyms_eval.replay_ledger">replay_ledger() (in module ir.synonyms_eval)</a>
 </li>
-      <li><a href="_autosummary/ir.links.html#ir.links.LinkDocument.repo">repo (ir.links.LinkDocument attribute)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.links.html#ir.links.LinkDocument.repo">repo (ir.links.LinkDocument attribute)</a>
+</li>
       <li><a href="_autosummary/ir.sources.html#ir.sources.REPO_DOC_SUBDIRS">REPO_DOC_SUBDIRS (in module ir.sources)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.SelectionGridPoint.report">report (ir.eval.SelectionGridPoint attribute)</a>
@@ -2526,6 +2556,8 @@
   <h2 id="W">W</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.related.html#ir.related.walk_scores">walk_scores() (in module ir.related)</a>
+</li>
       <li><a href="_autosummary/ir.html#ir.WalkPolicy">WalkPolicy (class in ir)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.WalkState">WalkState (class in ir)</a>
@@ -2591,7 +2623,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=3b84622e"></script>
+    <script src="_static/documentation_options.js?v=d39ec1ec"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

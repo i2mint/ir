@@ -1,0 +1,21 @@
+ir.related
+==========
+
+.. automodule:: ir.related
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_K
+      DFLT_RESTART
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      describe_related
+      related
+      walk_scores
+   

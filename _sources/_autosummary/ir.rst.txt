@@ -118,6 +118,7 @@
    policy
    querylog
    registry
+   related
    requirements
    rerank
    retrieve

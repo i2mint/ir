@@ -56,9 +56,12 @@ repository of a bare `#12`).
 | [`field_links`](#ir.links.field_links)(doc)                               | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
 | [`github_links`](#ir.links.github_links)(doc)                              | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
 | [`link_graph`](#ir.links.link_graph)([corpora, refresh, open_corpus])    | The links of the built `corpora` (default: every registered one).                                                                                                     |
+| [`link_rank`](#ir.links.link_rank)(link)                                | What orders links, the most telling first: typed before `mentions`, then the more certain.                                                                            |
+| [`link_record`](#ir.links.link_record)(link)                              | `link` as an entry of a nodes-and-links document.                                                                                                                     |
 | [`links_of`](#ir.links.links_of)(doc, \*[, extractors])                | The links of one document: each target once per type, at its first line.                                                                                              |
 | [`make_graph`](#ir.links.make_graph)(docs, \*[, extractors, exclude])    | The [`LinkGraph`](#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
 | [`markdown_links`](#ir.links.markdown_links)(doc)                            | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
+| [`notes_on`](#ir.links.notes_on)(node)                                 | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
 | [`skill_mentions`](#ir.links.skill_mentions)(doc)                            | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
 | [`wiki_links`](#ir.links.wiki_links)(doc)                                | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
 
@@ -253,6 +256,20 @@ cannot be opened is left out and named in `unread`. `LookupError` when one of
 * **Return type:**
   [`LinkGraph`](#ir.links.LinkGraph)
 
+### ir.links.link_rank(link)
+
+What orders links, the most telling first: typed before `mentions`, then the more certain.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
+### ir.links.link_record(link)
+
+`link` as an entry of a nodes-and-links document.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
 
 The links of one document: each target once per type, at its first line.
@@ -282,6 +299,13 @@ what the graph keeps of a text: the names of its targets and their labels.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](#ir.links.Link)]
+
+### ir.links.notes_on(node)
+
+What a reader has to know of a node that is not simply an indexed thing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.links.skill_mentions(doc)
 

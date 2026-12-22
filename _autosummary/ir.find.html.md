@@ -122,7 +122,7 @@ MRR and recall@k of `find` over the scored cases, with each case’s first rank.
 A case is *unscored* when it has no gold, or when none of its corpora is built here:
 the metrics measure retrieval, not what this machine happens to have built.
 
-### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None)
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None, parts=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -131,7 +131,8 @@ One result: possibly several hits (one per corpus) for the same thing.
 `id` is the best-ranked hit’s id; `ids` every id merged into this result,
 best first (a package name and its `owner/repo`); `kind` the scope(s) it came
 from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
-this machine, when known. `state` and `time` come from the corpus metadata of
+this machine, when known. `parts` are the `(source, id)` pairs merged into this
+result. `state` and `time` come from the corpus metadata of
 the same names, for corpora that record them.
 
 ### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
@@ -208,7 +209,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis, audience=None)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis, audience=None, verb=None)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -245,6 +246,9 @@ nobody labelled is the owner’s). `None` leaves out none. For an audience other
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.
+
+`verb` names what the search is a step of (`"related"`), for the log: such a search
+is not taken for a reformulation of the one before it.
 
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is

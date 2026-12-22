@@ -106,6 +106,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.policy.html">ir.policy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.querylog.html">ir.querylog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.registry.html">ir.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.related.html">ir.related</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.requirements.html">ir.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.rerank.html">ir.rerank</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.retrieve.html">ir.retrieve</a></li>
@@ -224,6 +225,12 @@ repository of a bare <code class="docutils literal notranslate"><span class="pre
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.links.link_graph" title="ir.links.link_graph"><code class="xref py py-obj docutils literal notranslate"><span class="pre">link_graph</span></code></a>([corpora, refresh, open_corpus])</p></td>
 <td><p>The links of the built <code class="docutils literal notranslate"><span class="pre">corpora</span></code> (default: every registered one).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.links.link_rank" title="ir.links.link_rank"><code class="xref py py-obj docutils literal notranslate"><span class="pre">link_rank</span></code></a>(link)</p></td>
+<td><p>What orders links, the most telling first: typed before <code class="docutils literal notranslate"><span class="pre">mentions</span></code>, then the more certain.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.links.link_record" title="ir.links.link_record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">link_record</span></code></a>(link)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">link</span></code> as an entry of a nodes-and-links document.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.links.links_of" title="ir.links.links_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links_of</span></code></a>(doc, *[, extractors])</p></td>
 <td><p>The links of one document: each target once per type, at its first line.</p></td>
 </tr>
@@ -233,10 +240,13 @@ repository of a bare <code class="docutils literal notranslate"><span class="pre
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.links.markdown_links" title="ir.links.markdown_links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">markdown_links</span></code></a>(doc)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[text](other.md)</span></code> and <code class="docutils literal notranslate"><span class="pre">[text]:</span> <span class="pre">other.md</span></code>, for targets that are local files.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.links.skill_mentions" title="ir.links.skill_mentions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skill_mentions</span></code></a>(doc)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.links.notes_on" title="ir.links.notes_on"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notes_on</span></code></a>(node)</p></td>
+<td><p>What a reader has to know of a node that is not simply an indexed thing.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.links.skill_mentions" title="ir.links.skill_mentions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skill_mentions</span></code></a>(doc)</p></td>
 <td><p>A skill named as one: "the <code class="docutils literal notranslate"><span class="pre">x</span></code> skill", "skill <code class="docutils literal notranslate"><span class="pre">x</span></code>", <code class="docutils literal notranslate"><span class="pre">skills/x/SKILL.md</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.links.wiki_links" title="ir.links.wiki_links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wiki_links</span></code></a>(doc)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.links.wiki_links" title="ir.links.wiki_links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wiki_links</span></code></a>(doc)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[[name]]</span></code>, <code class="docutils literal notranslate"><span class="pre">[[name|text]]</span></code> and <code class="docutils literal notranslate"><span class="pre">[[name#section]]</span></code>.</p></td>
 </tr>
 </tbody>
@@ -474,6 +484,26 @@ cannot be opened is left out and named in <code class="docutils literal notransl
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.links.link_rank">
+<span class="sig-prename descclassname"><span class="pre">ir.links.</span></span><span class="sig-name descname"><span class="pre">link_rank</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">link</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/links.html#link_rank"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.links.link_rank" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.links.link_rank'">¶</a></dt>
+<dd><p>What orders links, the most telling first: typed before <code class="docutils literal notranslate"><span class="pre">mentions</span></code>, then the more certain.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.links.link_record">
+<span class="sig-prename descclassname"><span class="pre">ir.links.</span></span><span class="sig-name descname"><span class="pre">link_record</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">link</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/links.html#link_record"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.links.link_record" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.links.link_record'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">link</span></code> as an entry of a nodes-and-links document.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.links.links_of">
 <span class="sig-prename descclassname"><span class="pre">ir.links.</span></span><span class="sig-name descname"><span class="pre">links_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extractors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">field_links&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">decision_links&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">markdown_links&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">wiki_links&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">github_links&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">skill_mentions&gt;)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/links.html#links_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.links.links_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.links.links_of'">¶</a></dt>
 <dd><p>The links of one document: each target once per type, at its first line.</p>
@@ -507,6 +537,16 @@ what the graph keeps of a text: the names of its targets and their labels.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference internal" href="#ir.links.Link" title="ir.links.Link"><code class="xref py py-class docutils literal notranslate"><span class="pre">Link</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.links.notes_on">
+<span class="sig-prename descclassname"><span class="pre">ir.links.</span></span><span class="sig-name descname"><span class="pre">notes_on</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/links.html#notes_on"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.links.notes_on" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.links.notes_on'">¶</a></dt>
+<dd><p>What a reader has to know of a node that is not simply an indexed thing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -570,9 +610,12 @@ what the graph keeps of a text: the names of its targets and their labels.</p>
 <li><a :data-current="activeSection === '#ir.links.field_links'" class="reference internal" href="#ir.links.field_links"><code class="docutils literal notranslate"><span class="pre">field_links()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.github_links'" class="reference internal" href="#ir.links.github_links"><code class="docutils literal notranslate"><span class="pre">github_links()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.link_graph'" class="reference internal" href="#ir.links.link_graph"><code class="docutils literal notranslate"><span class="pre">link_graph()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.links.link_rank'" class="reference internal" href="#ir.links.link_rank"><code class="docutils literal notranslate"><span class="pre">link_rank()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.links.link_record'" class="reference internal" href="#ir.links.link_record"><code class="docutils literal notranslate"><span class="pre">link_record()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.links_of'" class="reference internal" href="#ir.links.links_of"><code class="docutils literal notranslate"><span class="pre">links_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.make_graph'" class="reference internal" href="#ir.links.make_graph"><code class="docutils literal notranslate"><span class="pre">make_graph()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.markdown_links'" class="reference internal" href="#ir.links.markdown_links"><code class="docutils literal notranslate"><span class="pre">markdown_links()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.links.notes_on'" class="reference internal" href="#ir.links.notes_on"><code class="docutils literal notranslate"><span class="pre">notes_on()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.skill_mentions'" class="reference internal" href="#ir.links.skill_mentions"><code class="docutils literal notranslate"><span class="pre">skill_mentions()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.links.wiki_links'" class="reference internal" href="#ir.links.wiki_links"><code class="docutils literal notranslate"><span class="pre">wiki_links()</span></code></a></li>
 </ul>
@@ -588,7 +631,7 @@ what the graph keeps of a text: the names of its targets and their labels.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=3b84622e"></script>
+<script src="../_static/documentation_options.js?v=d39ec1ec"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

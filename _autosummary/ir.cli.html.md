@@ -54,6 +54,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`misses`](#ir.cli.misses)(\*[, since, window, json])                  | Report the searches that missed: failed, reformulated, or flagged with feedback.      |
 | [`neighbors`](#ir.cli.neighbors)(name, \*[, types, depth, limit, ...])    | Show what NAME links to and what links to it, with the line each link is on.          |
 | [`register`](#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
+| [`related`](#ir.cli.related)(query, \*[, k, seeds, scope, types, ...])  | What is linked to what QUERY finds: the search picks the start, the links go on.      |
 | [`rm`](#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
 | [`schedule`](#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
 | [`search`](#ir.cli.search)(name, query, \*[, k, mode, fusion, ...])    | Search a built corpus and print the top-k hits.                                       |
@@ -256,6 +257,19 @@ window by `ir maintain`).
 
 `--visibility relay` (owner | relay | public) is the widest audience the corpus is
 for, which `ir find --audience` goes by (see `ir visibility`).
+
+### ir.cli.related(query, `*`, k=10, seeds=5, scope=None, types=None, caller=None, json=False)
+
+What is linked to what QUERY finds: the search picks the start, the links go on.
+
+Runs `ir find` for the first `--seeds` hits, then ranks what their links reach
+(see `ir neighbors`), nearest and best connected first, each with the links that lead
+to it. For “what is related”, “what replaced this”, “what else touches it”; for a plain
+lookup use `ir find`, whose results this does not change. `--scope` is where the
+search looks (as in `ir find`; the links go anywhere); `--types supersedes,amends`
+follows those links only. The links go to every built corpus, whoever it is for
+(`ir visibility`): do not relay the result to other people unread. `--json` prints a
+nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
 
 ### ir.cli.rm(name)
 

@@ -2355,6 +2355,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`policy`](ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                       |
 | [`querylog`](ir.querylog.html.md#module-ir.querylog)               | The query log: one record per search, the explicit feedback on it, and the miss report.                                      |
 | [`registry`](ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                             |
+| [`related`](ir.related.html.md#module-ir.related)                 | What is related to what a search finds: the search picks the start, the links go on (issue #241).                            |
 | [`requirements`](ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                       |
 | [`rerank`](ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                                 |
 | [`retrieve`](ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                      |

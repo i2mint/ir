@@ -27,6 +27,7 @@
 - [ir.policy](ir.policy.html.md): Per-corpus policy — how a corpus is segmented/stored and what background work it gets.
 - [ir.querylog](ir.querylog.html.md): The query log: one record per search, the explicit feedback on it, and the miss report.
 - [ir.registry](ir.registry.html.md): Named-corpus registry — persistent, reusable corpus definitions.
+- [ir.related](ir.related.html.md): What is related to what a search finds: the search picks the start, the links go on (issue #241).
 - [ir.requirements](ir.requirements.html.md): Dependency check for ir: name what is missing and how to install it.
 - [ir.rerank](ir.rerank.html.md): The precision stage: a cross-encoder rerank over the first-stage candidates.
 - [ir.retrieve](ir.retrieve.html.md): Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.

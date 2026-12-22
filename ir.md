@@ -1,4 +1,4 @@
-> built 2026-12-22 14:46 UTC from 70e0dfd (master) · ir 0.1.137. Details: build_info.json
+> built 2026-12-22 15:06 UTC from 87e2d5a (master) · ir 0.1.138. Details: build_info.json
 
 # index.html.md
 
@@ -236,6 +236,15 @@ ir neighbors my_repo/docs/adr/0012-storage.md --json     # nodes and links, for 
 ```
 
 The links are read from the indexed things themselves, with no model: Markdown and `[[wiki links]]`, GitHub issues, `Supersedes` / `Amends` lines, skill mentions, package dependencies. Each keeps the file and the line it is on, and `how` it was read: `recorded` (written as a link), `observed` (named in the text) or `inferred` (a bare `#12`, read in the document’s own repository). A target that nothing answers to, or several things do, is shown as such. In Python, `from ir.links import ego` and `ego(name)` give the same document; `link_graph()` there is the whole graph, and `make_graph(docs, extractors=...)` takes your own extractors. The graph is kept in the cache folder until a build changes a corpus; `--refresh` reads the files again. It does not change what a search returns.
+
+When what you want is around the answer rather than the answer (what replaced it, what else touches it, what two hits share), start from a query:
+
+```bash
+ir related "where do we keep uploads"                    # the first hits, then what their links lead to
+ir related "storage decisions" --types supersedes,amends --scope research
+```
+
+The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label, so a result is for you, not for relaying unread. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
 
 ### Graph & traverse (opt-in)
 
@@ -2775,6 +2784,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                       |
 | [`querylog`](_autosummary/ir.querylog.html.md#module-ir.querylog)               | The query log: one record per search, the explicit feedback on it, and the miss report.                                      |
 | [`registry`](_autosummary/ir.registry.html.md#module-ir.registry)               | Named-corpus registry — persistent, reusable corpus definitions.                                                             |
+| [`related`](_autosummary/ir.related.html.md#module-ir.related)                 | What is related to what a search finds: the search picks the start, the links go on (issue #241).                            |
 | [`requirements`](_autosummary/ir.requirements.html.md#module-ir.requirements)       | Dependency check for `ir`: name what is missing and how to install it.                                                       |
 | [`rerank`](_autosummary/ir.rerank.html.md#module-ir.rerank)                   | The precision stage: a cross-encoder rerank over the first-stage candidates.                                                 |
 | [`retrieve`](_autosummary/ir.retrieve.html.md#module-ir.retrieve)               | Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.                                                      |
@@ -3120,6 +3130,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`misses`](_autosummary/ir.cli.html.md#ir.cli.misses)(\*[, since, window, json])                  | Report the searches that missed: failed, reformulated, or flagged with feedback.      |
 | [`neighbors`](_autosummary/ir.cli.html.md#ir.cli.neighbors)(name, \*[, types, depth, limit, ...])    | Show what NAME links to and what links to it, with the line each link is on.          |
 | [`register`](_autosummary/ir.cli.html.md#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
+| [`related`](_autosummary/ir.cli.html.md#ir.cli.related)(query, \*[, k, seeds, scope, types, ...])  | What is linked to what QUERY finds: the search picks the start, the links go on.      |
 | [`rm`](_autosummary/ir.cli.html.md#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
 | [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
 | [`search`](_autosummary/ir.cli.html.md#ir.cli.search)(name, query, \*[, k, mode, fusion, ...])    | Search a built corpus and print the top-k hits.                                       |
@@ -3322,6 +3333,19 @@ window by `ir maintain`).
 
 `--visibility relay` (owner | relay | public) is the widest audience the corpus is
 for, which `ir find --audience` goes by (see `ir visibility`).
+
+### ir.cli.related(query, `*`, k=10, seeds=5, scope=None, types=None, caller=None, json=False)
+
+What is linked to what QUERY finds: the search picks the start, the links go on.
+
+Runs `ir find` for the first `--seeds` hits, then ranks what their links reach
+(see `ir neighbors`), nearest and best connected first, each with the links that lead
+to it. For “what is related”, “what replaced this”, “what else touches it”; for a plain
+lookup use `ir find`, whose results this does not change. `--scope` is where the
+search looks (as in `ir find`; the links go anywhere); `--types supersedes,amends`
+follows those links only. The links go to every built corpus, whoever it is for
+(`ir visibility`): do not relay the result to other people unread. `--json` prints a
+nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
 
 ### ir.cli.rm(name)
 
@@ -5531,7 +5555,7 @@ MRR and recall@k of `find` over the scored cases, with each case’s first rank.
 A case is *unscored* when it has no gold, or when none of its corpora is built here:
 the metrics measure retrieval, not what this machine happens to have built.
 
-### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None)
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None, parts=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -5540,7 +5564,8 @@ One result: possibly several hits (one per corpus) for the same thing.
 `id` is the best-ranked hit’s id; `ids` every id merged into this result,
 best first (a package name and its `owner/repo`); `kind` the scope(s) it came
 from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
-this machine, when known. `state` and `time` come from the corpus metadata of
+this machine, when known. `parts` are the `(source, id)` pairs merged into this
+result. `state` and `time` come from the corpus metadata of
 the same names, for corpora that record them.
 
 ### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
@@ -5617,7 +5642,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis, audience=None)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis, audience=None, verb=None)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -5654,6 +5679,9 @@ nobody labelled is the owner’s). `None` leaves out none. For an audience other
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.
+
+`verb` names what the search is a step of (`"related"`), for the log: such a search
+is not taken for a reformulation of the one before it.
 
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is
@@ -6989,9 +7017,12 @@ repository of a bare `#12`).
 | [`field_links`](_autosummary/ir.links.html.md#ir.links.field_links)(doc)                               | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
 | [`github_links`](_autosummary/ir.links.html.md#ir.links.github_links)(doc)                              | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
 | [`link_graph`](_autosummary/ir.links.html.md#ir.links.link_graph)([corpora, refresh, open_corpus])    | The links of the built `corpora` (default: every registered one).                                                                                                     |
+| [`link_rank`](_autosummary/ir.links.html.md#ir.links.link_rank)(link)                                | What orders links, the most telling first: typed before `mentions`, then the more certain.                                                                            |
+| [`link_record`](_autosummary/ir.links.html.md#ir.links.link_record)(link)                              | `link` as an entry of a nodes-and-links document.                                                                                                                     |
 | [`links_of`](_autosummary/ir.links.html.md#ir.links.links_of)(doc, \*[, extractors])                | The links of one document: each target once per type, at its first line.                                                                                              |
 | [`make_graph`](_autosummary/ir.links.html.md#ir.links.make_graph)(docs, \*[, extractors, exclude])    | The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
 | [`markdown_links`](_autosummary/ir.links.html.md#ir.links.markdown_links)(doc)                            | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
+| [`notes_on`](_autosummary/ir.links.html.md#ir.links.notes_on)(node)                                 | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
 | [`skill_mentions`](_autosummary/ir.links.html.md#ir.links.skill_mentions)(doc)                            | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
 | [`wiki_links`](_autosummary/ir.links.html.md#ir.links.wiki_links)(doc)                                | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
 
@@ -7186,6 +7217,20 @@ cannot be opened is left out and named in `unread`. `LookupError` when one of
 * **Return type:**
   [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)
 
+### ir.links.link_rank(link)
+
+What orders links, the most telling first: typed before `mentions`, then the more certain.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
+### ir.links.link_record(link)
+
+`link` as an entry of a nodes-and-links document.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
 
 The links of one document: each target once per type, at its first line.
@@ -7215,6 +7260,13 @@ what the graph keeps of a text: the names of its targets and their labels.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.notes_on(node)
+
+What a reader has to know of a node that is not simply an indexed thing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.links.skill_mentions(doc)
 
@@ -7618,7 +7670,8 @@ Record kinds, one JSON object per line:
 
 - `find`: `query_id, ts, caller, session, query, scopes, corpora, k, mode, hits
   [{source, id, score}], outcome (hits | abstained | zero | timeout | error), skipped_scopes,
-  skipped_corpora, latency_ms` (and `error` when the outcome is one);
+  skipped_corpora, latency_ms` (and `error` when the outcome is one; `verb` when the
+  search was a step of another verb, as `related`);
 - `feedback`: `query_id, ts, caller, wanted, wrong, found_elsewhere`.
 
 The log is a seam (`log=`): anything with `append(record)` and iteration over
@@ -7966,6 +8019,106 @@ Remove *name* from the registry (does not delete built data).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/ir.related.html.md
+
+# ir.related
+
+What is related to what a search finds: the search picks the start, the links go on (issue #241).
+
+A search returns what matches the words. What it should have led to (the decision that
+replaced this one, the issue two notes discuss, the package both build on) often shares no
+word with the query, but it is linked. [`related()`](_autosummary/ir.related.html.md#ir.related.related) starts from the first hits of
+[`ir.find.find()`](_autosummary/ir.find.html.md#ir.find.find) and ranks what the links of [`ir.links`](_autosummary/ir.links.html.md#module-ir.links) reach from there:
+
+```default
+from ir.related import related
+
+related("where do we keep uploads")["related"]
+```
+
+The ranking is a personalised PageRank ([`walk_scores()`](_autosummary/ir.related.html.md#ir.related.walk_scores)): the chance of standing on a
+thing during a walk that follows links at random, in either direction, and often starts
+over at a hit. Something close to several hits comes first; a thing with a hundred links
+passes little on to each. ([`ir.traverse`](_autosummary/ir.html.md#ir.traverse) spends a budget on a walk through one
+corpus and scores what it meets against the query; here only the links count.)
+
+Nothing here changes what `ir find` returns. The links go to every built corpus,
+whatever its label ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)): a result is for the owner of the machine.
+
+### Module Attributes
+
+| [`DFLT_K`](_autosummary/ir.related.html.md#ir.related.DFLT_K)       | How many related things are given, and from how many hits the walk starts.   |
+|---------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`DFLT_RESTART`](_autosummary/ir.related.html.md#ir.related.DFLT_RESTART) | The chance, at each step, that the walk starts over at a hit.                |
+
+### Functions
+
+| [`describe_related`](_autosummary/ir.related.html.md#ir.related.describe_related)(document)                        | A [`related()`](_autosummary/ir.related.html.md#ir.related.related) document as text: each related thing, and the links that lead to it.   |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| [`related`](_autosummary/ir.related.html.md#ir.related.related)(query, \*[, k, seeds, types, graph, ...]) | The `k` things most linked to the first `seeds` hits of `query`, and how.                                                           |
+| [`walk_scores`](_autosummary/ir.related.html.md#ir.related.walk_scores)(pairs, starts, \*[, restart])         | The personalised PageRank of every node reached from `starts` (`{node: weight}`).                                                   |
+
+### ir.related.DFLT_K *= 10*
+
+How many related things are given, and from how many hits the walk starts.
+
+### ir.related.DFLT_RESTART *= 0.5*
+
+The chance, at each step, that the walk starts over at a hit. Half keeps it near them:
+a thing three links away gets an eighth of the walks, before they are shared out.
+
+### ir.related.describe_related(document)
+
+A [`related()`](_autosummary/ir.related.html.md#ir.related.related) document as text: each related thing, and the links that lead to it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.related.related(query, \*, k=10, seeds=5, types=None, graph=None, find=functools.partial(<function find>, verb='related'), rank=<function walk_scores>)
+
+The `k` things most linked to the first `seeds` hits of `query`, and how.
+
+Returns a nodes-and-links document, as [`ir.links.ego()`](_autosummary/ir.links.html.md#ir.links.ego) does, with `found` (the
+ids of the hits the walk started from) and `related` (ids, best first). A related
+node has its `score` and its `way`: the numbers, in `links`, of the steps of one
+shortest way to it from a hit. So `nodes` can also hold what lies between.
+`unlinked` are the hits the graph does not know.
+
+One file indexed in two corpora is one thing here, under the id that was found, else
+the first by name; the records one corpus keeps in one file stay apart. A target
+nothing answers to is walked through and never given, and so is a package no corpus
+holds; a name several things answer to is not walked at all.
+
+`types` keeps only those link types. `find(query, k=)` is the search, so
+`functools.partial(ir.find.find, scope="research", verb="related")` narrows the
+start, and only the start: the links are followed into every corpus of `graph`
+(default: every built one), also those an `audience` given to `find` leaves out.
+`rank(pairs, starts)` gives the scores (`{id: score}`) from the list of links and
+`{id: weight}` of the hits; what it scores that no link leads to is left out, and
+counted in `note`. For a walk that goes further,
+`functools.partial(walk_scores, restart=0.2)`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.related.walk_scores(pairs, starts, `*`, restart=0.5)
+
+The personalised PageRank of every node reached from `starts` (`{node: weight}`).
+
+`pairs` are links, followed in both directions, each pair once however often it is
+given. The scores sum to 1. A smaller `restart` goes further and takes longer: some
+30 steps at 0.5, 24,000 at 0.001.
+
+```pycon
+>>> scores = walk_scores([("a", "b"), ("b", "c"), ("x", "y")], {"a": 1.0})
+>>> sorted(scores, key=scores.get, reverse=True)
+['a', 'b', 'c']
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
 
 # _autosummary/ir.requirements.html.md
@@ -11529,16 +11682,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 14:46 UTC** from commit 70e0dfd on branch master, for **ir 0.1.137** (from pyproject.toml).
+This documentation was built on **2026-12-22 15:06 UTC** from commit 87e2d5a on branch master, for **ir 0.1.138** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.138) is behind the latest release on PyPI (0.1.139): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 70e0dfdae6574446d5fa2601e2cbe54bc024122f |
+| Commit              | 87e2d5ab8096906812eb2fb16cd7b63d4be4b15b |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11549,9 +11704,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51085956946                                                                   |
+| Run          | 51090188649                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 70e0dfdae6574446d5fa2601e2cbe54bc024122f (in the history of the built commit) |
+| Event commit | 87e2d5ab8096906812eb2fb16cd7b63d4be4b15b (in the history of the built commit) |
 
 ## Tools
 
@@ -11576,13 +11731,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.137, the same as the documented version.
+Latest release: 0.1.139, newer than the documented version (0.1.138).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 70e0dfdae6574446d5fa2601e2cbe54bc024122f
+git checkout 87e2d5ab8096906812eb2fb16cd7b63d4be4b15b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

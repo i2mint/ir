@@ -136,6 +136,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.policy.html">ir.policy</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.querylog.html">ir.querylog</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.registry.html">ir.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.related.html">ir.related</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.requirements.html">ir.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.rerank.html">ir.rerank</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.retrieve.html">ir.retrieve</a></li>
@@ -214,498 +215,504 @@
 </span><span id="line-10">
 </span><span id="line-11"><span class="sd">- ``find``: ``query_id, ts, caller, session, query, scopes, corpora, k, mode, hits</span>
 </span><span id="line-12"><span class="sd">  [{source, id, score}], outcome (hits | abstained | zero | timeout | error), skipped_scopes,</span>
-</span><span id="line-13"><span class="sd">  skipped_corpora, latency_ms`` (and ``error`` when the outcome is one);</span>
-</span><span id="line-14"><span class="sd">- ``feedback``: ``query_id, ts, caller, wanted, wrong, found_elsewhere``.</span>
-</span><span id="line-15">
-</span><span id="line-16"><span class="sd">The log is a seam (``log=``): anything with ``append(record)`` and iteration over</span>
-</span><span id="line-17"><span class="sd">records. The default, :class:`JsonlLog`, appends to ``&lt;data dir&gt;/querylog.jsonl``</span>
-</span><span id="line-18"><span class="sd">(``$IR_QUERY_LOG`` overrides the path); a ``dol`` store or a database drops in.</span>
-</span><span id="line-19">
-</span><span id="line-20"><span class="sd">&gt;&gt;&gt; log = MemoryLog()</span>
-</span><span id="line-21"><span class="sd">&gt;&gt;&gt; rec = log_find(log, query="x", caller="t", hits=[], outcome="zero", now=0.0)</span>
-</span><span id="line-22"><span class="sd">&gt;&gt;&gt; rec["outcome"], len(list(log))</span>
-</span><span id="line-23"><span class="sd">('zero', 1)</span>
-</span><span id="line-24"><span class="sd">"""</span>
-</span><span id="line-25">
-</span><span id="line-26"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="line-27">
-</span><span id="line-28"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span id="line-29"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span id="line-30"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span id="line-31"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-</span><span id="line-32"><span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
-</span><span id="line-33"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-</span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-</span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="line-37"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span>
-</span><span id="line-38">
-</span><span id="line-39"><span class="c1">#: How close (seconds) two finds by the same caller must be to count as one chain of</span>
-</span><span id="line-40"><span class="c1">#: reformulations: the person or assistant asked again because the first missed.</span>
-</span><span id="line-41"><span class="n">DFLT_CHAIN_WINDOW_S</span> <span class="o">=</span> <span class="mi">300</span>
-</span><span id="line-42">
-</span><span id="line-43"><span class="c1">#: Outcomes that count as a miss by themselves (no feedback needed).</span>
-</span><span id="line-44"><span class="n">MISS_OUTCOMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"zero"</span><span class="p">,</span> <span class="s2">"abstained"</span><span class="p">,</span> <span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">)</span>
-</span><span id="line-45">
+</span><span id="line-13"><span class="sd">  skipped_corpora, latency_ms`` (and ``error`` when the outcome is one; ``verb`` when the</span>
+</span><span id="line-14"><span class="sd">  search was a step of another verb, as ``related``);</span>
+</span><span id="line-15"><span class="sd">- ``feedback``: ``query_id, ts, caller, wanted, wrong, found_elsewhere``.</span>
+</span><span id="line-16">
+</span><span id="line-17"><span class="sd">The log is a seam (``log=``): anything with ``append(record)`` and iteration over</span>
+</span><span id="line-18"><span class="sd">records. The default, :class:`JsonlLog`, appends to ``&lt;data dir&gt;/querylog.jsonl``</span>
+</span><span id="line-19"><span class="sd">(``$IR_QUERY_LOG`` overrides the path); a ``dol`` store or a database drops in.</span>
+</span><span id="line-20">
+</span><span id="line-21"><span class="sd">&gt;&gt;&gt; log = MemoryLog()</span>
+</span><span id="line-22"><span class="sd">&gt;&gt;&gt; rec = log_find(log, query="x", caller="t", hits=[], outcome="zero", now=0.0)</span>
+</span><span id="line-23"><span class="sd">&gt;&gt;&gt; rec["outcome"], len(list(log))</span>
+</span><span id="line-24"><span class="sd">('zero', 1)</span>
+</span><span id="line-25"><span class="sd">"""</span>
+</span><span id="line-26">
+</span><span id="line-27"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span id="line-28">
+</span><span id="line-29"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span id="line-30"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span id="line-31"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span id="line-32"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span id="line-33"><span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+</span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span id="line-37"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-38"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span>
+</span><span id="line-39">
+</span><span id="line-40"><span class="c1">#: How close (seconds) two finds by the same caller must be to count as one chain of</span>
+</span><span id="line-41"><span class="c1">#: reformulations: the person or assistant asked again because the first missed.</span>
+</span><span id="line-42"><span class="n">DFLT_CHAIN_WINDOW_S</span> <span class="o">=</span> <span class="mi">300</span>
+</span><span id="line-43">
+</span><span id="line-44"><span class="c1">#: Outcomes that count as a miss by themselves (no feedback needed).</span>
+</span><span id="line-45"><span class="n">MISS_OUTCOMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"zero"</span><span class="p">,</span> <span class="s2">"abstained"</span><span class="p">,</span> <span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">)</span>
 </span><span id="line-46">
-</span><span id="line-47"><span class="k">def</span><span class="w"> </span><span class="nf">_is_miss</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-48"><span class="w">    </span><span class="sd">"""Whether a search missed by itself.</span>
-</span><span id="line-49">
-</span><span id="line-50"><span class="sd">    One whose corpora were all withheld from its audience did not: nothing was searched.</span>
-</span><span id="line-51"><span class="sd">    """</span>
-</span><span id="line-52">    <span class="n">others</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"corpora"</span><span class="p">,</span> <span class="s2">"skipped_corpora"</span><span class="p">,</span> <span class="s2">"broken_corpora"</span><span class="p">)</span>
-</span><span id="line-53">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"withheld_corpora"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">others</span><span class="p">):</span>
-</span><span id="line-54">        <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outcome"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"error"</span>
-</span><span id="line-55">    <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outcome"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">MISS_OUTCOMES</span>
-</span><span id="line-56">
+</span><span id="line-47">
+</span><span id="line-48"><span class="k">def</span><span class="w"> </span><span class="nf">_is_miss</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-49"><span class="w">    </span><span class="sd">"""Whether a search missed by itself.</span>
+</span><span id="line-50">
+</span><span id="line-51"><span class="sd">    One whose corpora were all withheld from its audience did not: nothing was searched.</span>
+</span><span id="line-52"><span class="sd">    """</span>
+</span><span id="line-53">    <span class="n">others</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"corpora"</span><span class="p">,</span> <span class="s2">"skipped_corpora"</span><span class="p">,</span> <span class="s2">"broken_corpora"</span><span class="p">)</span>
+</span><span id="line-54">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"withheld_corpora"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">others</span><span class="p">):</span>
+</span><span id="line-55">        <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outcome"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"error"</span>
+</span><span id="line-56">    <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outcome"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">MISS_OUTCOMES</span>
 </span><span id="line-57">
+</span><span id="line-58">
 <div class="viewcode-block" id="QueryLog">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.QueryLog">[docs]</a>
-</span><span id="line-58"><span class="k">class</span><span class="w"> </span><span class="nc">QueryLog</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-</span><span id="line-59"><span class="w">    </span><span class="sd">"""What ``ir`` needs from a log: append a record, iterate records oldest first."""</span>
-</span><span id="line-60">
-</span><span id="line-61">    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
-</span><span id="line-62">
-</span><span id="line-63">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span> <span class="o">...</span></div>
+</span><span id="line-59"><span class="k">class</span><span class="w"> </span><span class="nc">QueryLog</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+</span><span id="line-60"><span class="w">    </span><span class="sd">"""What ``ir`` needs from a log: append a record, iterate records oldest first."""</span>
+</span><span id="line-61">
+</span><span id="line-62">    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+</span><span id="line-63">
+</span><span id="line-64">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span> <span class="o">...</span></div>
 
-</span><span id="line-64">
 </span><span id="line-65">
+</span><span id="line-66">
 <div class="viewcode-block" id="MemoryLog">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.MemoryLog">[docs]</a>
-</span><span id="line-66"><span class="k">class</span><span class="w"> </span><span class="nc">MemoryLog</span><span class="p">:</span>
-</span><span id="line-67"><span class="w">    </span><span class="sd">"""An in-memory log (tests, and callers that only want the records back)."""</span>
-</span><span id="line-68">
-</span><span id="line-69">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()):</span>
-</span><span id="line-70">        <span class="bp">self</span><span class="o">.</span><span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">]</span>
-</span><span id="line-71">
-</span><span id="line-72">    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-73">        <span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
-</span><span id="line-74">
-</span><span id="line-75">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span id="line-76">        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="p">))</span></div>
+</span><span id="line-67"><span class="k">class</span><span class="w"> </span><span class="nc">MemoryLog</span><span class="p">:</span>
+</span><span id="line-68"><span class="w">    </span><span class="sd">"""An in-memory log (tests, and callers that only want the records back)."""</span>
+</span><span id="line-69">
+</span><span id="line-70">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()):</span>
+</span><span id="line-71">        <span class="bp">self</span><span class="o">.</span><span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">]</span>
+</span><span id="line-72">
+</span><span id="line-73">    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-74">        <span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
+</span><span id="line-75">
+</span><span id="line-76">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span id="line-77">        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="p">))</span></div>
 
-</span><span id="line-77">
 </span><span id="line-78">
+</span><span id="line-79">
 <div class="viewcode-block" id="JsonlLog">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.JsonlLog">[docs]</a>
-</span><span id="line-79"><span class="k">class</span><span class="w"> </span><span class="nc">JsonlLog</span><span class="p">:</span>
-</span><span id="line-80"><span class="w">    </span><span class="sd">"""Append-only JSON-lines file; each record is one ``write`` of one line."""</span>
-</span><span id="line-81">
-</span><span id="line-82">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">):</span>
-</span><span id="line-83">        <span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-84">
-</span><span id="line-85">    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-86">        <span class="c1"># The log holds people's queries: private folder, private file.</span>
-</span><span id="line-87">        <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-88">        <span class="n">data</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-89">            <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-</span><span id="line-90">        <span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
-</span><span id="line-91">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ends_torn</span><span class="p">():</span>
-</span><span id="line-92">            <span class="n">data</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">data</span>  <span class="c1"># a killed writer's half line must not swallow this one</span>
-</span><span id="line-93">        <span class="c1"># One O_APPEND write per record, so concurrent writers interleave whole lines.</span>
-</span><span id="line-94">        <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_APPEND</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-</span><span id="line-95">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-96">            <span class="k">while</span> <span class="n">data</span><span class="p">:</span>
-</span><span id="line-97">                <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span> <span class="p">:]</span>
-</span><span id="line-98">        <span class="k">finally</span><span class="p">:</span>
-</span><span id="line-99">            <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">)</span>
-</span><span id="line-100">
-</span><span id="line-101">    <span class="k">def</span><span class="w"> </span><span class="nf">_ends_torn</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-102">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-103">            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span id="line-104">                <span class="n">f</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">SEEK_END</span><span class="p">)</span>
-</span><span id="line-105">                <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-</span><span id="line-106">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># missing or empty</span>
-</span><span id="line-107">            <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-108">
-</span><span id="line-109">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span id="line-110">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span id="line-111">            <span class="k">return</span>
-</span><span id="line-112">        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span id="line-113">            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
-</span><span id="line-114">                <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-115">                <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
-</span><span id="line-116">                    <span class="k">continue</span>
-</span><span id="line-117">                <span class="k">try</span><span class="p">:</span>
-</span><span id="line-118">                    <span class="k">yield</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span id="line-119">                <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">:</span>
-</span><span id="line-120">                    <span class="k">continue</span>  <span class="c1"># a torn line from a killed writer is skipped, not fatal</span></div>
+</span><span id="line-80"><span class="k">class</span><span class="w"> </span><span class="nc">JsonlLog</span><span class="p">:</span>
+</span><span id="line-81"><span class="w">    </span><span class="sd">"""Append-only JSON-lines file; each record is one ``write`` of one line."""</span>
+</span><span id="line-82">
+</span><span id="line-83">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">):</span>
+</span><span id="line-84">        <span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-85">
+</span><span id="line-86">    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-87">        <span class="c1"># The log holds people's queries: private folder, private file.</span>
+</span><span id="line-88">        <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-89">        <span class="n">data</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-90">            <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+</span><span id="line-91">        <span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
+</span><span id="line-92">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ends_torn</span><span class="p">():</span>
+</span><span id="line-93">            <span class="n">data</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">data</span>  <span class="c1"># a killed writer's half line must not swallow this one</span>
+</span><span id="line-94">        <span class="c1"># One O_APPEND write per record, so concurrent writers interleave whole lines.</span>
+</span><span id="line-95">        <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_APPEND</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+</span><span id="line-96">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-97">            <span class="k">while</span> <span class="n">data</span><span class="p">:</span>
+</span><span id="line-98">                <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span> <span class="p">:]</span>
+</span><span id="line-99">        <span class="k">finally</span><span class="p">:</span>
+</span><span id="line-100">            <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">)</span>
+</span><span id="line-101">
+</span><span id="line-102">    <span class="k">def</span><span class="w"> </span><span class="nf">_ends_torn</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-103">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-104">            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span id="line-105">                <span class="n">f</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">SEEK_END</span><span class="p">)</span>
+</span><span id="line-106">                <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+</span><span id="line-107">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># missing or empty</span>
+</span><span id="line-108">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-109">
+</span><span id="line-110">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span id="line-111">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-112">            <span class="k">return</span>
+</span><span id="line-113">        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span id="line-114">            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
+</span><span id="line-115">                <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-116">                <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
+</span><span id="line-117">                    <span class="k">continue</span>
+</span><span id="line-118">                <span class="k">try</span><span class="p">:</span>
+</span><span id="line-119">                    <span class="k">yield</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span id="line-120">                <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">:</span>
+</span><span id="line-121">                    <span class="k">continue</span>  <span class="c1"># a torn line from a killed writer is skipped, not fatal</span></div>
 
-</span><span id="line-121">
 </span><span id="line-122">
+</span><span id="line-123">
 <div class="viewcode-block" id="query_log_path">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.query_log_path">[docs]</a>
-</span><span id="line-123"><span class="k">def</span><span class="w"> </span><span class="nf">query_log_path</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span id="line-124"><span class="w">    </span><span class="sd">"""The default log file: ``$IR_QUERY_LOG`` or ``&lt;data dir&gt;/querylog.jsonl``."""</span>
-</span><span id="line-125">    <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"IR_QUERY_LOG"</span><span class="p">)</span>
-</span><span id="line-126">    <span class="k">if</span> <span class="n">env</span><span class="p">:</span>
-</span><span id="line-127">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span id="line-128">    <span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
-</span><span id="line-129">
-</span><span id="line-130">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"querylog.jsonl"</span></div>
+</span><span id="line-124"><span class="k">def</span><span class="w"> </span><span class="nf">query_log_path</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span id="line-125"><span class="w">    </span><span class="sd">"""The default log file: ``$IR_QUERY_LOG`` or ``&lt;data dir&gt;/querylog.jsonl``."""</span>
+</span><span id="line-126">    <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"IR_QUERY_LOG"</span><span class="p">)</span>
+</span><span id="line-127">    <span class="k">if</span> <span class="n">env</span><span class="p">:</span>
+</span><span id="line-128">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span id="line-129">    <span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span id="line-130">
+</span><span id="line-131">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"querylog.jsonl"</span></div>
 
-</span><span id="line-131">
 </span><span id="line-132">
+</span><span id="line-133">
 <div class="viewcode-block" id="default_log">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.default_log">[docs]</a>
-</span><span id="line-133"><span class="k">def</span><span class="w"> </span><span class="nf">default_log</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">JsonlLog</span><span class="p">:</span>
-</span><span id="line-134"><span class="w">    </span><span class="sd">"""The install's query log."""</span>
-</span><span id="line-135">    <span class="k">return</span> <span class="n">JsonlLog</span><span class="p">(</span><span class="n">query_log_path</span><span class="p">())</span></div>
+</span><span id="line-134"><span class="k">def</span><span class="w"> </span><span class="nf">default_log</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">JsonlLog</span><span class="p">:</span>
+</span><span id="line-135"><span class="w">    </span><span class="sd">"""The install's query log."""</span>
+</span><span id="line-136">    <span class="k">return</span> <span class="n">JsonlLog</span><span class="p">(</span><span class="n">query_log_path</span><span class="p">())</span></div>
 
-</span><span id="line-136">
 </span><span id="line-137">
+</span><span id="line-138">
 <div class="viewcode-block" id="new_query_id">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.new_query_id">[docs]</a>
-</span><span id="line-138"><span class="k">def</span><span class="w"> </span><span class="nf">new_query_id</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-139"><span class="w">    </span><span class="sd">"""A short, unique, copyable id (``q-`` + 10 hex digits)."""</span>
-</span><span id="line-140">    <span class="k">return</span> <span class="s2">"q-"</span> <span class="o">+</span> <span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">10</span><span class="p">]</span></div>
+</span><span id="line-139"><span class="k">def</span><span class="w"> </span><span class="nf">new_query_id</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-140"><span class="w">    </span><span class="sd">"""A short, unique, copyable id (``q-`` + 10 hex digits)."""</span>
+</span><span id="line-141">    <span class="k">return</span> <span class="s2">"q-"</span> <span class="o">+</span> <span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">10</span><span class="p">]</span></div>
 
-</span><span id="line-141">
 </span><span id="line-142">
-</span><span id="line-143"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">ts</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-144">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
-</span><span id="line-145">
+</span><span id="line-143">
+</span><span id="line-144"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">ts</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-145">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
 </span><span id="line-146">
+</span><span id="line-147">
 <div class="viewcode-block" id="default_caller">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.default_caller">[docs]</a>
-</span><span id="line-147"><span class="k">def</span><span class="w"> </span><span class="nf">default_caller</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-148"><span class="w">    </span><span class="sd">"""Who is asking, when the caller does not say: ``$IR_CALLER``, else ``cli``."""</span>
-</span><span id="line-149">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"IR_CALLER"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"cli"</span></div>
+</span><span id="line-148"><span class="k">def</span><span class="w"> </span><span class="nf">default_caller</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-149"><span class="w">    </span><span class="sd">"""Who is asking, when the caller does not say: ``$IR_CALLER``, else ``cli``."""</span>
+</span><span id="line-150">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"IR_CALLER"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"cli"</span></div>
 
-</span><span id="line-150">
 </span><span id="line-151">
+</span><span id="line-152">
 <div class="viewcode-block" id="default_session">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.default_session">[docs]</a>
-</span><span id="line-152"><span class="k">def</span><span class="w"> </span><span class="nf">default_session</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-153"><span class="w">    </span><span class="sd">"""The session asking, when known: ``$IR_SESSION``, else Claude Code's session id."""</span>
-</span><span id="line-154">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"IR_SESSION"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_SESSION_ID"</span><span class="p">)</span></div>
+</span><span id="line-153"><span class="k">def</span><span class="w"> </span><span class="nf">default_session</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-154"><span class="w">    </span><span class="sd">"""The session asking, when known: ``$IR_SESSION``, else Claude Code's session id."""</span>
+</span><span id="line-155">    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"IR_SESSION"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_SESSION_ID"</span><span class="p">)</span></div>
 
-</span><span id="line-155">
 </span><span id="line-156">
+</span><span id="line-157">
 <div class="viewcode-block" id="log_find">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.log_find">[docs]</a>
-</span><span id="line-157"><span class="k">def</span><span class="w"> </span><span class="nf">log_find</span><span class="p">(</span>
-</span><span id="line-158">    <span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span><span class="p">,</span>
-</span><span id="line-159">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-160">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-161">    <span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
-</span><span id="line-162">    <span class="n">outcome</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-163">    <span class="n">caller</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-164">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-165">    <span class="n">scopes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-166">    <span class="n">corpora</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-167">    <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-168">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-169">    <span class="n">skipped_scopes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-170">    <span class="n">skipped_corpora</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-171">    <span class="n">latency_ms</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-172">    <span class="n">query_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-173">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-174">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"find"</span><span class="p">,</span>
-</span><span id="line-175">    <span class="o">**</span><span class="n">extra</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-</span><span id="line-176"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-177"><span class="w">    </span><span class="sd">"""Append one search record to ``log`` and return it.</span>
-</span><span id="line-178">
-</span><span id="line-179"><span class="sd">    ``hits`` are ``{source, id, score}`` mappings, best first.</span>
-</span><span id="line-180"><span class="sd">    """</span>
-</span><span id="line-181">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span id="line-182">    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-183">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
-</span><span id="line-184">        <span class="s2">"query_id"</span><span class="p">:</span> <span class="n">query_id</span> <span class="ow">or</span> <span class="n">new_query_id</span><span class="p">(),</span>
-</span><span id="line-185">        <span class="s2">"ts"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span>
-</span><span id="line-186">        <span class="s2">"caller"</span><span class="p">:</span> <span class="n">caller</span> <span class="ow">or</span> <span class="n">default_caller</span><span class="p">(),</span>
-</span><span id="line-187">        <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span> <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">default_session</span><span class="p">(),</span>
-</span><span id="line-188">        <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
-</span><span id="line-189">        <span class="s2">"scopes"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">scopes</span><span class="p">),</span>
-</span><span id="line-190">        <span class="s2">"corpora"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">corpora</span><span class="p">),</span>
-</span><span id="line-191">        <span class="s2">"k"</span><span class="p">:</span> <span class="n">k</span><span class="p">,</span>
-</span><span id="line-192">        <span class="s2">"mode"</span><span class="p">:</span> <span class="n">mode</span><span class="p">,</span>
-</span><span id="line-193">        <span class="s2">"hits"</span><span class="p">:</span> <span class="p">[</span>
-</span><span id="line-194">            <span class="p">{</span>
-</span><span id="line-195">                <span class="s2">"source"</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">),</span>
-</span><span id="line-196">                <span class="s2">"id"</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span>
-</span><span id="line-197">                <span class="s2">"score"</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"score"</span><span class="p">),</span>
-</span><span id="line-198">                <span class="o">**</span><span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">h</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ids"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">)</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)},</span>
-</span><span id="line-199">            <span class="p">}</span>
-</span><span id="line-200">            <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span>
-</span><span id="line-201">        <span class="p">],</span>
-</span><span id="line-202">        <span class="s2">"outcome"</span><span class="p">:</span> <span class="n">outcome</span><span class="p">,</span>
-</span><span id="line-203">        <span class="s2">"skipped_scopes"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">skipped_scopes</span><span class="p">),</span>
-</span><span id="line-204">        <span class="s2">"skipped_corpora"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">skipped_corpora</span><span class="p">),</span>
-</span><span id="line-205">        <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">latency_ms</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">latency_ms</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span>
-</span><span id="line-206">        <span class="o">**</span><span class="n">extra</span><span class="p">,</span>
-</span><span id="line-207">    <span class="p">}</span>
-</span><span id="line-208">    <span class="n">log</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-</span><span id="line-209">    <span class="k">return</span> <span class="n">record</span></div>
+</span><span id="line-158"><span class="k">def</span><span class="w"> </span><span class="nf">log_find</span><span class="p">(</span>
+</span><span id="line-159">    <span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span><span class="p">,</span>
+</span><span id="line-160">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-161">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-162">    <span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+</span><span id="line-163">    <span class="n">outcome</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-164">    <span class="n">caller</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-165">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-166">    <span class="n">scopes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-167">    <span class="n">corpora</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-168">    <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-169">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-170">    <span class="n">skipped_scopes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-171">    <span class="n">skipped_corpora</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-172">    <span class="n">latency_ms</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-173">    <span class="n">query_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-174">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-175">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"find"</span><span class="p">,</span>
+</span><span id="line-176">    <span class="o">**</span><span class="n">extra</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span id="line-177"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-178"><span class="w">    </span><span class="sd">"""Append one search record to ``log`` and return it.</span>
+</span><span id="line-179">
+</span><span id="line-180"><span class="sd">    ``hits`` are ``{source, id, score}`` mappings, best first.</span>
+</span><span id="line-181"><span class="sd">    """</span>
+</span><span id="line-182">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span id="line-183">    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-184">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+</span><span id="line-185">        <span class="s2">"query_id"</span><span class="p">:</span> <span class="n">query_id</span> <span class="ow">or</span> <span class="n">new_query_id</span><span class="p">(),</span>
+</span><span id="line-186">        <span class="s2">"ts"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span>
+</span><span id="line-187">        <span class="s2">"caller"</span><span class="p">:</span> <span class="n">caller</span> <span class="ow">or</span> <span class="n">default_caller</span><span class="p">(),</span>
+</span><span id="line-188">        <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span> <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">default_session</span><span class="p">(),</span>
+</span><span id="line-189">        <span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
+</span><span id="line-190">        <span class="s2">"scopes"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">scopes</span><span class="p">),</span>
+</span><span id="line-191">        <span class="s2">"corpora"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">corpora</span><span class="p">),</span>
+</span><span id="line-192">        <span class="s2">"k"</span><span class="p">:</span> <span class="n">k</span><span class="p">,</span>
+</span><span id="line-193">        <span class="s2">"mode"</span><span class="p">:</span> <span class="n">mode</span><span class="p">,</span>
+</span><span id="line-194">        <span class="s2">"hits"</span><span class="p">:</span> <span class="p">[</span>
+</span><span id="line-195">            <span class="p">{</span>
+</span><span id="line-196">                <span class="s2">"source"</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">),</span>
+</span><span id="line-197">                <span class="s2">"id"</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span>
+</span><span id="line-198">                <span class="s2">"score"</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"score"</span><span class="p">),</span>
+</span><span id="line-199">                <span class="o">**</span><span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">h</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ids"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">)</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)},</span>
+</span><span id="line-200">            <span class="p">}</span>
+</span><span id="line-201">            <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span>
+</span><span id="line-202">        <span class="p">],</span>
+</span><span id="line-203">        <span class="s2">"outcome"</span><span class="p">:</span> <span class="n">outcome</span><span class="p">,</span>
+</span><span id="line-204">        <span class="s2">"skipped_scopes"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">skipped_scopes</span><span class="p">),</span>
+</span><span id="line-205">        <span class="s2">"skipped_corpora"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">skipped_corpora</span><span class="p">),</span>
+</span><span id="line-206">        <span class="s2">"latency_ms"</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">latency_ms</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">latency_ms</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span>
+</span><span id="line-207">        <span class="o">**</span><span class="n">extra</span><span class="p">,</span>
+</span><span id="line-208">    <span class="p">}</span>
+</span><span id="line-209">    <span class="n">log</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span id="line-210">    <span class="k">return</span> <span class="n">record</span></div>
 
-</span><span id="line-210">
 </span><span id="line-211">
+</span><span id="line-212">
 <div class="viewcode-block" id="find_record">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.find_record">[docs]</a>
-</span><span id="line-212"><span class="k">def</span><span class="w"> </span><span class="nf">find_record</span><span class="p">(</span><span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span><span class="p">,</span> <span class="n">query_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-213"><span class="w">    </span><span class="sd">"""The search record with ``query_id`` (``None`` if absent)."""</span>
-</span><span id="line-214">    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
-</span><span id="line-215">        <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span> <span class="o">==</span> <span class="n">query_id</span> <span class="ow">and</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"feedback"</span><span class="p">:</span>
-</span><span id="line-216">            <span class="k">return</span> <span class="n">rec</span>
-</span><span id="line-217">    <span class="k">return</span> <span class="kc">None</span></div>
+</span><span id="line-213"><span class="k">def</span><span class="w"> </span><span class="nf">find_record</span><span class="p">(</span><span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span><span class="p">,</span> <span class="n">query_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-214"><span class="w">    </span><span class="sd">"""The search record with ``query_id`` (``None`` if absent)."""</span>
+</span><span id="line-215">    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
+</span><span id="line-216">        <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span> <span class="o">==</span> <span class="n">query_id</span> <span class="ow">and</span> <span class="n">rec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"feedback"</span><span class="p">:</span>
+</span><span id="line-217">            <span class="k">return</span> <span class="n">rec</span>
+</span><span id="line-218">    <span class="k">return</span> <span class="kc">None</span></div>
 
-</span><span id="line-218">
 </span><span id="line-219">
+</span><span id="line-220">
 <div class="viewcode-block" id="log_feedback">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.log_feedback">[docs]</a>
-</span><span id="line-220"><span class="k">def</span><span class="w"> </span><span class="nf">log_feedback</span><span class="p">(</span>
-</span><span id="line-221">    <span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span><span class="p">,</span>
-</span><span id="line-222">    <span class="n">query_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-223">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-224">    <span class="n">wanted</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-225">    <span class="n">wrong</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-226">    <span class="n">found_elsewhere</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-227">    <span class="n">caller</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-228">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-229">    <span class="n">require_known</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-230"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-231"><span class="w">    </span><span class="sd">"""Append the explicit signal that search ``query_id`` missed; return the record.</span>
-</span><span id="line-232">
-</span><span id="line-233"><span class="sd">    ``wanted``: ids that should have come back; ``wrong``: ids that came back and are</span>
-</span><span id="line-234"><span class="sd">    not it; ``found_elsewhere``: where the thing was finally found (free text). Raises</span>
-</span><span id="line-235"><span class="sd">    ``LookupError`` for an unknown ``query_id`` unless ``require_known=False``.</span>
-</span><span id="line-236"><span class="sd">    """</span>
-</span><span id="line-237">    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">wanted</span> <span class="ow">or</span> <span class="n">wrong</span> <span class="ow">or</span> <span class="n">found_elsewhere</span><span class="p">):</span>
-</span><span id="line-238">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-239">            <span class="s2">"feedback needs at least one of wanted, wrong, found_elsewhere"</span>
-</span><span id="line-240">        <span class="p">)</span>
-</span><span id="line-241">    <span class="k">if</span> <span class="n">require_known</span> <span class="ow">and</span> <span class="n">find_record</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">query_id</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-242">        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span>
-</span><span id="line-243">            <span class="sa">f</span><span class="s2">"no search with query id </span><span class="si">{</span><span class="n">query_id</span><span class="si">!r}</span><span class="s2"> in the query log; "</span>
-</span><span id="line-244">            <span class="sa">f</span><span class="s2">"ids are printed by `ir find` (last line)."</span>
-</span><span id="line-245">        <span class="p">)</span>
-</span><span id="line-246">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span id="line-247">    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-248">        <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"feedback"</span><span class="p">,</span>
-</span><span id="line-249">        <span class="s2">"query_id"</span><span class="p">:</span> <span class="n">query_id</span><span class="p">,</span>
-</span><span id="line-250">        <span class="s2">"ts"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span>
-</span><span id="line-251">        <span class="s2">"caller"</span><span class="p">:</span> <span class="n">caller</span> <span class="ow">or</span> <span class="n">default_caller</span><span class="p">(),</span>
-</span><span id="line-252">        <span class="s2">"wanted"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">wanted</span><span class="p">),</span>
-</span><span id="line-253">        <span class="s2">"wrong"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">wrong</span><span class="p">),</span>
-</span><span id="line-254">        <span class="s2">"found_elsewhere"</span><span class="p">:</span> <span class="n">found_elsewhere</span><span class="p">,</span>
-</span><span id="line-255">    <span class="p">}</span>
-</span><span id="line-256">    <span class="n">log</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-</span><span id="line-257">    <span class="k">return</span> <span class="n">record</span></div>
+</span><span id="line-221"><span class="k">def</span><span class="w"> </span><span class="nf">log_feedback</span><span class="p">(</span>
+</span><span id="line-222">    <span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span><span class="p">,</span>
+</span><span id="line-223">    <span class="n">query_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-224">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-225">    <span class="n">wanted</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-226">    <span class="n">wrong</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-227">    <span class="n">found_elsewhere</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-228">    <span class="n">caller</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-229">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-230">    <span class="n">require_known</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-231"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-232"><span class="w">    </span><span class="sd">"""Append the explicit signal that search ``query_id`` missed; return the record.</span>
+</span><span id="line-233">
+</span><span id="line-234"><span class="sd">    ``wanted``: ids that should have come back; ``wrong``: ids that came back and are</span>
+</span><span id="line-235"><span class="sd">    not it; ``found_elsewhere``: where the thing was finally found (free text). Raises</span>
+</span><span id="line-236"><span class="sd">    ``LookupError`` for an unknown ``query_id`` unless ``require_known=False``.</span>
+</span><span id="line-237"><span class="sd">    """</span>
+</span><span id="line-238">    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">wanted</span> <span class="ow">or</span> <span class="n">wrong</span> <span class="ow">or</span> <span class="n">found_elsewhere</span><span class="p">):</span>
+</span><span id="line-239">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-240">            <span class="s2">"feedback needs at least one of wanted, wrong, found_elsewhere"</span>
+</span><span id="line-241">        <span class="p">)</span>
+</span><span id="line-242">    <span class="k">if</span> <span class="n">require_known</span> <span class="ow">and</span> <span class="n">find_record</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">query_id</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-243">        <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span>
+</span><span id="line-244">            <span class="sa">f</span><span class="s2">"no search with query id </span><span class="si">{</span><span class="n">query_id</span><span class="si">!r}</span><span class="s2"> in the query log; "</span>
+</span><span id="line-245">            <span class="sa">f</span><span class="s2">"ids are printed by `ir find` (last line)."</span>
+</span><span id="line-246">        <span class="p">)</span>
+</span><span id="line-247">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span id="line-248">    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-249">        <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"feedback"</span><span class="p">,</span>
+</span><span id="line-250">        <span class="s2">"query_id"</span><span class="p">:</span> <span class="n">query_id</span><span class="p">,</span>
+</span><span id="line-251">        <span class="s2">"ts"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span><span class="p">),</span>
+</span><span id="line-252">        <span class="s2">"caller"</span><span class="p">:</span> <span class="n">caller</span> <span class="ow">or</span> <span class="n">default_caller</span><span class="p">(),</span>
+</span><span id="line-253">        <span class="s2">"wanted"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">wanted</span><span class="p">),</span>
+</span><span id="line-254">        <span class="s2">"wrong"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">wrong</span><span class="p">),</span>
+</span><span id="line-255">        <span class="s2">"found_elsewhere"</span><span class="p">:</span> <span class="n">found_elsewhere</span><span class="p">,</span>
+</span><span id="line-256">    <span class="p">}</span>
+</span><span id="line-257">    <span class="n">log</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span id="line-258">    <span class="k">return</span> <span class="n">record</span></div>
 
-</span><span id="line-258">
 </span><span id="line-259">
-</span><span id="line-260"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-261"><span class="c1"># The miss report</span>
-</span><span id="line-262"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-263">
-</span><span id="line-264"><span class="n">_DURATION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*([smhdw]?)\s*$"</span><span class="p">)</span>
-</span><span id="line-265"><span class="n">_UNIT_S</span> <span class="o">=</span> <span class="p">{</span><span class="s2">""</span><span class="p">:</span> <span class="mi">86400</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"m"</span><span class="p">:</span> <span class="mi">60</span><span class="p">,</span> <span class="s2">"h"</span><span class="p">:</span> <span class="mi">3600</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">:</span> <span class="mi">86400</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">:</span> <span class="mi">7</span> <span class="o">*</span> <span class="mi">86400</span><span class="p">}</span>
-</span><span id="line-266">
+</span><span id="line-260">
+</span><span id="line-261"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-262"><span class="c1"># The miss report</span>
+</span><span id="line-263"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-264">
+</span><span id="line-265"><span class="n">_DURATION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*([smhdw]?)\s*$"</span><span class="p">)</span>
+</span><span id="line-266"><span class="n">_UNIT_S</span> <span class="o">=</span> <span class="p">{</span><span class="s2">""</span><span class="p">:</span> <span class="mi">86400</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"m"</span><span class="p">:</span> <span class="mi">60</span><span class="p">,</span> <span class="s2">"h"</span><span class="p">:</span> <span class="mi">3600</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">:</span> <span class="mi">86400</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">:</span> <span class="mi">7</span> <span class="o">*</span> <span class="mi">86400</span><span class="p">}</span>
 </span><span id="line-267">
+</span><span id="line-268">
 <div class="viewcode-block" id="parse_duration">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.parse_duration">[docs]</a>
-</span><span id="line-268"><span class="k">def</span><span class="w"> </span><span class="nf">parse_duration</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"d"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-269"><span class="w">    </span><span class="sd">"""Seconds in ``"90s"``, ``"5m"``, ``"2h"``, ``"7d"``, ``"1w"``; a bare number is in ``unit``.</span>
-</span><span id="line-270">
-</span><span id="line-271"><span class="sd">    &gt;&gt;&gt; parse_duration("7d"), parse_duration("5m"), parse_duration(2)</span>
-</span><span id="line-272"><span class="sd">    (604800.0, 300.0, 172800.0)</span>
-</span><span id="line-273"><span class="sd">    &gt;&gt;&gt; parse_duration("300", unit="s")</span>
-</span><span id="line-274"><span class="sd">    300.0</span>
-</span><span id="line-275"><span class="sd">    """</span>
-</span><span id="line-276">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
-</span><span id="line-277">        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">*</span> <span class="n">_UNIT_S</span><span class="p">[</span><span class="n">unit</span><span class="p">]</span>
-</span><span id="line-278">    <span class="n">m</span> <span class="o">=</span> <span class="n">_DURATION</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
-</span><span id="line-279">    <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
-</span><span id="line-280">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a duration: </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2"> (examples: 90s, 5m, 2h, 7d, 1w)"</span><span class="p">)</span>
-</span><span id="line-281">    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="n">_UNIT_S</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="n">unit</span><span class="p">]</span></div>
+</span><span id="line-269"><span class="k">def</span><span class="w"> </span><span class="nf">parse_duration</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"d"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-270"><span class="w">    </span><span class="sd">"""Seconds in ``"90s"``, ``"5m"``, ``"2h"``, ``"7d"``, ``"1w"``; a bare number is in ``unit``.</span>
+</span><span id="line-271">
+</span><span id="line-272"><span class="sd">    &gt;&gt;&gt; parse_duration("7d"), parse_duration("5m"), parse_duration(2)</span>
+</span><span id="line-273"><span class="sd">    (604800.0, 300.0, 172800.0)</span>
+</span><span id="line-274"><span class="sd">    &gt;&gt;&gt; parse_duration("300", unit="s")</span>
+</span><span id="line-275"><span class="sd">    300.0</span>
+</span><span id="line-276"><span class="sd">    """</span>
+</span><span id="line-277">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+</span><span id="line-278">        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">*</span> <span class="n">_UNIT_S</span><span class="p">[</span><span class="n">unit</span><span class="p">]</span>
+</span><span id="line-279">    <span class="n">m</span> <span class="o">=</span> <span class="n">_DURATION</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+</span><span id="line-280">    <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+</span><span id="line-281">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a duration: </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2"> (examples: 90s, 5m, 2h, 7d, 1w)"</span><span class="p">)</span>
+</span><span id="line-282">    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="o">*</span> <span class="n">_UNIT_S</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="n">unit</span><span class="p">]</span></div>
 
-</span><span id="line-282">
 </span><span id="line-283">
-</span><span id="line-284"><span class="k">def</span><span class="w"> </span><span class="nf">_epoch</span><span class="p">(</span><span class="n">ts</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-285">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-286">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
-</span><span id="line-287">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span id="line-288">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span id="line-289">
+</span><span id="line-284">
+</span><span id="line-285"><span class="k">def</span><span class="w"> </span><span class="nf">_epoch</span><span class="p">(</span><span class="n">ts</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-286">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-287">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
+</span><span id="line-288">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-289">        <span class="k">return</span> <span class="mf">0.0</span>
 </span><span id="line-290">
+</span><span id="line-291">
 <div class="viewcode-block" id="MissReport">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.MissReport">[docs]</a>
-</span><span id="line-291"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-292"><span class="k">class</span><span class="w"> </span><span class="nc">MissReport</span><span class="p">:</span>
-</span><span id="line-293"><span class="w">    </span><span class="sd">"""What went wrong in the window: each list holds query-log records.</span>
-</span><span id="line-294">
-</span><span id="line-295"><span class="sd">    - ``failed``: searches whose outcome is a miss by itself (zero, abstained, error);</span>
-</span><span id="line-296"><span class="sd">    - ``chains``: reformulation chains, each a list of 2+ searches by one caller (and</span>
-</span><span id="line-297"><span class="sd">      session) within ``window_s`` of each other, oldest first, where each search after</span>
-</span><span id="line-298"><span class="sd">      the first follows a miss or shares a word with the one before: the person asked</span>
-</span><span id="line-299"><span class="sd">      again;</span>
-</span><span id="line-300"><span class="sd">    - ``feedback``: each explicit feedback record, with its search under ``"search"``.</span>
-</span><span id="line-301"><span class="sd">    """</span>
-</span><span id="line-302">
-</span><span id="line-303">    <span class="n">since_s</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-304">    <span class="n">window_s</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-305">    <span class="n">n_searches</span><span class="p">:</span> <span class="nb">int</span>
-</span><span id="line-306">    <span class="n">failed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-307">    <span class="n">chains</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-308">    <span class="n">feedback</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-309">
-</span><span id="line-310">    <span class="nd">@property</span>
-</span><span id="line-311">    <span class="k">def</span><span class="w"> </span><span class="nf">n_misses</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-312"><span class="w">        </span><span class="sd">"""Distinct searches implicated by any signal."""</span>
-</span><span id="line-313">        <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">}</span>
-</span><span id="line-314">        <span class="n">ids</span> <span class="o">|=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">chain</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">}</span>
-</span><span id="line-315">        <span class="n">ids</span> <span class="o">|=</span> <span class="p">{</span><span class="n">f</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">}</span>
-</span><span id="line-316">        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
-</span><span id="line-317">
-</span><span id="line-318">    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-319">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-320">            <span class="s2">"since_s"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">since_s</span><span class="p">,</span>
-</span><span id="line-321">            <span class="s2">"window_s"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_s</span><span class="p">,</span>
-</span><span id="line-322">            <span class="s2">"n_searches"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_searches</span><span class="p">,</span>
-</span><span id="line-323">            <span class="s2">"n_misses"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_misses</span><span class="p">,</span>
-</span><span id="line-324">            <span class="s2">"failed"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">,</span>
-</span><span id="line-325">            <span class="s2">"chains"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">,</span>
-</span><span id="line-326">            <span class="s2">"feedback"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">,</span>
-</span><span id="line-327">        <span class="p">}</span>
-</span><span id="line-328">
-</span><span id="line-329">    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-330">        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-331">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_searches</span><span class="si">}</span><span class="s2"> searches, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_misses</span><span class="si">}</span><span class="s2"> implicated in a miss "</span>
-</span><span id="line-332">            <span class="sa">f</span><span class="s2">"(last </span><span class="si">{</span><span class="n">_human</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">since_s</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
-</span><span id="line-333">        <span class="p">]</span>
-</span><span id="line-334">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
-</span><span id="line-335">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">failed (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">)</span><span class="si">}</span><span class="s2">):"</span><span class="p">)</span>
-</span><span id="line-336">            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
-</span><span id="line-337">                <span class="n">skipped</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-338">                    <span class="sa">f</span><span class="s2">"  skipped: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s1">'skipped_scopes'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-339">                    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"skipped_scopes"</span><span class="p">)</span>
-</span><span id="line-340">                    <span class="k">else</span> <span class="s2">""</span>
-</span><span id="line-341">                <span class="p">)</span>
-</span><span id="line-342">                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-343">                    <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'query_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'outcome'</span><span class="p">)</span><span class="si">:</span><span class="s2">9</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'caller'</span><span class="p">)</span><span class="si">}</span><span class="s2">  "</span>
-</span><span id="line-344">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'query'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">  scopes=</span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'scopes'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">[])</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'-'</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-345">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">skipped</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-346">                <span class="p">)</span>
-</span><span id="line-347">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">:</span>
-</span><span id="line-348">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">reformulation chains (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">)</span><span class="si">}</span><span class="s2">):"</span><span class="p">)</span>
-</span><span id="line-349">            <span class="k">for</span> <span class="n">chain</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">:</span>
-</span><span id="line-350">                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">chain</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'caller'</span><span class="p">)</span><span class="si">}</span><span class="s2">:"</span><span class="p">)</span>
-</span><span id="line-351">                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">:</span>
-</span><span id="line-352">                    <span class="n">top</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hits"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[{}])[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"-"</span>
-</span><span id="line-353">                    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'query_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'query'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">  -&gt; </span><span class="si">{</span><span class="n">top</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-354">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">:</span>
-</span><span id="line-355">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">feedback (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">)</span><span class="si">}</span><span class="s2">):"</span><span class="p">)</span>
-</span><span id="line-356">            <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">:</span>
-</span><span id="line-357">                <span class="n">said</span> <span class="o">=</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span id="line-358">                    <span class="n">s</span>
-</span><span id="line-359">                    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span>
-</span><span id="line-360">                        <span class="sa">f</span><span class="s2">"wanted </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s1">'wanted'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"wanted"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-361">                        <span class="sa">f</span><span class="s2">"wrong </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s1">'wrong'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"wrong"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-362">                        <span class="sa">f</span><span class="s2">"found elsewhere: </span><span class="si">{</span><span class="n">f</span><span class="p">[</span><span class="s1">'found_elsewhere'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-363">                        <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"found_elsewhere"</span><span class="p">)</span>
-</span><span id="line-364">                        <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-365">                    <span class="p">)</span>
-</span><span id="line-366">                    <span class="k">if</span> <span class="n">s</span>
-</span><span id="line-367">                <span class="p">)</span>
-</span><span id="line-368">                <span class="n">query</span> <span class="o">=</span> <span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query"</span><span class="p">)</span>
-</span><span id="line-369">                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">f</span><span class="p">[</span><span class="s1">'query_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">query</span><span class="si">!r}</span><span class="s2">  </span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-370">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">):</span>
-</span><span id="line-371">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no misses recorded"</span><span class="p">)</span>
-</span><span id="line-372">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+</span><span id="line-292"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-293"><span class="k">class</span><span class="w"> </span><span class="nc">MissReport</span><span class="p">:</span>
+</span><span id="line-294"><span class="w">    </span><span class="sd">"""What went wrong in the window: each list holds query-log records.</span>
+</span><span id="line-295">
+</span><span id="line-296"><span class="sd">    - ``failed``: searches whose outcome is a miss by itself (zero, abstained, error);</span>
+</span><span id="line-297"><span class="sd">    - ``chains``: reformulation chains, each a list of 2+ searches by one caller (and</span>
+</span><span id="line-298"><span class="sd">      session) within ``window_s`` of each other, oldest first, where each search after</span>
+</span><span id="line-299"><span class="sd">      the first follows a miss or shares a word with the one before: the person asked</span>
+</span><span id="line-300"><span class="sd">      again;</span>
+</span><span id="line-301"><span class="sd">    - ``feedback``: each explicit feedback record, with its search under ``"search"``.</span>
+</span><span id="line-302"><span class="sd">    """</span>
+</span><span id="line-303">
+</span><span id="line-304">    <span class="n">since_s</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-305">    <span class="n">window_s</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-306">    <span class="n">n_searches</span><span class="p">:</span> <span class="nb">int</span>
+</span><span id="line-307">    <span class="n">failed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-308">    <span class="n">chains</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-309">    <span class="n">feedback</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-310">
+</span><span id="line-311">    <span class="nd">@property</span>
+</span><span id="line-312">    <span class="k">def</span><span class="w"> </span><span class="nf">n_misses</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-313"><span class="w">        </span><span class="sd">"""Distinct searches implicated by any signal."""</span>
+</span><span id="line-314">        <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">}</span>
+</span><span id="line-315">        <span class="n">ids</span> <span class="o">|=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">chain</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">}</span>
+</span><span id="line-316">        <span class="n">ids</span> <span class="o">|=</span> <span class="p">{</span><span class="n">f</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">}</span>
+</span><span id="line-317">        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
+</span><span id="line-318">
+</span><span id="line-319">    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-320">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-321">            <span class="s2">"since_s"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">since_s</span><span class="p">,</span>
+</span><span id="line-322">            <span class="s2">"window_s"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_s</span><span class="p">,</span>
+</span><span id="line-323">            <span class="s2">"n_searches"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_searches</span><span class="p">,</span>
+</span><span id="line-324">            <span class="s2">"n_misses"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_misses</span><span class="p">,</span>
+</span><span id="line-325">            <span class="s2">"failed"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">,</span>
+</span><span id="line-326">            <span class="s2">"chains"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">,</span>
+</span><span id="line-327">            <span class="s2">"feedback"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">,</span>
+</span><span id="line-328">        <span class="p">}</span>
+</span><span id="line-329">
+</span><span id="line-330">    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-331">        <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-332">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_searches</span><span class="si">}</span><span class="s2"> searches, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_misses</span><span class="si">}</span><span class="s2"> implicated in a miss "</span>
+</span><span id="line-333">            <span class="sa">f</span><span class="s2">"(last </span><span class="si">{</span><span class="n">_human</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">since_s</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
+</span><span id="line-334">        <span class="p">]</span>
+</span><span id="line-335">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
+</span><span id="line-336">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">failed (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">)</span><span class="si">}</span><span class="s2">):"</span><span class="p">)</span>
+</span><span id="line-337">            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
+</span><span id="line-338">                <span class="n">skipped</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-339">                    <span class="sa">f</span><span class="s2">"  skipped: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s1">'skipped_scopes'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-340">                    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"skipped_scopes"</span><span class="p">)</span>
+</span><span id="line-341">                    <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-342">                <span class="p">)</span>
+</span><span id="line-343">                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-344">                    <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'query_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'outcome'</span><span class="p">)</span><span class="si">:</span><span class="s2">9</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'caller'</span><span class="p">)</span><span class="si">}</span><span class="s2">  "</span>
+</span><span id="line-345">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'query'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">  scopes=</span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'scopes'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">[])</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'-'</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-346">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">skipped</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-347">                <span class="p">)</span>
+</span><span id="line-348">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">:</span>
+</span><span id="line-349">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">reformulation chains (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">)</span><span class="si">}</span><span class="s2">):"</span><span class="p">)</span>
+</span><span id="line-350">            <span class="k">for</span> <span class="n">chain</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">:</span>
+</span><span id="line-351">                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">chain</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'caller'</span><span class="p">)</span><span class="si">}</span><span class="s2">:"</span><span class="p">)</span>
+</span><span id="line-352">                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">:</span>
+</span><span id="line-353">                    <span class="n">top</span> <span class="o">=</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hits"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[{}])[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"-"</span>
+</span><span id="line-354">                    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"    </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'query_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'query'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">  -&gt; </span><span class="si">{</span><span class="n">top</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-355">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">:</span>
+</span><span id="line-356">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">feedback (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">)</span><span class="si">}</span><span class="s2">):"</span><span class="p">)</span>
+</span><span id="line-357">            <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">:</span>
+</span><span id="line-358">                <span class="n">said</span> <span class="o">=</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span id="line-359">                    <span class="n">s</span>
+</span><span id="line-360">                    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span>
+</span><span id="line-361">                        <span class="sa">f</span><span class="s2">"wanted </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s1">'wanted'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"wanted"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-362">                        <span class="sa">f</span><span class="s2">"wrong </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s1">'wrong'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"wrong"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-363">                        <span class="sa">f</span><span class="s2">"found elsewhere: </span><span class="si">{</span><span class="n">f</span><span class="p">[</span><span class="s1">'found_elsewhere'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-364">                        <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"found_elsewhere"</span><span class="p">)</span>
+</span><span id="line-365">                        <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-366">                    <span class="p">)</span>
+</span><span id="line-367">                    <span class="k">if</span> <span class="n">s</span>
+</span><span id="line-368">                <span class="p">)</span>
+</span><span id="line-369">                <span class="n">query</span> <span class="o">=</span> <span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query"</span><span class="p">)</span>
+</span><span id="line-370">                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">f</span><span class="p">[</span><span class="s1">'query_id'</span><span class="p">]</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">query</span><span class="si">!r}</span><span class="s2">  </span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-371">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">):</span>
+</span><span id="line-372">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no misses recorded"</span><span class="p">)</span>
+</span><span id="line-373">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
 
-</span><span id="line-373">
 </span><span id="line-374">
-</span><span id="line-375"><span class="k">def</span><span class="w"> </span><span class="nf">_human</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-376">    <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"w"</span><span class="p">,</span> <span class="mi">7</span> <span class="o">*</span> <span class="mi">86400</span><span class="p">),</span> <span class="p">(</span><span class="s2">"d"</span><span class="p">,</span> <span class="mi">86400</span><span class="p">),</span> <span class="p">(</span><span class="s2">"h"</span><span class="p">,</span> <span class="mi">3600</span><span class="p">),</span> <span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">60</span><span class="p">)):</span>
-</span><span id="line-377">        <span class="k">if</span> <span class="n">seconds</span> <span class="o">&gt;=</span> <span class="n">size</span> <span class="ow">and</span> <span class="n">seconds</span> <span class="o">%</span> <span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-378">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="si">}{</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-379">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span><span class="si">}</span><span class="s2">s"</span>
-</span><span id="line-380">
+</span><span id="line-375">
+</span><span id="line-376"><span class="k">def</span><span class="w"> </span><span class="nf">_human</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-377">    <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"w"</span><span class="p">,</span> <span class="mi">7</span> <span class="o">*</span> <span class="mi">86400</span><span class="p">),</span> <span class="p">(</span><span class="s2">"d"</span><span class="p">,</span> <span class="mi">86400</span><span class="p">),</span> <span class="p">(</span><span class="s2">"h"</span><span class="p">,</span> <span class="mi">3600</span><span class="p">),</span> <span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">60</span><span class="p">)):</span>
+</span><span id="line-378">        <span class="k">if</span> <span class="n">seconds</span> <span class="o">&gt;=</span> <span class="n">size</span> <span class="ow">and</span> <span class="n">seconds</span> <span class="o">%</span> <span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-379">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="si">}{</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-380">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span><span class="si">}</span><span class="s2">s"</span>
 </span><span id="line-381">
-</span><span id="line-382"><span class="n">_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W_]{3,}"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">UNICODE</span><span class="p">)</span>
-</span><span id="line-383">
+</span><span id="line-382">
+</span><span id="line-383"><span class="n">_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W_]{3,}"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">UNICODE</span><span class="p">)</span>
 </span><span id="line-384">
-</span><span id="line-385"><span class="k">def</span><span class="w"> </span><span class="nf">_words</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-386">    <span class="k">return</span> <span class="p">{</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">query</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)}</span>
-</span><span id="line-387">
+</span><span id="line-385">
+</span><span id="line-386"><span class="k">def</span><span class="w"> </span><span class="nf">_words</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-387">    <span class="k">return</span> <span class="p">{</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">query</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)}</span>
 </span><span id="line-388">
-</span><span id="line-389"><span class="k">def</span><span class="w"> </span><span class="nf">_asks_again</span><span class="p">(</span><span class="n">prev</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">window_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">flagged</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-390"><span class="w">    </span><span class="sd">"""``r`` reformulates ``prev``: soon after it, and after a miss or on a shared word."""</span>
-</span><span id="line-391">    <span class="k">if</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))</span> <span class="o">-</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="n">window_s</span><span class="p">:</span>
-</span><span id="line-392">        <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-393">    <span class="n">missed</span> <span class="o">=</span> <span class="n">_is_miss</span><span class="p">(</span><span class="n">prev</span><span class="p">)</span> <span class="ow">or</span> <span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">flagged</span>
-</span><span id="line-394">    <span class="k">return</span> <span class="n">missed</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_words</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query"</span><span class="p">))</span> <span class="o">&amp;</span> <span class="n">_words</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query"</span><span class="p">)))</span>
-</span><span id="line-395">
+</span><span id="line-389">
+</span><span id="line-390"><span class="k">def</span><span class="w"> </span><span class="nf">_asks_again</span><span class="p">(</span><span class="n">prev</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">window_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">flagged</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-391"><span class="w">    </span><span class="sd">"""``r`` reformulates ``prev``: soon after it, and after a miss or on a shared word."""</span>
+</span><span id="line-392">    <span class="k">if</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))</span> <span class="o">-</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="n">window_s</span><span class="p">:</span>
+</span><span id="line-393">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-394">    <span class="n">missed</span> <span class="o">=</span> <span class="n">_is_miss</span><span class="p">(</span><span class="n">prev</span><span class="p">)</span> <span class="ow">or</span> <span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">flagged</span>
+</span><span id="line-395">    <span class="k">return</span> <span class="n">missed</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_words</span><span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query"</span><span class="p">))</span> <span class="o">&amp;</span> <span class="n">_words</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query"</span><span class="p">)))</span>
 </span><span id="line-396">
-</span><span id="line-397"><span class="k">def</span><span class="w"> </span><span class="nf">_chains</span><span class="p">(</span>
-</span><span id="line-398">    <span class="n">searches</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">window_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">flagged</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span id="line-399"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
-</span><span id="line-400"><span class="w">    </span><span class="sd">"""Reformulation chains: per (caller, session), consecutive asks-again links; keep 2+."""</span>
-</span><span id="line-401">    <span class="n">by_who</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-402">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">searches</span><span class="p">:</span>
-</span><span id="line-403">        <span class="n">by_who</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"caller"</span><span class="p">),</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
-</span><span id="line-404">    <span class="n">chains</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-405">    <span class="k">for</span> <span class="n">rs</span> <span class="ow">in</span> <span class="n">by_who</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-</span><span id="line-406">        <span class="n">current</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-407">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))):</span>
-</span><span id="line-408">            <span class="k">if</span> <span class="n">current</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_asks_again</span><span class="p">(</span><span class="n">current</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">r</span><span class="p">,</span> <span class="n">window_s</span><span class="p">,</span> <span class="n">flagged</span><span class="p">):</span>
-</span><span id="line-409">                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">current</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-410">                    <span class="n">chains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
-</span><span id="line-411">                <span class="n">current</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-412">            <span class="n">current</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
-</span><span id="line-413">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">current</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-414">            <span class="n">chains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
-</span><span id="line-415">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">chains</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)))</span>
-</span><span id="line-416">
-</span><span id="line-417">
+</span><span id="line-397">
+</span><span id="line-398"><span class="k">def</span><span class="w"> </span><span class="nf">_chains</span><span class="p">(</span>
+</span><span id="line-399">    <span class="n">searches</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">window_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">flagged</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span id="line-400"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+</span><span id="line-401"><span class="w">    </span><span class="sd">"""Reformulation chains: per (caller, session), consecutive asks-again links; keep 2+.</span>
+</span><span id="line-402">
+</span><span id="line-403"><span class="sd">    A search that was a step of another verb (``ir related``) is in none.</span>
+</span><span id="line-404"><span class="sd">    """</span>
+</span><span id="line-405">    <span class="n">by_who</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-406">    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">searches</span><span class="p">:</span>
+</span><span id="line-407">        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verb"</span><span class="p">):</span>
+</span><span id="line-408">            <span class="k">continue</span>
+</span><span id="line-409">        <span class="n">by_who</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"caller"</span><span class="p">),</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+</span><span id="line-410">    <span class="n">chains</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-411">    <span class="k">for</span> <span class="n">rs</span> <span class="ow">in</span> <span class="n">by_who</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+</span><span id="line-412">        <span class="n">current</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-413">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))):</span>
+</span><span id="line-414">            <span class="k">if</span> <span class="n">current</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_asks_again</span><span class="p">(</span><span class="n">current</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">r</span><span class="p">,</span> <span class="n">window_s</span><span class="p">,</span> <span class="n">flagged</span><span class="p">):</span>
+</span><span id="line-415">                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">current</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-416">                    <span class="n">chains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+</span><span id="line-417">                <span class="n">current</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-418">            <span class="n">current</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+</span><span id="line-419">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">current</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-420">            <span class="n">chains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+</span><span id="line-421">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">chains</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)))</span>
+</span><span id="line-422">
+</span><span id="line-423">
 <div class="viewcode-block" id="misses">
 <a class="viewcode-back" href="../../_autosummary/ir.querylog.html#ir.querylog.misses">[docs]</a>
-</span><span id="line-418"><span class="k">def</span><span class="w"> </span><span class="nf">misses</span><span class="p">(</span>
-</span><span id="line-419">    <span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-420">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-421">    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">=</span> <span class="s2">"7d"</span><span class="p">,</span>
-</span><span id="line-422">    <span class="n">window</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_CHAIN_WINDOW_S</span><span class="p">,</span>
-</span><span id="line-423">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-424"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MissReport</span><span class="p">:</span>
-</span><span id="line-425"><span class="w">    </span><span class="sd">"""The searches that missed in the last ``since``: failed, chained, or flagged.</span>
-</span><span id="line-426">
-</span><span id="line-427"><span class="sd">    ``since``: a duration (a bare number is days). ``window``: how close two searches by</span>
-</span><span id="line-428"><span class="sd">    one caller must be to form a reformulation chain (a bare number is seconds).</span>
-</span><span id="line-429">
-</span><span id="line-430"><span class="sd">    &gt;&gt;&gt; log = MemoryLog()</span>
-</span><span id="line-431"><span class="sd">    &gt;&gt;&gt; a = log_find(log, query="acme", caller="x", hits=[], outcome="zero", now=100)</span>
-</span><span id="line-432"><span class="sd">    &gt;&gt;&gt; b = log_find(log, query="acme corp", caller="x", hits=[{"id": "y"}],</span>
-</span><span id="line-433"><span class="sd">    ...              outcome="hits", now=160)</span>
-</span><span id="line-434"><span class="sd">    &gt;&gt;&gt; report = misses(log, since="1d", now=200)</span>
-</span><span id="line-435"><span class="sd">    &gt;&gt;&gt; [r["query"] for r in report.failed], [len(c) for c in report.chains]</span>
-</span><span id="line-436"><span class="sd">    (['acme'], [2])</span>
-</span><span id="line-437"><span class="sd">    """</span>
-</span><span id="line-438">    <span class="n">log</span> <span class="o">=</span> <span class="n">default_log</span><span class="p">()</span> <span class="k">if</span> <span class="n">log</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">log</span>
-</span><span id="line-439">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span id="line-440">    <span class="n">since_s</span> <span class="o">=</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">since</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"d"</span><span class="p">)</span>
-</span><span id="line-441">    <span class="n">window_s</span> <span class="o">=</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"s"</span><span class="p">)</span>
-</span><span id="line-442">    <span class="n">cutoff</span> <span class="o">=</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since_s</span>
-</span><span id="line-443">    <span class="n">everything</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">log</span><span class="p">)</span>  <span class="c1"># one pass: the log may be a one-shot iterator</span>
-</span><span id="line-444">    <span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">everything</span> <span class="k">if</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="n">cutoff</span><span class="p">]</span>
-</span><span id="line-445">    <span class="n">searches</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"feedback"</span><span class="p">]</span>
-</span><span id="line-446">    <span class="n">feedback_records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"feedback"</span><span class="p">]</span>
-</span><span id="line-447">    <span class="c1"># Feedback may arrive days after its search: look the search up in the whole log.</span>
-</span><span id="line-448">    <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-449">        <span class="n">r</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]:</span> <span class="n">r</span>
-</span><span id="line-450">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">everything</span>
-</span><span id="line-451">        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"feedback"</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span>
-</span><span id="line-452">    <span class="p">}</span>
-</span><span id="line-453">    <span class="n">flagged</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">feedback_records</span><span class="p">}</span>
-</span><span id="line-454">    <span class="k">return</span> <span class="n">MissReport</span><span class="p">(</span>
-</span><span id="line-455">        <span class="n">since_s</span><span class="o">=</span><span class="n">since_s</span><span class="p">,</span>
-</span><span id="line-456">        <span class="n">window_s</span><span class="o">=</span><span class="n">window_s</span><span class="p">,</span>
-</span><span id="line-457">        <span class="n">n_searches</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">searches</span><span class="p">),</span>
-</span><span id="line-458">        <span class="n">failed</span><span class="o">=</span><span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">searches</span> <span class="k">if</span> <span class="n">_is_miss</span><span class="p">(</span><span class="n">r</span><span class="p">)],</span>
-</span><span id="line-459">        <span class="n">chains</span><span class="o">=</span><span class="n">_chains</span><span class="p">(</span><span class="n">searches</span><span class="p">,</span> <span class="n">window_s</span><span class="p">,</span> <span class="n">flagged</span><span class="p">),</span>
-</span><span id="line-460">        <span class="n">feedback</span><span class="o">=</span><span class="p">[</span>
-</span><span id="line-461">            <span class="p">{</span><span class="o">**</span><span class="n">f</span><span class="p">,</span> <span class="s2">"search"</span><span class="p">:</span> <span class="n">by_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">))}</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">feedback_records</span>
-</span><span id="line-462">        <span class="p">],</span>
-</span><span id="line-463">    <span class="p">)</span></div>
+</span><span id="line-424"><span class="k">def</span><span class="w"> </span><span class="nf">misses</span><span class="p">(</span>
+</span><span id="line-425">    <span class="n">log</span><span class="p">:</span> <span class="n">QueryLog</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-426">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-427">    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">=</span> <span class="s2">"7d"</span><span class="p">,</span>
+</span><span id="line-428">    <span class="n">window</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_CHAIN_WINDOW_S</span><span class="p">,</span>
+</span><span id="line-429">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-430"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MissReport</span><span class="p">:</span>
+</span><span id="line-431"><span class="w">    </span><span class="sd">"""The searches that missed in the last ``since``: failed, chained, or flagged.</span>
+</span><span id="line-432">
+</span><span id="line-433"><span class="sd">    ``since``: a duration (a bare number is days). ``window``: how close two searches by</span>
+</span><span id="line-434"><span class="sd">    one caller must be to form a reformulation chain (a bare number is seconds).</span>
+</span><span id="line-435">
+</span><span id="line-436"><span class="sd">    &gt;&gt;&gt; log = MemoryLog()</span>
+</span><span id="line-437"><span class="sd">    &gt;&gt;&gt; a = log_find(log, query="acme", caller="x", hits=[], outcome="zero", now=100)</span>
+</span><span id="line-438"><span class="sd">    &gt;&gt;&gt; b = log_find(log, query="acme corp", caller="x", hits=[{"id": "y"}],</span>
+</span><span id="line-439"><span class="sd">    ...              outcome="hits", now=160)</span>
+</span><span id="line-440"><span class="sd">    &gt;&gt;&gt; report = misses(log, since="1d", now=200)</span>
+</span><span id="line-441"><span class="sd">    &gt;&gt;&gt; [r["query"] for r in report.failed], [len(c) for c in report.chains]</span>
+</span><span id="line-442"><span class="sd">    (['acme'], [2])</span>
+</span><span id="line-443"><span class="sd">    """</span>
+</span><span id="line-444">    <span class="n">log</span> <span class="o">=</span> <span class="n">default_log</span><span class="p">()</span> <span class="k">if</span> <span class="n">log</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">log</span>
+</span><span id="line-445">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span id="line-446">    <span class="n">since_s</span> <span class="o">=</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">since</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"d"</span><span class="p">)</span>
+</span><span id="line-447">    <span class="n">window_s</span> <span class="o">=</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"s"</span><span class="p">)</span>
+</span><span id="line-448">    <span class="n">cutoff</span> <span class="o">=</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since_s</span>
+</span><span id="line-449">    <span class="n">everything</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">log</span><span class="p">)</span>  <span class="c1"># one pass: the log may be a one-shot iterator</span>
+</span><span id="line-450">    <span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">everything</span> <span class="k">if</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="n">cutoff</span><span class="p">]</span>
+</span><span id="line-451">    <span class="n">searches</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"feedback"</span><span class="p">]</span>
+</span><span id="line-452">    <span class="n">feedback_records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"feedback"</span><span class="p">]</span>
+</span><span id="line-453">    <span class="c1"># Feedback may arrive days after its search: look the search up in the whole log.</span>
+</span><span id="line-454">    <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-455">        <span class="n">r</span><span class="p">[</span><span class="s2">"query_id"</span><span class="p">]:</span> <span class="n">r</span>
+</span><span id="line-456">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">everything</span>
+</span><span id="line-457">        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"feedback"</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span>
+</span><span id="line-458">    <span class="p">}</span>
+</span><span id="line-459">    <span class="n">flagged</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">feedback_records</span><span class="p">}</span>
+</span><span id="line-460">    <span class="k">return</span> <span class="n">MissReport</span><span class="p">(</span>
+</span><span id="line-461">        <span class="n">since_s</span><span class="o">=</span><span class="n">since_s</span><span class="p">,</span>
+</span><span id="line-462">        <span class="n">window_s</span><span class="o">=</span><span class="n">window_s</span><span class="p">,</span>
+</span><span id="line-463">        <span class="n">n_searches</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">searches</span><span class="p">),</span>
+</span><span id="line-464">        <span class="n">failed</span><span class="o">=</span><span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">searches</span> <span class="k">if</span> <span class="n">_is_miss</span><span class="p">(</span><span class="n">r</span><span class="p">)],</span>
+</span><span id="line-465">        <span class="n">chains</span><span class="o">=</span><span class="n">_chains</span><span class="p">(</span><span class="n">searches</span><span class="p">,</span> <span class="n">window_s</span><span class="p">,</span> <span class="n">flagged</span><span class="p">),</span>
+</span><span id="line-466">        <span class="n">feedback</span><span class="o">=</span><span class="p">[</span>
+</span><span id="line-467">            <span class="p">{</span><span class="o">**</span><span class="n">f</span><span class="p">,</span> <span class="s2">"search"</span><span class="p">:</span> <span class="n">by_id</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_id"</span><span class="p">))}</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">feedback_records</span>
+</span><span id="line-468">        <span class="p">],</span>
+</span><span id="line-469">    <span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -720,7 +727,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=3b84622e"></script>
+    <script src="../../_static/documentation_options.js?v=d39ec1ec"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
