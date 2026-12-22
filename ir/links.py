@@ -71,7 +71,7 @@ PART_OF = "part_of"
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 3
+_GRAPH_VERSION = 4
 
 #: Graphs kept in the cache folder beside the default one, for calls with ``corpora=``.
 _MAX_KEPT = 4
@@ -676,7 +676,9 @@ class _Index:
 
         Of several things that answer to a name, the one in the same folder; if that does
         not settle it, none, rather than a guess. One file indexed in two corpora is one
-        thing: its node in the corpus of ``near``, else the first by name.
+        thing: its node in the corpus of ``near``, else in the first by name. When that corpus
+        has several records of the file, the link is to none of them in particular; one that
+        ``near`` makes to its own file is to itself.
         """
         form, _, name = target.partition(":")
         if form == "skill":  # ``plugin:skill`` is listed under the skill's own name
@@ -696,8 +698,15 @@ class _Index:
         if len(things) != 1:
             return None, True
         ((*same,),) = things.values()
-        corpus = self._nodes[near]["corpus"]
-        return min(same, key=lambda i: (self._nodes[i]["corpus"] != corpus, i)), False
+        if near in same:
+            return near, False
+        by_corpus: dict[str, list[str]] = defaultdict(list)
+        for id_ in same:
+            by_corpus[self._nodes[id_]["corpus"]].append(id_)
+        records = (
+            by_corpus.get(self._nodes[near]["corpus"]) or min(by_corpus.items())[1]
+        )
+        return (records[0], False) if len(records) == 1 else (None, True)
 
     def _things(self, form: str, name: str, found: Sequence[str]) -> tuple[int, dict]:
         """How many files ``found`` are, and ``{folder: {file: [ids]}}``."""
@@ -1068,11 +1077,14 @@ def link_graph(
 
 
 def _without_other_files(graph: LinkGraph) -> LinkGraph:
-    """``graph`` without the files that no indexed thing answers to, and their links."""
+    """``graph`` without the files that no indexed thing answers to, and their links.
+
+    One that several answer to stays: they are indexed, and give its path themselves.
+    """
     nodes = {
         id_: node
         for id_, node in graph.nodes.items()
-        if node["indexed"] or not id_.startswith("file:")
+        if node["indexed"] or node["ambiguous"] or not id_.startswith("file:")
     }
     links = [x for x in graph.links if x.src in nodes and x.dst in nodes]
     return replace(graph, nodes=nodes, links=links)
