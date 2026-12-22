@@ -124,6 +124,7 @@ def register(
 
         entry["search_defaults"] = validate_search_defaults(search_defaults)
 
+    entry["params"] = _located(params)
     if visibility is not None:
         validate_audience(visibility, what="visibility")
     as_saved = json.loads(json.dumps(entry))  # (a tuple is read back as a list)
@@ -185,12 +186,51 @@ def _is_built(name: str) -> bool:
     return (data_dir() / "corpora" / safe_name(name)).is_dir()
 
 
+#: The parameters that name one file or folder.
+_LOCATIONS = ("root", "projects_root", "manifest")
+
+
+def _located(params: Mapping[str, Any], *, resolve: bool = False) -> dict[str, Any]:
+    """``params`` with absolute paths: a scheduled build runs from another folder.
+
+    A leading ``~`` or ``$VAR`` is kept as written, unless ``resolve``.
+
+    >>> _located({"root": "~/notes", "pattern": "a.md"})
+    {'root': '~/notes', 'pattern': 'a.md'}
+    """
+
+    def locate(path: Any, *, may_be_variable: bool = False) -> Any:
+        if not isinstance(path, (str, os.PathLike)):
+            return path
+        path = os.fspath(path)
+        if resolve:
+            path = os.path.expandvars(path) if may_be_variable else path
+            return os.path.abspath(os.path.expanduser(path))
+        is_as_written = path.startswith("~") or (
+            may_be_variable and path.startswith("$")
+        )
+        return path if is_as_written or Path(path).anchor else os.path.abspath(path)
+
+    def locate_extra(root: Any) -> Any:
+        if isinstance(root, Mapping) and "path" in root:
+            return {**root, "path": locate(root["path"], may_be_variable=True)}
+        return locate(root, may_be_variable=True)
+
+    out = {k: locate(v) if k in _LOCATIONS else v for k, v in params.items()}
+    if isinstance(out.get("extra_roots"), (list, tuple)):
+        out["extra_roots"] = [locate_extra(root) for root in out["extra_roots"]]
+    return out
+
+
 #: The keys of an entry that say what a build reads.
 _WHAT_IS_READ = ("kind", "params", "strategy", "storage")
 
 
 def definition_id(entry: Mapping[str, Any]) -> str:
     """What ``entry`` says a build is to read, as a digest that a full build leaves in its index.
+
+    A relative folder in an entry from an older ir is another one in every working folder,
+    and so is the digest.
 
     >>> notes = {"kind": "files", "params": {"root": "notes"}}
     >>> definition_id(notes) == definition_id({**notes, "visibility": "relay"})
@@ -199,6 +239,8 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     False
     """
     read = {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
+    if isinstance(read.get("params"), Mapping):
+        read["params"] = _located(read["params"], resolve=True)
     return hashlib.sha256(
         json.dumps(read, sort_keys=True, default=repr).encode("utf-8")
     ).hexdigest()[:16]

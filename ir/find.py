@@ -880,7 +880,7 @@ def find(
     patterns = list(excluded_patterns() if exclude is None else exclude)
 
     if (doc_filter := shown_to(audience, patterns=patterns)) is not None:
-        search = functools.partial(search, doc_filter=doc_filter)
+        search = _with_doc_filter(search, doc_filter)
 
     hits: list[FindHit] = []
     outcome, notes, error, per_source = "zero", [], None, {}
@@ -1047,6 +1047,24 @@ def _variants(
         if isinstance(q, str) and q.strip() and q not in out:
             out.append(q)
     return out
+
+
+def _with_doc_filter(search: Callable[..., Any], doc_filter: Callable):
+    """``search`` that ranks only what ``doc_filter`` lets through.
+
+    An engine that takes no ``doc_filter`` keyword ranks everything; what the exclude file
+    names is dropped from its hits all the same, after the search.
+    """
+
+    def search_filtered(corpora, query, **kw):
+        try:
+            return search(corpora, query, doc_filter=doc_filter, **kw)
+        except TypeError as e:
+            if "doc_filter" not in str(e):
+                raise
+            return search(corpora, query, **kw)
+
+    return search_filtered
 
 
 def _with_variants(search: Callable[..., Any], variants: Sequence[str]):

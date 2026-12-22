@@ -92,9 +92,9 @@ def visibility_of(
     which needs a label under each.
 
     >>> from ir.scopes import Scope
-    >>> scopes = [Scope("s", ("notes", "blog", "gone"), visibility="public")]
-    >>> entries = {"notes": {"visibility": "relay"}, "blog": {}}
-    >>> [visibility_of(c, scopes=scopes, registered=entries) for c in ("notes", "blog", "gone")]
+    >>> scopes = [Scope("s", ("demo_a", "demo_b", "demo_c"), visibility="public")]
+    >>> entries = {"demo_a": {"visibility": "relay"}, "demo_b": {}}
+    >>> [visibility_of(c, scopes=scopes, registered=entries) for c in scopes[0].corpora]
     ['relay', 'public', 'owner']
     """
     if scopes is None:

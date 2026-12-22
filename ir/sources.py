@@ -330,6 +330,8 @@ class CorpusSource:
     embedder: Any = "default"
     metadata_of: Callable[[str, Any], Mapping[str, Any]] | None = None
     #: Which registered definition this is (:func:`ir.registry.definition_id`), if it is one.
+    #: An index built from it can be opened to others, so a source that ``dataclasses.replace``
+    #: makes of it with another scope or strategy needs ``definition=None``.
     definition: str | None = None
 
     def items(self):

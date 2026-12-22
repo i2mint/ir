@@ -16,6 +16,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 from collections import OrderedDict
@@ -100,21 +101,12 @@ def redaction_of(store: CorpusStore) -> str | None:
     return next((kind for kind in ("custom", "default") if kind in used), None)
 
 
-def _is_same_file(metadata: Mapping, entry: Mapping, store: CorpusStore) -> bool:
-    """Whether the records of ``entry`` name the same local file as ``metadata``."""
-    from .find import LOCAL_PATH_KEYS
-
-    paths = {k: str(metadata[k]) for k in LOCAL_PATH_KEYS if metadata.get(k)}
-    if not paths:
-        return True
-    stored = [
-        store.meta[rid].get("metadata", {}) for rid in entry.get("record_ids", [])
-    ]
-    return all(
-        str(held.get(key, path)) == path
-        for held in stored
-        for key, path in paths.items()
-    )
+def _metadata_by_kind(rows) -> dict[str, list]:
+    """The metadata of ``(kind, index, metadata)`` rows: by kind, in the order of their index."""
+    out: dict[str, list] = {}
+    for kind, _index, metadata in sorted(rows, key=lambda row: row[1]):
+        out.setdefault(kind, []).append(metadata)
+    return _as_stored(out)
 
 
 def _redaction_kind(redact_id: str | None) -> str | None:
@@ -237,8 +229,47 @@ def build(
         (they are only refreshed by re-running with one, and only cleared per
         artifact by the ``full`` prune below) — so dropping ``edge_extractor``
         does not wipe a graph.
+
+    One build of a corpus on disk runs at a time: a second one waits for the first, also
+    from another process. Where the disk has no file locks they are not kept apart, and
+    then the index is not taken to be that of the registered definition
+    (:func:`ir.registry.awaits_build`).
     """
     store = CorpusStore.local(source.name) if store is None else store
+    with _one_at_a_time(store) as is_alone:
+        return _build(
+            source,
+            store=store,
+            embedder=embedder,
+            full=full,
+            batch_size=batch_size,
+            edge_extractor=edge_extractor,
+            redact=redact,
+            is_alone=is_alone,
+        )
+
+
+def _one_at_a_time(store: CorpusStore):
+    """A context in which no other build writes to ``store``; gives whether that is sure."""
+    if store.index_dir is None:
+        return contextlib.nullcontext(True)
+    from dol import file_lock
+
+    return file_lock(store.index_dir / "build")
+
+
+def _build(
+    source: CorpusSource,
+    *,
+    store: CorpusStore,
+    embedder: Any,
+    full: bool,
+    batch_size: int,
+    edge_extractor: Callable | None,
+    redact: Callable[[str], str] | None,
+    is_alone: bool,
+) -> Corpus:
+    """:func:`build`, while no other one runs."""
     spec = embedder if embedder is not None else source.embedder
     emb, emb_id = make_embedder(spec)
     strat_id = _strategy_id(source.indexing_strategy)
@@ -271,6 +302,12 @@ def build(
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
     is_marked = False
+    is_redefined = (
+        source.definition is not None and held.get("definition") != source.definition
+    )
+    # Whether, once a full build ends, the index holds what the definition says and no more.
+    # From nothing, any build does that.
+    is_whole = is_alone and (full or not is_redefined or not len(store.ledger))
 
     def mark_unfinished() -> None:
         """Say in the stored config, before the first change, that a build is under way.
@@ -323,6 +360,37 @@ def build(
         return (before and REDACTED_MARK in shown.lower()) or redact_values(
             stored, redact, by_key=by_key
         ) != stored
+
+    def says_the_same(entry, artifact_id, raw) -> bool:
+        """Whether the records of ``entry`` carry the metadata that ``source`` gives now.
+
+        The same words under the same name can be of another file, or have been indexed with
+        metadata that the definition no longer keeps.
+        """
+        # (without the synopsis, which would be written again to be compared)
+        strategy = getattr(
+            source.indexing_strategy, "strategy", source.indexing_strategy
+        )
+        extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
+        if redact and isinstance(raw, (str, Mapping)):
+            raw = redact_values(raw, redact, by_key=by_key)
+        plan = strategy.decompose(artifact_id, raw, extra)
+        fields = dict(plan.filter_fields)
+        if redact:
+            fields = redact_values(fields, redact, by_key=by_key)
+        given = _metadata_by_kind(
+            (kind, i, metadata)
+            for kind, i, _text, metadata in surfaces_to_store(plan, fields)
+        )
+        metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
+        stored = _metadata_by_kind(
+            (m["surface_kind"], m["surface_index"], m["metadata"]) for m in metas
+        )
+        synopses = [m for kind in stored.keys() - given.keys() for m in stored[kind]]
+        return all(stored.get(kind) == given[kind] for kind in given) and all(
+            {k: v for k, v in m.items() if k != "synthesizer_id"} == _as_stored(fields)
+            for m in synopses
+        )
 
     def surfaces_to_store(plan, fields) -> list[tuple[str, int, str, dict]]:
         """``(kind, index, text, metadata)`` of each surface, redacted, as stored."""
@@ -427,13 +495,11 @@ def build(
             and prev.get("strategy_id") == strat_id
             and all(rid in stored_ids for rid in prev.get("record_ids", []))
         )
-        if (
-            unchanged
-            and source.metadata_of
-            and held.get("definition") != source.definition
-        ):
-            # The same words under the same name, but perhaps of another file.
-            unchanged = _is_same_file(source.metadata_of(artifact_id, raw), prev, store)
+        if unchanged and is_redefined:
+            if redact or prev.get("redact_id", DEFAULT_REDACT_ID) is None:
+                unchanged = says_the_same(prev, artifact_id, raw)
+            else:  # it stays redacted, so it cannot be compared
+                is_whole = False
         # Indexed under other redaction (or none): look once, redo only if needed.
         # Whatever was indexed before may sit in a derived lexical index, so that is
         # dropped once, whether or not this artifact changed.
@@ -501,8 +567,8 @@ def build(
 
     # What a reader of the source files must apply to show what the index may.
     config["redact"] = redaction_of(store) if len(store.ledger) else "default"
-    # What the index holds all of, and nothing else (see registry.awaits_build).
-    if source.definition and (full or held.get("definition") == source.definition):
+    # What the index holds, and nothing else (see registry.awaits_build).
+    if source.definition and is_whole:
         config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
