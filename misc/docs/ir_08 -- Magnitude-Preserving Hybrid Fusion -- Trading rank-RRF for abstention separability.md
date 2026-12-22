@@ -174,6 +174,8 @@ Question: does blend now win outright, so that it should become the default hybr
 
 **Decision: the default stays `fusion="rrf"`.** Blend does not win outright; it trades lexical-only recall on terse corpora for abstention, exactly the mechanism §4.2 describes. What #168 asked for on the abstention side is covered by the warning `discover(min_score="auto")` now gives under rank fusion (#174), which points at `fusion="blend"`. The per-corpus default fusion of §7 (skills and reports → blend, packages → rrf) is the change these numbers support, if a consumer needs it.
 
+**Follow-up, 2026-12-22 (#183)**: measured again on other cases, with floors fitted on one half and scored on the other, in the last addendum of `ir_12`. The abstention gain holds on `skills` and `reports`. Ranking is level on `skills`; recall@10 falls on `reports`. No preset has changed yet.
+
 ## REFERENCES
 
 1. [`ir_07` — Min-Score Calibration](ir_07%20--%20Min-Score%20Calibration%20--%20Abstention%20floors%20from%20score-distribution%20separability.md): abstention as 1-D separability; the original hybrid-is-worst finding.
