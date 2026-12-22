@@ -24,8 +24,8 @@ def _graph(*links, **flags):
     return LinkGraph({i: _node(i, **marks[i]) for i in ids}, links)
 
 
-def _hit(id_, *, parts=()):
-    return SimpleNamespace(id=id_, parts=parts or (("n", id_),))
+def _hit(id_, *, source="n", **parts):
+    return SimpleNamespace(id=id_, source=source, **parts)
 
 
 def _finds(*hits, outcome="hits", error=None, note=""):
@@ -81,7 +81,7 @@ def test_the_walk_with_nothing_to_walk():
     assert walk_scores([], {"a": 2}) == {"a": pytest.approx(1)}
     alone = walk_scores([("a", "b")], {"a": 1, "z": 1})
     assert set(alone) == {"a", "b", "z"} and sum(alone.values()) == pytest.approx(1)
-    for weights in ({"a": 0}, {"a": 1, "b": -1}):
+    for weights in ({"a": 0}, {"a": 1, "b": -1}, {"a": float("inf")}):
         with pytest.raises(ValueError, match="weights"):
             walk_scores([("a", "b")], weights)
     for restart in (0, -1, 1.5):
@@ -107,6 +107,14 @@ def test_the_walk_goes_on_until_it_is_exact(restart):
     assert [scores.get(x, 0) for x in names] == pytest.approx(exact.tolist(), abs=1e-8)
 
 
+def test_the_walk_ends_when_rounding_keeps_it_from_getting_closer():
+    names = [f"{i:02}" for i in range(60)]
+    chain = zip(names, names[1:], strict=False)
+    assert sum(walk_scores(chain, {"00": 1}, restart=0.001).values()) == pytest.approx(
+        1
+    )
+
+
 def test_ties_are_settled_by_name_on_every_run():
     """Strings hash differently in each process, so the order must not come from a set."""
     import os
@@ -115,11 +123,13 @@ def test_ties_are_settled_by_name_on_every_run():
 
     code = (
         "import test_related as t\n"
-        "pairs = [('n:hub', f'n:s{i}') for i in range(40)]\n"
-        "pairs += [(f'n:s{i}', f'n:s{(i + 1) % 40}') for i in range(40)]\n"
-        "d = t.related('q', k=6, graph=t._graph(*pairs), "
-        "find=t._finds(t._hit('hub')))\n"
-        "print(d['related'])"
+        # five hits, each with things of its own (and theirs), three with things they share
+        "own = [(f'n:{h}', f'n:{h}{j}') for h in 'abcde' for j in range(23)]\n"
+        "far = [(own, f'{own}_{m}') for _, own in own for m in range(3)]\n"
+        "shared = [(f'n:{h}', f'n:s{j}') for h in 'ace' for j in range(30)]\n"
+        "graph = t._graph(*own, *far, *shared)\n"
+        "find = t._finds(*map(t._hit, 'abcde'))\n"
+        "print(t.related('q', k=200, graph=graph, find=find)['related'])"
     )
     here = os.path.dirname(__file__)
     path = os.pathsep.join([here, *filter(None, sys.path)])
@@ -131,9 +141,10 @@ def test_ties_are_settled_by_name_on_every_run():
             text=True,
             check=True,
         ).stdout
-        for seed in ("1", "2")
+        for seed in ("1", "2", "3")
     }
-    assert seen == {"['n:s0', 'n:s1', 'n:s10', 'n:s11', 'n:s12', 'n:s13']\n"}
+    (order,) = seen
+    assert order.startswith("['n:s0', 'n:s1', 'n:s10', 'n:s11', 'n:s12', 'n:s13'")
 
 
 # ----- from a query ----- #
@@ -208,6 +219,78 @@ def test_a_file_in_two_corpora_is_one_thing(tmp_path):
     document = related("q", graph=graph, find=find)
     assert document["found"] == ["b:x"]
     assert set(document["related"]) == {"n:c", "n:d", "a:y"}
+
+
+def test_the_records_one_corpus_keeps_in_a_file_stay_apart(tmp_path):
+    """Else the links of one would be told of the other."""
+    graph = _graph(("n:row1", "n:doc"), ("n:row2", "n:other"), ("b:log", "n:far"))
+    for id_ in ("n:row1", "n:row2", "b:log"):
+        graph.nodes[id_]["path"] = str(tmp_path / "log.md")
+    document = related("q", graph=graph, find=_finds(_hit("row2")))
+    assert document["found"] == ["n:row2"] and document["related"] == ["n:other"]
+
+
+def test_two_packages_that_share_a_readme_are_two_and_a_readme_is_its_packages(
+    tmp_path,
+):
+    for name in ("pa", "pb"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "pa" / "README.md").write_text("# Both\n")
+    try:
+        (tmp_path / "pb" / "README.md").symlink_to(tmp_path / "pa" / "README.md")
+    except OSError:
+        pytest.skip("no links here")
+    graph = _graph(("p:pa", "p:pc"), ("q:pb", "p:pd"), ("r:readme", "n:x"))
+    for id_, path in (("p:pa", "pa"), ("q:pb", "pb")):
+        graph.nodes[id_].update(kind="package", path=str(tmp_path / path))
+    graph.nodes["r:readme"]["path"] = str(tmp_path / "pa" / "README.md")
+    document = related("q", graph=graph, find=_finds(_hit("pa", source="p")))
+    assert document["related"] == ["n:x", "p:pc"]
+
+
+def test_an_indexed_thing_is_never_shown_as_the_name_several_things_answer_to(tmp_path):
+    graph = _graph(
+        ("n:a", "repos:lib"), ("n:b", "file:lib"), lib={"path": str(tmp_path)}
+    )
+    graph.nodes["file:lib"].update(ambiguous=True, indexed=False)
+    document = related("q", graph=graph, find=_finds(_hit("a")))
+    assert document["related"] == ["repos:lib"]
+
+
+def test_a_ranking_of_the_whole_graph_gives_only_what_the_hits_reach():
+    graph = _graph(("n:a", "n:b"), ("n:b", "n:c"), ("n:b", "n:d"), ("n:x", "n:y"))
+    seen = []
+
+    def degree(pairs, starts):
+        seen.extend([len(list(pairs)), len(list(pairs))])
+        return {i: sum(i in pair for pair in pairs) for pair in pairs for i in pair}
+
+    document = related("q", graph=graph, find=_finds(_hit("a")), rank=degree)
+    assert document["related"] == ["n:b", "n:c", "n:d"] and seen == [4, 4]
+    assert "2 scored, but no link leads there" in document["note"]
+
+
+def test_small_scores_keep_their_order():
+    graph = _graph(("n:a", "n:b"), ("n:a", "n:c"))
+    small = lambda pairs, starts: {"n:b": 1e-11, "n:c": 9e-11}
+    document = related("q", graph=graph, find=_finds(_hit("a")), rank=small)
+    assert document["related"] == ["n:c", "n:b"]
+
+
+def test_the_ids_of_a_merged_hit_are_not_mixed_across_corpora():
+    """``p:me/lib`` is another thing than the ``lib`` of p and the ``me/lib`` of r."""
+    from ir.find import FindHit, merge_same_thing
+
+    graph = _graph(("p:lib", "p:dep"), ("r:me/lib", "r:other"), ("p:me/lib", "p:wrong"))
+    link = "https://github.com/me/lib"
+    hits = [
+        FindHit("lib", "packages", "lib", link=link, source="p"),
+        FindHit("me/lib", "repos", "lib", link=link, source="r"),
+    ]
+    (merged,) = merge_same_thing(hits)
+    document = related("q", graph=graph, find=_finds(merged))
+    assert document["found"] == ["p:lib", "r:me/lib"]
+    assert document["related"] == ["p:dep", "r:other"]
 
 
 def test_another_ranking_can_be_given():
@@ -314,6 +397,8 @@ def test_cli_related(tmp_path, monkeypatch, capsys):
 
     F.find("zebra", scope="notes", caller="cli")
     verb("zebra", scope="notes", caller="cli")
+    related("zebra folder")
+    related("zebra folder kept")
     assert misses().chains == []
     before = [h.id for h in F.find("zebra", scope="notes", log=None).hits]
     assert before == ["uploads.md"]  # the search itself returns what it did

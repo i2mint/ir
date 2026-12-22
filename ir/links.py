@@ -617,7 +617,7 @@ class _Index:
                 if (number := _decision_number(stem)) is not None:
                     self._by["adr"][f"{here.parent.as_posix()}#{number}"].append(id_)
         self._nodes = nodes
-        self._file = {id_: real_file_of(node) or id_ for id_, node in nodes.items()}
+        self._file = {id_: _real_file(node) or id_ for id_, node in nodes.items()}
         self._grouped: dict[tuple, tuple[int, dict]] = {}
 
     def find(self, target: str, *, near: str) -> tuple[str | None, bool]:
@@ -664,7 +664,7 @@ class _Index:
         return os.path.dirname(self._nodes[id_]["path"] or "")
 
 
-def real_file_of(node: Mapping[str, Any]) -> str:
+def _real_file(node: Mapping[str, Any]) -> str:
     """The real file of a node (a package's is its README), ``""`` without a path."""
     path = node["path"] or ""
     if path and node["kind"] == "package":
