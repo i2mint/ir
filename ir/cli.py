@@ -595,7 +595,8 @@ def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=F
     to it. For "what is related", "what replaced this", "what else touches it"; for a plain
     lookup use ``ir find``, whose results this does not change. ``--scope`` is where the
     search looks (as in ``ir find``; the links go anywhere); ``--types supersedes,amends``
-    follows those links only. ``--json`` prints a nodes-and-links document. The search is
+    follows those links only. The links go to every built corpus, whoever it is for
+    (`ir visibility`): do not relay the result to other people unread. ``--json`` prints a nodes-and-links document. The search is
     logged like any other. Exits 1 when it fails.
     """
     import json as _json
@@ -604,14 +605,15 @@ def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=F
     from .find import find as _find
     from .related import describe_related
     from .related import related as _related
+    from .scopes import split_names
 
     try:
         document = _related(
             query,
             k=int(k),
             seeds=int(seeds),
-            types=types,
-            find=partial(_find, scope=scope, caller=caller),
+            types=split_names(types) or None,
+            find=partial(_find, scope=scope, caller=caller, verb="related"),
         )
     except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
         raise SystemExit(f"ir related: {error}") from None

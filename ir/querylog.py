@@ -397,9 +397,14 @@ def _asks_again(prev: dict, r: dict, window_s: float, flagged: set[str]) -> bool
 def _chains(
     searches: Sequence[dict], window_s: float, flagged: set[str] = frozenset()
 ) -> list[list[dict]]:
-    """Reformulation chains: per (caller, session), consecutive asks-again links; keep 2+."""
+    """Reformulation chains: per (caller, session), consecutive asks-again links; keep 2+.
+
+    A search that was a step of another verb (``ir related``) is in none.
+    """
     by_who: dict[tuple, list[dict]] = {}
     for r in searches:
+        if r.get("verb"):
+            continue
         by_who.setdefault((r.get("caller"), r.get("session")), []).append(r)
     chains = []
     for rs in by_who.values():

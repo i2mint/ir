@@ -12,20 +12,33 @@ word with the query, but it is linked. :func:`related` starts from the first hit
 The ranking is a personalised PageRank (:func:`walk_scores`): the chance of standing on a
 thing during a walk that follows links at random, in either direction, and often starts
 over at a hit. Something close to several hits comes first; a thing with a hundred links
-passes little on to each.
+passes little on to each. (:mod:`ir.traverse` spends a budget on a walk through one
+corpus and scores what it meets against the query; here only the links count.)
 
-Nothing here changes what ``ir find`` returns.
+Nothing here changes what ``ir find`` returns. The links go to every built corpus,
+whatever its label (:mod:`ir.visibility`): a result is for the owner of the machine.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
+from functools import partial
 from typing import Any
 
 import numpy as np
 
 from .find import find as _find
-from .links import HOW, MENTIONS, Link, LinkGraph, link_graph, link_record
+from .links import (
+    HOW,
+    Link,
+    LinkGraph,
+    link_graph,
+    link_rank,
+    link_record,
+    notes_on,
+    real_file_of,
+)
 from .scopes import split_names
 
 #: How many related things are given, and from how many hits the walk starts.
@@ -36,9 +49,14 @@ DFLT_SEEDS = 5
 #: a thing three links away gets an eighth of the walks, before they are shared out.
 DFLT_RESTART = 0.5
 
-#: The walk is over when a step moves less than this much of it.
-_TOLERANCE = 1e-9
-_MAX_STEPS = 200
+#: How far from the exact scores the walk may stop, and the digits that order two things:
+#: what differs by less is a tie, settled by name.
+_TOLERANCE = 1e-10
+_DIGITS = 9
+
+
+#: :func:`ir.find.find`, logged as a step of this verb.
+_search = partial(_find, verb="related")
 
 
 def walk_scores(
@@ -50,7 +68,7 @@ def walk_scores(
     """The personalised PageRank of every node reached from ``starts`` (``{node: weight}``).
 
     ``pairs`` are links, followed in both directions, each pair once however often it is
-    given. The scores sum to 1.
+    given. The scores sum to 1. A smaller ``restart`` goes further and takes longer.
 
     >>> scores = walk_scores([("a", "b"), ("b", "c"), ("x", "y")], {"a": 1.0})
     >>> sorted(scores, key=scores.get, reverse=True)
@@ -60,7 +78,9 @@ def walk_scores(
         raise ValueError(f"restart is a chance above 0 and up to 1, not {restart}")
     if not starts:
         return {}
-    ends = {tuple(sorted(pair)) for pair in pairs if pair[0] != pair[1]}
+    if min(starts.values()) < 0 or not sum(starts.values()) > 0:
+        raise ValueError("the weights of the starts are 0 or more, and not all 0")
+    ends = sorted({tuple(sorted(pair)) for pair in pairs if pair[0] != pair[1]})
     names = sorted({*starts, *(name for pair in ends for name in pair)})
     number = {name: i for i, name in enumerate(names)}
     one, other = (np.array([number[p[i]] for p in ends], dtype=int) for i in (0, 1))
@@ -70,16 +90,14 @@ def walk_scores(
     for name, weight in starts.items():
         home[number[name]] = weight
     home /= home.sum()
-    scores = home
-    for _ in range(_MAX_STEPS):
+    scores, error = home, 2.0
+    while error > _TOLERANCE:  # each step leaves at most ``1 - restart`` of the error
         shared = scores[source] / n_links[source]
         moved = np.bincount(target, weights=shared, minlength=len(names))
         stuck = scores[n_links == 0].sum()  # a hit with no link: the walk starts over
         after = restart * home + (1 - restart) * (moved + stuck * home)
-        change = np.abs(after - scores).sum()
+        error = np.abs(after - scores).sum() * (1 - restart) / restart
         scores = after
-        if change < _TOLERANCE:
-            break
     return {name: float(scores[i]) for name, i in number.items() if scores[i] > 0}
 
 
@@ -89,59 +107,84 @@ def related(
     k: int = DFLT_K,
     seeds: int = DFLT_SEEDS,
     types: str | Iterable[str] | None = None,
-    restart: float = DFLT_RESTART,
     graph: LinkGraph | None = None,
-    find: Callable[..., Any] = _find,
+    find: Callable[..., Any] = _search,
+    rank: Callable[..., Mapping[str, float]] = walk_scores,
 ) -> dict:
     """The ``k`` things most linked to the first ``seeds`` hits of ``query``, and how.
 
     Returns a nodes-and-links document, as :func:`ir.links.ego` does, with ``found`` (the
-    ids of the hits the walk started from) and ``related`` (ids, best first). ``links``
-    holds for each related thing a shortest way to it from a hit, so ``nodes`` can also
-    hold what lies between. A related node has its ``score``. ``unlinked`` are the hits
-    the graph does not know.
+    ids of the hits the walk started from) and ``related`` (ids, best first). A related
+    node has its ``score`` and its ``way``: the numbers, in ``links``, of the steps of one
+    shortest way to it from a hit. So ``nodes`` can also hold what lies between.
+    ``unlinked`` are the hits the graph does not know.
+
+    One file indexed in two corpora is one thing here, under the id that was found, else
+    the first by name. A target nothing answers to is walked through and never given, and
+    so is a package no corpus holds; a name several things answer to is not walked at all.
 
     ``types`` keeps only those link types. ``find(query, k=)`` is the search, so
-    ``functools.partial(ir.find.find, scope="research")`` narrows the start; ``graph``
-    defaults to the links of every built corpus. A name nothing answers to is walked
-    through but never given; one that several things answer to is neither.
+    ``functools.partial(ir.find.find, scope="research", verb="related")`` narrows the
+    start, and only the start: the links are followed into every corpus of ``graph``
+    (default: every built one), also those an ``audience`` given to ``find`` leaves out.
+    ``rank(pairs, starts)`` scores what is reached (``{id: score}``); for a walk that goes
+    further, ``functools.partial(walk_scores, restart=0.2)``.
     """
     result = find(query, k=seeds)
     graph = link_graph() if graph is None else graph
-    kept_types = set(split_names(types)) if types is not None else None
-    links = [
-        link
-        for link in graph.links
-        if (not kept_types or link.type in kept_types)
-        and not any(graph.nodes[id_]["ambiguous"] for id_ in (link.src, link.dst))
-    ]
     starts, unlinked = _starts(result.hits, graph)
-    scores = walk_scores(((x.src, x.dst) for x in links), starts, restart=restart)
+    one_id = _one_id_each(graph, first=starts)
+    found: dict[str, float] = {}
+    for id_, weight in starts.items():
+        found[one_id[id_]] = found.get(one_id[id_], 0) + weight
+    note = result.error or result.note
+    links = [
+        replace(link, src=one_id[link.src], dst=one_id[link.dst])
+        for link in graph.links
+        if not any(graph.nodes[id_]["ambiguous"] for id_ in (link.src, link.dst))
+    ]
+    if types is not None:
+        types, present = set(split_names(types)), {link.type for link in links}
+        links = [link for link in links if link.type in types]
+        if absent := sorted(types - present):
+            absent = f"no link is of type {', '.join(absent)} (there are: {', '.join(sorted(present))})"
+            note = " | ".join(filter(None, [note, absent]))
+    scores = rank(((x.src, x.dst) for x in links), found)
     ranked = sorted(
-        (i for i in scores if i not in starts and not graph.nodes[i]["dangling"]),
-        key=lambda id_: (-scores[id_], id_),
+        (i for i in scores if i not in found and _can_be_read(graph.nodes[i])),
+        key=lambda id_: (-round(scores[id_], _DIGITS), id_),
     )
     chosen = ranked[: max(0, k)]
-    ways = _ways(links, starts, chosen)
+    ways = _ways(links, found, chosen)
     steps = list(dict.fromkeys(link for way in ways.values() for link in way))
-    between = [id_ for link in steps for id_ in (link.src, link.dst)]
-    nodes = dict.fromkeys([*starts, *chosen, *between])
+    place = {link: n for n, link in enumerate(steps)}
+    between = (id_ for link in steps for id_ in (link.src, link.dst))
+    nodes = {
+        id_: dict(graph.nodes[id_])
+        for id_ in dict.fromkeys([*found, *chosen, *between])
+    }
+    for id_ in chosen:
+        way = [place[link] for link in ways[id_]]
+        nodes[id_].update(score=scores[id_], way=way)
     return {
         "query": query,
         "query_id": result.query_id,
         "outcome": result.outcome,
-        "found": list(starts),
+        "found": list(found),
         "related": chosen,
-        "nodes": [
-            {**graph.nodes[id_], **({"score": scores[id_]} if id_ in chosen else {})}
-            for id_ in nodes
-        ],
+        "nodes": list(nodes.values()),
         "links": [link_record(link) for link in steps],
         "unlinked": unlinked,
         "omitted": len(ranked) - len(chosen),
         "unread": dict(graph.unread),
-        "note": result.error or result.note,
+        "note": note,
     }
+
+
+def _can_be_read(node: Mapping[str, Any]) -> bool:
+    """Whether there is something to open: not a missing target, nor a mere package name."""
+    is_name_only = node["kind"] == "package" and not node["indexed"]
+    return not (node["dangling"] or is_name_only)
 
 
 def _starts(
@@ -153,14 +196,23 @@ def _starts(
     """
     starts: dict[str, float] = {}
     unlinked = []
-    for rank, hit in enumerate(hits, 1):
-        sources, ids = hit.sources or (hit.source,), hit.ids or (hit.id,)
-        nodes = [n for s in sources for i in ids if (n := f"{s}:{i}") in graph.nodes]
+    for place, hit in enumerate(hits, 1):
+        ids = (f"{source}:{id_}" for source, id_ in hit.parts)
+        nodes = [id_ for id_ in ids if id_ in graph.nodes]
         for node in nodes:
-            starts.setdefault(node, 1 / rank / len(nodes))
+            starts.setdefault(node, 1 / place / len(nodes))
         if not nodes:
             unlinked.append(hit.id)
     return starts, unlinked
+
+
+def _one_id_each(graph: LinkGraph, *, first: Iterable[str]) -> dict[str, str]:
+    """``{node id: the id its file goes by}``: one of ``first`` if it has one, else the first by name."""
+    by_file: dict[str, str] = {}
+    files = {id_: real_file_of(node) or id_ for id_, node in graph.nodes.items()}
+    for id_ in [*first, *sorted(files)]:
+        by_file.setdefault(files[id_], id_)
+    return {id_: by_file[file] for id_, file in files.items()}
 
 
 def _ways(
@@ -168,28 +220,21 @@ def _ways(
 ) -> dict[str, list[Link]]:
     """``{goal: the links of one shortest way to it from a start}``.
 
-    Of two ways as short, the one by typed links rather than ``mentions``.
+    Of two last steps to a thing from equally near, the more telling (:func:`link_rank`).
     """
-
-    def rank(link: Link) -> tuple:
-        how = HOW.index(link.how) if link.how in HOW else len(HOW)
-        return (link.type == MENTIONS, how)
-
-    around: dict[str, list[Link]] = {}
-    for link in sorted(links, key=rank):
-        around.setdefault(link.src, []).append(link)
-        around.setdefault(link.dst, []).append(link)
+    around: dict[str, list[tuple[Link, str, str]]] = {}
+    for link in links:
+        around.setdefault(link.src, []).append((link, link.src, link.dst))
+        around.setdefault(link.dst, []).append((link, link.dst, link.src))
     came_by: dict[str, tuple[str, Link] | None] = dict.fromkeys(starts)
     frontier = list(came_by)
     while frontier:
-        reached = []
-        for id_ in frontier:
-            for link in around.get(id_, ()):
-                other = link.dst if link.src == id_ else link.src
-                if other not in came_by:
-                    came_by[other] = (id_, link)
-                    reached.append(other)
-        frontier = reached
+        steps = [step for id_ in frontier for step in around.get(id_, ())]
+        frontier = []
+        for link, here, other in sorted(steps, key=lambda step: link_rank(step[0])):
+            if other not in came_by:
+                came_by[other] = (here, link)
+                frontier.append(other)
     ways = {}
     for goal in goals:
         here, way = goal, []
@@ -202,30 +247,30 @@ def _ways(
 
 def describe_related(document: Mapping[str, Any]) -> str:
     """A :func:`related` document as text: each related thing, and the links that lead to it."""
-    title = {n["id"]: n["title"] for n in document["nodes"]}
-    lines = ["found:", *(f"  {title[i]}  ({i})" for i in document["found"])]
+    nodes = {n["id"]: n for n in document["nodes"]}
+
+    def step(link: Mapping[str, Any]) -> str:
+        source, target = nodes[link["source"]], nodes[link["target"]]
+        notes = [*notes_on(source), *notes_on(target)]
+        notes += [link["how"]] if link["how"] != HOW[0] else []
+        said = f"  ({', '.join(notes)})" if notes else ""
+        where = f"  {link['source_file']}" if link["source_file"] else ""
+        where += f":{link['source_line']}" if where and link["source_line"] else ""
+        return f"{source['title']} {link['type']} -> {target['title']}{said}{where}"
+
+    lines = ["found:", *(f"  {nodes[i]['title']}  ({i})" for i in document["found"])]
     if document["unlinked"]:
         lines.append(f"  not in the link graph: {', '.join(document['unlinked'])}")
     if not document["found"] and not document["unlinked"]:
         lines.append("  (nothing)")
     lines.append("related:")
-    links = [
-        Link(x["source"], x["target"], x["type"], x["source_file"], x["source_line"])
-        for x in document["links"]
-    ]
-    ways = _ways(links, document["found"], document["related"])
-    for n, (id_, way) in enumerate(ways.items(), 1):
-        lines.append(f"{n:>3}. {title[id_]}  ({id_})")
-        for link in way:
-            where = f"  {link.source_file}" if link.source_file else ""
-            where += f":{link.source_line}" if where and link.source_line else ""
-            lines.append(
-                f"       {title[link.src]} {link.type} -> {title[link.dst]}{where}"
-            )
-    if not ways:
-        lines.append("  (no links lead anywhere from there)")
+    for n, id_ in enumerate(document["related"], 1):
+        lines.append(f"{n:>3}. {nodes[id_]['title']}  ({id_})")
+        lines += [f"       {step(document['links'][i])}" for i in nodes[id_]["way"]]
     if document["omitted"]:
         lines.append(f"  ... and {document['omitted']} more (raise -k)")
+    elif not document["related"]:
+        lines.append("  (no links lead anywhere from there)")
     for name, error in document["unread"].items():
         lines.append(f"  corpus {name} could not be read: {error}")
     if document["note"]:

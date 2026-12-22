@@ -24,8 +24,8 @@ def _graph(*links, **flags):
     return LinkGraph({i: _node(i, **marks[i]) for i in ids}, links)
 
 
-def _hit(id_, *, ids=(), source="n", sources=()):
-    return SimpleNamespace(id=id_, ids=ids, source=source, sources=sources)
+def _hit(id_, *, parts=()):
+    return SimpleNamespace(id=id_, parts=parts or (("n", id_),))
 
 
 def _finds(*hits, outcome="hits", error=None, note=""):
@@ -81,9 +81,59 @@ def test_the_walk_with_nothing_to_walk():
     assert walk_scores([], {"a": 2}) == {"a": pytest.approx(1)}
     alone = walk_scores([("a", "b")], {"a": 1, "z": 1})
     assert set(alone) == {"a", "b", "z"} and sum(alone.values()) == pytest.approx(1)
+    for weights in ({"a": 0}, {"a": 1, "b": -1}):
+        with pytest.raises(ValueError, match="weights"):
+            walk_scores([("a", "b")], weights)
     for restart in (0, -1, 1.5):
         with pytest.raises(ValueError, match="restart"):
             walk_scores([("a", "b")], {"a": 1}, restart=restart)
+
+
+@pytest.mark.parametrize("restart", [1, 0.1, 0.01])
+def test_the_walk_goes_on_until_it_is_exact(restart):
+    import numpy as np
+
+    n = 40
+    names = [f"{i:02}" for i in range(n)]
+    step = np.zeros((n, n))
+    for i in range(n - 1):
+        step[i, i + 1] = step[i + 1, i] = 1
+    step /= step.sum(axis=0)
+    home = np.eye(n)[0]
+    exact = np.linalg.solve(np.eye(n) - (1 - restart) * step, restart * home)
+    scores = walk_scores(
+        zip(names, names[1:], strict=False), {"00": 1}, restart=restart
+    )
+    assert [scores.get(x, 0) for x in names] == pytest.approx(exact.tolist(), abs=1e-8)
+
+
+def test_ties_are_settled_by_name_on_every_run():
+    """Strings hash differently in each process, so the order must not come from a set."""
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import test_related as t\n"
+        "pairs = [('n:hub', f'n:s{i}') for i in range(40)]\n"
+        "pairs += [(f'n:s{i}', f'n:s{(i + 1) % 40}') for i in range(40)]\n"
+        "d = t.related('q', k=6, graph=t._graph(*pairs), "
+        "find=t._finds(t._hit('hub')))\n"
+        "print(d['related'])"
+    )
+    here = os.path.dirname(__file__)
+    path = os.pathsep.join([here, *filter(None, sys.path)])
+    seen = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": path},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for seed in ("1", "2")
+    }
+    assert seen == {"['n:s0', 'n:s1', 'n:s10', 'n:s11', 'n:s12', 'n:s13']\n"}
 
 
 # ----- from a query ----- #
@@ -122,6 +172,51 @@ def test_a_typed_way_is_shown_before_a_mention_as_short():
     assert [x["type"] for x in document["links"]] == ["supersedes"]
 
 
+def test_of_two_hits_as_near_the_more_telling_link_is_shown():
+    graph = _graph(("n:a", "n:g"), ("n:b", "n:g", "supersedes"))
+    document = related("q", graph=graph, find=_finds(_hit("a"), _hit("b")))
+    assert [(x["source"], x["type"]) for x in document["links"]] == [
+        ("n:b", "supersedes")
+    ]
+
+
+def test_a_guess_and_a_missing_target_are_shown_as_such():
+    links = [
+        Link("n:a", "wiki:gone", how="inferred", source_file="/d/a.md", source_line=3),
+        Link("n:b", "wiki:gone"),
+    ]
+    nodes = {i: _node(i) for i in ("n:a", "n:b")}
+    nodes["wiki:gone"] = _node("wiki:gone", dangling=True, indexed=False)
+    document = related("q", graph=LinkGraph(nodes, links), find=_finds(_hit("a")))
+    shown = describe_related(document)
+    assert "A mentions -> GONE  (nothing answers to it, inferred)  /d/a.md:3" in shown
+
+
+def test_a_package_no_corpus_holds_is_not_given():
+    graph = _graph(("p:lib", "package:numpy"), ("p:other", "package:numpy"))
+    graph.nodes["package:numpy"].update(kind="package", indexed=False)
+    find = _finds(_hit("lib", parts=(("p", "lib"),)))
+    assert related("q", graph=graph, find=find)["related"] == ["p:other"]
+
+
+def test_a_file_in_two_corpora_is_one_thing(tmp_path):
+    graph = _graph(("n:c", "a:x"), ("b:x", "n:d"), ("a:y", "n:d"), ("b:y", "n:d"))
+    for name in ("x", "y"):
+        for corpus in "ab":
+            graph.nodes[f"{corpus}:{name}"]["path"] = str(tmp_path / f"{name}.md")
+    find = _finds(_hit("x", parts=(("b", "x"),)))
+    document = related("q", graph=graph, find=find)
+    assert document["found"] == ["b:x"]
+    assert set(document["related"]) == {"n:c", "n:d", "a:y"}
+
+
+def test_another_ranking_can_be_given():
+    graph = _graph(("n:a", "n:b"), ("n:a", "n:c"))
+    by_name = lambda pairs, starts: {i: ord(i[-1]) for p in pairs for i in p}
+    document = related("q", graph=graph, find=_finds(_hit("a")), rank=by_name)
+    assert document["related"] == ["n:c", "n:b"]
+
+
 def test_only_the_asked_types_are_followed():
     graph = _graph(
         ("n:a", "n:b"), ("n:a", "n:c", "amends"), ("n:c", "n:d", "supersedes")
@@ -130,6 +225,8 @@ def test_only_the_asked_types_are_followed():
     document = related("q", types="amends,supersedes", graph=graph, find=find)
     assert document["related"] == ["n:c", "n:d"]
     assert related("q", types=["amends"], graph=graph, find=find)["related"] == ["n:c"]
+    none = related("q", types="cites", graph=graph, find=find)
+    assert none["related"] == [] and "there are: amends, mentions" in none["note"]
 
 
 def test_a_missing_target_is_walked_through_and_an_ambiguous_one_is_not():
@@ -144,7 +241,7 @@ def test_a_missing_target_is_walked_through_and_an_ambiguous_one_is_not():
 
 def test_a_merged_hit_starts_at_each_of_its_nodes_and_an_unknown_one_is_named():
     graph = _graph(("p:lib", "p:dep"), ("r:me/lib", "r:other"))
-    lib = _hit("lib", ids=("lib", "me/lib"), source="p", sources=("p", "r"))
+    lib = _hit("lib", parts=(("p", "lib"), ("r", "me/lib")))
     document = related("q", graph=graph, find=_finds(lib, _hit("nowhere")))
     assert document["found"] == ["p:lib", "r:me/lib"]
     assert document["related"] == ["p:dep", "r:other"]
@@ -156,6 +253,8 @@ def test_the_earlier_hit_pulls_more():
     graph = _graph(("n:a", "n:from-a"), ("n:b", "n:from-b"))
     document = related("q", graph=graph, find=_finds(_hit("b"), _hit("a")))
     assert document["related"] == ["n:from-b", "n:from-a"]
+    none = related("q", k=0, graph=graph, find=_finds(_hit("b")))
+    assert "no links lead" not in describe_related(none)
 
 
 def test_nothing_found_and_a_failed_search_are_said():
@@ -210,6 +309,12 @@ def test_cli_related(tmp_path, monkeypatch, capsys):
     assert "Soup" not in shown
     document = json.loads(verb("zebra", scope="notes", json=True))
     assert document["query_id"] and document["related"] == ["notes:adr/0002-s3.md"]
+    # looking around an answer is not asking again
+    from ir.querylog import misses
+
+    F.find("zebra", scope="notes", caller="cli")
+    verb("zebra", scope="notes", caller="cli")
+    assert misses().chains == []
     before = [h.id for h in F.find("zebra", scope="notes", log=None).hits]
     assert before == ["uploads.md"]  # the search itself returns what it did
     with pytest.raises(SystemExit, match="ir related: "):

@@ -245,7 +245,7 @@ ir related "where do we keep uploads"                    # the first hits, then 
 ir related "storage decisions" --types supersedes,amends --scope research
 ```
 
-The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
+The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label, so a result is for you, not for relaying unread. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
 
 ### Graph & traverse (opt-in)
 
