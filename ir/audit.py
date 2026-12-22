@@ -3,24 +3,29 @@
 A search can put anything indexed in front of an assistant, which may pass it on.
 :func:`audit_corpus` lets the owner see the reach of a corpus: artifacts per folder,
 artifacts under a folder the exclude file names (indexed before it was listed), and
-artifacts whose indexed text holds something shaped like a secret.
+artifacts whose indexed text holds something shaped like a secret. The build redacts
+the known formats with the same patterns, so finding none of those says little: a second,
+broader detector (:func:`~ir.secret_scan.suspect_kinds`) lists what a person should look at.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .config import excluded_patterns
 from .find import LOCAL_PATH_KEYS, open_built_corpus
-from .secret_scan import redact_location, secret_kinds
+from .secret_scan import LOCATION_KEYS, redact_location, secret_kinds, suspect_kinds
 from .sources import _is_under_excluded, _projects_root
 
 #: Folder levels shown: ``<letter>/<repo>`` under the projects folder.
 DFLT_DEPTH = 2
+
+#: Suspects printed per corpus; ``AuditReport.suspects`` holds them all.
+MAX_SHOWN_SUSPECTS = 20
 
 #: Label of artifacts that record no local file.
 NO_PATH = "(no local path)"
@@ -36,6 +41,7 @@ class AuditReport:
     folders: dict[str, int] = field(default_factory=dict)
     excluded: list[str] = field(default_factory=list)
     secrets: dict[str, list[str]] = field(default_factory=dict)
+    suspects: dict[str, list[str]] = field(default_factory=dict)
 
     def __str__(self) -> str:
         if not self.built:
@@ -48,9 +54,18 @@ class AuditReport:
                 f"(remove with `ir build {self.name}`):"
             )
             lines += [f"    {id_}" for id_ in self.excluded]
-        if self.secrets:
-            lines.append(f"  {len(self.secrets)} with a secret-shaped string:")
-            lines += [f"    {i}: {', '.join(k)}" for i, k in self.secrets.items()]
+        lines.append(
+            f"  {len(self.secrets)} with a secret-shaped string (known patterns only)"
+        )
+        lines += [f"    {i}: {', '.join(k)}" for i, k in self.secrets.items()]
+        if self.suspects:
+            lines.append(
+                f"  {len(self.suspects)} to look at (broad rules, so expect false alarms)"
+            )
+            shown = list(self.suspects.items())[:MAX_SHOWN_SUSPECTS]
+            lines += [f"    {i}: {', '.join(k)}" for i, k in shown]
+            if len(self.suspects) > len(shown):
+                lines.append(f"    ... and {len(self.suspects) - len(shown)} more")
         return "\n".join(lines)
 
 
@@ -66,6 +81,14 @@ def _folder_of(path: str | None, *, root: Path | None, depth: int) -> str:
     return folder.as_posix()
 
 
+def _shown(found: Mapping[str, set[str]]) -> dict[str, list[str]]:
+    """``{id: kinds}`` ready to print; two ids can redact to the same label."""
+    shown: dict[str, set[str]] = {}
+    for id_, kinds in found.items():
+        shown.setdefault(redact_location(id_), set()).update(kinds)
+    return {id_: sorted(kinds) for id_, kinds in sorted(shown.items())}
+
+
 def audit_corpus(
     name: str,
     *,
@@ -74,8 +97,14 @@ def audit_corpus(
     patterns: Iterable[str] | None = None,
     open_corpus: Callable[[str], Any | None] = open_built_corpus,
     scan: Callable[[str], list[str]] = secret_kinds,
+    suspect: Callable[[str], list[str]] | None = suspect_kinds,
 ) -> AuditReport:
-    """Audit the built corpus ``name``. Reads every record; writes nothing."""
+    """Audit the built corpus ``name``. Reads every record; writes nothing.
+
+    ``scan`` names the secrets of known formats; ``suspect`` the broader finds for a
+    person to look at (``None`` skips them). ``suspect`` is not given the paths and
+    links of a record's metadata, whose slugs and ids look random.
+    """
     corpus = open_corpus(name)
     if corpus is None:
         return AuditReport(name, built=False)
@@ -86,6 +115,7 @@ def audit_corpus(
     patterns = list(excluded_patterns() if patterns is None else patterns)
     paths: dict[str, str | None] = {}
     secrets: dict[str, set[str]] = {}
+    suspects: dict[str, set[str]] = {}
     _ids, metas = corpus.store.metas()
     for meta in metas:
         id_ = meta.get("artifact_id", "")
@@ -96,13 +126,14 @@ def audit_corpus(
         found = scan(f"{id_}\n{meta.get('text', '')}\n{extra}")
         if found:
             secrets.setdefault(id_, set()).update(found)
+        if suspect:
+            values = [f"{k}: {v}" for k, v in extra.items() if k not in LOCATION_KEYS]
+            if found := suspect("\n".join([meta.get("text", ""), *values])):
+                suspects.setdefault(id_, set()).update(found)
     folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
     shown_folders: Counter = Counter()  # two folders can redact to the same label
     for folder, n in folders.items():
         shown_folders[redact_location(folder)] += n
-    shown_secrets: dict[str, set[str]] = {}
-    for id_, kinds in secrets.items():
-        shown_secrets.setdefault(redact_location(id_), set()).update(kinds)
     return AuditReport(
         name,
         artifacts=len(paths),
@@ -112,5 +143,6 @@ def audit_corpus(
             for id_, path in paths.items()
             if path and _is_under_excluded(Path(path), patterns, root=root)
         ),
-        secrets={id_: sorted(kinds) for id_, kinds in sorted(shown_secrets.items())},
+        secrets=_shown(secrets),
+        suspects=_shown(suspects),
     )

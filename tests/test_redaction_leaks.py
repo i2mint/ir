@@ -280,3 +280,74 @@ def test_fts5_file_is_scrubbed_when_the_leaking_file_was_edited_too(world):
     again = _build("t_edit", edited)  # edited and redacted in one build
     ir.search(again, "deploy", mode="lexical", lexical="fts5")
     assert key.lower().encode() not in path.read_bytes()
+
+
+def _fts_words(corpus):
+    return (corpus.store.index_dir / "lexical_fts5.sqlite").read_bytes()
+
+
+@pytest.mark.parametrize("how", ["pruned", "edited"])
+def test_the_fts5_file_forgets_a_document_as_soon_as_the_build_does(world, how):
+    word = "zq7" + "hunterpassword"  # no known pattern: only the owner knows
+    keep = {"id": "keep", "text": "deploy with care"}
+    corpus = _build("t_prune", [keep, {"id": "n", "text": f"deploy with {word}"}])
+    ir.search(corpus, "deploy", mode="lexical", lexical="fts5")  # writes the file
+    assert word.encode() in _fts_words(corpus)
+    after = [keep] + ([{"id": "n", "text": "deploy"}] if how == "edited" else [])
+    rebuilt = _build("t_prune", after)  # no search in between
+    assert word[3:].encode() not in _fts_words(rebuilt)
+    hits = ir.search(rebuilt, "deploy", mode="lexical", lexical="fts5")
+    assert {h.artifact_id for h in hits} == {r["id"] for r in after}
+
+
+def test_an_fts5_sync_leaves_no_word_of_a_deleted_record(tmp_path):
+    from ir.lexical_fts5 import INDEX_FILENAME, _connect, sync
+
+    word = "zq7" + "hunterpassword"
+    db = _connect(str(tmp_path / INDEX_FILENAME))
+    sync(db, ["a", "b"], [{"text": f"alpha {word}"}, {"text": "beta"}])
+    sync(db, ["b"], [{"text": "beta"}])
+    db.close()
+    assert word[3:].encode() not in (tmp_path / INDEX_FILENAME).read_bytes()
+
+
+def test_an_untouched_build_leaves_the_fts5_file_alone(world):
+    records = [{"id": "n", "text": "deploy with care"}]
+    corpus = _build("t_same", records)
+    ir.search(corpus, "deploy", mode="lexical", lexical="fts5")
+    before = _fts_words(corpus)
+    assert _fts_words(_build("t_same", records)) == before
+
+
+def test_an_unreadable_fts5_file_is_dropped_not_kept(tmp_path):
+    from ir.lexical_fts5 import INDEX_FILENAME, forget_records
+
+    (tmp_path / INDEX_FILENAME).write_bytes(b"not a database, holds a password" * 50)
+    forget_records(tmp_path, ["a"])
+    assert not (tmp_path / INDEX_FILENAME).exists()
+
+
+@pytest.mark.parametrize(
+    "redact, shown",
+    [
+        (redact_secrets, "use [redacted github-token] to deploy"),
+        (None, f"use {GH} to deploy"),
+        (lambda text: text.replace("Acme", "[client]"), "for [client]"),
+    ],
+    ids=["default", "none", "custom"],
+)
+def test_find_shows_a_file_description_as_the_build_redacted_it(world, redact, shown):
+    from ir.find import find_by_id
+
+    md = world / "SKILL.md"
+    md.write_text(f"---\ndescription: use {GH} to deploy\n---\nbody\n")
+    corpus = _build(
+        "t_desc",
+        [{"id": "s", "text": "for Acme", "path": str(md)}],
+        keys=["path"],
+        redact=redact,
+    )
+    reopened = ir.open_corpus("t_desc")
+    for c in (corpus, reopened):
+        (hit,) = find_by_id("s", {"t_desc": c}, kinds={})
+        assert hit.description == shown

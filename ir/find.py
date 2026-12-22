@@ -458,8 +458,32 @@ def _file_description(path: str | None) -> str:
         return ""
 
 
-def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
-    """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus)."""
+def live_redactor(corpus: Any) -> Callable[[str], str]:
+    """What to apply to text read from a source file of ``corpus`` before showing it.
+
+    The redaction its build used: the default one (also for a corpus that does not say),
+    nothing for a corpus built with ``redact=None``. A custom callable cannot be reopened
+    from the store, so its corpus's files are not quoted (``""``): the indexed text, which
+    did go through it, is shown instead.
+    """
+    config = getattr(getattr(corpus, "store", None), "get_config", dict)()
+    used = config.get("redact", "default")
+    if used is None:
+        return lambda text: text
+    return redact_secrets if used == "default" else lambda text: ""
+
+
+def to_find_hit(
+    disclosure: Any,
+    *,
+    kinds: Mapping[str, str],
+    redact: Callable[[str], str] = redact_secrets,
+) -> FindHit:
+    """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus).
+
+    ``redact`` is applied to a description read from the file itself, which never went
+    through the build's redaction (see :func:`live_redactor`).
+    """
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
     local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
@@ -468,8 +492,7 @@ def to_find_hit(disclosure: Any, *, kinds: Mapping[str, str]) -> FindHit:
     # is only where the query's words were.
     description = (
         meta.get("description")
-        # Read live from disk, so it never went through the build's redaction.
-        or redact_secrets(_file_description(local))
+        or redact(_file_description(local))
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
     return FindHit(
@@ -529,7 +552,7 @@ def find_by_id(
                 source=source,
                 score=0.0,
             )
-            hits.append(to_find_hit(found, kinds=kinds))
+            hits.append(to_find_hit(found, kinds=kinds, redact=live_redactor(corpus)))
     return hits
 
 
@@ -793,8 +816,12 @@ def find(
             )
             for r in results:
                 per_source.update(_per_source(r))
+            redactors = {name: live_redactor(c) for name, c in opened.items()}
             raw = [
-                to_find_hit(d, kinds=kinds) for d in _fuse_results(results, k=fetch_k)
+                to_find_hit(
+                    d, kinds=kinds, redact=redactors.get(d.source, redact_secrets)
+                )
+                for d in _fuse_results(results, k=fetch_k)
             ]
             if lookup:
                 try:

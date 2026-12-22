@@ -249,3 +249,93 @@ def test_grep_metadata_redacts_credentials_in_paths_but_keeps_slugs():
     }
     out = _redacted_user_meta(meta)
     assert out["path"] == meta["path"] and "hunter" not in out["url"]
+
+
+# ----- the broad detector (issue #234): what the known patterns do not name ----- #
+
+RANDOM = "Zk3vQ9" + "tLw8XbR2mNc7YpJ5sHd4" + "GfUa1E"  # 32 mixed characters
+
+
+@pytest.mark.parametrize(
+    "text, kind",
+    [
+        ("db password: " + "hunter" + "2x", "named-value"),
+        ('"apiKey": "' + "9f8c2b1d" + '"', "named-value"),
+        ("export MY_SECRET_KEY=" + "abc123" + "def", "named-value"),
+        (f"see {RANDOM} for access", "random-string"),
+        ("MIIEow1BAAKCAQ7A" * 4, "key-line"),
+    ],
+)
+def test_suspects_are_found_where_no_known_pattern_looks(text, kind):
+    from ir.secret_scan import suspect_kinds
+
+    assert secret_kinds(text) == []
+    assert kind in suspect_kinds(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password is asked for at login, the token expires after 24h",
+        "password: ${DB_PASSWORD}  token: <your-token>  secret=changeme",
+        "token = config.auth.token2; max_tokens = 4096; key_id: 12",
+        "token_url: https://example.org/oauth2/token",
+        "commit 31c267e8ab8d14bf8a677f9bb7b7b0fb0718aaaa",  # a hex hash
+        "test_the_first_load_of_an_embedder_runs_alone_v2",
+        "https://example.org/a/b/2026/12/" + RANDOM[:20],
+        "-" * 80,
+    ],
+)
+def test_ordinary_text_is_no_suspect(text):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(text) == []
+
+
+def test_a_redacted_secret_is_no_suspect():
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(redact_secrets(f"token: {KEY}")) == []
+    assert suspect_kinds(f"token: {KEY}") == []  # the known patterns report it
+
+
+def test_audit_lists_suspects_the_build_could_not_redact(world):
+    password = "hunter" + "2x"
+    ir.registry.register("t_sus", "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name="t_sus",
+        fetcher=lambda: [
+            {"id": "a", "text": f"db password: {password}", "url": f"x/{RANDOM}"},
+            {"id": "b", "text": "nothing", "url": f"x/{RANDOM}"},
+        ],
+        metadata_keys=["url"],
+    )
+    ir.build(source, embedder="light")
+    report = audit_corpus("t_sus", projects_root=world, patterns=[])
+    assert report.secrets == {} and report.suspects == {"a": ["named-value"]}
+    assert "0 with a secret-shaped string (known patterns only)" in str(report)
+    assert password not in str(report)
+    assert audit_corpus("t_sus", patterns=[], suspect=None).suspects == {}
+
+
+def test_a_long_list_of_suspects_is_cut_when_printed_only():
+    from ir.audit import MAX_SHOWN_SUSPECTS, AuditReport
+
+    n = MAX_SHOWN_SUSPECTS + 5
+    report = AuditReport("c", suspects={f"id{i}": ["key-line"] for i in range(n)})
+    assert str(report).count("key-line") == MAX_SHOWN_SUSPECTS
+    assert "... and 5 more" in str(report)
+
+
+def test_the_suspect_scan_stays_linear_on_hostile_text():
+    import time
+
+    from ir.secret_scan import suspect_kinds
+
+    for unit in ("password", "password=", "secret_key", "aB3" * 20 + "\n", "a=", "# "):
+        times = []
+        for n in (4000, 16000):
+            started = time.perf_counter()
+            suspect_kinds(unit * n)
+            times.append(time.perf_counter() - started)
+        assert times[1] < 5 and times[1] < 12 * max(times[0], 0.01), unit

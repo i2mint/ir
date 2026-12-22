@@ -9,7 +9,9 @@ split across chunks.
 
 from __future__ import annotations
 
+import math
 import re
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -122,6 +124,80 @@ def redact_secrets(
     for kind, pattern in patterns.items():
         text = pattern.sub(f"[redacted {kind}]", text)
     return text
+
+
+# --------------------------------------------------------------------------- #
+# The broad detector: what may be a secret the known formats do not name
+# --------------------------------------------------------------------------- #
+
+#: A run of token characters this long, mixing cases and digits, is looked at.
+_MIN_RANDOM_RUN = 32
+#: Shannon entropy, in bits per character, from which a run reads as random. 32 random
+#: letters and digits have about 4.5; a long identifier has about 4.
+_MIN_ENTROPY = 4.2
+
+_NAMED_VALUE = re.compile(
+    r"(?i:password|passwd|passphrase|pwd|secret|token|credential"
+    r"|(?:api|access|private|auth)[_-]?key)[A-Za-z0-9_-]{0,32}"
+    r"[\"'`]?[ \t]{0,3}(?:=>|[:=])[ \t]{0,3}[\"'`]?"
+    r"([^\s\"'`,;(){}\[\]<>]{6,256})"
+)
+_RANDOM_RUN = re.compile(rf"(?<![A-Za-z0-9_+=/-])[A-Za-z0-9_+=-]{{{_MIN_RANDOM_RUN},}}")
+_KEY_LINE = re.compile(r"(?m)^[ \t>#]{0,16}([A-Za-z0-9+/]{60,76}={0,2})[ \t]{0,16}\r?$")
+_PLACEHOLDER = re.compile(_PLACEHOLDER_PASSWORD)
+_DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+
+
+def _is_mixed(run: str) -> bool:
+    """Whether ``run`` holds an upper-case letter, a lower-case one and a digit."""
+    return all(re.search(c, run) for c in ("[A-Z]", "[a-z]", "[0-9]"))
+
+
+def _entropy(run: str) -> float:
+    """Shannon entropy of ``run``'s characters, in bits per character."""
+    counts, n = Counter(run).values(), len(run)
+    return -sum(c / n * math.log2(c / n) for c in counts)
+
+
+def _may_be_a_value(value: str) -> bool:
+    """Whether what follows ``password =`` could be one: not a word, a link or a name."""
+    return bool(
+        re.search(r"[A-Za-z]", value)
+        and re.search(r"[0-9]", value)
+        and "://" not in value
+        and value[0] not in "$/~"
+        and not _PLACEHOLDER.fullmatch(value)
+        and not _DOTTED_NAME.fullmatch(value)
+    )
+
+
+def suspect_kinds(text: str) -> list[str]:
+    """What in ``text`` may be a secret that :data:`SECRET_PATTERNS` does not name.
+
+    Broad on purpose, so it reports things that are no secret; for an audit a person
+    reads (:func:`ir.audit.audit_corpus`), never for redacting. What a known pattern
+    finds is left out. The kinds: ``named-value`` (a value given to something called a
+    password, token, secret or key), ``random-string`` (a long run of mixed case and
+    digits with high entropy; a hex hash is not one) and ``key-line`` (a full base64
+    line on its own).
+
+    >>> suspect_kinds("db password: " + "hunter" + "2x")
+    ['named-value']
+    >>> suspect_kinds("password: ${DB_PASSWORD}, token = config.token, max_tokens=4096")
+    []
+    """
+    text = redact_secrets(text)
+    kinds = []
+    if any(_may_be_a_value(v) for v in _NAMED_VALUE.findall(text)):
+        kinds.append("named-value")
+    if any(
+        _is_mixed(run) and _entropy(run) >= _MIN_ENTROPY
+        for run in _RANDOM_RUN.findall(text)
+    ):
+        kinds.append("random-string")
+    if any(_is_mixed(line) for line in _KEY_LINE.findall(text)):
+        kinds.append("key-line")
+    return kinds
 
 
 #: Identity of the default redaction: bump it when the patterns change, so that

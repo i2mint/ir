@@ -28,6 +28,7 @@ import numpy as np
 from .base import Record, ledger_key
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import drop_index as drop_lexical_index
+from .lexical_fts5 import forget_records as forget_lexical_records
 from .secret_scan import LOCATION_REDACTORS, redact_secrets, redact_values
 from .sources import CorpusSource
 from .store import CorpusStore
@@ -315,19 +316,29 @@ def build(
         # rebuilds it.
         drop_lexical_index(store.index_dir)
 
+    # Records rewritten or removed: their old words leave the lexical index too.
+    stale = {
+        rid
+        for _k, _v, prev, _p, _f in changed.values()
+        for rid in (prev or {}).get("record_ids", [])
+    }
     if full:
         for key, entry in store.ledger_items():
             if entry.get("artifact_id") not in seen:
+                stale.update(entry.get("record_ids", []))
                 for rid in entry.get("record_ids", []):
                     store.delete_record(rid)
                 store.delete_ledger_entry(key)
                 store.delete_links(entry.get("artifact_id", ""))
+    forget_lexical_records(store.index_dir, stale)
 
     normalize = strategy_normalizer(source.indexing_strategy)
     config = {
         "name": source.name,
         "embedder_spec": spec if isinstance(spec, str) else "custom",
         "embedder_id": emb_id,
+        # What a reader of the source files must apply to show what the index may.
+        "redact": "default" if redact is redact_secrets else redact and "custom",
     }
     if normalize is not None:
         # A reference reopens as itself; a callable can only be named, so a

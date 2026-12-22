@@ -31,7 +31,7 @@ import hashlib
 import re
 import sqlite3
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +99,46 @@ def drop_index(index_dir: str | Path | None) -> None:
             pass  # best effort: the next fts5 search syncs and scrubs what is left
 
 
+def _delete_rows(db: sqlite3.Connection, rowids: Sequence[int]) -> None:
+    """Delete the rows, their words included.
+
+    FTS5 only marks a deleted row: its words stay in the file until the index's segments
+    are merged, which ``optimize`` does at once (0.7 s for a 90 MB file).
+    """
+    if not rowids:
+        return
+    params = [(rowid,) for rowid in rowids]
+    db.executemany("DELETE FROM fts WHERE rowid=?", params)
+    db.executemany("DELETE FROM rec WHERE rowid=?", params)
+    db.execute("INSERT INTO fts(fts) VALUES('optimize')")
+
+
+def forget_records(index_dir: str | Path | None, record_ids: Iterable[str]) -> None:
+    """Take ``record_ids`` out of the index file in ``index_dir``, if there is one.
+
+    For a build that dropped or rewrote those records: their words would otherwise stay
+    in the file until the next ``lexical="fts5"`` search. A file that cannot be updated
+    is dropped, since it is derived.
+    """
+    record_ids = set(record_ids)
+    if index_dir is None or not record_ids:
+        return
+    path = Path(index_dir) / INDEX_FILENAME
+    if not path.exists():
+        return
+    try:
+        db = _connect(str(path))
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute("SELECT rowid, record_id FROM rec").fetchall()
+            _delete_rows(db, [rowid for rowid, rid in rows if rid in record_ids])
+            db.execute("COMMIT")
+        finally:
+            db.close()  # an open transaction is rolled back
+    except (sqlite3.Error, RuntimeError):
+        drop_index(index_dir)
+
+
 def _connect(path: str) -> sqlite3.Connection:
     """Open (or create) the index file; rebuild it if its schema or tokenizer differ.
 
@@ -157,9 +197,7 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
             if rid in wanted and st != _stamp(wanted[rid])
         ]
         new = [rid for rid in wanted if rid not in have]
-        drop = [(have[rid][0],) for rid in gone + changed]
-        db.executemany("DELETE FROM fts WHERE rowid=?", drop)
-        db.executemany("DELETE FROM rec WHERE rowid=?", drop)
+        _delete_rows(db, [have[rid][0] for rid in gone + changed])
         for rid in new + changed:
             cur = db.execute(
                 "INSERT INTO rec(record_id, stamp) VALUES (?, ?)",
