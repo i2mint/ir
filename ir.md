@@ -1,4 +1,4 @@
-> built 2026-12-22 06:21 UTC from 097128f (master) · ir 0.1.136. Details: build_info.json
+> built 2026-12-22 06:25 UTC from 0b11206 (master) · ir 0.1.136. Details: build_info.json
 
 # index.html.md
 
@@ -9499,7 +9499,11 @@ reads ([`ir.audit.audit_corpus()`](_autosummary/ir.audit.html.md#ir.audit.audit_
 finds is left out. The kinds: `named-value` (a value with a digit, given to
 something called a password, token, secret or key), `random-string` (a long run of
 high entropy; a hash is not one) and `key-line` (a full base64 line on its own).
-A password made of letters only is not seen: it reads as any other word.
+A password made of letters only is not seen: it reads as any other word. Nor is one
+made of digits only after a word and `pass:` (`db pass: <digits>`), which reads as
+`second pass: 1000000 rows`, or after `passed`, `passing` or `passenger`, or
+given to a `pass` in the shape of a decimal, a date or a time. Nor is any after a
+`pass` joined to a word (`DBPASS`), which could be `bypass` or `compass`.
 
 ```pycon
 >>> suspect_kinds("db password: " + "hunter" + "2x")
@@ -11501,18 +11505,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 06:21 UTC** from commit 097128f on branch master, for **ir 0.1.136** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:25 UTC** from commit 0b11206 on branch master, for **ir 0.1.136** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.136) is ahead of the latest release on PyPI (0.1.135): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 097128fb59305b8904363e6b51c6d9ed201dc0fc |
+| Commit              | 0b112065f559fb1744e8533f6e1f050498910aeb |
 | Branch              | master                                   |
-| Tags at this commit | 0.1.136                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -11521,9 +11527,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50988865853                                                                   |
+| Run          | 50989548340                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 47afebccb2d35e9fca696f7e0c67a2a3e10ab3ac (in the history of the built commit) |
+| Event commit | 0b112065f559fb1744e8533f6e1f050498910aeb (in the history of the built commit) |
 
 ## Tools
 
@@ -11548,13 +11554,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.136, the same as the documented version.
+Latest release: 0.1.135, older than the documented version (0.1.136).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 097128fb59305b8904363e6b51c6d9ed201dc0fc
+git checkout 0b112065f559fb1744e8533f6e1f050498910aeb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -122,7 +122,11 @@ reads ([`ir.audit.audit_corpus()`](ir.audit.html.md#ir.audit.audit_corpus)), nev
 finds is left out. The kinds: `named-value` (a value with a digit, given to
 something called a password, token, secret or key), `random-string` (a long run of
 high entropy; a hash is not one) and `key-line` (a full base64 line on its own).
-A password made of letters only is not seen: it reads as any other word.
+A password made of letters only is not seen: it reads as any other word. Nor is one
+made of digits only after a word and `pass:` (`db pass: <digits>`), which reads as
+`second pass: 1000000 rows`, or after `passed`, `passing` or `passenger`, or
+given to a `pass` in the shape of a decimal, a date or a time. Nor is any after a
+`pass` joined to a word (`DBPASS`), which could be `bypass` or `compass`.
 
 ```pycon
 >>> suspect_kinds("db password: " + "hunter" + "2x")
