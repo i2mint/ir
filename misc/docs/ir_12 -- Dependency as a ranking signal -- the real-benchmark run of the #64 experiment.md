@@ -166,3 +166,36 @@ Three corpora over the same labelled packages, identical except strategy: **a** 
 
 **Decision**: no default changes. `min_chars` stays 40 (no value in the sweep saves calls without losing most of the gain). When a corpus can afford one LLM call per artifact (228 here, on a subscription), `with_synopsis` on everything is the better configuration; `when=` remains for corpora where it cannot, with this caveat.
 
+## Addendum, 2026-12-22: preset defaults under calibrated floors (#183)
+
+Should a preset ship its own search defaults: `embed_deps=True` with `{"deps": 2.0}` for `packages`, `fusion="blend"` for `skills` and `reports`? Hybrid search with `all-MiniLM-L6-v2`; each arm has its own `min_score` floor, calibrated on one half of the cases and scored on the other, then the halves swap. "Answered" is the share of in-scope queries whose gold is in the top 10 and passes the floor, "silent" the share of out-of-scope queries that get no answer. In brackets, the 95% paired bootstrap interval of the difference to the default. Script: `misc/evals/preset_defaults.py`.
+
+### packages (93 in scope, 30 out of scope)
+
+| arm | Youden's J | recall@10 | nDCG@10 | hit@1 | answered | silent |
+|---|---|---|---|---|---|---|
+| rrf (default) | 0.667 | 0.634 | 0.568 | 0.495 | 0.559 | 0.633 |
+| deps, w=1.5 | 0.684 | 0.634 [+0.000, +0.000] | 0.559 [-0.022, +0.000] | 0.473 [-0.054, +0.000] | 0.527 [-0.086, +0.011] | 0.700 [+0.000, +0.167] |
+| deps, w=2.0 | 0.535 | 0.634 [+0.000, +0.000] | 0.553 [-0.031, -0.003] | 0.462 [-0.075, +0.000] | 0.527 [-0.086, +0.011] | 0.500 [-0.300, +0.000] |
+
+### skills (100 in scope, 30 out of scope)
+
+| arm | Youden's J | recall@10 | nDCG@10 | hit@1 | answered | silent |
+|---|---|---|---|---|---|---|
+| rrf (default) | 0.643 | 0.910 | 0.696 | 0.460 | 0.840 | 0.633 |
+| blend | 0.957 | 0.910 [+0.000, +0.000] | 0.700 [-0.029, +0.040] | 0.460 [-0.060, +0.060] | 0.840 [-0.060, +0.060] | 0.933 [+0.133, +0.467] |
+
+### reports (78 in scope, 25 out of scope)
+
+| arm | Youden's J | recall@10 | nDCG@10 | hit@1 | answered | silent |
+|---|---|---|---|---|---|---|
+| rrf (default) | 0.719 | 0.962 | 0.747 | 0.526 | 0.885 | 0.800 |
+| blend | 1.000 | 0.936 [-0.064, +0.000] | 0.739 [-0.043, +0.029] | 0.526 [-0.090, +0.077] | 0.936 [-0.013, +0.128] | 1.000 [+0.040, +0.360] |
+
+**`packages`: no.** On ordinary queries the deps surface finds nothing more (recall@10 identical), and at w=2.0 it orders slightly worse (nDCG interval below 0). The theme sweep of #68 was run again on the same benchmark (211 of its 230 packages are checked out here), and its clean dominance is not reproduced: on embeddings, w=2.0 now halves the hard-positive recall (0.40 to 0.20), while nDCG (0.835 to 0.844) and the distractor FP-rate (0.07 to 0.00) improve; on graphs it still helps throughout (hard-positive recall 0.00 to 0.17, FP-rate 0.33 to 0.00, nDCG 0.734 to 0.795). The setting suits theme queries over dependencies, so it stays an explicit choice of the caller.
+
+**`skills` and `reports`: blend is the better fusion wherever an answer may be withheld, and only there.** It tells in-scope from out-of-scope queries far better (Youden's J 0.643 to 0.957 on skills, 0.719 to 1.000 on reports), so more out-of-scope queries get no answer (0.633 to 0.933, and 0.800 to 1.000), while "answered" stays level or rises. Ranking does not improve: nDCG and hit@1 are level on both, and recall@10 on reports is 0.026 lower (2 of 78 queries, interval touching 0). This agrees with ir_08 §8, on other cases.
+
+**Decision: no preset changes.** `ir find`, and `search` and `discover` without a floor, show their top k whatever the scores, so blend as a preset would reorder what they show and gain nothing. Whoever asks for a floor (`discover(..., min_score="auto")`) on a text-rich corpus should ask for blend with it: `fusion="blend"` in the call, or once for the corpus with `register(..., search_defaults={"fusion": "blend"})`, then `ir calibrate-min-score`.
+
+**The cases** are fewer than in ir_08 §8 and written another way: 100, 100 and 80 artifacts drawn at random, one query each by a language model that saw a description with the name masked, and no search result; queries that named their target were dropped. One gold per query, so recall is a lower bound. The files hold queries about private corpora and are not committed.
