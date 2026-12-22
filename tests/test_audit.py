@@ -492,8 +492,26 @@ def test_a_pass_made_of_digits_is_a_password(form):
 @pytest.mark.parametrize(
     "text",
     [
+        "DB_PASS=4815" + ":1623",
+        "DB_PASS=4815" + "-16-2342",
+        "DB_PASS=4815" + ".1623",
+        "PASSWORD=12" + ".345678",
+        "pwd: 12:" + "34:56",
+    ],
+)
+def test_digits_that_only_resemble_a_measure_are_a_password(text):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(text) == ["named-value"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "second pass: 1000000 rows",
         "passed: 1000000",
+        "passing: 1000000",
+        "passenger: 1000000",
         "pass_rate: 0.9123",
         "| a test | pass | 2026-12-22 |",
         "status: pass | 12:34:56",
