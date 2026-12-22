@@ -40,6 +40,7 @@ from .links import (
     link_graph,
     link_rank,
     link_record,
+    real_path,
     notes_on,
 )
 from .scopes import split_names
@@ -268,7 +269,7 @@ def _file_of(node: Mapping[str, Any]) -> str:
     share a README and are still two.
     """
     path = node["path"] or ""
-    path = os.path.realpath(path) if os.path.isabs(path) else ""
+    path = real_path(path) if os.path.isabs(path) else ""
     is_package = path and node["kind"] == "package"
     return os.path.join(path, "README.md") if is_package else path
 

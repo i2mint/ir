@@ -26,11 +26,12 @@ indexes is measured before and after. ``ir eval find CASES`` runs it.
 from __future__ import annotations
 
 import functools
-import weakref
 import json
+import os
 import re
 import threading
 import time
+import weakref
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,7 +49,13 @@ from .scopes import (
     load_scopes,
     split_names,
 )
-from .visibility import LIVE_MODES, check_mode, is_for_others, withheld_from
+from .visibility import (
+    LIVE_MODES,
+    check_mode,
+    is_for_others,
+    shown_to,
+    withheld_from,
+)
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -244,16 +251,16 @@ _URL = re.compile(r"^\s*url\s*=\s*(\S+)\s*$")
 def _git_dir(path: Path) -> Path | None:
     """The git directory of a checkout (``.git``, or where a worktree's ``.git`` file points)."""
     dot = path / ".git"
-    if dot.is_dir():
+    if os.path.isdir(dot):
         return dot
-    if dot.is_file():
+    if os.path.isfile(dot):
         line = dot.read_text(errors="replace").strip()
         if line.startswith("gitdir:"):
             gitdir = Path(line.split(":", 1)[1].strip())
             gitdir = gitdir if gitdir.is_absolute() else (path / gitdir)
             # a worktree's gitdir is <main>/.git/worktrees/<name>; config is in <main>/.git
             common = gitdir / "commondir"
-            if common.is_file():
+            if os.path.isfile(common):
                 return (gitdir / common.read_text().strip()).resolve()
             return gitdir
     return None
@@ -309,7 +316,7 @@ def identity_keys(hit: "FindHit") -> set[str]:
     package directory's git ``origin`` is that repository.
     """
     keys: set[str] = set()
-    if hit.local_path and Path(hit.local_path).is_dir():
+    if hit.local_path and os.path.isdir(hit.local_path):
         resolved = str(Path(hit.local_path).resolve())
         keys.add(f"path:{resolved}")
         origin = git_origin(resolved)
@@ -461,7 +468,7 @@ def _file_description(path: str | None) -> str:
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             return frontmatter_description(f.read(FRONTMATTER_HEAD_BYTES))
-    except OSError:
+    except (OSError, ValueError):  # not there, closed, or no name for a file
         return ""
 
 
@@ -872,6 +879,9 @@ def find(
     }
     patterns = list(excluded_patterns() if exclude is None else exclude)
 
+    if (doc_filter := shown_to(audience, patterns=patterns)) is not None:
+        search = functools.partial(search, doc_filter=doc_filter)
+
     hits: list[FindHit] = []
     outcome, notes, error, per_source = "zero", [], None, {}
     timed_out: list[str] = []
@@ -1172,7 +1182,7 @@ def load_find_cases(cases: str | Path) -> list[FindCase]:
 def has_find_case(path: str | Path, query: str, *, scope: str | None = None) -> bool:
     """Whether the case file at ``path`` already holds ``query`` (in ``scope``)."""
     p = Path(path)
-    return p.is_file() and any(
+    return os.path.isfile(p) and any(
         c.query == query and (c.scope or None) == (scope or None)
         for c in load_find_cases(p)
     )

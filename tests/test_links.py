@@ -1,5 +1,7 @@
 """Typed links read from the indexed documents, and what is around one of them (#241)."""
 
+import dataclasses
+import functools
 import json
 import os
 import re
@@ -9,7 +11,10 @@ import pytest
 import ir
 from ir import links as L
 from ir import secret_scan
+from ir.find import find, live_redactor
 from ir.links import LinkDocument, ego, link_graph, links_of
+from ir.related import related
+from ir.scopes import Scope
 
 
 def _doc(text, *, path="/d/adr/0003-c.md", repo="acme/app", id_="n:c", **fields):
@@ -397,7 +402,8 @@ def _build_records(name, *records):
     source = ir.CorpusSource.from_records(
         name=name, fetcher=lambda: list(records), metadata_keys=["path"]
     )
-    ir.build(source, embedder="light")
+    definition = ir.registry.definition_id(ir.registry.get(name))
+    ir.build(dataclasses.replace(source, definition=definition), embedder="light")
 
 
 @pytest.mark.parametrize("audience", [None, "relay"])
@@ -562,15 +568,15 @@ def test_the_graph_is_kept_until_a_corpus_is_built_again(world, monkeypatch):
 
 
 def test_excluded_folders_are_neither_read_nor_shown(world, tmp_path):
-    (world / "private").mkdir()
-    (world / "private" / "p.md").write_text("# Hush\n\n[plan](../plan.md)")
-    (world / "plan.md").write_text("# The plan\n\n[p](private/p.md) [q](private/q.md)")
+    (world / "hushed-notes").mkdir()
+    (world / "hushed-notes" / "p.md").write_text("# Hush\n\n[plan](../plan.md)")
+    (world / "plan.md").write_text("# The plan\n\n[p](hushed-notes/p.md) [q](hushed-notes/q.md)")
     _build(world)
-    assert "notes:private/p.md" in link_graph().nodes
+    assert "notes:hushed-notes/p.md" in link_graph().nodes
     (tmp_path / "config").mkdir(exist_ok=True)
-    (tmp_path / "config" / "exclude").write_text("app/docs/private\n")
+    (tmp_path / "config" / "exclude").write_text("app/docs/hushed-notes\n")
     graph = link_graph()
-    assert "private" not in json.dumps(
+    assert "hushed-notes" not in json.dumps(
         [dict(graph.nodes), [vars(x) for x in graph.links]]
     )
 
@@ -708,10 +714,26 @@ def test_a_path_that_no_file_can_have_does_not_stop_the_graph(world, monkeypatch
         return real(self, **kw)
 
     monkeypatch.setattr(L.Path, "is_dir", is_dir)
-    paths = ("q" * 5000, "nul\0", str(closed))
+    paths = (f"/{'q' * 5000}", "/nul\0", str(closed))
     _build_records("bad", *({"id": f"x{i}", "text": "x", "path": p} for i, p in enumerate(paths)))
-    graph = link_graph(refresh=True)
-    assert "bad:x0" in graph.nodes and graph.neighbors("notes:plan.md")
+    for patterns in ("", "/elsewhere/*\n"):
+        (ir.config.config_dir() / "exclude").write_text(patterns)
+        graph = link_graph(refresh=True)
+        assert {"bad:x0", "bad:x1", "bad:x2"} <= set(graph.nodes)
+        assert graph.neighbors("notes:plan.md")
+        scopes = {"s": Scope("s", ("bad",))}
+        search = functools.partial(find, scope="s", scopes=scopes, mode="lexical")
+        assert search("x").outcome == "hits", search("x").error
+        assert related("x", find=search, graph=graph)["found"]
+
+
+def test_a_ledger_from_before_redactions_were_noted_is_read_strictly(world):
+    store = _quoting(world).store
+    for key, entry in store.ledger_items():
+        store.set_ledger_entry(key, {k: v for k, v in entry.items() if k != "redact_id"})
+    store.set_config({k: v for k, v in store.get_config().items() if k != "redact"})
+    redact = live_redactor(ir.open_corpus("r"))
+    assert "AKIA" not in redact("key AKIA" + "A1B2C3D4E5F6G7H8")
 
 
 @pytest.mark.skipif(os.name == "nt", reason="no such modes there")

@@ -13,8 +13,10 @@ in ``scopes.toml``). Where several apply the strictest holds. What nobody labell
 corpus missing from the registry and a label that cannot be read.
 
 A label speaks of what is in the index. A corpus that is then defined otherwise goes back
-to its owner, and cannot be labelled until it was built again, since until then the index
-holds what the old definition read. One that only a scope labels is its owner's meanwhile.
+to its owner, and cannot be labelled until a full build of its registered definition
+(``ir build NAME``) has ended, since until then the index holds what the old one read. The
+same goes for an index made by an ir from before this check, and for one that Python code
+built from a source of its own. One that only a scope labels is its owner's meanwhile.
 
 Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"``:
 
@@ -40,7 +42,7 @@ read no label.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from .config import safe_name
@@ -114,8 +116,6 @@ def visibility_of(
     entries = [e for name, e in registered.items() if folder_of(name) == folder]
     if not all(isinstance(entry, Mapping) for entry in entries):
         return DFLT_VISIBILITY
-    if any(awaits_build(corpus, entry) for entry in entries):
-        return DFLT_VISIBILITY  # also when a scope labels it
     labels = [entry["visibility"] for entry in entries if "visibility" in entry]
     if len(entries) > 1 and len(labels) < len(entries):
         return DFLT_VISIBILITY
@@ -124,7 +124,11 @@ def visibility_of(
             labels.append(scope.visibility)
     if not labels or any(label not in AUDIENCES for label in labels):
         return DFLT_VISIBILITY
-    return min(labels, key=AUDIENCES.index)
+    label = min(labels, key=AUDIENCES.index)
+    # Last, and only if it matters: a corpus that is closed anyway is not even looked into.
+    if is_for_others(label) and any(awaits_build(corpus, entry) for entry in entries):
+        return DFLT_VISIBILITY
+    return label
 
 
 def is_for_others(audience: str | None) -> bool:
@@ -215,16 +219,22 @@ def opened_to(audience: str | None, corpora: Any, *, mode: str | None = None) ->
 
 
 def shown_to(
-    audience: str | None, doc_filter: Callable[[Mapping[str, Any]], bool] | None = None
+    audience: str | None,
+    doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
+    *,
+    patterns: Sequence[str] | None = None,
 ) -> Callable[[Mapping[str, Any]], bool] | None:
     """``doc_filter`` (of :func:`ir.retrieve.search`), and for others not what is excluded.
 
     A file that was indexed and then named in the exclude file is in the index until the
-    next build.
+    next build. ``patterns``: instead of those of the exclude file.
     """
-    from .config import excluded_patterns
+    if not is_for_others(audience):
+        return doc_filter
+    if patterns is None:
+        from .config import excluded_patterns
 
-    patterns = excluded_patterns() if is_for_others(audience) else ()
+        patterns = excluded_patterns()
     if not patterns:
         return doc_filter
     from .find import LOCAL_PATH_KEYS

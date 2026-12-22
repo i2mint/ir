@@ -245,7 +245,7 @@ def _file_target(target: str, doc: LinkDocument) -> str | None:
     if doc.path and not os.path.exists(
         path
     ):  # a document reached through a symbolic link
-        real = seen_from(_real_path(doc.path))
+        real = seen_from(real_path(doc.path))
         path = real if os.path.exists(real) else path
     return f"file:{Path(path).as_posix()}"
 
@@ -509,7 +509,7 @@ def exclusion(patterns: Sequence[str]) -> Callable[[str], bool]:
     def is_excluded(path: str) -> bool:
         try:
             return _is_under_excluded(Path(path), patterns)
-        except (OSError, RuntimeError, ValueError):  # links in a circle, or no path
+        except (OSError, RuntimeError):  # links that go round in a circle
             return True
 
     return is_excluded
@@ -666,7 +666,7 @@ class _Index:
                     same_name.append(id_)
             if path:
                 here = Path(path)
-                files = {here, Path(_real_path(here))} if follow else {here}
+                files = {here, Path(real_path(here))} if follow else {here}
                 if node["kind"] == "package":
                     files |= {f / "README.md" for f in files}
                 for file in files:
@@ -693,7 +693,7 @@ class _Index:
             name = _slug(name.removesuffix(".md"))
         found = self._by[form].get(name, ())
         if not found and form == "file" and self._follow:
-            found = self._by[form].get(Path(_real_path(name)).as_posix(), ())
+            found = self._by[form].get(Path(real_path(name)).as_posix(), ())
         if len(found) < 2:
             return (found[0] if found else None), False
         n_things, by_folder = self._things(form, name, found)
@@ -739,7 +739,7 @@ def _real_file(node: Mapping[str, Any]) -> str:
     path = node["path"] or ""
     if path and node["kind"] == "package":
         path = os.path.join(path, "README.md")
-    return _real_path(path) if path else ""
+    return real_path(path) if path else ""
 
 
 def _outside_node(id_: str, label: str, *, ambiguous: bool) -> dict:
@@ -1096,7 +1096,7 @@ def _stamp(corpus: Any) -> list | None:
     return written and [written, corpus.store.get_config().get("redact", "?")]
 
 
-def _real_path(path: str | Path) -> str:
+def real_path(path: str | Path) -> str:
     """Where the symbolic links of ``path`` lead; itself when no file can have that name."""
     try:
         return os.path.realpath(path)

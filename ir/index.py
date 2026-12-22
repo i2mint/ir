@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import threading
-import uuid
 from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -94,9 +93,28 @@ def redaction_of(store: CorpusStore) -> str | None:
     redacted as it is.
     """
     used = {
-        _redaction_kind(entry.get("redact_id")) for _k, entry in store.ledger_items()
+        # one from before redactions were noted: the stricter of what it may have been
+        _redaction_kind(entry.get("redact_id", DEFAULT_REDACT_ID))
+        for _k, entry in store.ledger_items()
     }
     return next((kind for kind in ("custom", "default") if kind in used), None)
+
+
+def _is_same_file(metadata: Mapping, entry: Mapping, store: CorpusStore) -> bool:
+    """Whether the records of ``entry`` name the same local file as ``metadata``."""
+    from .find import LOCAL_PATH_KEYS
+
+    paths = {k: str(metadata[k]) for k in LOCAL_PATH_KEYS if metadata.get(k)}
+    if not paths:
+        return True
+    stored = [
+        store.meta[rid].get("metadata", {}) for rid in entry.get("record_ids", [])
+    ]
+    return all(
+        str(held.get(key, path)) == path
+        for held in stored
+        for key, path in paths.items()
+    )
 
 
 def _redaction_kind(redact_id: str | None) -> str | None:
@@ -272,6 +290,8 @@ def build(
         # Until the end some records went through one and some through the other: a
         # reader of the source files must apply the stricter.
         now["redact"] = next((k for k in ("custom", "default") if k in used), None)
+        if now.get("definition") != source.definition:
+            now.pop("definition", None)  # from here on it holds some of each
         store.set_config({**now, "unfinished": True})
 
     # Paths and links keep what only a key-shaped heuristic would redact (only the
@@ -407,6 +427,13 @@ def build(
             and prev.get("strategy_id") == strat_id
             and all(rid in stored_ids for rid in prev.get("record_ids", []))
         )
+        if (
+            unchanged
+            and source.metadata_of
+            and held.get("definition") != source.definition
+        ):
+            # The same words under the same name, but perhaps of another file.
+            unchanged = _is_same_file(source.metadata_of(artifact_id, raw), prev, store)
         # Indexed under other redaction (or none): look once, redo only if needed.
         # Whatever was indexed before may sit in a derived lexical index, so that is
         # dropped once, whether or not this artifact changed.
@@ -474,10 +501,9 @@ def build(
 
     # What a reader of the source files must apply to show what the index may.
     config["redact"] = redaction_of(store) if len(store.ledger) else "default"
-    # Which build last left nothing of an earlier definition (see registry.awaits_build).
-    whole = uuid.uuid4().hex if full else held.get("whole_build")
-    if whole:
-        config["whole_build"] = whole
+    # What the index holds all of, and nothing else (see registry.awaits_build).
+    if source.definition and (full or held.get("definition") == source.definition):
+        config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
     return Corpus(source.name, store, emb, emb_id, query_normalize)

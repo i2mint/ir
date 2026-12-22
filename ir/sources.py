@@ -329,6 +329,8 @@ class CorpusSource:
     change_signal: Callable[[str, Any], str] = content_hash_signal
     embedder: Any = "default"
     metadata_of: Callable[[str, Any], Mapping[str, Any]] | None = None
+    #: Which registered definition this is (:func:`ir.registry.definition_id`), if it is one.
+    definition: str | None = None
 
     def items(self):
         """Iterate ``(artifact_id, raw)`` pairs over the corpus scope."""
@@ -1004,6 +1006,9 @@ def _is_under_excluded(
     patterns = list(patterns)
     if not patterns:
         return False
+    path = Path(
+        str(path).replace("\0", "")
+    )  # in no file's name, and the system refuses it
     bases = [] if root is None else [root]
     try:
         bases.append(_projects_root().resolve())

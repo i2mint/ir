@@ -47,10 +47,12 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
-- A corpus that is defined otherwise over an index cannot be opened to others (`ir visibility`, a scope's `visibility`) until a full build has ended: until then the index holds what the old definition read
-- What the exclude file names is not shown by `ir search` and `ir discover` to an `audience`, even from an index made before it was excluded
+- A corpus is open to others (by `ir visibility`, or a scope's `visibility`) only when the last full build of its index read the definition that is registered now. So one that was defined otherwise, or whose index an older ir made or Python code built from a source of its own, is its owner's until `ir build NAME` has ended; `ir visibility` marks it
+- What the exclude file names is not shown by `ir search` and `ir discover` to an `audience`, even from an index made before it was excluded; and `ir find` leaves it out before it ranks
+- `ir discover --audience … --disclose` shows no text of a file as it is now, as `ir.discover` did not
+- A corpus that is defined over other folders and built again keeps no path of the old ones for a file of the same name and words
 - A corpus built by an older ir with a redaction of its own: `ir find` and `ir neighbors` no longer quote its files with the default redaction only; and the link graph kept in the cache is read again after a change of redaction
-- One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir neighbors` and `ir related`
+- One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
 ## [0.1.141] - 2026-12-22

@@ -23,6 +23,8 @@ auto-registered with defaults on first use, so ``ir build skills`` just works.
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
 import os
 import stat
@@ -130,13 +132,7 @@ def register(
     saved = entries.get(name)
     before = dict(saved) if isinstance(saved, Mapping) else {}
     label = before.pop("visibility", None)
-    waits = {_REDEFINED: before.pop(_REDEFINED)} if _REDEFINED in before else {}
     same = before == as_saved
-    reads_same = all(before.get(key) == as_saved.get(key) for key in _WHAT_IS_READ)
-    if before and not reads_same and _is_built(name):
-        entry[_REDEFINED] = _whole_build(name)
-    else:
-        entry.update(waits)
     if visibility is not None:
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
         if opens and _is_built(name):
@@ -173,8 +169,8 @@ def set_visibility(name: str, visibility: str) -> None:
         )
     if visibility != DFLT_VISIBILITY and awaits_build(name, entries[name]):
         raise ValueError(
-            f"{name!r} was defined otherwise since it was built, and its index still holds "
-            f"what the old definition read: build it (ir build {name}), then label it"
+            f"the index of {name!r} may hold what another definition read (or it was built by "
+            f"an older ir, or from Python): build it (ir build {name}), then label it"
         )
     entries[name]["visibility"] = visibility
     _save(entries)
@@ -189,28 +185,41 @@ def _is_built(name: str) -> bool:
     return (data_dir() / "corpora" / safe_name(name)).is_dir()
 
 
-#: The key of an entry that was redefined over an index; its value names the build that was
-#: the last whole one then.
-_REDEFINED = "redefined_over"
 #: The keys of an entry that say what a build reads.
 _WHAT_IS_READ = ("kind", "params", "strategy", "storage")
 
 
-def _whole_build(name: str) -> str | None:
-    from .store import CorpusStore
+def definition_id(entry: Mapping[str, Any]) -> str:
+    """What ``entry`` says a build is to read, as a digest that a full build leaves in its index.
 
-    return CorpusStore.local(name).get_config().get("whole_build")
+    >>> notes = {"kind": "files", "params": {"root": "notes"}}
+    >>> definition_id(notes) == definition_id({**notes, "visibility": "relay"})
+    True
+    >>> definition_id(notes) == definition_id({**notes, "params": {"root": "blog"}})
+    False
+    """
+    read = {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
+    return hashlib.sha256(
+        json.dumps(read, sort_keys=True, default=repr).encode("utf-8")
+    ).hexdigest()[:16]
 
 
 def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
-    """Whether the index of ``name`` may still hold what an earlier definition read.
+    """Whether the index of ``name`` is not known to hold only what ``entry`` defines.
 
-    So it is from the moment a built corpus is registered otherwise until a build with
-    ``full=True`` has ended.
+    It is known when the last full build that ended read this very definition, as
+    :func:`source_for` gives it. So an index of an earlier definition, one that Python code
+    built from a source of its own, and one that cannot be read all await a build.
     """
-    if _REDEFINED not in entry or not _is_built(name):
+    if not _is_built(name):
         return False
-    return _whole_build(name) == entry[_REDEFINED]
+    from .store import CorpusStore
+
+    try:
+        built = CorpusStore.local(name).get_config().get("definition")
+        return built != definition_id(entry)
+    except Exception:  # whatever is wrong with it, it is not known
+        return True
 
 
 def registered() -> dict[str, Any]:
@@ -295,7 +304,8 @@ def source_for(name: str) -> CorpusSource:
                 f"Corpus {name!r} is not registered. Register it with "
                 f"`ir register`, or use a preset name: {PRESETS}."
             )
-    return source_from_entry(name, entry)
+    source = source_from_entry(name, entry)
+    return dataclasses.replace(source, definition=definition_id(entry))
 
 
 # --------------------------------------------------------------------------- #
