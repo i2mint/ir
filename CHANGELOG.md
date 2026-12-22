@@ -35,6 +35,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+## [0.1.130] - 2026-12-22
+
+- ir audit: a broader detector; find follows the redaction of the build; FTS5 forgets at once ([#234](https://github.com/i2mint/ir/issues/234)) ([#244](https://github.com/i2mint/ir/pull/244))
+
 ## [0.1.129] - 2026-12-22
 
 - fuse_hits(ties="min"): equal raw scores share their best rank ([#242](https://github.com/i2mint/ir/issues/242)) ([#243](https://github.com/i2mint/ir/pull/243))
