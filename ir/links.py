@@ -68,7 +68,7 @@ PART_OF = "part_of"
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 1
+_GRAPH_VERSION = 2
 
 #: Graphs kept in the cache folder beside the default one, for calls with ``corpora=``.
 _MAX_KEPT = 4
@@ -684,7 +684,8 @@ def _outside_node(id_: str, label: str, *, ambiguous: bool) -> dict:
         name = f"ADR {name.rpartition('#')[2]}"
     return {
         "id": id_,
-        "title": f"{name}: {label}" if label and label != name else name,
+        # a label such as "#12" says nothing that "owner/repo#12" does not
+        "title": f"{name}: {label}" if label and not name.endswith(label) else name,
         "kind": {"github": "issue", "wiki": "document", "adr": "document"}.get(
             form, form
         ),
@@ -723,6 +724,10 @@ class LinkGraph:
         """The ids ``node_id`` links to, by links of ``edge_type`` if given."""
         out = (link for link in self._around.get(node_id, ()) if link.src == node_id)
         return list(dict.fromkeys(x.dst for x in out if edge_type in (None, x.type)))
+
+    def links_at(self, node_id: str) -> Sequence[Link]:
+        """The links with ``node_id`` at either end."""
+        return self._around.get(node_id, ())
 
     def resolve(self, name: str) -> str:
         """The id of the node ``name`` stands for.

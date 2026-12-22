@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<title>{{title}}</title>
+<style>{{css}}</style>
+</head>
+<body>
+<header class="bar">
+  <button id="back" type="button" aria-label="Back" title="Back" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+  </button>
+  <input id="search" type="search" placeholder="Find an item" aria-label="Find an item by its title, id or path" autocomplete="off" autocapitalize="off" spellcheck="false">
+</header>
+<p id="unread" class="note bad" hidden></p>
+<main id="found" hidden>
+  <h1 id="found-title" aria-live="polite"></h1>
+  <ul id="found-list" class="rows"></ul>
+</main>
+<main id="item" hidden>
+  <section class="head">
+    <h1 id="title" tabindex="-1"></h1>
+    <p id="about"></p>
+  </section>
+  <section class="stage" aria-hidden="true">
+    <div class="sides"><span id="in-count"></span><span id="out-count"></span></div>
+    <div id="graph"></div>
+  </section>
+  <section id="links" class="links"></section>
+</main>
+<noscript><p class="note">This page draws its links with JavaScript, which is off here.</p></noscript>
+<script>{{cytoscape}}</script>
+<script type="application/json" id="data">{{data}}</script>
+<script>{{js}}</script>
+</body>
+</html>

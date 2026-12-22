@@ -568,6 +568,27 @@ def test_a_third_partys_extractor_adds_its_own_type(world):
     ]
 
 
+def test_cli_neighbors_writes_a_page(world, tmp_path):
+    from ir.cli import neighbors
+
+    _build(world)
+    out = tmp_path / "links.html"
+    assert neighbors("plan.md", page=str(out)) == f"wrote {out}"
+    assert "<title>The plan</title>" in out.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="nothing indexed"):
+        neighbors("zzzz", page=str(tmp_path / "none.html"))
+    assert not (tmp_path / "none.html").exists()
+    for place in (tmp_path, tmp_path / "no_folder" / "links.html"):
+        with pytest.raises(SystemExit, match="the page was not written"):
+            neighbors("plan.md", page=str(place))
+
+
+def test_a_label_that_only_repeats_the_number_is_left_out():
+    doc = _doc("see [#12](https://github.com/ada/bread/issues/12)")
+    graph = L.make_graph([(doc, L._node_of(doc, "n", "c", path=None))])
+    assert graph["github:ada/bread#12"]["title"] == "ada/bread#12"
+
+
 def test_cli_neighbors(world, capsys):
     from ir.cli import neighbors
 

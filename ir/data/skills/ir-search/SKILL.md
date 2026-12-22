@@ -84,6 +84,7 @@ Add an entry only when all four hold: a query missed, a reformulation found the 
 ir find "<intent>"                                 # no corpus to name: scoped, federated, logged
 ir find "<intent>" --scope repos,packages --json   # a package and its repo come back as one result
 ir neighbors "<id, path, title or owner/repo#12>"  # found one thing: what it links to, what links to it
+ir neighbors "<the same>" --page links.html        # the same, as a web page for a person to look around
 ir related "<intent>"                              # what the hits' links lead to: what replaced it, what else touches it
 ir ls                                              # what corpora exist + how big
 ir search reports "<intent, in natural language>" --k 15 --mode dense
