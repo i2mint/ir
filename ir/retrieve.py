@@ -58,7 +58,7 @@ from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any, Callable, Literal, get_args
 
 import numpy as np
 
@@ -1040,12 +1040,34 @@ def _resolve_identity(identity) -> Callable[[SearchHit], Any] | None:
     )
 
 
+#: How :func:`fuse_hits` ranks one source's equal raw scores (the names are
+#: ``scipy.stats.rankdata``'s): ``"ordinal"`` numbers them 1, 2, 3 in list order;
+#: ``"min"`` gives them the best rank they share, 1, 1, 3 (competition ranking).
+Ties = Literal["ordinal", "min"]
+
+
+def _source_ranks(hits: Sequence[SearchHit], ties: Ties) -> list[int]:
+    """The 1-based rank of each hit of one source's best-first list.
+
+    >>> hits = [SearchHit(i, "text", s, "") for i, s in [("a", 2), ("b", 2), ("c", 1)]]
+    >>> _source_ranks(hits, "ordinal"), _source_ranks(hits, "min")
+    ([1, 2, 3], [1, 1, 3])
+    """
+    ranks = list(range(1, len(hits) + 1))
+    if ties == "min":
+        for i in range(1, len(hits)):
+            if hits[i].score == hits[i - 1].score:
+                ranks[i] = ranks[i - 1]
+    return ranks
+
+
 def fuse_hits(
     hits_by_source: Mapping[str | None, Sequence[SearchHit]],
     *,
     rrf_k: int = DFLT_RRF_K,
     weights: Mapping[str, float] | None = None,
     identity: Identity = None,
+    ties: Ties = "ordinal",
     k: int | None = None,
 ) -> list[SearchHit]:
     """Merge per-source ranked hit lists into one ranking — by rank, not score.
@@ -1078,6 +1100,14 @@ def fuse_hits(
         identity: how cross-source duplicates merge — see :data:`Identity`.
             Default ``None``: never; each ``(source, artifact_id)`` stays a
             distinct result.
+        ties: how a source's equal raw scores rank. ``"ordinal"`` (default):
+            1, 2, 3 in list order, which keeps sources that share no item
+            interleaved one by one, but lets the input order (often time or id)
+            decide who leads once ``identity`` merges the sources. ``"min"``:
+            equal scores share their best rank (1, 1, 3), so a source that
+            cannot tell its items apart has no say between them. Use it with an
+            ``identity`` when a source ties often, e.g. a word-overlap score
+            that is 0.0 for most items.
         k: truncate the fused ranking to this many hits.
 
     Returns:
@@ -1094,8 +1124,22 @@ def fuse_hits(
         is ordinal: valid for ordering and relative cuts, meaningless against
         absolute floors — apply calibrated ``min_score`` floors per source,
         *before* fusing (see ir_07/ir_08 and ``ir.discover``'s federated form).
+
+        Equal fused scores are ordered by best per-source rank, then the order
+        of ``hits_by_source``, then ``artifact_id``.
+
+    >>> def hits(*scores):
+    ...     return [SearchHit(i, "text", s, "") for i, s in zip("abc", scores)]
+    >>> sources = {"overlap": hits(0.0, 0.0, 0.0), "dense": hits(0.7, 0.8, 0.9)}
+    >>> same_id = lambda h: h.artifact_id
+    >>> [h.artifact_id for h in fuse_hits(sources, identity=same_id)]  # list order wins
+    ['a', 'c', 'b']
+    >>> [h.artifact_id for h in fuse_hits(sources, identity=same_id, ties="min")]
+    ['c', 'b', 'a']
     """
     ident = _resolve_identity(identity)
+    if ties not in get_args(Ties):
+        raise ValueError(f"unknown ties {ties!r}; expected one of {get_args(Ties)}")
 
     # Per source: stamp provenance, collapse duplicates (keep-max raw score),
     # rank best-first by raw score — the only place raw scores are compared,
@@ -1129,7 +1173,7 @@ def fuse_hits(
     members: dict[Any, list[str]] = {}
     for pos, (name, ranked) in enumerate(ranked_by_source):
         weight = float(w.get(name, 1.0))
-        for rank, h in enumerate(ranked, start=1):
+        for rank, h in zip(_source_ranks(ranked, ties), ranked, strict=True):
             key = ident(h) if ident is not None else None
             if not key:
                 key = (h.source, h.artifact_id)

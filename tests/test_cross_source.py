@@ -203,6 +203,55 @@ def test_fuse_hits_identity_does_not_double_count_within_one_source():
     assert "fused_sources" not in merged.metadata  # nothing cross-source merged
 
 
+def _tie_sources(order):
+    """Two sources over the items a..f; ``overlap`` ties on all but the ends."""
+    overlap = dict(zip("abcdef", [0.8, 0.0, 0.0, 0.0, 0.0, 0.9], strict=True))
+    dense = dict(zip("abcdef", [0.9, 0.1, 0.4, 0.3, 0.2, 0.8], strict=True))
+    return {
+        "overlap": [_hit(i, overlap[i]) for i in order],
+        "dense": [_hit(i, dense[i]) for i in order],
+    }
+
+
+def _fused_ids(sources, **kw):
+    return [
+        h.artifact_id for h in fuse_hits(sources, identity=lambda h: h.artifact_id, **kw)
+    ]
+
+
+def test_fuse_hits_ties_min_ignores_the_input_order():
+    # The items one source cannot tell apart follow the source that can; f and a
+    # hold ranks 1 and 2 crosswise, so the source listed first decides.
+    for order in ("abcdef", "fedcba", "cfbead"):
+        assert _fused_ids(_tie_sources(order), ties="min") == list("facdeb")
+
+
+def test_fuse_hits_ties_default_numbers_equal_scores_in_list_order():
+    sources = _tie_sources("abcdef")
+    assert _fused_ids(sources) == _fused_ids(sources, ties="ordinal")
+    assert _fused_ids(sources) != _fused_ids(_tie_sources("fedcba"))
+    ranks = [h.metadata["source_rank"] for h in fuse_hits({"s": [], **sources})]
+    assert sorted(ranks) == sorted([1, 2, 3, 4, 5, 6] * 2)
+
+
+def test_fuse_hits_ties_min_skips_the_shared_ranks():
+    tied = [_hit("a", 0.5), _hit("b", 0.5), _hit("c", 0.1)]
+    fused = fuse_hits({"tied": tied, "other": [_hit("z", 3.0)]}, ties="min")
+    ranks = {h.artifact_id: h.metadata["source_rank"] for h in fused}
+    assert ranks == {"a": 1, "b": 1, "c": 3, "z": 1}
+
+
+def test_fuse_hits_ties_never_change_an_untied_ranking():
+    a = [_hit("x", 0.9), _hit("y", 0.8)]
+    b = [_hit("y", 30.0), _hit("z", 20.0)]
+    assert fuse_hits({"a": a, "b": b}, ties="min") == fuse_hits({"a": a, "b": b})
+
+
+def test_fuse_hits_rejects_unknown_ties():
+    with pytest.raises(ValueError, match="ordinal"):
+        fuse_hits({"a": [_hit("x", 1.0)]}, ties="average")
+
+
 def test_fuse_hits_none_key_is_the_untagged_pseudo_source():
     fused = fuse_hits({None: [_hit("u", 0.5)], "s": [_hit("t", 9.0)]})
     by_id = {h.artifact_id: h for h in fused}
