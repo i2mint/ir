@@ -162,3 +162,22 @@ def test_cli_calibrate_and_discover_follow_the_corpus_fusion_default(
     assert corpus.store.calibration_modes() == [
         calibration_key("hybrid", fusion="blend")
     ]
+
+
+def test_cli_search_follows_the_corpus_fusion_default(tmp_path, monkeypatch):
+    """Without ``--fusion`` the corpus default decides; with it, the flag holds."""
+    from ir import cli
+
+    _isolate(tmp_path, monkeypatch)
+    corpus = _build(tmp_path)
+
+    def shown(**kw):
+        return cli.search("notes", "deploy server", mode="hybrid", **kw)
+
+    rrf, blend = shown(fusion="rrf"), shown(fusion="blend")
+    assert rrf != blend
+    assert shown() == rrf  # no corpus default: the global one, as before
+
+    corpus.store.set_search_defaults({"fusion": "blend"})
+    assert shown() == blend
+    assert shown(fusion="rrf") == rrf
