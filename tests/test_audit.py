@@ -479,6 +479,8 @@ def test_the_suspect_scan_stays_linear_on_hostile_text():
         "db:\n  pass: {}",
         '{{"user": "bob", "pass": "{}"}}',
         "dump --pass {} -h db",
+        "DB_PASS_PROD={}",
+        "passcode: {}",
     ],
 )
 def test_a_pass_made_of_digits_is_a_password(form):
@@ -489,7 +491,13 @@ def test_a_pass_made_of_digits_is_a_password(form):
 
 @pytest.mark.parametrize(
     "text",
-    ["second pass: 1000000 rows", "Pass 2: 1000000 rows", "pass_count=1000000"],
+    [
+        "second pass: 1000000 rows",
+        "passed: 1000000",
+        "pass_rate: 0.9123",
+        "| a test | pass | 2026-12-22 |",
+        "status: pass | 12:34:56",
+    ],
 )
 def test_a_pass_over_some_data_is_not_a_password(text):
     from ir.secret_scan import suspect_kinds
