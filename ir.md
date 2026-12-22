@@ -1,4 +1,4 @@
-> built 2026-12-22 01:08 UTC from 36020cf (master) · ir 0.1.129. Details: build_info.json
+> built 2026-12-22 01:16 UTC from 0c3569e (master) · ir 0.1.130. Details: build_info.json
 
 # index.html.md
 
@@ -1664,7 +1664,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
   * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
     strings are replaced, see [`ir.secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
     they are. An artifact indexed under other redaction is looked at once and
-    redone only if what is stored would change. Artifact ids are never changed.
+    redone only if what is stored would change, whether it was redacted too little
+    or too much; with `None`, what is indexed stays as it is, except an artifact
+    that a stopped build left unfinished. Artifact ids are never changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -2439,7 +2441,9 @@ siblings.
 * **Raises:**
   * [**NoLedgerEntry**](_autosummary/ir.retrieve.html.md#ir.retrieve.NoLedgerEntry) – the ledger has no entry for *artifact_id* (an unknown
         artifact, or a corpus built without [`ir.index.build()`](_autosummary/ir.index.html.md#ir.index.build)’s
-        ledger bookkeeping). A `KeyError` subclass.
+        ledger bookkeeping), or a build has not written any of its records
+        yet. A `KeyError` subclass. While a build is writing them, or after it
+        was stopped, those written so far are returned.
   * [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – an entry exists but lists a record missing from the store
         (a stale ledger: interrupted build or out-of-band
         `delete_record`) — data corruption, named in the message.
@@ -6689,7 +6693,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
   * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
     strings are replaced, see [`ir.secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
     they are. An artifact indexed under other redaction is looked at once and
-    redone only if what is stored would change. Artifact ids are never changed.
+    redone only if what is stored would change, whether it was redacted too little
+    or too much; with `None`, what is indexed stays as it is, except an artifact
+    that a stopped build left unfinished. Artifact ids are never changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -8240,7 +8246,9 @@ siblings.
 * **Raises:**
   * [**NoLedgerEntry**](_autosummary/ir.retrieve.html.md#ir.retrieve.NoLedgerEntry) – the ledger has no entry for *artifact_id* (an unknown
         artifact, or a corpus built without [`ir.index.build()`](_autosummary/ir.index.html.md#ir.index.build)’s
-        ledger bookkeeping). A `KeyError` subclass.
+        ledger bookkeeping), or a build has not written any of its records
+        yet. A `KeyError` subclass. While a build is writing them, or after it
+        was stopped, those written so far are returned.
   * [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – an entry exists but lists a record missing from the store
         (a stale ledger: interrupted build or out-of-band
         `delete_record`) — data corruption, named in the message.
@@ -8979,6 +8987,7 @@ split across chunks.
 
 | [`SECRET_PATTERNS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.SECRET_PATTERNS)    | `kind -> pattern`.                                                                                                                                                    |
 |---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`REDACTED_MARK`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.REDACTED_MARK)      | `[redacted <kind>]`.                                                                                                                                                  |
 | [`DEFAULT_REDACT_ID`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.DEFAULT_REDACT_ID)  | How the identity of every version of the default redaction starts.                                                                                                    |
 | [`LOCATION_KEYS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.LOCATION_KEYS)      | Metadata keys whose value is a filesystem path or a link.                                                                                                             |
 | [`LOCATION_REDACTORS`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.LOCATION_REDACTORS) | The `by_key` for [`redact_values()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values) when `redact` is [`redact_secrets()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets). |
@@ -9004,6 +9013,13 @@ Metadata keys whose value is a filesystem path or a link.
 ### ir.secret_scan.LOCATION_REDACTORS *= {'filename': <function redact_location>, 'html_url': <function redact_location>, 'link': <function redact_location>, 'local_path': <function redact_location>, 'path': <function redact_location>, 'skill_path': <function redact_location>, 'url': <function redact_location>}*
 
 The `by_key` for [`redact_values()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_values) when `redact` is [`redact_secrets()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets).
+
+### ir.secret_scan.REDACTED_MARK *= 'redacted'*
+
+`[redacted <kind>]`.
+
+* **Type:**
+  The word [`redact_secrets()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.redact_secrets) leaves in place of a secret
 
 ### ir.secret_scan.SECRET_PATTERNS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)]* *= {'age-secret-key': re.compile('AGE-SECRET-KEY-1[0-9A-Z]{58}'), 'api-key-sk': re.compile('(?<![A-Za-z0-9])sk-(?=[A-Za-z_-]{0,64}\\\\d)(?!(?=[a-z0-9_-]{32,300}(?![A-Za-z0-9_-]))(?=(?:[a-z0-9_-]{0,100}?(?<![a-z0-9])[a-z]{3,}(?![a-z0-9])){3})(?![a-z0-9_-]{0,300}?(?<![a-z0-9])(?=[a-z0-9]{7})(?=), 'aws-access-key': re.compile('(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}\\\\b'), 'elevenlabs-key': re.compile('(?<![A-Za-z0-9])sk_[a-f0-9]{48}\\\\b'), 'github-token': re.compile('(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})'), 'gitlab-token': re.compile('(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}'), 'google-api-key': re.compile('(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}'), 'huggingface-token': re.compile('(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])'), 'jwt': re.compile('(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\\\\.eyJ[A-Za-z0-9_-]{10,}\\\\.[A-Za-z0-9_-]{10,}'), 'npm-token': re.compile('(?<![A-Za-z0-9])npm_(?=[A-Za-z]{0,35}\\\\d)[A-Za-z0-9]{36}(?![A-Za-z0-9])'), 'pem-body': re.compile('(?m)^(?=[^\\\\n]\*[A-Z])(?=[^\\\\n]\*[a-z])(?:[ \\\\t>#]\*[A-Za-z0-9+/]{40,76}[ \\\\t]\*\\\\r?\\\\n){3,}(?:[ \\\\t>#]\*[A-Za-z0-9+/]{2,76}={0,2}[ \\\\t]\*\\\\r?(?:\\\\n|\\\\Z))?', re.MULTILINE), 'private-key': re.compile('-----BEGIN [A-Z ]\*PRIVATE KEY(?: BLOCK)?-----(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+(?:[A-Za-z-]+: [^\\\\n\\\\\\\\\\\\r]\*(?:\\\\\\\\r\\\\\\\\n|\\\\\\\\n|\\\\r\\\\n|\\\\n)(?:\\\\\\\\n|\\\\\\\\r|\\\\s)\*)\*(?:[A-Za-z0-9+/=]{16,}(?:(?:\\\\\\\\n|\\\\\\\\r|\\\\s)+|(?![A-), 'pypi-token': re.compile('(?<![A-Za-z0-9])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}'), 'slack-token': re.compile('(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{20,}'), 'slack-webhook': re.compile('https://hooks\\\\.slack\\\\.com/(?:services|workflows)/[A-Za-z0-9/_-]{20,}'), 'stripe-key': re.compile('(?<![A-Za-z0-9])[sr]k_live_[0-9a-zA-Z]{24,}'), 'url-credentials': re.compile('(?<=://)[^\\\\s/:@\\\\[\\\\]]{1,128}:(?!(?:(?i:pass(?:word|wd)?|secret|changeme|example|your[-_]?(?:password|pass|secret|key|token)|x{3,})|\\\\\*{3,}|\\\\.{3,}|<[A-Za-z_][A-Za-z0-9_-]{0,63}>|\\\\{[A-Za-z_][A-Za-z)}*
 
@@ -10984,7 +11000,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 01:08 UTC** from commit 36020cf on branch master, for **ir 0.1.129** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:16 UTC** from commit 0c3569e on branch master, for **ir 0.1.130** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10993,7 +11009,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 36020cfe1a5855fc57c7f28f653547714a3cd2fa |
+| Commit              | 0c3569ec8d6cba3d487efae9b387eda015ae8134 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11004,9 +11020,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50941372310                                                                   |
+| Run          | 50942627602                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 36020cfe1a5855fc57c7f28f653547714a3cd2fa (in the history of the built commit) |
+| Event commit | 0c3569ec8d6cba3d487efae9b387eda015ae8134 (in the history of the built commit) |
 
 ## Tools
 
@@ -11031,13 +11047,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.129, the same as the documented version.
+Latest release: 0.1.130, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 36020cfe1a5855fc57c7f28f653547714a3cd2fa
+git checkout 0c3569ec8d6cba3d487efae9b387eda015ae8134
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

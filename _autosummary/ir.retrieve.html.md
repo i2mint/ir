@@ -352,7 +352,9 @@ siblings.
 * **Raises:**
   * [**NoLedgerEntry**](#ir.retrieve.NoLedgerEntry) – the ledger has no entry for *artifact_id* (an unknown
         artifact, or a corpus built without [`ir.index.build()`](ir.index.html.md#ir.index.build)’s
-        ledger bookkeeping). A `KeyError` subclass.
+        ledger bookkeeping), or a build has not written any of its records
+        yet. A `KeyError` subclass. While a build is writing them, or after it
+        was stopped, those written so far are returned.
   * [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – an entry exists but lists a record missing from the store
         (a stale ledger: interrupted build or out-of-band
         `delete_record`) — data corruption, named in the message.

@@ -564,7 +564,9 @@ a known artifact with no surfaces of that kind yields <code class="docutils lite
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference internal" href="#ir.retrieve.NoLedgerEntry" title="ir.retrieve.NoLedgerEntry"><strong>NoLedgerEntry</strong></a> – the ledger has no entry for <em>artifact_id</em> (an unknown
     artifact, or a corpus built without <a class="reference internal" href="ir.index.html#ir.index.build" title="ir.index.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.index.build()</span></code></a>’s
-    ledger bookkeeping). A <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> subclass.</p></li>
+    ledger bookkeeping), or a build has not written any of its records
+    yet. A <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> subclass. While a build is writing them, or after it
+    was stopped, those written so far are returned.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" rel="nofollow noopener" title="(in Python v3.15)"><strong>KeyError</strong><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> – an entry exists but lists a record missing from the store
     (a stale ledger: interrupted build or out-of-band
     <code class="docutils literal notranslate"><span class="pre">delete_record</span></code>) — data corruption, named in the message.</p></li>
@@ -713,7 +715,7 @@ available with <code class="docutils literal notranslate"><span class="pre">mode
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=132995b1"></script>
+<script src="../_static/documentation_options.js?v=f00df2e3"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
