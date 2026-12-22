@@ -80,7 +80,7 @@ from .rerank import (
 from .retrieve import NoLedgerEntry
 from .retrieve import search as _search
 from .search_defaults import apply_search_defaults
-from .visibility import is_for_others, opened_to
+from .visibility import is_for_others, opened_to, shown_to
 
 #: A selector: ranked hits → the committed subset (a pure ranking decision).
 Selector = Callable[[Sequence[SearchHit]], list[SearchHit]]
@@ -1273,6 +1273,8 @@ def discover(
         its ``source``.
     """
     corpus = opened_to(audience, corpus, mode=mode)
+    if (doc_filter := shown_to(audience, search_kw.get("doc_filter"))) is not None:
+        search_kw["doc_filter"] = doc_filter
     if is_for_others(audience) and store is None and not callable(loader):
         _check_loader(loader)
         loader = _no_body

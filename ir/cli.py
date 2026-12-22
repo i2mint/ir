@@ -33,7 +33,6 @@ Commands operate on **named** corpora from the registry (see
 
 from __future__ import annotations
 
-import os
 
 import functools
 import sys
@@ -195,13 +194,7 @@ def register(
             if isinstance(extra_roots, str)
             else list(extra_roots)
         )
-        # Absolute, since a scheduled build runs from another folder; a leading
-        # ``~`` or ``$VAR`` is kept as written.
-        params["extra_roots"] = [
-            r if r.startswith(("~", "$")) else os.path.abspath(r)
-            for r in (r.strip() for r in roots)
-            if r
-        ]
+        params["extra_roots"] = [r.strip() for r in roots if r.strip()]
     maintenance = None
     if reindex_on or every_hours or synopsis:
         reindex = {}
@@ -229,6 +222,7 @@ def visibility(name=None, level=None):
     searches only what is open to that audience. A scope's ``visibility`` in scopes.toml
     counts too, and the strictest holds. A corpus with a label of its own that is
     registered with another definition becomes its owner's: build it, then label it.
+    One that awaits a build of its definition is its owner's until then, and marked so.
     """
     from .scopes import load_scopes
     from .visibility import visibility_of
@@ -243,7 +237,15 @@ def visibility(name=None, level=None):
     if name and name not in known:
         raise SystemExit(f"ir visibility: no corpus is registered or built as {name!r}")
     names = [name] if name else sorted(known)
-    return "\n".join(f"{visibility_of(n, scopes=scopes):<8}{n}" for n in names)
+    entries = registry.registered()
+
+    def line(name):
+        entry = entries.get(name)
+        waits = entry is not None and registry.awaits_build(name, entry)
+        note = f"  (first: ir build {name})" if waits else ""
+        return f"{visibility_of(name, scopes=scopes):<8}{name}{note}"
+
+    return "\n".join(map(line, names))
 
 
 def build(name, *, embedder=None, full=True):
@@ -306,6 +308,7 @@ def search(
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
         **_lexical_kw(lexical, prefix),
+        **_shown_kw(audience),
     )
     for h in hits:
         # artifact_id is the unique label across corpora (skill name[@parent],
@@ -322,6 +325,14 @@ def _check_open(verb, audience, corpora, *, mode=None):
         opened_to(audience, corpora, mode=mode)
     except (LookupError, ValueError) as error:
         raise SystemExit(f"ir {verb}: {error}") from None
+
+
+def _shown_kw(audience):
+    """The ``search`` kwarg that keeps what is excluded from others than the owner."""
+    from .visibility import shown_to
+
+    doc_filter = shown_to(audience)
+    return {} if doc_filter is None else {"doc_filter": doc_filter}
 
 
 def _lexical_kw(lexical="bm25", prefix=False):
@@ -458,6 +469,7 @@ def discover(
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
         **_lexical_kw(lexical, prefix),
+        audience=audience,
     )
     if log:
         _log_discover(

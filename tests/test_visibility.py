@@ -1,30 +1,44 @@
 """Who may see a corpus, and ``find`` for an audience (#215)."""
 
+import contextlib
+import dataclasses
 import json
 import os
+import subprocess
+import sys
+import threading
+import types
 
 import pytest
 
 import ir
-from ir.find import find
+from ir.find import federated_discover, find
 from ir.querylog import MemoryLog
 from ir.scopes import Scope, load_scopes
 from ir.visibility import AUDIENCES, NotOpen, is_open_to, visibility_of
 
 
+def _build(source, **kw):
+    """Build ``source`` as the registered definition of its name, whose fetcher is not there."""
+    definition = ir.registry.definition_id(ir.registry.get(source.name))
+    source = dataclasses.replace(source, definition=definition)
+    return ir.build(source, embedder="light", **kw)
+
+
+@pytest.fixture(autouse=True)
+def own_folders(tmp_path, monkeypatch):
+    for var in ("CONFIG", "DATA", "CACHE"):
+        monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
+
+
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     """Three built corpora, each with a note on tea: ``mine``, ``shared`` and ``blog``."""
-    for var in ("CONFIG", "DATA", "CACHE"):
-        monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
     monkeypatch.setenv("IR_SCOPES", str(tmp_path / "scopes.toml"))
     for name in ("mine", "shared", "blog"):
         ir.registry.register(name, "records", fetcher="unused:records")
         records = [{"id": f"{name}-tea", "text": f"notes on tea for {name}"}]
-        ir.build(
-            ir.CorpusSource.from_records(name=name, fetcher=lambda r=records: r),
-            embedder="light",
-        )
+        _build(ir.CorpusSource.from_records(name=name, fetcher=lambda r=records: r))
     ir.registry.set_visibility("shared", "relay")
     ir.registry.set_visibility("blog", "public")
     return tmp_path
@@ -367,7 +381,7 @@ OPENERS = {
 
 @pytest.fixture
 def opened(monkeypatch):
-    """The names of the corpora whose store was opened."""
+    """The names of the corpora whose store was opened, or asked what it was built from."""
     from ir.store import CorpusStore
 
     names, local = [], CorpusStore.local
@@ -423,7 +437,7 @@ def test_an_opened_corpus_does_not_give_what_it_held_before_its_label(world):
     clean = ir.CorpusSource.from_records(
         name="mine", fetcher=lambda: [{"id": "clean", "text": "tea for all"}]
     )
-    ir.build(clean, embedder="light", full=True)
+    _build(clean)
     ir.registry.set_visibility("mine", "public")
     assert "mine-tea" not in repr(tool("tea")) and "clean" in repr(tool("tea"))
     for search in (ir.search, ir.discover):
@@ -437,7 +451,7 @@ def test_several_corpora_are_refused_when_one_is_not_open(world, opened):
     opened.clear()
     with pytest.raises(NotOpen, match="'mine'") as refused:
         ir.discover(["blog", "mine"], "tea", mode="lexical", audience="relay")
-    assert "blog" not in str(refused.value) and opened == []
+    assert "blog" not in str(refused.value) and "mine" not in opened
 
 
 def test_a_bound_audience_is_no_parameter_of_the_tool(world):
@@ -486,7 +500,7 @@ def linked(world):
         source = ir.CorpusSource.from_records(
             name=f"{name}_notes", fetcher=lambda r=records: r, metadata_keys=["path"]
         )
-        ir.build(source, embedder="light")
+        _build(source)
     ir.registry.set_visibility("open_notes", "relay")
     return world
 
@@ -527,7 +541,7 @@ def test_whether_a_closed_file_is_there_is_not_told(linked):
         name="open_notes", fetcher=lambda: records, metadata_keys=["path"]
     )
     file.write_text(records[0]["text"], encoding="utf-8")
-    ir.build(source, embedder="light")
+    _build(source)
     told = link_graph(audience="relay")
     assert [x.dst for x in told.links_at("open_notes:open.md")] == ["github:o/r#3"]
     assert not any("closed" in id_ or "such" in id_ for id_ in told.nodes)
@@ -566,7 +580,7 @@ def _build_open(name, records):
     source = ir.CorpusSource.from_records(
         name=name, fetcher=lambda: records, metadata_keys=["path", "title"]
     )
-    ir.build(source, embedder="light")
+    _build(source)
     ir.registry.set_visibility(name, "public")
 
 
@@ -816,7 +830,7 @@ def test_the_indexed_text_of_a_long_file_has_its_links(linked):
             encoding="utf-8",
         )
     ir.registry.register("long", "files", root=str(folder))
-    ir.build(ir.CorpusSource.from_files(str(folder), name="long"), embedder="light")
+    _build_registered("long")
     ir.registry.set_visibility("long", "relay")
 
     def links(**kw):
@@ -841,3 +855,566 @@ def test_a_folder_is_placed_at_its_readme(linked):
     _build_open("repos", items)
     graph = link_graph("repos", audience="public")
     assert [x.dst for x in graph.links] == ["repos:right"]
+
+
+def _register_folder(name, folder, **kw):
+    return ir.registry.register(name, "files", root=str(folder), **kw)
+
+
+def _build_registered(name, **kw):
+    return ir.build(ir.registry.source_for(name), embedder="light", **kw)
+
+
+@pytest.fixture
+def redefined(linked):
+    """``moves``: built on a private folder and labelled, then defined on a public one."""
+    for folder, text in (("private", "salary zebra"), ("open", "zebra at the zoo")):
+        (linked / folder).mkdir(exist_ok=True)
+        (linked / folder / f"{folder}_moves.md").write_text(text, encoding="utf-8")
+    _register_folder("moves", linked / "private")
+    _build_registered("moves")
+    ir.registry.set_visibility("moves", "relay")
+    _register_folder("moves", linked / "open")
+    return linked
+
+
+def test_a_redefined_corpus_is_labelled_only_when_built_again(redefined):
+    source = ir.registry.source_for("moves")
+
+    class Stops(dict):
+        def items(self):
+            yield from source.scope.items()
+            raise RuntimeError("stopped")
+
+    for attempt in ("no build", "stopped", "not full"):
+        if attempt == "stopped":
+            with pytest.raises(RuntimeError):
+                ir.build(dataclasses.replace(source, scope=Stops()), embedder="light")
+        elif attempt == "not full":  # it leaves what the old definition read
+            _build_registered("moves", full=False)
+        with pytest.raises(ValueError, match="may hold what another definition read"):
+            ir.registry.set_visibility("moves", "relay")
+        with pytest.raises(ir.visibility.NotOpen):
+            ir.discover("moves", "zebra", mode="lexical", audience="relay")
+    _register_folder("moves", redefined / "open", search_defaults={"fusion": "rrf"})
+    with pytest.raises(
+        ValueError, match="another definition"
+    ):  # that did not settle it
+        ir.registry.set_visibility("moves", "relay")
+    _build_registered("moves")
+    ir.registry.set_visibility("moves", "relay")
+    found = ir.discover("moves", "salary zebra", mode="lexical", audience="relay")
+    assert [h.artifact_id for h in found.results] == ["open_moves.md"]
+
+
+def test_a_scope_does_not_open_a_redefined_corpus_either(linked):
+    scopes = [Scope("s", ("moves",), visibility="public")]
+    (linked / "one").mkdir()
+    (linked / "one" / "x.md").write_text("zebra", encoding="utf-8")
+    _register_folder("moves", linked / "one")
+    _build_registered("moves")
+    assert visibility_of("moves", scopes=scopes) == "public"
+    _register_folder("moves", linked)
+    assert visibility_of("moves", scopes=scopes) == "owner"
+    _build_registered("moves")
+    assert visibility_of("moves", scopes=scopes) == "public"
+
+
+def test_other_preferences_need_no_new_build(linked):
+    (linked / "one").mkdir()
+    (linked / "one" / "x.md").write_text("zebra", encoding="utf-8")
+    _register_folder("moves", linked / "one")
+    _build_registered("moves")
+    _register_folder("moves", linked / "one", search_defaults={"fusion": "rrf"})
+    ir.registry.set_visibility("moves", "relay")
+
+
+def test_what_was_excluded_since_it_was_indexed_is_not_shown_to_others(linked):
+    folder = linked / "later"
+    folder.mkdir()
+    for name in ("kept", "budget"):
+        (folder / f"{name}.md").write_text(f"okapi {name}", encoding="utf-8")
+    _register_folder("later", folder)
+    _build_registered("later")
+    ir.registry.set_visibility("later", "relay")
+    (ir.config.config_dir() / "exclude").write_text(f"{folder.as_posix()}/budget*\n")
+
+    def ids(hits):
+        return {h.artifact_id for h in hits}
+
+    asks = {
+        "search": lambda **kw: ids(ir.search("later", "okapi", **kw)),
+        "discover": lambda **kw: ids(
+            ir.discover("later", "okapi", strategy="top_k", **kw).results
+        ),
+        "federated": lambda **kw: ids(
+            ir.discover(["later"], "okapi", strategy="top_k", **kw).results
+        ),
+    }
+    for verb, ask in asks.items():
+        assert ask(mode="lexical") == {"kept.md", "budget.md"}, (
+            verb
+        )  # the owner's, as before
+        assert ask(mode="lexical", audience="relay") == {"kept.md"}, verb
+        mine = {
+            "doc_filter": lambda metadata: False
+        }  # a filter of the caller's holds too
+        assert ask(mode="lexical", audience="relay", **mine) == set(), verb
+    for verb in (ir.cli.search, ir.cli.discover):
+        assert "budget" not in verb("later", "okapi", mode="lexical", audience="relay")
+
+
+def _opened(name="moves"):
+    """What someone else than the owner finds in ``name``, by a label and by a scope's."""
+    found = []
+    with contextlib.suppress(ValueError):
+        ir.registry.set_visibility(name, "relay")
+        found += ir.search(name, "zebra", mode="lexical", audience="relay")
+        ir.registry.set_visibility(name, "owner")
+    scopes = {"s": Scope("s", (name,), visibility="relay")}
+    found += find(
+        "zebra", scope="s", scopes=scopes, mode="lexical", audience="relay"
+    ).hits
+    return repr(found)
+
+
+def test_a_build_of_the_old_definition_that_ends_late_opens_nothing(linked):
+    for folder in ("private", "open"):
+        (linked / folder).mkdir(exist_ok=True)
+        (linked / folder / f"{folder}_moves.md").write_text(f"zebra {folder}")
+    _register_folder("moves", linked / "private")
+    late = ir.registry.source_for("moves")
+    _register_folder("moves", linked / "open")
+    ir.build(late, embedder="light")
+    assert "moves" not in _opened()
+    _build_registered("moves")
+    assert "open_moves" in _opened() and "private" not in _opened()
+
+
+@pytest.mark.parametrize(
+    "lost", ["unregistered", "damaged", "no config", "an older ir", "by hand"]
+)
+def test_an_index_of_unknown_origin_opens_nothing_until_it_is_built(redefined, lost):
+    _register_folder("moves", redefined / "private")
+    built = _build_registered("moves")
+    config = built.store.get_config()
+    if lost == "unregistered":
+        ir.registry.unregister("moves")
+    elif lost == "damaged":
+        ir.config.registry_path().write_text(json.dumps({"moves": 3}))
+    elif lost == "no config":
+        built.store.set_config({})
+    elif lost == "an older ir":
+        built.store.set_config({k: v for k, v in config.items() if k != "definition"})
+    else:
+        source = ir.CorpusSource.from_files(str(redefined / "private"), name="moves")
+        ir.build(source, embedder="light")
+    _register_folder("moves", redefined / "open")
+    assert "moves" not in _opened()
+    assert "first: ir build moves" in ir.cli.visibility("moves")
+    _build_registered("moves", full=False)
+    assert "moves" not in _opened()
+    _build_registered("moves")
+    assert "open_moves" in _opened() and "private" not in _opened()
+    assert "first" not in ir.cli.visibility("moves")
+
+
+def test_a_stopped_build_of_a_definition_that_was_taken_back(redefined):
+    """It left some of each, though the definition is again the one that was built."""
+    _register_folder("moves", redefined / "private")
+    _build_registered("moves")
+    _register_folder("moves", redefined / "open")
+    source = ir.registry.source_for("moves")
+
+    class Stops(dict):
+        def items(self):
+            for i in range(2000):  # enough for some to be written
+                yield f"{i}.md", {"text": f"zebra {i}"} if i < 0 else f"zebra {i}"
+            raise RuntimeError("stopped")
+
+    stops = dataclasses.replace(source, scope=Stops(), metadata_of=None)
+    with pytest.raises(RuntimeError):
+        ir.build(stops, embedder="light", batch_size=8)
+    _register_folder("moves", redefined / "private")
+    assert "zebra" not in _opened()
+
+
+def test_every_part_of_a_definition_counts():
+    entry = {
+        "kind": "files",
+        "params": {"root": "a"},
+        "strategy": {"name": "x"},
+        "storage": {},
+    }
+    others = [
+        {"kind": "reports"},
+        {"params": {"root": "b"}},
+        {"strategy": {"name": "y"}},
+    ]
+    others.append({"storage": {"backend": "other"}})
+    ids = {ir.registry.definition_id({**entry, **other}) for other in ({}, *others)}
+    assert len(ids) == 5
+    same = {
+        "embedder": "light",
+        "visibility": "relay",
+        "maintenance": {},
+        "search_defaults": {},
+    }
+    assert ir.registry.definition_id({**entry, **same}) in ids
+
+
+def test_one_index_that_cannot_be_read_closes_itself_only(redefined, monkeypatch):
+    _build_registered("moves")
+    ir.registry.set_visibility("moves", "relay")
+    real = ir.store.CorpusStore.get_config
+
+    def get_config(store):
+        if (
+            store.index_dir
+            and store.index_dir.parent.name == "moves"
+            or "moves" in str(store.index_dir)
+        ):
+            raise OSError("not readable")
+        return real(store)
+
+    monkeypatch.setattr(ir.store.CorpusStore, "get_config", get_config)
+    assert visibility_of("moves", scopes=[]) == "owner"
+    assert visibility_of("open_notes", scopes=[]) == "relay"
+    assert "moves" in ir.cli.visibility()
+
+
+def test_the_same_words_in_another_folder_are_of_another_file(redefined):
+    for folder in ("private", "open"):
+        (redefined / folder / "same.md").write_text("zebra crossing")
+    _register_folder("moves", redefined / "private")
+    _build_registered("moves")
+    _register_folder("moves", redefined / "open")
+    corpus = _build_registered("moves")
+    paths = {str(m["metadata"].get("path", "")) for m in corpus.store.meta.values()}
+    assert paths and not any("private" in path for path in paths)
+
+
+def test_find_leaves_out_what_is_excluded_before_it_ranks(linked):
+    folder = linked / "later"
+    folder.mkdir()
+    for i in range(6):
+        (folder / f"budget{i}.md").write_text("okapi okapi")
+    (folder / "kept.md").write_text(
+        "okapi and many other words that make it rank lower"
+    )
+    _register_folder("later", folder)
+    _build_registered("later")
+    ir.registry.set_visibility("later", "relay")
+    (ir.config.config_dir() / "exclude").write_text(f"{folder.as_posix()}/budget*\n")
+    scopes = {"s": Scope("s", ("later",))}
+    ask = {
+        "scope": "s",
+        "scopes": scopes,
+        "mode": "lexical",
+        "k": 1,
+        "audience": "relay",
+    }
+    assert [h.id for h in find("okapi", **ask).hits] == ["kept.md"]
+
+
+def test_the_command_line_shows_others_no_text_of_a_live_file(linked):
+    folder = linked / "later"
+    folder.mkdir()
+    (folder / "a.md").write_text("okapi budget")
+    _register_folder("later", folder)
+    _build_registered("later")
+    ir.registry.set_visibility("later", "relay")
+    (folder / "a.md").write_text("okapi budget, and a line written since")
+    ask = {"mode": "lexical", "disclose": True}
+    assert "written since" in ir.cli.discover("later", "okapi", **ask)
+    assert "written since" not in ir.cli.discover(
+        "later", "okapi", audience="relay", **ask
+    )
+
+
+def _folder(path, **notes):
+    path.mkdir(parents=True)
+    for name, text in notes.items():
+        (path / f"{name}.md").write_text(text)
+    return str(path)
+
+
+def _seen_by_relay(name, query="tea"):
+    try:
+        hits = ir.search(name, query, mode="lexical", audience="relay")
+    except NotOpen:
+        return "closed"
+    return {h.artifact_id for h in hits}
+
+
+def _register_files(name, root):
+    ir.registry.register(name, "files", root=root, embedder="light")
+
+
+def _rebuild(name, **kw):
+    return ir.build(ir.registry.source_for(name), **kw)
+
+
+def test_a_build_of_an_earlier_definition_cannot_go_on_under_a_later_one(tmp_path):
+    """The earlier one is a process of its own, still writing when the corpus is redefined."""
+    private = _folder(tmp_path / "private", **{f"p{i}": f"tea {i}" for i in range(5)})
+    public = _folder(tmp_path / "public", open="tea")
+    _register_files("notes", private)
+    code = """if True:
+        import dataclasses, sys, ir
+        source = ir.registry.source_for("notes")
+        class Slow(dict):
+            def items(self):
+                for n, item in enumerate(source.scope.items()):
+                    if n == 3:
+                        print("wrote", flush=True); sys.stdin.readline()
+                    yield item
+        ir.index._BATCHES_PER_WRITE = 1
+        ir.build(dataclasses.replace(source, scope=Slow()), batch_size=1)
+    """
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "text": True}
+    with subprocess.Popen([sys.executable, "-c", code], **pipes) as earlier:
+        assert earlier.stdout.readline().strip() == "wrote"
+        _register_files("notes", public)
+        later = threading.Thread(target=_rebuild, args=("notes",))
+        later.start()
+        later.join(0.5)
+        assert later.is_alive()  # it waits
+        with pytest.raises(ValueError, match="build it"):
+            ir.registry.set_visibility("notes", "relay")
+        earlier.kill()
+    later.join(60)
+    assert not later.is_alive()
+    ir.registry.set_visibility("notes", "relay")
+    assert _seen_by_relay("notes") == {"open.md"}
+
+
+def test_builds_that_nothing_keeps_apart_vouch_for_nothing(tmp_path, monkeypatch):
+    _register_files("notes", _folder(tmp_path / "notes", a="tea"))
+    unlocked = lambda store: contextlib.nullcontext(False)  # noqa: E731
+    monkeypatch.setattr(ir.index, "_one_at_a_time", unlocked)
+    _rebuild("notes")
+    assert ir.registry.awaits_build("notes", ir.registry.get("notes"))
+
+
+@pytest.mark.parametrize("text_key", ["text", "body"])
+def test_metadata_that_a_definition_dropped_is_not_shown(monkeypatch, text_key):
+    record = {"id": "1", text_key: "tea", "client": "a private client", "title": "t"}
+    module = types.ModuleType("some_records")
+    module.records = lambda: [record]
+    monkeypatch.setitem(sys.modules, "some_records", module)
+
+    def define(*keys):
+        params = {"fetcher": "some_records:records", "text_key": text_key}
+        ir.registry.register("crm", "records", metadata_keys=list(keys), **params)
+        _rebuild("crm", embedder="light")
+
+    define("client", "title")
+    define("title")
+    ir.registry.set_visibility("crm", "relay")
+    [hit] = ir.search("crm", "tea", mode="lexical", audience="relay")
+    assert hit.metadata["title"] == "t" and "private" not in str(hit)
+
+
+def test_what_stays_redacted_is_not_vouched_for(tmp_path):
+    root = _folder(tmp_path / "notes", a="tea", b="milk")
+    _register_files("notes", root)
+    _rebuild("notes")
+    ir.registry.register("notes", "files", root=root, pattern="a[.]md$")
+    _rebuild("notes", embedder="light", redact=None)
+    assert ir.registry.awaits_build("notes", ir.registry.get("notes"))
+    _rebuild("notes", embedder="light")
+    assert not ir.registry.awaits_build("notes", ir.registry.get("notes"))
+
+
+def test_a_redefined_corpus_embeds_only_what_changed(tmp_path):
+    from ir.synopsis import with_synopsis
+
+    calls = []
+
+    def synthesize(artifact):
+        calls.append(artifact.id)
+        return "about tea"
+
+    def build():
+        source = ir.registry.source_for("notes")
+        strategy = with_synopsis(
+            source.indexing_strategy, synthesize=synthesize, synthesizer_id="fake"
+        )
+        source = dataclasses.replace(source, indexing_strategy=strategy)
+        stamp = ir.build(source).store.write_stamp()
+        return stamp
+
+    root = _folder(tmp_path / "notes", a="tea", b="milk")
+    _register_files("notes", root)
+    first = build()
+    ir.registry.register(
+        "notes", "files", root=root, pattern=".*[.]md$", embedder="light"
+    )
+    assert build() == first and sorted(calls) == ["a.md", "b.md"]
+    assert not ir.registry.awaits_build("notes", ir.registry.get("notes"))
+
+
+def test_a_relative_folder_is_the_one_it_was_registered_in(tmp_path, monkeypatch):
+    _folder(tmp_path / "here" / "docs", a="tea")
+    _folder(tmp_path / "there" / "docs", a="tea", secret="tea")
+    monkeypatch.chdir(tmp_path / "here")
+    _register_files("notes", "docs")
+    _rebuild("notes")
+    ir.registry.set_visibility("notes", "relay")
+    monkeypatch.chdir(tmp_path / "there")
+    _rebuild("notes")
+    assert _seen_by_relay("notes") == {"a.md"}
+
+
+def test_a_relative_folder_in_an_older_registry_is_open_only_where_it_was_built(
+    tmp_path, monkeypatch
+):
+    _folder(tmp_path / "here" / "docs", a="tea")
+    _folder(tmp_path / "there" / "docs", a="tea", secret="tea")
+    monkeypatch.chdir(tmp_path / "here")
+    _register_files("notes", "docs")
+    entries = ir.registry._load()
+    entries["notes"]["params"]["root"] = "docs"
+    ir.registry._save(entries)
+    _rebuild("notes")
+    ir.registry.set_visibility("notes", "relay")
+    assert _seen_by_relay("notes") == {"a.md"}
+    monkeypatch.chdir(tmp_path / "there")
+    assert _seen_by_relay("notes") == "closed"
+
+
+def test_a_first_build_that_is_not_full_and_a_later_one_keep_a_label(tmp_path):
+    root = _folder(tmp_path / "notes", a="tea")
+    ir.registry.register(
+        "notes", "files", root=root, embedder="light", visibility="relay"
+    )
+    _rebuild("notes", full=False)
+    assert _seen_by_relay("notes") == {"a.md"}
+    (tmp_path / "notes" / "b.md").write_text("more tea")
+    _rebuild("notes", full=False)
+    assert _seen_by_relay("notes") == {"a.md", "b.md"}
+
+
+def test_two_names_of_one_folder_need_an_index_that_is_both(tmp_path):
+    root = _folder(tmp_path / "notes", a="tea")
+    for name in ("my notes", "my:notes"):
+        ir.registry.register(name, "files", root=root, embedder="light")
+    if ir.config.safe_name("my notes") != ir.config.safe_name("my:notes"):
+        pytest.skip("the two names have a folder each")
+    _rebuild("my notes")
+    entries = {
+        n: {**ir.registry.get(n), "visibility": "relay"}
+        for n in ("my notes", "my:notes")
+    }
+    assert visibility_of("my notes", scopes=(), registered=entries) == "relay"
+    entries["my:notes"]["params"] = {"root": str(tmp_path)}
+    assert visibility_of("my notes", scopes=(), registered=entries) == "owner"
+
+
+def test_an_engine_without_a_doc_filter_still_shows_no_excluded_file(tmp_path):
+    _folder(tmp_path / "notes" / "hushed", secret="tea")
+    (tmp_path / "notes" / "open.md").write_text("tea")
+    _register_files("notes", str(tmp_path / "notes"))
+    _rebuild("notes")
+    ir.registry.set_visibility("notes", "relay")
+
+    def engine(corpora, query, *, k, mode):
+        return federated_discover(corpora, query, k=k, mode=mode)
+
+    for formulate in (None, lambda q: [q, "notes"]):
+        result = _find(
+            search=engine,
+            audience="relay",
+            scopes={"n": Scope("n", ("notes",))},
+            exclude=["*/hushed/*"],
+            formulate=formulate,
+        )
+        assert result.outcome == "hits", result.error
+        assert [h.id for h in result.hits] == ["open.md"]
+
+
+def test_what_find_is_told_to_exclude_takes_no_place_in_the_ranking(world):
+    given = {}
+
+    def engine(corpora, query, **kw):
+        given.update(kw)
+        return federated_discover(corpora, query, **kw)
+
+    _find(search=engine, audience="relay", exclude=["*/hushed/*"])
+    assert not given["doc_filter"]({"path": "/x/hushed/a.md"})
+    assert given["doc_filter"]({"path": "/x/other/a.md"})
+
+
+def test_a_text_that_the_change_signal_does_not_cover_is_not_kept(monkeypatch):
+    module = types.ModuleType("some_records")
+    module.private = lambda: [{"id": "1", "text": "same", "body": "tea, a secret"}]
+    module.public = lambda: [{"id": "1", "text": "same", "body": "tea, open"}]
+    monkeypatch.setitem(sys.modules, "some_records", module)
+    for which in ("private", "public"):
+        strategy = ir.strategy.WholeText(text_key="body")
+        fetcher = f"some_records:{which}"
+        ir.registry.register("crm", "records", fetcher=fetcher, strategy=strategy)
+        _rebuild("crm", embedder="light")
+    ir.registry.set_visibility("crm", "relay")
+    [hit] = ir.search("crm", "tea", mode="lexical", audience="relay")
+    assert "open" in hit.text and "secret" not in hit.text
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_records_that_nothing_names_are_not_vouched_for(tmp_path, full):
+    _register_files("notes", _folder(tmp_path / "private", p="tea secret"))
+    store = _rebuild("notes").store
+    for key, _entry in list(store.ledger_items()):
+        store.delete_ledger_entry(key)
+    _register_files("notes", _folder(tmp_path / "public", a="tea"))
+    _rebuild("notes", full=full)
+    if not full:
+        assert ir.registry.awaits_build("notes", ir.registry.get("notes"))
+        return
+    ir.registry.set_visibility("notes", "relay")
+    assert _seen_by_relay("notes") == {"a.md"}
+
+
+def test_a_folder_through_a_link_is_not_taken_for_another(tmp_path, monkeypatch):
+    _folder(tmp_path / "far" / "docs", secret="tea")
+    _folder(tmp_path / "far" / "inner")
+    _folder(tmp_path / "docs", a="tea")
+    try:
+        (tmp_path / "link").symlink_to(tmp_path / "far" / "inner")
+    except OSError:
+        pytest.skip("no links here")
+    monkeypatch.chdir(tmp_path)
+    _register_files("notes", os.path.join("link", "..", "docs"))
+    if len(_rebuild("notes")) and os.name != "nt":
+        assert {h.artifact_id for h in ir.search("notes", "tea", mode="lexical")} == {
+            "secret.md"
+        }
+    _register_files("notes", str(tmp_path / "docs"))
+    assert ir.registry.awaits_build("notes", ir.registry.get("notes"))
+
+
+def test_locations_are_kept_when_they_say_nothing_or_name_a_variable():
+    params = {
+        "projects_root": "",
+        "manifest": None,
+        "extra_roots": ["", "$NOTES/a", "~/b"],
+    }
+    assert ir.registry._located(params) == params
+    relative = ir.registry._located({"extra_roots": [{"path": "c", "name": "n"}]})
+    [root] = relative["extra_roots"]
+    assert os.path.isabs(root["path"]) and root["name"] == "n"
+
+
+def test_a_store_in_a_folder_that_is_not_there_yet_is_built(tmp_path):
+    from ir.store import CorpusStore
+
+    store = CorpusStore(
+        meta={},
+        vectors={},
+        ledger={},
+        config={},
+        packed_dir=tmp_path / "new" / "x" / "matrix",
+    )
+    source = ir.CorpusSource.from_mapping({"a": "tea"}, name="own")
+    assert len(ir.build(source, store=store, embedder="light")) == 1

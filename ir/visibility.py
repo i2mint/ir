@@ -12,9 +12,11 @@ or ``ir.registry.register(..., visibility=)``) or on a scope that names it (``vi
 in ``scopes.toml``). Where several apply the strictest holds. What nobody labelled is the owner's, and so are a
 corpus missing from the registry and a label that cannot be read.
 
-A label speaks of what is in the index. A corpus with a label of its own that is then
-defined otherwise goes back to its owner: build it again before labelling it, since until
-then the index holds what the old definition read.
+A label speaks of what is in the index. A corpus that is then defined otherwise goes back
+to its owner, and cannot be labelled until a full build of its registered definition
+(``ir build NAME``) has ended, since until then the index holds what the old one read. The
+same goes for an index made by an ir from before this check, and for one that Python code
+built from a source of its own. One that only a scope labels is its owner's meanwhile.
 
 Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"``:
 
@@ -29,6 +31,9 @@ was indexed, or be a link to a file of another corpus. So ``mode="grep"`` is ref
 in open corpora, or to what is not a file (an issue, a package): whether another file is
 there is not told.
 
+What the exclude file names (``~/.config/ir/exclude``) is not shown to them either, even
+when it was indexed before it was excluded.
+
 Without ``audience`` nothing is left out, whatever the labels. A label is per corpus: it
 does not tell the private items of a mixed corpus from the others. ``ir info``, ``ir ls``,
 ``ir audit`` and the other commands that look after the corpora are for their owner and
@@ -37,7 +42,7 @@ read no label.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from .config import safe_name
@@ -87,18 +92,19 @@ def visibility_of(
     which needs a label under each.
 
     >>> from ir.scopes import Scope
-    >>> scopes = [Scope("s", ("notes", "blog", "gone"), visibility="public")]
-    >>> entries = {"notes": {"visibility": "relay"}, "blog": {}}
-    >>> [visibility_of(c, scopes=scopes, registered=entries) for c in ("notes", "blog", "gone")]
+    >>> scopes = [Scope("s", ("demo_a", "demo_b", "demo_c"), visibility="public")]
+    >>> entries = {"demo_a": {"visibility": "relay"}, "demo_b": {}}
+    >>> [visibility_of(c, scopes=scopes, registered=entries) for c in scopes[0].corpora]
     ['relay', 'public', 'owner']
     """
     if scopes is None:
         from .scopes import load_scopes
 
         scopes = load_scopes().values()
-    if registered is None:
-        from .registry import registered as read_registry
+    from .registry import awaits_build
+    from .registry import registered as read_registry
 
+    if registered is None:
         registered = read_registry()
     if not isinstance(registered, Mapping) or corpus not in registered:
         return DFLT_VISIBILITY
@@ -118,7 +124,11 @@ def visibility_of(
             labels.append(scope.visibility)
     if not labels or any(label not in AUDIENCES for label in labels):
         return DFLT_VISIBILITY
-    return min(labels, key=AUDIENCES.index)
+    label = min(labels, key=AUDIENCES.index)
+    # Last, and only if it matters: a corpus that is closed anyway is not even looked into.
+    if is_for_others(label) and any(awaits_build(corpus, entry) for entry in entries):
+        return DFLT_VISIBILITY
+    return label
 
 
 def is_for_others(audience: str | None) -> bool:
@@ -206,3 +216,36 @@ def opened_to(audience: str | None, corpora: Any, *, mode: str | None = None) ->
         named = ", ".join(map(repr, withheld))
         raise NotOpen(f"no corpus open to this audience is named {named}")
     return names[0] if is_one else names
+
+
+def shown_to(
+    audience: str | None,
+    doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
+    *,
+    patterns: Sequence[str] | None = None,
+) -> Callable[[Mapping[str, Any]], bool] | None:
+    """``doc_filter`` (of :func:`ir.retrieve.search`), and for others not what is excluded.
+
+    A file that was indexed and then named in the exclude file is in the index until the
+    next build. ``patterns``: instead of those of the exclude file.
+    """
+    if not is_for_others(audience):
+        return doc_filter
+    if patterns is None:
+        from .config import excluded_patterns
+
+        patterns = excluded_patterns()
+    if not patterns:
+        return doc_filter
+    from .find import LOCAL_PATH_KEYS
+    from .links import exclusion
+
+    is_excluded = exclusion(patterns)
+
+    def is_shown(metadata: Mapping[str, Any]) -> bool:
+        paths = [str(metadata[key]) for key in LOCAL_PATH_KEYS if metadata.get(key)]
+        if any(map(is_excluded, paths)):
+            return False
+        return doc_filter is None or doc_filter(metadata)
+
+    return is_shown

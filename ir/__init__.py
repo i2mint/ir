@@ -114,7 +114,7 @@ from .synopsis import (
 )
 from .tools import make_search
 from .tools import search as search_tool
-from .visibility import opened_to
+from .visibility import opened_to, shown_to
 from .traverse import (
     WalkPolicy,
     WalkState,
@@ -235,6 +235,8 @@ def search(corpus, query, *, audience=None, **kwargs):
     to them is refused, with :class:`ir.visibility.NotOpen`.
     """
     corpus = opened_to(audience, corpus, mode=kwargs.get("mode"))
+    if (doc_filter := shown_to(audience, kwargs.get("doc_filter"))) is not None:
+        kwargs["doc_filter"] = doc_filter
     if isinstance(corpus, str):
         corpus = open_corpus_reused(corpus)
     return _search(corpus, query, **kwargs)

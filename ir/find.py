@@ -27,9 +27,11 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import re
 import threading
 import time
+import weakref
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,7 +49,13 @@ from .scopes import (
     load_scopes,
     split_names,
 )
-from .visibility import LIVE_MODES, check_mode, is_for_others, withheld_from
+from .visibility import (
+    LIVE_MODES,
+    check_mode,
+    is_for_others,
+    shown_to,
+    withheld_from,
+)
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -243,16 +251,16 @@ _URL = re.compile(r"^\s*url\s*=\s*(\S+)\s*$")
 def _git_dir(path: Path) -> Path | None:
     """The git directory of a checkout (``.git``, or where a worktree's ``.git`` file points)."""
     dot = path / ".git"
-    if dot.is_dir():
+    if os.path.isdir(dot):
         return dot
-    if dot.is_file():
+    if os.path.isfile(dot):
         line = dot.read_text(errors="replace").strip()
         if line.startswith("gitdir:"):
             gitdir = Path(line.split(":", 1)[1].strip())
             gitdir = gitdir if gitdir.is_absolute() else (path / gitdir)
             # a worktree's gitdir is <main>/.git/worktrees/<name>; config is in <main>/.git
             common = gitdir / "commondir"
-            if common.is_file():
+            if os.path.isfile(common):
                 return (gitdir / common.read_text().strip()).resolve()
             return gitdir
     return None
@@ -308,7 +316,7 @@ def identity_keys(hit: "FindHit") -> set[str]:
     package directory's git ``origin`` is that repository.
     """
     keys: set[str] = set()
-    if hit.local_path and Path(hit.local_path).is_dir():
+    if hit.local_path and os.path.isdir(hit.local_path):
         resolved = str(Path(hit.local_path).resolve())
         keys.add(f"path:{resolved}")
         origin = git_origin(resolved)
@@ -460,20 +468,35 @@ def _file_description(path: str | None) -> str:
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             return frontmatter_description(f.read(FRONTMATTER_HEAD_BYTES))
-    except OSError:
+    except (OSError, ValueError):  # not there, closed, or no name for a file
         return ""
+
+
+def _as_ledgered(corpus: Any) -> str | None:
+    """The redaction of a corpus whose config does not say it, as an older ir left it."""
+    store = getattr(corpus, "store", None)
+    if not getattr(store, "ledger", None):
+        return "default"
+    from .index import redaction_of
+
+    if store not in _LEDGERED:  # reading a whole ledger takes a while
+        _LEDGERED[store] = redaction_of(store)
+    return _LEDGERED[store]
+
+
+_LEDGERED: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 def live_redactor(corpus: Any) -> Callable[[str], str]:
     """What to apply to text read from a source file of ``corpus`` before showing it.
 
-    The redaction its build used: the default one (also for a corpus that does not say),
-    nothing for a corpus built with ``redact=None``. A custom callable cannot be reopened
+    The redaction its build used (read in the ledger when the config does not say): the
+    default one, nothing for a corpus built with ``redact=None``. A custom callable cannot be reopened
     from the store, so its corpus's files are not quoted (``""``): the indexed text, which
     did go through it, is shown instead.
     """
     config = getattr(getattr(corpus, "store", None), "get_config", dict)()
-    used = config.get("redact", "default")
+    used = config["redact"] if "redact" in config else _as_ledgered(corpus)
     if used is None:
         return lambda text: text
     return redact_secrets if used == "default" else lambda text: ""
@@ -856,6 +879,9 @@ def find(
     }
     patterns = list(excluded_patterns() if exclude is None else exclude)
 
+    if (doc_filter := shown_to(audience, patterns=patterns)) is not None:
+        search = _with_doc_filter(search, doc_filter)
+
     hits: list[FindHit] = []
     outcome, notes, error, per_source = "zero", [], None, {}
     timed_out: list[str] = []
@@ -1023,6 +1049,24 @@ def _variants(
     return out
 
 
+def _with_doc_filter(search: Callable[..., Any], doc_filter: Callable):
+    """``search`` that ranks only what ``doc_filter`` lets through.
+
+    An engine that takes no ``doc_filter`` keyword ranks everything; what the exclude file
+    names is dropped from its hits all the same, after the search.
+    """
+
+    def search_filtered(corpora, query, **kw):
+        try:
+            return search(corpora, query, doc_filter=doc_filter, **kw)
+        except TypeError as e:
+            if "doc_filter" not in str(e):
+                raise
+            return search(corpora, query, **kw)
+
+    return search_filtered
+
+
 def _with_variants(search: Callable[..., Any], variants: Sequence[str]):
     """``search`` that runs every variant (formulated once, per find, not per corpus).
 
@@ -1156,7 +1200,7 @@ def load_find_cases(cases: str | Path) -> list[FindCase]:
 def has_find_case(path: str | Path, query: str, *, scope: str | None = None) -> bool:
     """Whether the case file at ``path`` already holds ``query`` (in ``scope``)."""
     p = Path(path)
-    return p.is_file() and any(
+    return os.path.isfile(p) and any(
         c.query == query and (c.scope or None) == (scope or None)
         for c in load_find_cases(p)
     )

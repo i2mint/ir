@@ -44,6 +44,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -71,7 +72,9 @@ PART_OF = "part_of"
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 4
+_GRAPH_VERSION = 5
+#: Seconds after which a temporary file is nobody's.
+_TEMPORARY_FOR = 3600
 
 #: Graphs kept in the cache folder beside the default one, for calls with ``corpora=``.
 _MAX_KEPT = 4
@@ -242,7 +245,7 @@ def _file_target(target: str, doc: LinkDocument) -> str | None:
     if doc.path and not os.path.exists(
         path
     ):  # a document reached through a symbolic link
-        real = seen_from(os.path.realpath(doc.path))
+        real = seen_from(real_path(doc.path))
         path = real if os.path.exists(real) else path
     return f"file:{Path(path).as_posix()}"
 
@@ -485,14 +488,17 @@ def _text_file(path: str | None) -> Path | None:
     if not path:
         return None
     here = Path(path)
-    if here.is_dir():
-        here = here / "README.md"
-    if here.suffix.lower() not in _TEXT_SUFFIXES or not here.is_file():
+    try:
+        if here.is_dir():
+            here = here / "README.md"
+        if here.suffix.lower() not in _TEXT_SUFFIXES or not here.is_file():
+            return None
+        return here if here.stat().st_size <= _MAX_FILE_SIZE else None
+    except (OSError, ValueError):  # no name for a file here, or a folder that is closed
         return None
-    return here if here.stat().st_size <= _MAX_FILE_SIZE else None
 
 
-def _exclusion(patterns: Sequence[str]) -> Callable[[str], bool]:
+def exclusion(patterns: Sequence[str]) -> Callable[[str], bool]:
     """``(path) -> whether it is under one of the exclude ``patterns``."""
     from .sources import _is_under_excluded
 
@@ -536,7 +542,7 @@ def documents(
     ``read_files=False`` gives the indexed text of them all, and looks nothing up on the
     disk: a file can hold more than was indexed, or be a link to another corpus's.
     """
-    is_excluded = _exclusion(exclude)
+    is_excluded = exclusion(exclude)
     repos: dict[Path, str | None] = {}
     for corpus_name, corpus in corpora.items():
         may_quote_files = read_files and bool(live_redactor(corpus)("x"))
@@ -660,7 +666,7 @@ class _Index:
                     same_name.append(id_)
             if path:
                 here = Path(path)
-                files = {here, Path(os.path.realpath(here))} if follow else {here}
+                files = {here, Path(real_path(here))} if follow else {here}
                 if node["kind"] == "package":
                     files |= {f / "README.md" for f in files}
                 for file in files:
@@ -687,7 +693,7 @@ class _Index:
             name = _slug(name.removesuffix(".md"))
         found = self._by[form].get(name, ())
         if not found and form == "file" and self._follow:
-            found = self._by[form].get(Path(os.path.realpath(name)).as_posix(), ())
+            found = self._by[form].get(Path(real_path(name)).as_posix(), ())
         if len(found) < 2:
             return (found[0] if found else None), False
         n_things, by_folder = self._things(form, name, found)
@@ -733,7 +739,7 @@ def _real_file(node: Mapping[str, Any]) -> str:
     path = node["path"] or ""
     if path and node["kind"] == "package":
         path = os.path.join(path, "README.md")
-    return os.path.realpath(path) if path else ""
+    return real_path(path) if path else ""
 
 
 def _outside_node(id_: str, label: str, *, ambiguous: bool) -> dict:
@@ -959,7 +965,7 @@ def make_graph(
     ``follow=False`` a target is matched by its path as written, not by where symbolic
     links lead.
     """
-    is_excluded = _exclusion(exclude)
+    is_excluded = exclusion(exclude)
     extractors = tuple(extractors)
     nodes: dict[str, dict] = {}
     raw: list[Link] = []
@@ -1048,7 +1054,7 @@ def link_graph(
     for name in names:
         try:
             corpus = open_corpus(name)
-            stamps[name] = None if corpus is None else corpus.store.write_stamp()
+            stamps[name] = None if corpus is None else _stamp(corpus)
         except Exception as error:  # a damaged store must not hide the others
             why = "" if to_others else f": {error}"  # it can quote what is on the disk
             unread[name] = redact_secrets(f"{type(error).__name__}{why}")
@@ -1061,7 +1067,7 @@ def link_graph(
             del stamps[name]
     exclude = excluded_patterns()
     # what the exclude patterns are relative to is part of what they say
-    rules = [_GRAPH_VERSION, exclude, _exclusion_base()]
+    rules = [_GRAPH_VERSION, exclude, _exclusion_base(), redact_secrets.redact_id]
     signature = json.loads(json.dumps([*rules, stamps, to_others]))
     which = "all" if corpora is None else _digest(names)
     if to_others:
@@ -1082,6 +1088,20 @@ def link_graph(
         _write_graph(file, signature, graph)
         _LOADED[str(file)] = (signature, graph)
     return replace(graph, unread=unread) if unread else graph
+
+
+def _stamp(corpus: Any) -> list | None:
+    """What changes with the records of ``corpus``, or with how its files may be quoted."""
+    written = corpus.store.write_stamp()
+    return written and [written, corpus.store.get_config().get("redact", "?")]
+
+
+def real_path(path: str | Path) -> str:
+    """Where the symbolic links of ``path`` lead; itself when no file can have that name."""
+    try:
+        return os.path.realpath(path)
+    except (OSError, ValueError):
+        return str(path)
 
 
 def _without_other_files(graph: LinkGraph) -> LinkGraph:
@@ -1132,8 +1152,11 @@ def _write_graph(file: Path, signature: Any, graph: LinkGraph) -> None:
         "nodes": list(graph.nodes.values()),
         "links": [list(asdict(link).values()) for link in graph.links],
     }
-    file.parent.mkdir(parents=True, exist_ok=True)
-    _write_atomically(file, json.dumps(kept).encode("utf-8"))
+    # Its titles and labels come from the files themselves, so it is for their owner only.
+    file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        file.parent.chmod(0o700)  # one that was there before
+    _write_atomically(file, json.dumps(kept).encode("utf-8"), private=True)
     rules = file.name.partition("-")[0]
     default = f"{rules}-all.json"
     others = [
@@ -1145,6 +1168,9 @@ def _write_graph(file: Path, signature: Any, graph: LinkGraph) -> None:
         room = _MAX_KEPT - (file.name != default)
         for old in set(others) - set(of_these_rules[:room]):
             old.unlink()
+        for left in file.parent.glob(".*.tmp"):  # by a process that was killed
+            if time.time() - left.stat().st_mtime > _TEMPORARY_FOR:
+                left.unlink()
 
 
 def ego(

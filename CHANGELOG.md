@@ -45,6 +45,18 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+### Fixed
+
+- A corpus is open to others (by `ir visibility`, or a scope's `visibility`) only when the last full build of its index read the definition that is registered now. So one that was defined otherwise, or whose index an older ir made or Python code built from a source of its own, is its owner's until `ir build NAME` has ended; `ir visibility` marks it
+- What the exclude file names is not shown by `ir search` and `ir discover` to an `audience`, even from an index made before it was excluded; and `ir find` leaves it out before it ranks
+- `ir discover --audience … --disclose` shows no text of a file as it is now, as `ir.discover` did not
+- A corpus that is defined otherwise and built again keeps nothing of the old definition for an artifact of the same name and words: no path in another folder, no field that `metadata_keys` no longer names, and no text of a field that the change signal does not cover (`text_key="body"` beside a `text`)
+- Two builds of one corpus at the same time no longer mix what they write: the second waits for the first, also from another process
+- A relative folder given to `ir register` (`--root`) is kept as an absolute path, so that a scheduled build, which runs from another folder, reads the same one
+- A corpus built by an older ir with a redaction of its own: `ir find` and `ir neighbors` no longer quote its files with the default redaction only; and the link graph kept in the cache is read again after a change of redaction
+- One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
+- The link graph kept in the cache can be read by its owner only
+
 ## [0.1.142] - 2026-12-22
 
 - links: a link to a file of several records is to none of them in particular ([#257](https://github.com/i2mint/ir/issues/257)) ([#260](https://github.com/i2mint/ir/pull/260))

@@ -146,8 +146,10 @@ _REPLACE_FIRST_DELAY = 0.01
 _IS_WINDOWS = os.name == "nt"
 
 
-def _write_atomically(path: Path, data: bytes) -> None:
+def _write_atomically(path: Path, data: bytes, *, private: bool = False) -> None:
     """Write ``data`` to ``path`` so no reader ever sees a partial file.
+
+    ``private``: only its owner can read it, where the system knows of that.
 
     The bytes go to a hidden temp file in the same directory (hidden, so the
     ``dol`` store listing that directory never shows it as a key), which then
@@ -166,7 +168,10 @@ def _write_atomically(path: Path, data: bytes) -> None:
 
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
-        tmp.write_bytes(data)
+        mode = 0o600 if private else 0o666
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        with open(os.open(tmp, flags, mode), "wb") as file:
+            file.write(data)
         delay = _REPLACE_FIRST_DELAY
         for attempt in range(_REPLACE_ATTEMPTS):
             try:

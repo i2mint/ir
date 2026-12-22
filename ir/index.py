@@ -16,6 +16,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 from collections import OrderedDict
@@ -85,7 +86,7 @@ def _embed_batched(emb, texts, input_type, batch_size):
     return np.vstack(out) if out else np.zeros((0, 0), dtype=np.float32)
 
 
-def _redaction_of(store: CorpusStore) -> str | None:
+def redaction_of(store: CorpusStore) -> str | None:
     """What the records of ``store`` went through: ``"default"``, ``"custom"`` or ``None``.
 
     A reader of the source files applies the same before showing a file's text. Read from
@@ -93,9 +94,19 @@ def _redaction_of(store: CorpusStore) -> str | None:
     redacted as it is.
     """
     used = {
-        _redaction_kind(entry.get("redact_id")) for _k, entry in store.ledger_items()
+        # one from before redactions were noted: the stricter of what it may have been
+        _redaction_kind(entry.get("redact_id", DEFAULT_REDACT_ID))
+        for _k, entry in store.ledger_items()
     }
     return next((kind for kind in ("custom", "default") if kind in used), None)
+
+
+def _by_kind(rows) -> dict[str, list]:
+    """``(kind, index, text, metadata)`` rows as ``{kind: [(text, metadata)]}``, in their order."""
+    out: dict[str, list] = {}
+    for kind, _index, text, metadata in sorted(rows, key=lambda row: row[1]):
+        out.setdefault(kind, []).append((text, metadata))
+    return _as_stored(out)
 
 
 def _redaction_kind(redact_id: str | None) -> str | None:
@@ -218,8 +229,48 @@ def build(
         (they are only refreshed by re-running with one, and only cleared per
         artifact by the ``full`` prune below) — so dropping ``edge_extractor``
         does not wipe a graph.
+
+    One build of a corpus on disk runs at a time: a second one waits for the first, also
+    from another process. Where the disk has no file locks they are not kept apart, and
+    then the index is not taken to be that of the registered definition
+    (:func:`ir.registry.awaits_build`).
     """
     store = CorpusStore.local(source.name) if store is None else store
+    with _one_at_a_time(store) as is_alone:
+        return _build(
+            source,
+            store=store,
+            embedder=embedder,
+            full=full,
+            batch_size=batch_size,
+            edge_extractor=edge_extractor,
+            redact=redact,
+            is_alone=is_alone,
+        )
+
+
+def _one_at_a_time(store: CorpusStore):
+    """A context in which no other build writes to ``store``; gives whether that is sure."""
+    if store.index_dir is None:
+        return contextlib.nullcontext(True)
+    from dol import file_lock
+
+    store.index_dir.mkdir(parents=True, exist_ok=True)
+    return file_lock(store.index_dir / "build")
+
+
+def _build(
+    source: CorpusSource,
+    *,
+    store: CorpusStore,
+    embedder: Any,
+    full: bool,
+    batch_size: int,
+    edge_extractor: Callable | None,
+    redact: Callable[[str], str] | None,
+    is_alone: bool,
+) -> Corpus:
+    """:func:`build`, while no other one runs."""
     spec = embedder if embedder is not None else source.embedder
     emb, emb_id = make_embedder(spec)
     strat_id = _strategy_id(source.indexing_strategy)
@@ -252,6 +303,13 @@ def build(
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
     is_marked = False
+    is_redefined = (
+        source.definition is not None and held.get("definition") != source.definition
+    )
+    # Whether, once a full build ends, the index holds what the definition says and no more.
+    # From nothing, any build does that.
+    was_empty = not stored_ids and not len(store.ledger)
+    is_whole = is_alone and (full or not is_redefined or was_empty)
 
     def mark_unfinished() -> None:
         """Say in the stored config, before the first change, that a build is under way.
@@ -267,10 +325,12 @@ def build(
         now = dict(held if stored_ids else config)
         used = {_redaction_kind(redact_id)}
         if stored_ids:
-            used.add(held.get("redact", "default"))
+            used.add(held["redact"] if "redact" in held else redaction_of(store))
         # Until the end some records went through one and some through the other: a
         # reader of the source files must apply the stricter.
         now["redact"] = next((k for k in ("custom", "default") if k in used), None)
+        if now.get("definition") != source.definition:
+            now.pop("definition", None)  # from here on it holds some of each
         store.set_config({**now, "unfinished": True})
 
     # Paths and links keep what only a key-shaped heuristic would redact (only the
@@ -302,6 +362,40 @@ def build(
         return (before and REDACTED_MARK in shown.lower()) or redact_values(
             stored, redact, by_key=by_key
         ) != stored
+
+    def says_the_same(entry, artifact_id, raw) -> bool:
+        """Whether the records of ``entry`` hold what ``source`` gives now.
+
+        The change signal does not tell: the same words under the same name can be of
+        another file, have been indexed with metadata that the definition no longer keeps,
+        or come with a field that is indexed and that the signal does not cover.
+        """
+        # (without the synopsis, which would be written again to be compared)
+        strategy = getattr(
+            source.indexing_strategy, "strategy", source.indexing_strategy
+        )
+        extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
+        if redact and isinstance(raw, (str, Mapping)):
+            raw = redact_values(raw, redact, by_key=by_key)
+        plan = strategy.decompose(artifact_id, raw, extra)
+        fields = dict(plan.filter_fields)
+        if redact:
+            fields = redact_values(fields, redact, by_key=by_key)
+        given = _by_kind(surfaces_to_store(plan, fields))
+        metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
+        stored = _by_kind(
+            (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
+            for m in metas
+        )
+        synopses = [
+            metadata
+            for kind in stored.keys() - given.keys()
+            for _text, metadata in stored[kind]
+        ]
+        return all(stored.get(kind) == given[kind] for kind in given) and all(
+            {k: v for k, v in m.items() if k != "synthesizer_id"} == _as_stored(fields)
+            for m in synopses
+        )
 
     def surfaces_to_store(plan, fields) -> list[tuple[str, int, str, dict]]:
         """``(kind, index, text, metadata)`` of each surface, redacted, as stored."""
@@ -406,6 +500,11 @@ def build(
             and prev.get("strategy_id") == strat_id
             and all(rid in stored_ids for rid in prev.get("record_ids", []))
         )
+        if unchanged and is_redefined:
+            if redact or prev.get("redact_id", DEFAULT_REDACT_ID) is None:
+                unchanged = says_the_same(prev, artifact_id, raw)
+            else:  # it stays redacted, so it cannot be compared
+                is_whole = False
         # Indexed under other redaction (or none): look once, redo only if needed.
         # Whatever was indexed before may sit in a derived lexical index, so that is
         # dropped once, whether or not this artifact changed.
@@ -467,12 +566,24 @@ def build(
                 rewritten.update(entry.get("record_ids", []))
                 store.delete_links(entry.get("artifact_id", ""))
                 store.delete_ledger_entry(key)
+    if full and is_redefined:
+        # Records that no ledger entry names: two builds of an older ir at once left them.
+        named = {
+            rid for _k, e in store.ledger_items() for rid in e.get("record_ids", [])
+        }
+        for rid in set(store.record_ids()) - named:
+            mark_unfinished()
+            store.delete_record(rid)
+            rewritten.add(rid)
     apply_lexical_changes(
         store.index_dir, rewritten, text_of=lambda rid: store.meta[rid]["text"]
     )
 
     # What a reader of the source files must apply to show what the index may.
-    config["redact"] = _redaction_of(store) if len(store.ledger) else "default"
+    config["redact"] = redaction_of(store) if len(store.ledger) else "default"
+    # What the index holds, and nothing else (see registry.awaits_build).
+    if source.definition and is_whole:
+        config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
     return Corpus(source.name, store, emb, emb_id, query_normalize)
