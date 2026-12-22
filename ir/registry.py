@@ -24,11 +24,15 @@ auto-registered with defaults on first use, so ``ir build skills`` just works.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
-from .config import registry_path
+from .config import data_dir, registry_path, safe_name
 from .sources import CorpusSource
+from .visibility import DFLT_VISIBILITY, validate_audience
 
 PRESETS = ("skills", "packages", "reports", "sessions")
 
@@ -44,7 +48,13 @@ def _load() -> dict[str, Any]:
 
 
 def _save(entries: dict[str, Any]) -> None:
-    registry_path().write_text(json.dumps(entries, indent=2), encoding="utf-8")
+    from .store import _write_atomically
+
+    path = Path(os.path.realpath(registry_path()))  # a symbolic link stays one
+    mode = path.stat().st_mode if path.exists() else None
+    _write_atomically(path, json.dumps(entries, indent=2).encode("utf-8"))
+    if mode is not None:
+        path.chmod(stat.S_IMODE(mode))
 
 
 def register(
@@ -56,6 +66,7 @@ def register(
     maintenance: Mapping[str, Any] | None = None,
     storage: Mapping[str, Any] | None = None,
     search_defaults: Mapping[str, Any] | None = None,
+    visibility: str | None = None,
     **params,
 ) -> dict:
     """Register (or overwrite) a named corpus definition.
@@ -73,6 +84,11 @@ def register(
     - ``search_defaults`` — this user's preferred ``search`` keywords for the corpus
       (``fusion``, ``surface_weights``), used when a caller passes none; unknown keys
       are rejected here (see :mod:`ir.search_defaults`).
+    - ``visibility`` — the widest audience the corpus is for (``owner``, ``relay`` or
+      ``public``; see :mod:`ir.visibility`). Registering a corpus again without it keeps
+      the label if nothing else changes; a labelled corpus that is redefined becomes its
+      owner's until it is labelled again. A corpus that has an index already is opened
+      by :func:`set_visibility` only: build, then label.
 
     Entries written by older ``ir`` (none of these keys) keep working unchanged.
     """
@@ -106,10 +122,60 @@ def register(
 
         entry["search_defaults"] = validate_search_defaults(search_defaults)
 
+    if visibility is not None:
+        validate_audience(visibility, what="visibility")
+    as_saved = json.loads(json.dumps(entry))  # (a tuple is read back as a list)
+
     entries = _load()
+    saved = entries.get(name)
+    before = dict(saved) if isinstance(saved, Mapping) else {}
+    label = before.pop("visibility", None)
+    same = before == as_saved
+    if visibility is not None:
+        opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
+        if opens and _is_built(name):
+            raise ValueError(
+                f"{name!r} has an index already, which may hold what another definition "
+                f"read: register it without a visibility, build it, then label it "
+                f"(ir visibility {name} {visibility})"
+            )
+        entry["visibility"] = visibility
+    elif label is not None:
+        entry["visibility"] = label if same else DFLT_VISIBILITY
     entries[name] = entry
     _save(entries)
     return entries[name]
+
+
+def set_visibility(name: str, visibility: str) -> None:
+    """Label the corpus ``name`` with the widest audience it is for.
+
+    A preset that was built and never registered is registered, as one that is only built
+    by hand: a label must not start background work. Any other unregistered name is a
+    ``KeyError``. The label holds for the index as it is: after a change of definition,
+    build before labelling.
+    """
+    validate_audience(visibility, what="visibility")
+    if get(name) is None:
+        if name not in PRESETS or name not in built_presets():
+            raise KeyError(f"no corpus is registered or built as {name!r}")
+        register(name, name, maintenance={"reindex": {"on": "manual"}})
+    entries = _load()
+    if not isinstance(entries[name], dict):
+        raise ValueError(
+            f"the registry entry of {name!r} is damaged: register it again"
+        )
+    entries[name]["visibility"] = visibility
+    _save(entries)
+
+
+def built_presets() -> list[str]:
+    """The presets with a built corpus on this machine, registered or not."""
+    return [name for name in PRESETS if _is_built(name)]
+
+
+def _is_built(name: str) -> bool:
+    return (data_dir() / "corpora" / safe_name(name)).is_dir()
 
 
 def registered() -> dict[str, Any]:

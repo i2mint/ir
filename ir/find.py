@@ -38,6 +38,7 @@ from typing import Any
 from .base import ledger_key
 from .config import excluded_patterns
 from .secret_scan import redact_secrets
+from .registry import registered
 from .scopes import (
     Scope,
     corpus_kinds,
@@ -45,7 +46,9 @@ from .scopes import (
     expand_scope_names,
     load_scopes,
     split_names,
+    scopes_path,
 )
+from .visibility import is_open_to, validate_audience, visibility_of
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -711,6 +714,9 @@ def drop_excluded(
     return kept, len(hits) - len(kept)
 
 
+_NOT_BUILT = "no requested scope is built on this machine"
+
+
 def find(
     query: str,
     *,
@@ -731,6 +737,7 @@ def find(
     lookup: Callable[..., list[FindHit]] | None = find_by_id,
     exclude: Iterable[str] | None = None,
     formulate: Callable[[str], Any] | None = ...,
+    audience: str | None = None,
 ) -> FindResult:
     """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
 
@@ -761,18 +768,51 @@ def find(
     query names or starts, then title matches, and leaves the rest in fused order.
     ``None`` keeps the fused order throughout.
 
+    ``audience`` (``"owner"``, ``"relay"`` or ``"public"``) says who will see the
+    result, and leaves out every corpus not open to them (:mod:`ir.visibility`: a corpus
+    nobody labelled is the owner's). ``None`` leaves out none. For an audience other than
+    the owner the result says how many corpora were left out, not which, and gives no
+    detail of a failure or of the query variants; the log has them. It still names the
+    scopes it searched and gives the local paths of its hits.
+
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
     ``result.query_id``. A log that cannot be written never costs the search: it warns
     and ``query_id`` is ``None``.
     """
     started = time.perf_counter()
-    if scopes is None:
-        scopes = load_scopes()
-        if default_scopes is None and not split_names(scope):
-            default_scopes = default_scope_names(scopes=scopes)
-    scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
-    kinds = corpus_kinds(scopes, scope_names)
+    to_others = audience is not None and validate_audience(audience) != "owner"
+    withheld: list[str] = []
+    try:
+        given_scopes = scopes
+        if scopes is None:
+            scopes = load_scopes()
+            if default_scopes is None and not split_names(scope):
+                default_scopes = default_scope_names(scopes=scopes)
+        scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
+        kinds = corpus_kinds(scopes, scope_names)
+        if to_others:
+            config = scopes_path()
+            if (config.is_symlink() or config.exists()) and not config.is_file():
+                raise ValueError("the scopes config cannot be read")  # nor its labels
+            labelled = list(scopes.values())
+            if given_scopes is not None:  # what the owner configured holds as well
+                labelled += load_scopes().values()
+            entries = registered()
+            withheld = [
+                name
+                for name in kinds
+                if not is_open_to(
+                    visibility_of(name, scopes=labelled, registered=entries), audience
+                )
+            ]
+            kinds = {name: kind for name, kind in kinds.items() if name not in withheld}
+    except (ValueError, RuntimeError, OSError):
+        if to_others:  # the message names the scopes there are
+            raise ValueError(
+                "an unknown scope was asked for, or the scopes config has an error"
+            ) from None
+        raise
 
     opened: dict[str, Any] = {}
     skipped_corpora: list[str] = []
@@ -790,7 +830,11 @@ def find(
     searched_scopes = [
         s for s in scope_names if any(c in opened for c in scopes[s].corpora)
     ]
-    skipped_scopes = [s for s in scope_names if s not in searched_scopes]
+    skipped_scopes = [
+        s
+        for s in scope_names
+        if s not in searched_scopes and not set(withheld) & set(scopes[s].corpora)
+    ]
     modes = corpus_modes(opened, scopes=scopes, kinds=kinds, mode=mode)
 
     groups: dict[str, list[str]] = {}
@@ -805,7 +849,7 @@ def find(
     outcome, notes, error, per_source = "zero", [], None, {}
     timed_out: list[str] = []
     n_excluded = 0
-    variants = _variants(query, formulate)
+    variants = _variants(query, formulate, quote_errors=not to_others)
     if len(variants) > 1:
         search = _with_variants(search, variants)
     if opened:
@@ -842,14 +886,15 @@ def find(
                 outcome = "abstained"
         except Exception as e:  # the facade reports a failure; it does not raise it
             outcome, error, hits = "error", f"{type(e).__name__}: {e}", []
-    else:
-        notes.append("no requested scope is built on this machine")
+    elif kinds or not withheld:
+        notes.append(_NOT_BUILT)
     if broken:
         notes.append(
             "broken (could not open): "
             + "; ".join(f"{n} ({why})" for n, why in broken.items())
         )
 
+    n_failed = len(notes)
     if len(variants) > 1:
         notes.append(
             "query variants also searched: " + "; ".join(map(repr, variants[1:]))
@@ -890,7 +935,21 @@ def find(
         note=note or None,
         error=error,
         variants=variants[1:] or None,
+        audience=audience,
+        withheld_corpora=withheld or None,
     )
+    if to_others:  # the log has the details: they may quote what was left out
+        notes = []
+        if broken or (opened and n_failed):
+            notes.append("part of the search did not run as usual")
+        elif not opened:
+            notes.append("no scope open to this audience is built on this machine")
+        if withheld:
+            notes.append(
+                f"corpora of these scopes not open to this audience: {len(withheld)}"
+            )
+        note = " | ".join(notes)
+        error = error and error.partition(":")[0]
     return FindResult(
         query=query,
         query_id=query_id,
@@ -919,7 +978,9 @@ def _budget(explicit: float | None, scope_budget: float | None) -> float | None:
     return None
 
 
-def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
+def _variants(
+    query: str, formulate: Callable[[str], Any] | None, *, quote_errors: bool = True
+) -> list[str]:
     """The queries to search: ``query`` first, then its distinct variants.
 
     ``formulate=...`` is the synonym ledger. A formulator that fails costs the
@@ -936,7 +997,8 @@ def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
     except Exception as e:  # never let query expansion cost the answer
         import sys
 
-        print(f"ir: query not expanded ({type(e).__name__}: {e})", file=sys.stderr)
+        why = f"{type(e).__name__}: {e}" if quote_errors else type(e).__name__
+        print(f"ir: query not expanded ({why})", file=sys.stderr)
         return [query]
     produced = [produced] if isinstance(produced, str) else list(produced or ())
     out = [query]
