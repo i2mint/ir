@@ -34,6 +34,7 @@ one before non-trivial work. GitHub issues are the running journal (epic #38).
 | `rerank` | The cross-encoder precision stage and its calibration keys. |
 | `select` | `select` / `disclose` / `discover`, abstention floors (`min_score="auto"`). |
 | `expand`, `graph`, `traverse` | Context expansion, the typed link graph (`CorpusGraph`, reverse index), and the walk operator with its policies. |
+| `links` | Typed links read from the documents (Markdown, wiki, GitHub, ADR lines, skills), `link_graph` and `ego` (`ir neighbors`). |
 | `formulate`, `synopsis` | Injectable LLM seams (identity / lazy `aix` defaults). |
 | `visibility` | Who a corpus is for (`owner`, `relay`, `public`) and what an audience may search (`ir visibility`, `find(audience=)`). |
 | `find`, `scopes`, `querylog` | The people/assistant facade (`ir find`): named scopes, per-scope budgets, package/repo merge, ledger expansion (`formulate=`); the query log, `feedback`, `misses`; find case-file eval. |
