@@ -25,7 +25,7 @@ from .secret_scan import (
     mask_random_strings,
     redact_location,
     secret_kinds,
-    NOT_IN_LOCATIONS,
+    REDACTED_MARK,
     suspect_kinds,
 )
 from .sources import _is_under_excluded, _projects_root
@@ -115,10 +115,13 @@ def _label(
 
     It is hidden whole when ``scan`` finds something that redacting does not take out.
     """
-    redactable = set(secret_kinds(text)) - NOT_IN_LOCATIONS
-    if _suspects_in_id(text, suspect=suspect) or set(scan(text)) - redactable:
+    redacted = redact_location(text)
+    # taking one secret out can break up the next, which then stays: go by the marks
+    left = {k for k in secret_kinds(text) if f"[{REDACTED_MARK} {k}]" not in redacted}
+    is_left = bool((set(scan(text)) - set(secret_kinds(text))) | left)
+    if is_left or _suspects_in_id(text, suspect=suspect):
         return f"(not shown: it may hold a secret; sha1 {_digest(text)})"
-    return mask_random_strings(redact_location(text))
+    return mask_random_strings(redacted)
 
 
 def _digest(text: str) -> str:
@@ -168,9 +171,8 @@ def audit_corpus(
     ``scan`` names the secrets of known formats; ``suspect`` the broader finds for a
     person to look at (``None`` skips them). ``suspect`` is not given the paths and
     links of a record's metadata, whose slugs and ids look random. In the ids and folders
-    of the report (``scan`` is given each of those too), what a rule takes for a secret is
-    masked; ``AuditReport.ids`` leads
-    from a masked id back to the real one.
+    of the report (``scan`` is given each of those too), what a rule takes for a secret
+    is masked; ``AuditReport.ids`` leads from a masked id back to the real one.
     """
     corpus = open_corpus(name)
     if corpus is None:

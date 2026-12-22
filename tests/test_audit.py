@@ -1,5 +1,7 @@
 """What a corpus holds, and credentials kept out of what is indexed."""
 
+import hashlib
+
 import pytest
 
 import ir
@@ -541,6 +543,10 @@ def _corpus_of(*ids, text="plain", **metadata):
     return lambda name: Held
 
 
+#: 64 hexadecimal digits: random to look at, and no secret.
+HEX_HASH = hashlib.sha256(b"a").hexdigest()
+
+
 @pytest.mark.parametrize(
     "form", ["invite-{}", "notes/{}.md", "team/{}/c-d", "key_{}=y"]
 )
@@ -556,7 +562,10 @@ def test_a_token_joined_to_words_is_masked(form):
 @pytest.mark.parametrize(
     "name",
     [
-        "notes/31c267e8ab8d14bf8a677f9bb7b7b0fb0718aaaa.md",  # a hex hash
+        f"notes/{HEX_HASH}.md",
+        f"notes/{HEX_HASH.upper()}.md",
+        "a" * 30 + "1b2",  # a digit and letters, of low entropy
+        "notes/" + "AbCdEfGhIjKlMnOpQrStUvWxYzabcdefgh",  # no digit
         "misc/docs/Reports2026/SomeLongFolder/Another_One7/file",
         "test_the_first_load_of_an_embedder_runs_alone_v2",
     ],
@@ -576,6 +585,19 @@ def test_an_id_that_holds_a_wrapped_key_is_not_shown():
         report = audit_corpus("any", patterns=[], open_corpus=_corpus_of(id_))
         assert report.secrets and last not in str(report)
         assert "(not shown" in str(report)
+
+
+def test_a_secret_that_redacting_another_breaks_up_is_not_shown():
+    login = ":".join(["bob", f"{KEY}-tail9Pass"])
+    id_ = f"https://{login}@h.org/x"
+    report = audit_corpus("any", patterns=[], open_corpus=_corpus_of(id_))
+    assert report.secrets and "tail9Pass" not in str(report)
+
+
+def test_the_way_back_is_mentioned_only_when_something_is_masked():
+    open_corpus = _corpus_of("plain id", text=f"password: {VALUE}")
+    report = audit_corpus("any", patterns=[], open_corpus=open_corpus)
+    assert "plain id" in str(report) and ".ids" not in str(report)
 
 
 def test_an_id_only_a_custom_scan_flags_is_not_shown():
@@ -608,7 +630,7 @@ def test_ids_that_mask_alike_are_counted_apart_and_can_be_found_again():
     assert sorted(report.ids[shown] for shown in report.secrets) == ids
     assert KEY[:-1] not in str(report) and KEY[:-1] not in repr(report)
     assert "audit_corpus('any').ids" in str(report)
-    # the label of an id does not move when another id appears
+    # the labels that carry a hash do not move when another id appears
     more = audit_corpus("any", patterns=[], open_corpus=_corpus_of("a " + ids[0], *ids))
     assert set(report.secrets) < set(more.secrets)
 
