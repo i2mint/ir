@@ -227,17 +227,18 @@ def visibility(name=None, level=None):
     ``owner``: its owner only (what an unlabelled corpus is). ``relay``: also an assistant
     that may pass on what it finds. ``public``: anyone. `ir find --audience relay` then
     searches only what is open to that audience. A scope's ``visibility`` in scopes.toml
-    counts too, and the strictest holds. A corpus that is redefined becomes its owner's.
+    counts too, and the strictest holds. A corpus with a label of its own that is
+    registered with another definition becomes its owner's: build it, then label it.
     """
     from .scopes import load_scopes
     from .visibility import visibility_of
 
-    if level is not None:
-        try:
+    try:
+        scopes = load_scopes().values()  # an error there, before a label is written
+        if level is not None:
             registry.set_visibility(name, level)
-        except (KeyError, ValueError) as error:
-            raise SystemExit(f"ir visibility: {error.args[0]}") from None
-    scopes = load_scopes().values()
+    except (KeyError, ValueError, RuntimeError) as error:
+        raise SystemExit(f"ir visibility: {error.args[0]}") from None
     known = {*registry.registered(), *registry.built_presets()}
     if name and name not in known:
         raise SystemExit(f"ir visibility: no corpus is registered or built as {name!r}")

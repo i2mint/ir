@@ -82,6 +82,7 @@ def test_a_withheld_corpus_is_neither_opened_nor_looked_up_nor_named(world):
     assert shown.pop("query") == "mine-tea"
     assert "mine" not in json.dumps(shown) and "private" not in json.dumps(shown)
     assert result.note == "corpora of these scopes not open to this audience: 1"
+    assert opened == ["shared", "blog"]
     (record,) = log
     assert record["withheld_corpora"] == ["mine"] and record["audience"] == "relay"
 
@@ -90,9 +91,11 @@ def test_a_scope_withheld_whole_is_not_called_unbuilt(world):
     result = _find(audience="public", scope="private")
     assert result.hits == [] and result.outcome == "zero"
     assert "not built" not in str(result) and "audience: 1" in result.note
+    assert "no scope open to this audience is built" in result.note
     ir.registry.register("never_built", "records", fetcher="unused:records")
     ghosts = _find(audience="public", scope="ghosts")
     assert ghosts.skipped_scopes == ["ghosts"] and "is built" in ghosts.note
+    assert "is built" not in _find(audience="public").note
 
 
 def test_an_unknown_scope_does_not_list_the_others(world):
@@ -143,6 +146,7 @@ def test_the_strictest_label_holds(own, scope):
         {},
         ["c"],
         {"c": {}, "c!": {"visibility": "owner"}},  # kept in the same folder
+        {"c": {"visibility": "public"}, "c!": {}},
     ],
 )
 def test_what_cannot_be_read_is_the_owners(registry):
@@ -172,11 +176,36 @@ def test_a_redefined_corpus_is_closed_even_under_an_open_scope(world):
     assert _sources(_find(audience="public", scopes=scopes)) == set()
 
 
+def test_a_scope_label_holds_for_every_name_of_its_folder():
+    scopes = [Scope("a", ("c!",), visibility="owner")]
+    entries = {"c": {"visibility": "public"}}
+    assert visibility_of("c", scopes=scopes, registered=entries) == "owner"
+
+
+def test_an_index_filled_by_another_definition_is_not_opened(world):
+    again = {"fetcher": "unused:records", "metadata_keys": ("a", "b")}
+    with pytest.raises(ValueError, match="another definition"):
+        ir.registry.register("mine", "records", visibility="public", **again)
+    ir.registry.unregister("mine")  # its data stay
+    with pytest.raises(ValueError, match="another definition"):
+        ir.registry.register("mine", "records", visibility="public", **again)
+    ir.registry.register("new", "records", visibility="public", **again)
+    for _ in range(2):  # at each refresh, with a tuple that the file keeps as a list
+        ir.registry.register("new", "records", **again)
+        assert ir.registry.get("new")["visibility"] == "public"
+    ir.registry.register("new", "records", visibility="relay", **again)
+    assert ir.registry.get("new")["visibility"] == "relay"
+
+
 def test_labelling_a_preset_starts_no_background_work(world):
     with pytest.raises(KeyError):
         ir.registry.set_visibility("sessions", "owner")  # never built here
     assert ir.registry.get("sessions") is None
+    from ir.cli import visibility
+
+    assert "sessions" not in visibility()
     (world / "data" / "corpora" / "sessions").mkdir()
+    assert "owner   sessions" in visibility()
     ir.registry.set_visibility("sessions", "owner")
     entry = ir.registry.get("sessions")
     assert entry["kind"] == "sessions"
@@ -208,13 +237,43 @@ def test_errors_do_not_tell_others_what_they_quote(world):
     assert "nickname" in json.dumps(next(iter(log)))
 
 
+def test_a_failure_is_told_to_others_without_what_it_says(world, capsys):
+    def opener(name):
+        if name == "shared":
+            raise OSError("cannot read the nickname file")
+        return ir.find.open_built_corpus(name)
+
+    def formulate(query):
+        raise RuntimeError("no such nickname")
+
+    result = _find(audience="relay", open_corpus=opener, formulate=formulate)
+    assert _sources(result) == {"blog"} and "did not run as usual" in result.note
+    assert "nickname" not in str(result) + capsys.readouterr().err
+    scopes_failing = {"s": Scope("s", ("blog",))}
+    with pytest.raises(ValueError) as error:
+        _find(audience="relay", scopes=scopes_failing, scope="nickname")
+    assert "nickname" not in str(error.value)
+
+
+def test_a_damaged_config_stops_the_command_before_it_writes(world):
+    from ir import cli
+
+    (world / "scopes.toml").write_text('[scopes.x]\ncorpora = "blog"\n')
+    with pytest.raises(SystemExit, match="needs corpora"):
+        cli.visibility("blog", "owner")
+    assert ir.registry.get("blog")["visibility"] == "public"
+
+
 def test_a_search_with_nothing_open_to_it_is_no_miss(world):
     from ir.querylog import misses
 
     log = MemoryLog()
     _find("tea", audience="public", scope="private", log=log)
     _find("zzzz", scope="private", log=log)
-    assert [r["query"] for r in misses(log).failed] == ["zzzz"]
+    _find("yyyy", audience="public", scope="all_notes", log=log)  # searched one
+    report = misses(log)
+    assert [r["query"] for r in report.failed] == ["zzzz", "yyyy"]
+    assert [len(chain) for chain in report.chains] == [2]
 
 
 def test_a_scope_is_labelled_in_the_config(world):

@@ -845,7 +845,7 @@ def find(
     outcome, notes, error, per_source = "zero", [], None, {}
     timed_out: list[str] = []
     n_excluded = 0
-    variants = _variants(query, formulate)
+    variants = _variants(query, formulate, quote_errors=not to_others)
     if len(variants) > 1:
         search = _with_variants(search, variants)
     if opened:
@@ -937,9 +937,9 @@ def find(
     if to_others:  # the log has the details: they may quote what was left out
         notes = []
         if broken or (opened and n_failed):
-            notes.append("part of the search failed")
-        elif kinds and not opened:
-            notes.append(_NOT_BUILT)
+            notes.append("part of the search did not run as usual (the log says why)")
+        elif not opened:
+            notes.append("no scope open to this audience is built on this machine")
         if withheld:
             notes.append(
                 f"corpora of these scopes not open to this audience: {len(withheld)}"
@@ -974,7 +974,9 @@ def _budget(explicit: float | None, scope_budget: float | None) -> float | None:
     return None
 
 
-def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
+def _variants(
+    query: str, formulate: Callable[[str], Any] | None, *, quote_errors: bool = True
+) -> list[str]:
     """The queries to search: ``query`` first, then its distinct variants.
 
     ``formulate=...`` is the synonym ledger. A formulator that fails costs the
@@ -991,7 +993,8 @@ def _variants(query: str, formulate: Callable[[str], Any] | None) -> list[str]:
     except Exception as e:  # never let query expansion cost the answer
         import sys
 
-        print(f"ir: query not expanded ({type(e).__name__}: {e})", file=sys.stderr)
+        why = f"{type(e).__name__}: {e}" if quote_errors else type(e).__name__
+        print(f"ir: query not expanded ({why})", file=sys.stderr)
         return [query]
     produced = [produced] if isinstance(produced, str) else list(produced or ())
     out = [query]

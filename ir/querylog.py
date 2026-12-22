@@ -47,12 +47,11 @@ MISS_OUTCOMES = ("zero", "abstained", "timeout", "error")
 def _is_miss(record: Mapping[str, Any]) -> bool:
     """Whether a search missed by itself.
 
-    One that found nothing because corpora were withheld from its audience did not.
+    One whose corpora were all withheld from its audience did not: nothing was searched.
     """
-    outcome = record.get("outcome")
-    if outcome in ("zero", "abstained") and record.get("withheld_corpora"):
-        return False
-    return outcome in MISS_OUTCOMES
+    if record.get("withheld_corpora") and not record.get("corpora"):
+        return record.get("outcome") == "error"
+    return record.get("outcome") in MISS_OUTCOMES
 
 
 class QueryLog(Protocol):

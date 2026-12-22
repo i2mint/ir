@@ -12,6 +12,10 @@ or ``ir.registry.register(..., visibility=)``) or on a scope that names it (``vi
 in ``scopes.toml``). Where several apply the strictest holds. What nobody labelled is the owner's, and so are a
 corpus missing from the registry and a label that cannot be read.
 
+A label speaks of what is in the index. A corpus with a label of its own that is then
+defined otherwise goes back to its owner: build it again before labelling it, since until
+then the index holds what the old definition read.
+
 Who is asking is for the caller to say: ``ir.find.find(query, audience="relay")`` leaves
 out every corpus not open to that audience, before opening it. Without ``audience``
 nothing is left out, whatever the labels. A label is per corpus: it does not tell the
@@ -62,7 +66,8 @@ def visibility_of(
     """The label of ``corpus``: the strictest of its own and of the scopes naming it.
 
     ``scopes`` (default: the configured ones) and ``registered`` (default: the registry)
-    are what is read. Two names that are kept in one folder are one corpus here.
+    are what is read. Two names that are kept in one folder are one corpus here,
+    which needs a label under each.
 
     >>> from ir.scopes import Scope
     >>> scopes = [Scope("s", ("notes", "blog", "gone"), visibility="public")]
@@ -81,13 +86,12 @@ def visibility_of(
     if not isinstance(registered, Mapping) or corpus not in registered:
         return DFLT_VISIBILITY
     folder = safe_name(corpus)
-    labels = []
-    for name, entry in registered.items():
-        if safe_name(name) == folder:
-            if not isinstance(entry, Mapping):
-                return DFLT_VISIBILITY
-            if "visibility" in entry:
-                labels.append(entry["visibility"])
+    entries = [e for name, e in registered.items() if safe_name(name) == folder]
+    if not all(isinstance(entry, Mapping) for entry in entries):
+        return DFLT_VISIBILITY
+    labels = [entry["visibility"] for entry in entries if "visibility" in entry]
+    if len(entries) > 1 and len(labels) < len(entries):
+        return DFLT_VISIBILITY
     for scope in scopes:
         if scope.visibility is not None and folder in map(safe_name, scope.corpora):
             labels.append(scope.visibility)
