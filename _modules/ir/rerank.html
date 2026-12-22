@@ -591,7 +591,7 @@
 </span><span id="line-365">            <span class="sa">f</span><span class="s2">"unknown rerank_text </span><span class="si">{</span><span class="n">rerank_text</span><span class="si">!r}</span><span class="s2">; expected one of </span><span class="si">{</span><span class="n">RERANK_TEXTS</span><span class="si">}</span><span class="s2"> "</span>
 </span><span id="line-366">            <span class="sa">f</span><span class="s2">"or a callable (corpus, meta) -&gt; str."</span>
 </span><span id="line-367">        <span class="p">)</span>
-</span><span id="line-368">    <span class="kn">from</span><span class="w"> </span><span class="nn">.expand</span><span class="w"> </span><span class="kn">import</span> <span class="n">_stitch</span>
+</span><span id="line-368">    <span class="kn">from</span><span class="w"> </span><span class="nn">.expand</span><span class="w"> </span><span class="kn">import</span> <span class="n">stitch</span>
 </span><span id="line-369">    <span class="kn">from</span><span class="w"> </span><span class="nn">.retrieve</span><span class="w"> </span><span class="kn">import</span> <span class="n">records_for_artifact</span>
 </span><span id="line-370">
 </span><span id="line-371">    <span class="n">whole</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -606,7 +606,7 @@
 </span><span id="line-380">            <span class="p">):</span>  <span class="c1"># no ledger entry, or a stale one: fall back to the surface</span>
 </span><span id="line-381">                <span class="n">records</span> <span class="o">=</span> <span class="p">[]</span>
 </span><span id="line-382">            <span class="n">records</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">text</span><span class="p">]</span>
-</span><span id="line-383">            <span class="n">stitched</span> <span class="o">=</span> <span class="n">_stitch</span><span class="p">(</span><span class="n">records</span><span class="p">)</span> <span class="k">if</span> <span class="n">records</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-383">            <span class="n">stitched</span> <span class="o">=</span> <span class="n">stitch</span><span class="p">(</span><span class="n">records</span><span class="p">)</span> <span class="k">if</span> <span class="n">records</span> <span class="k">else</span> <span class="s2">""</span>
 </span><span id="line-384">            <span class="n">whole</span><span class="p">[</span><span class="n">artifact_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">stitched</span><span class="p">[:</span><span class="n">max_chars</span><span class="p">]</span> <span class="ow">or</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
 </span><span id="line-385">        <span class="k">return</span> <span class="n">whole</span><span class="p">[</span><span class="n">artifact_id</span><span class="p">]</span>
 </span><span id="line-386">
@@ -625,7 +625,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=77e645f5"></script>
+    <script src="../../_static/documentation_options.js?v=b16b4167"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

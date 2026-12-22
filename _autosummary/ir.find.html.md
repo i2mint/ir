@@ -47,7 +47,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`evaluate_find`](#ir.find.evaluate_find)(cases, \*[, k, find])                  | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
 | [`federated_discover`](#ir.find.federated_discover)(corpora, query, \*, k, ...)       | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
 | [`find`](#ir.find.find)(query, \*[, scope, k, caller, session, ...])    | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
-| [`find_by_id`](#ir.find.find_by_id)(query, corpora, \*, kinds)                | The things of `corpora` whose full id was typed.                                                                                                                  |
+| [`find_by_id`](#ir.find.find_by_id)(query, corpora, \*, kinds[, ...])         | The things of `corpora` whose full id was typed.                                                                                                                  |
 | [`frontmatter_description`](#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
 | [`git_origin`](#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
@@ -58,7 +58,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`merge_same_thing`](#ir.find.merge_same_thing)(hits, \*[, keys])                   | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
 | [`open_built_corpus`](#ir.find.open_built_corpus)(name)                              | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
 | [`target_ranks`](#ir.find.target_ranks)(hits, gold)                             | The 1-based rank of the first result holding any alias of each target (or None).                                                                                  |
-| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds[, redact])         | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
+| [`to_find_hit`](#ir.find.to_find_hit)(disclosure, \*, kinds[, redact, ...])    | A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus). |
 
 ### Classes
 
@@ -258,7 +258,7 @@ and `query_id` is `None`.
 * **Return type:**
   [`FindResult`](#ir.find.FindResult)
 
-### ir.find.find_by_id(query, corpora, `*`, kinds)
+### ir.find.find_by_id(query, corpora, `*`, kinds, read_files=True)
 
 The things of `corpora` whose full id was typed.
 
@@ -384,12 +384,13 @@ The 1-based rank of the first result holding any alias of each target (or None).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-### ir.find.to_find_hit(disclosure, \*, kinds, redact=<function redact_secrets>)
+### ir.find.to_find_hit(disclosure, \*, kinds, redact=<function redact_secrets>, read_files=True)
 
 A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus).
 
 `redact` is applied to a description read from the file itself, which never went
-through the build’s redaction (see [`live_redactor()`](#ir.find.live_redactor)).
+through the build’s redaction (see [`live_redactor()`](#ir.find.live_redactor)). `read_files=False` reads
+none: the description is then what was indexed.
 
 * **Return type:**
   [`FindHit`](#ir.find.FindHit)

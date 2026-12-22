@@ -10,12 +10,23 @@ ir.visibility
    
       AUDIENCES
       DFLT_VISIBILITY
+      LIVE_MODES
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      check_mode
+      is_for_others
       is_open_to
+      opened_to
       validate_audience
       visibility_of
+      withheld_from
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      NotOpen
    

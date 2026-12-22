@@ -103,7 +103,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
+### ir.cli.discover(name, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False, audience=None)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -122,7 +122,7 @@ the synonym ledger (`ir synonyms`). `--filter` takes the JSON form of the
 metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
 (`--min-score auto` is refused with it: the floors are calibrated on BM25 scores).
 `--log` writes the search to the query log (`ir misses` reads it), as `ir find`
-always does.
+always does. `--audience`: see `search`.
 
 ### ir.cli.eval(name, cases, `*`, mode='hybrid', k=10)
 
@@ -224,7 +224,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False, page=None)
+### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False, page=None, audience=None)
 
 Show what NAME links to and what links to it, with the line each link is on.
 
@@ -238,7 +238,8 @@ call after a build takes a few seconds; `--refresh` reads the files again.
 `--json` prints a nodes-and-links document. `--page links.html` writes a web page
 to look around from NAME instead, over the file if there is one: the 500 nearest items
 at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
-apply to it).
+apply to it). `--audience relay` (or `public`) reads only the corpora open to those
+who will see the result (see `ir visibility`).
 
 ### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 
@@ -261,7 +262,7 @@ window by `ir maintain`).
 `--visibility relay` (owner | relay | public) is the widest audience the corpus is
 for, which `ir find --audience` goes by (see `ir visibility`).
 
-### ir.cli.related(query, `*`, k=10, seeds=5, scope=None, types=None, caller=None, json=False)
+### ir.cli.related(query, `*`, k=10, seeds=5, scope=None, types=None, caller=None, json=False, audience=None)
 
 What is linked to what QUERY finds: the search picks the start, the links go on.
 
@@ -270,8 +271,9 @@ Runs `ir find` for the first `--seeds` hits, then ranks what their links reach
 to it. For “what is related”, “what replaced this”, “what else touches it”; for a plain
 lookup use `ir find`, whose results this does not change. `--scope` is where the
 search looks (as in `ir find`; the links go anywhere); `--types supersedes,amends`
-follows those links only. The links go to every built corpus, whoever it is for
-(`ir visibility`): do not relay the result to other people unread. `--json` prints a
+follows those links only. `--audience relay` (or `public`) searches, and follows
+links into, only the corpora open to those who will see the result (see `ir
+visibility`); without it the links go to every built corpus. `--json` prints a
 nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
 
 ### ir.cli.rm(name)
@@ -300,7 +302,7 @@ backend: whenthen | launchd | cron (default: whenthen when it is installed, else
 asked_by: whenthen: who asked (a session or tool name).
 quote: whenthen: the request, in the words it was made.
 
-### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, audience=None)
 
 Search a built corpus and print the top-k hits.
 
@@ -321,6 +323,8 @@ operators: $eq $ne $in $nin $gt $gte $lt $lte $exists, plus $and/$or/$not.
 `--lexical fts5` ranks the lexical leg (mode lexical / hybrid) with the persisted
 SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
 BM25; `--prefix` then also matches the last query word as a prefix.
+`--audience relay` (or `public`) refuses a corpus not open to those who will see
+the result (see `ir visibility`), and `--mode grep`, which reads files as they are now.
 
 ### ir.cli.sweep_select(name, cases, `*`, strategy='conservative', mode='hybrid', k=10, objective='selection_f1')
 

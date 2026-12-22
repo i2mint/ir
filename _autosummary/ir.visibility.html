@@ -170,10 +170,22 @@ corpus missing from the registry and a label that cannot be read.</p>
 <p>A label speaks of what is in the index. A corpus with a label of its own that is then
 defined otherwise goes back to its owner: build it again before labelling it, since until
 then the index holds what the old definition read.</p>
-<p>Who is asking is for the caller to say: <code class="docutils literal notranslate"><span class="pre">ir.find.find(query,</span> <span class="pre">audience="relay")</span></code> leaves
-out every corpus not open to that audience, before opening it. Without <code class="docutils literal notranslate"><span class="pre">audience</span></code>
-nothing is left out, whatever the labels. A label is per corpus: it does not tell the
-private items of a mixed corpus from the others, and only <code class="docutils literal notranslate"><span class="pre">find</span></code> reads it.</p>
+<p>Who is asking is for the caller to say, with <code class="docutils literal notranslate"><span class="pre">audience="relay"</span></code> or <code class="docutils literal notranslate"><span class="pre">"public"</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">find</span></code>, <code class="docutils literal notranslate"><span class="pre">related</span></code> and <code class="docutils literal notranslate"><span class="pre">link_graph</span></code>, which search what there is, leave out every
+corpus not open to that audience, before opening it;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">search</span></code> and <code class="docutils literal notranslate"><span class="pre">discover</span></code>, which are told their corpora, refuse one that is not
+(<a class="reference internal" href="#ir.visibility.NotOpen" title="ir.visibility.NotOpen"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotOpen</span></code></a>), in the words they use for one that does not exist.</p></li>
+</ul>
+<p>Only what was indexed is then read, not the files as they are now: one can hold more than
+was indexed, or be a link to a file of another corpus. So <code class="docutils literal notranslate"><span class="pre">mode="grep"</span></code> is refused, and
+<code class="docutils literal notranslate"><span class="pre">find</span></code> searches a scope that has it in its own default mode. The links are those between things
+in open corpora, or to what is not a file (an issue, a package): whether another file is
+there is not told.</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">audience</span></code> nothing is left out, whatever the labels. A label is per corpus: it
+does not tell the private items of a mixed corpus from the others. <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">info</span></code>, <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">ls</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">audit</span></code> and the other commands that look after the corpora are for their owner and
+read no label.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -183,19 +195,42 @@ private items of a mixed corpus from the others, and only <code class="docutils 
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.visibility.DFLT_VISIBILITY" title="ir.visibility.DFLT_VISIBILITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_VISIBILITY</span></code></a></p></td>
 <td><p>What a corpus nobody labelled is.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.LIVE_MODES" title="ir.visibility.LIVE_MODES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LIVE_MODES</span></code></a></p></td>
+<td><p>Ranking modes that read the files as they are now, and not what was indexed.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.check_mode" title="ir.visibility.check_mode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_mode</span></code></a>(audience, mode)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">mode</span></code> reads files and <code class="docutils literal notranslate"><span class="pre">audience</span></code> is someone else than the owner.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.visibility.is_for_others" title="ir.visibility.is_for_others"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_for_others</span></code></a>(audience)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">audience</span></code> is someone else than the owner; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if there is no such.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.is_open_to" title="ir.visibility.is_open_to"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_open_to</span></code></a>(visibility, audience)</p></td>
 <td><p>Whether a corpus labelled <code class="docutils literal notranslate"><span class="pre">visibility</span></code> may be shown to <code class="docutils literal notranslate"><span class="pre">audience</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.visibility.validate_audience" title="ir.visibility.validate_audience"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_audience</span></code></a>(value, *[, what])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.visibility.opened_to" title="ir.visibility.opened_to"><code class="xref py py-obj docutils literal notranslate"><span class="pre">opened_to</span></code></a>(audience, corpora, *[, mode])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">corpora</span></code> as <code class="docutils literal notranslate"><span class="pre">audience</span></code> may search them, or <a class="reference internal" href="#ir.visibility.NotOpen" title="ir.visibility.NotOpen"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotOpen</span></code></a> if one is not open to it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.validate_audience" title="ir.visibility.validate_audience"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_audience</span></code></a>(value, *[, what])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">value</span></code> if it is one of <a class="reference internal" href="#ir.visibility.AUDIENCES" title="ir.visibility.AUDIENCES"><code class="xref py py-data docutils literal notranslate"><span class="pre">AUDIENCES</span></code></a>, else a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.visibility_of" title="ir.visibility.visibility_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility_of</span></code></a>(corpus, *[, scopes, registered])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.visibility.visibility_of" title="ir.visibility.visibility_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility_of</span></code></a>(corpus, *[, scopes, registered])</p></td>
 <td><p>The label of <code class="docutils literal notranslate"><span class="pre">corpus</span></code>: the strictest of its own and of the scopes naming it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.withheld_from" title="ir.visibility.withheld_from"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withheld_from</span></code></a>(audience, corpora, *[, scopes])</p></td>
+<td><p>Those of <code class="docutils literal notranslate"><span class="pre">corpora</span></code> that <code class="docutils literal notranslate"><span class="pre">audience</span></code> may not see; none for the owner or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Exceptions</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.visibility.NotOpen" title="ir.visibility.NotOpen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NotOpen</span></code></a></p></td>
+<td><p>A corpus that was named is not open to the audience, or does not exist.</p></td>
 </tr>
 </tbody>
 </table>
@@ -208,6 +243,45 @@ private items of a mixed corpus from the others, and only <code class="docutils 
 <dt class="sig sig-object py" id="ir.visibility.DFLT_VISIBILITY">
 <span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">DFLT_VISIBILITY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'owner'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.DFLT_VISIBILITY" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.DFLT_VISIBILITY'">¶</a></dt>
 <dd><p>What a corpus nobody labelled is.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.visibility.LIVE_MODES">
+<span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">LIVE_MODES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('grep',)</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.LIVE_MODES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.LIVE_MODES'">¶</a></dt>
+<dd><p>Ranking modes that read the files as they are now, and not what was indexed.</p>
+</dd></dl>
+<dl class="py exception">
+<dt class="sig sig-object py" id="ir.visibility.NotOpen">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">NotOpen</span></span><a class="reference internal" href="../_modules/ir/visibility.html#NotOpen"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.NotOpen" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.NotOpen'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#LookupError" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">LookupError</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>A corpus that was named is not open to the audience, or does not exist.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.visibility.check_mode">
+<span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">check_mode</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/visibility.html#check_mode"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.check_mode" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.check_mode'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">mode</span></code> reads files and <code class="docutils literal notranslate"><span class="pre">audience</span></code> is someone else than the owner.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">check_mode</span><span class="p">(</span><span class="s2">"owner"</span><span class="p">,</span> <span class="s2">"grep"</span><span class="p">),</span> <span class="n">check_mode</span><span class="p">(</span><span class="s2">"relay"</span><span class="p">,</span> <span class="s2">"lexical"</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">(None, None)</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.visibility.is_for_others">
+<span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">is_for_others</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">audience</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/visibility.html#is_for_others"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.is_for_others" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.is_for_others'">¶</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">audience</span></code> is someone else than the owner; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if there is no such.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">is_for_others</span><span class="p">(</span><span class="n">audience</span><span class="p">)</span> <span class="k">for</span> <span class="n">audience</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="n">AUDIENCES</span><span class="p">)]</span>
+</span><span id="line-2"><span class="go">[False, False, True, True]</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.visibility.is_open_to">
@@ -223,6 +297,21 @@ private items of a mixed corpus from the others, and only <code class="docutils 
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.visibility.opened_to">
+<span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">opened_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corpora</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/visibility.html#opened_to"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.opened_to" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.opened_to'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">corpora</span></code> as <code class="docutils literal notranslate"><span class="pre">audience</span></code> may search them, or <a class="reference internal" href="#ir.visibility.NotOpen" title="ir.visibility.NotOpen"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotOpen</span></code></a> if one is not open to it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">corpora</span></code> is a corpus or several, each by its name or opened. For someone else than
+the owner an opened one is given back by its name, to be opened again: it goes by the
+label of its name, and it may still hold what was read before that label was given. So
+one that was never registered is its owner’s. <code class="docutils literal notranslate"><span class="pre">mode</span></code> is checked too
+(<a class="reference internal" href="#ir.visibility.check_mode" title="ir.visibility.check_mode"><code class="xref py py-func docutils literal notranslate"><span class="pre">check_mode()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -256,15 +345,34 @@ which needs a label under each.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.visibility.withheld_from">
+<span class="sig-prename descclassname"><span class="pre">ir.visibility.</span></span><span class="sig-name descname"><span class="pre">withheld_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">audience</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corpora</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scopes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/visibility.html#withheld_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.visibility.withheld_from" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.visibility.withheld_from'">¶</a></dt>
+<dd><p>Those of <code class="docutils literal notranslate"><span class="pre">corpora</span></code> that <code class="docutils literal notranslate"><span class="pre">audience</span></code> may not see; none for the owner or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">scopes</span></code> are read besides the configured ones, whose labels hold in any case.
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the labels cannot be read, in words that quote nothing: the reason
+can name a scope or a path.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#ir.visibility.AUDIENCES'" class="reference internal" href="#ir.visibility.AUDIENCES"><code class="docutils literal notranslate"><span class="pre">AUDIENCES</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.visibility.DFLT_VISIBILITY'" class="reference internal" href="#ir.visibility.DFLT_VISIBILITY"><code class="docutils literal notranslate"><span class="pre">DFLT_VISIBILITY</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.visibility.LIVE_MODES'" class="reference internal" href="#ir.visibility.LIVE_MODES"><code class="docutils literal notranslate"><span class="pre">LIVE_MODES</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.visibility.NotOpen'" class="reference internal" href="#ir.visibility.NotOpen"><code class="docutils literal notranslate"><span class="pre">NotOpen</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.visibility.check_mode'" class="reference internal" href="#ir.visibility.check_mode"><code class="docutils literal notranslate"><span class="pre">check_mode()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.visibility.is_for_others'" class="reference internal" href="#ir.visibility.is_for_others"><code class="docutils literal notranslate"><span class="pre">is_for_others()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.visibility.is_open_to'" class="reference internal" href="#ir.visibility.is_open_to"><code class="docutils literal notranslate"><span class="pre">is_open_to()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.visibility.opened_to'" class="reference internal" href="#ir.visibility.opened_to"><code class="docutils literal notranslate"><span class="pre">opened_to()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.visibility.validate_audience'" class="reference internal" href="#ir.visibility.validate_audience"><code class="docutils literal notranslate"><span class="pre">validate_audience()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.visibility.visibility_of'" class="reference internal" href="#ir.visibility.visibility_of"><code class="docutils literal notranslate"><span class="pre">visibility_of()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.visibility.withheld_from'" class="reference internal" href="#ir.visibility.withheld_from"><code class="docutils literal notranslate"><span class="pre">withheld_from()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -278,7 +386,7 @@ which needs a label under each.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=77e645f5"></script>
+<script src="../_static/documentation_options.js?v=b16b4167"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -385,7 +385,7 @@
 </span><span id="line-167">    <span class="k">return</span> <span class="mi">0</span>
 </span><span id="line-168">
 </span><span id="line-169">
-</span><span id="line-170"><span class="k">def</span><span class="w"> </span><span class="nf">_stitch</span><span class="p">(</span>
+</span><span id="line-170"><span class="k">def</span><span class="w"> </span><span class="nf">stitch</span><span class="p">(</span>
 </span><span id="line-171">    <span class="n">records</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Record</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">min_overlap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_MIN_STITCH_OVERLAP</span>
 </span><span id="line-172"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span id="line-173"><span class="w">    </span><span class="sd">"""Assemble plan-ordered records into one text, deduping chunker overlap.</span>
@@ -482,7 +482,7 @@
 </span><span id="line-262">        <span class="n">artifact_id</span><span class="o">=</span><span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span>
 </span><span id="line-263">        <span class="n">surface_kind</span><span class="o">=</span><span class="n">hit</span><span class="o">.</span><span class="n">surface_kind</span><span class="p">,</span>
 </span><span id="line-264">        <span class="n">score</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">hit</span><span class="o">.</span><span class="n">score</span><span class="p">),</span>
-</span><span id="line-265">        <span class="n">text</span><span class="o">=</span><span class="n">_stitch</span><span class="p">(</span><span class="n">ordered</span><span class="p">),</span>
+</span><span id="line-265">        <span class="n">text</span><span class="o">=</span><span class="n">stitch</span><span class="p">(</span><span class="n">ordered</span><span class="p">),</span>
 </span><span id="line-266">        <span class="n">record_ids</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">ordered</span><span class="p">),</span>
 </span><span id="line-267">        <span class="n">source</span><span class="o">=</span><span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
 </span><span id="line-268">        <span class="n">surface_index</span><span class="o">=</span><span class="n">hit</span><span class="o">.</span><span class="n">surface_index</span><span class="p">,</span>
@@ -501,7 +501,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=77e645f5"></script>
+    <script src="../../_static/documentation_options.js?v=b16b4167"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

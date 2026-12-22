@@ -52,7 +52,7 @@ the reviewing search subagent shipped under `.claude/`.
 | [`build`](#ir.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).                                          |
 | [`open_corpus`](#ir.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                                       |
 | [`reports_coverage`](#ir.reports_coverage)([name, projects_root, ...])       | Diff the reports docs tree on disk against the built `name` corpus.                                                                             |
-| [`search`](#ir.search)(corpus, query, \*\*kwargs)                  | Search a [`Corpus`](ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).                         |
+| [`search`](#ir.search)(corpus, query, \*[, audience])              | Search a [`Corpus`](ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).                         |
 | [`as_retriever`](#ir.as_retriever)(corpus_or_name, \*\*search_defaults)  | Bind ONE corpus to the uniform `Retriever` contract.                                                                                            |
 | [`retrievers`](#ir.retrievers)(\*\*search_defaults)                    | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                            |
 | [`retriever_for`](#ir.retriever_for)(name, \*\*search_defaults)           | A [`Retriever`](ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                       |
@@ -1469,7 +1469,7 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
   read: the [`Selection`](#ir.Selection) and its hits are never mutated, so a caller
   can disclose append-only without disturbing a cached ranked prefix.
 
-### ir.discover(corpus, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose_level='metadata', filter=None, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, merge='rrf', merge_weights=None, merge_rrf_k=None, loader=None, store=None, expand=None, dedup_by='auto', required_terms=(), \*\*search_kw)
+### ir.discover(corpus, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose_level='metadata', filter=None, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, merge='rrf', merge_weights=None, merge_rrf_k=None, loader=None, store=None, expand=None, dedup_by='auto', required_terms=(), audience=None, \*\*search_kw)
 
 Find and commit to the capabilities for `query` — the one search tool.
 
@@ -1577,6 +1577,13 @@ list the model must then filter under context rot.
     reports the result ([`ir.miss.lexical_miss()`](ir.miss.html.md#ir.miss.lexical_miss)) and
     `DiscoveryResult.sufficient` is False if one is absent. A signal for
     the agent layer’s Evaluator, never a re-query.
+  * **audience** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – who will see the result: `"relay"` (an assistant that may pass it
+    on) or `"public"`. If one of the corpora is not open to them, nothing is
+    searched and [`ir.visibility.NotOpen`](ir.visibility.html.md#ir.visibility.NotOpen) is raised; one given opened is
+    opened again, by its name. No file is read for them either, since it may hold
+    more than was indexed: a `disclose_level` of `"body"` gives none, unless
+    `store` or a `loader` of one’s own does. `None` (default) and `"owner"`
+    refuse nothing.
   * **\*\*search_kw** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – any other [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search) keyword (`rrf_k`,
     `rerank`, `bm25`, …).
 * **Return type:**
@@ -1871,7 +1878,7 @@ corpus’s `strategy_id` for staleness — a prompt or model change re-synthesiz
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
+### ir.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface', audience=None)
 
 Return a **corpus-bound** `search(query, k=...) -> dict` tool.
 
@@ -1884,6 +1891,9 @@ name and description. Use this when wiring a single-corpus connector; use
 `filter` is a metadata filter bound into the tool (e.g. one project of a
 shared corpus). With `expose_filter=True` the tool also takes a per-call
 `filter`, ANDed with the bound one.
+
+`audience` is bound into the tool too, and is not one of its parameters: each call is
+refused while the corpus is not open to it, in words that name the tool and not the corpus.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -2190,7 +2200,7 @@ with flat search through [`ir.fuse_hits()`](#ir.fuse_hits).
 * **Return type:**
   [`WalkPolicy`](#ir.WalkPolicy)
 
-### ir.search(corpus, query, \*\*kwargs)
+### ir.search(corpus, query, `*`, audience=None, \*\*kwargs)
 
 Search a [`Corpus`](ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).
 
@@ -2201,7 +2211,10 @@ filter), `surfaces` (restrict to surface kinds), and `per_artifact`
 (collapse to the best surface per artifact). See [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search)
 for the full signature and defaults.
 
-### ir.search_tool(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
+`audience` (`"relay"`, `"public"`) says who will see the hits: a corpus not open
+to them is refused, with [`ir.visibility.NotOpen`](ir.visibility.html.md#ir.visibility.NotOpen).
+
+### ir.search_tool(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface', audience=None)
 
 Search a named `ir` corpus and return a JSON-serializable result dict.
 
@@ -2219,6 +2232,9 @@ single function serves any corpus.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
     default. `rerank_text` picks the text it reads.
+  * **audience** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – who will see the result, `"relay"` or `"public"`: a corpus not open
+    to them is refused ([`ir.visibility`](ir.visibility.html.md#module-ir.visibility)). The caller of a tool can leave it
+    out: to hold a connector to one audience, bind it with [`make_search()`](#ir.make_search).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 

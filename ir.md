@@ -1,4 +1,4 @@
-> built 2026-12-22 15:50 UTC from 3e1dbc2 (master) · ir 0.1.139. Details: build_info.json
+> built 2026-12-22 16:11 UTC from ca893d0 (master) · ir 0.1.141. Details: build_info.json
 
 # index.html.md
 
@@ -244,7 +244,7 @@ ir related "where do we keep uploads"                    # the first hits, then 
 ir related "storage decisions" --types supersedes,amends --scope research
 ```
 
-The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label, so a result is for you, not for relaying unread. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
+The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label; with `--audience relay`, only to those open to that audience. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
 
 To look around by hand, make a page:
 
@@ -366,7 +366,7 @@ ir eval find shipped                                   # MRR / recall@k on a fin
 - **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical`, which needs no model and answers in about a second where hybrid first loads one; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
 - **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
 - **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
-- **Searches only what an audience may see, when told who it is**: `ir find --audience relay` (an assistant that may pass on what it finds) or `public` leaves out every corpus not open to that audience. Label a corpus with `ir visibility NAME relay`, or a scope with `visibility = "relay"` in `scopes.toml`; the strictest label holds, and an unlabelled or unregistered corpus is its owner’s, as is one with a label of its own that was registered with another definition since. The result says how many corpora were left out, not which. Without `--audience` everything is searched, as before. The label is per corpus, not per item, and only `find` reads it.
+- **Searches only what an audience may see, when told who it is**: `ir find --audience relay` (an assistant that may pass on what it finds) or `public` leaves out every corpus not open to that audience. Label a corpus with `ir visibility NAME relay`, or a scope with `visibility = "relay"` in `scopes.toml`; the strictest label holds, and an unlabelled or unregistered corpus is its owner’s, as is one with a label of its own that was registered with another definition since. The result says how many corpora were left out, not which. Without `--audience` everything is searched, as before. The label is per corpus, not per item. `ir related` and `ir neighbors` take `--audience` too and leave out the same corpora; `ir search` and `ir discover`, which name their corpus, refuse one that is not open. What they show then comes from the index, never from a file as it is now, and links are followed only between things in open corpora; `ir ls`, `ir info` and `ir audit` name every corpus and are for you alone.
 - **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
 - **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
 - **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir’s public examples, `ir eval find local` an install’s own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
@@ -489,7 +489,7 @@ the reviewing search subagent shipped under `.claude/`.
 | [`build`](_autosummary/ir.html.md#ir.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md#ir.Corpus).                                          |
 | [`open_corpus`](_autosummary/ir.html.md#ir.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                                       |
 | [`reports_coverage`](_autosummary/ir.html.md#ir.reports_coverage)([name, projects_root, ...])       | Diff the reports docs tree on disk against the built `name` corpus.                                                                             |
-| [`search`](_autosummary/ir.html.md#ir.search)(corpus, query, \*\*kwargs)                  | Search a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).                         |
+| [`search`](_autosummary/ir.html.md#ir.search)(corpus, query, \*[, audience])              | Search a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).                         |
 | [`as_retriever`](_autosummary/ir.html.md#ir.as_retriever)(corpus_or_name, \*\*search_defaults)  | Bind ONE corpus to the uniform `Retriever` contract.                                                                                            |
 | [`retrievers`](_autosummary/ir.html.md#ir.retrievers)(\*\*search_defaults)                    | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                            |
 | [`retriever_for`](_autosummary/ir.html.md#ir.retriever_for)(name, \*\*search_defaults)           | A [`Retriever`](_autosummary/ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                       |
@@ -1906,7 +1906,7 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
   read: the [`Selection`](_autosummary/ir.html.md#ir.Selection) and its hits are never mutated, so a caller
   can disclose append-only without disturbing a cached ranked prefix.
 
-### ir.discover(corpus, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose_level='metadata', filter=None, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, merge='rrf', merge_weights=None, merge_rrf_k=None, loader=None, store=None, expand=None, dedup_by='auto', required_terms=(), \*\*search_kw)
+### ir.discover(corpus, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose_level='metadata', filter=None, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, merge='rrf', merge_weights=None, merge_rrf_k=None, loader=None, store=None, expand=None, dedup_by='auto', required_terms=(), audience=None, \*\*search_kw)
 
 Find and commit to the capabilities for `query` — the one search tool.
 
@@ -2014,6 +2014,13 @@ list the model must then filter under context rot.
     reports the result ([`ir.miss.lexical_miss()`](_autosummary/ir.miss.html.md#ir.miss.lexical_miss)) and
     `DiscoveryResult.sufficient` is False if one is absent. A signal for
     the agent layer’s Evaluator, never a re-query.
+  * **audience** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – who will see the result: `"relay"` (an assistant that may pass it
+    on) or `"public"`. If one of the corpora is not open to them, nothing is
+    searched and [`ir.visibility.NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen) is raised; one given opened is
+    opened again, by its name. No file is read for them either, since it may hold
+    more than was indexed: a `disclose_level` of `"body"` gives none, unless
+    `store` or a `loader` of one’s own does. `None` (default) and `"owner"`
+    refuse nothing.
   * **\*\*search_kw** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – any other [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve.search) keyword (`rrf_k`,
     `rerank`, `bm25`, …).
 * **Return type:**
@@ -2308,7 +2315,7 @@ corpus’s `strategy_id` for staleness — a prompt or model change re-synthesiz
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
+### ir.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface', audience=None)
 
 Return a **corpus-bound** `search(query, k=...) -> dict` tool.
 
@@ -2321,6 +2328,9 @@ name and description. Use this when wiring a single-corpus connector; use
 `filter` is a metadata filter bound into the tool (e.g. one project of a
 shared corpus). With `expose_filter=True` the tool also takes a per-call
 `filter`, ANDed with the bound one.
+
+`audience` is bound into the tool too, and is not one of its parameters: each call is
+refused while the corpus is not open to it, in words that name the tool and not the corpus.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -2627,7 +2637,7 @@ with flat search through [`ir.fuse_hits()`](_autosummary/ir.html.md#ir.fuse_hits
 * **Return type:**
   [`WalkPolicy`](_autosummary/ir.html.md#ir.WalkPolicy)
 
-### ir.search(corpus, query, \*\*kwargs)
+### ir.search(corpus, query, `*`, audience=None, \*\*kwargs)
 
 Search a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).
 
@@ -2638,7 +2648,10 @@ filter), `surfaces` (restrict to surface kinds), and `per_artifact`
 (collapse to the best surface per artifact). See [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve.search)
 for the full signature and defaults.
 
-### ir.search_tool(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
+`audience` (`"relay"`, `"public"`) says who will see the hits: a corpus not open
+to them is refused, with [`ir.visibility.NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen).
+
+### ir.search_tool(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface', audience=None)
 
 Search a named `ir` corpus and return a JSON-serializable result dict.
 
@@ -2656,6 +2669,9 @@ single function serves any corpus.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
     default. `rerank_text` picks the text it reads.
+  * **audience** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – who will see the result, `"relay"` or `"public"`: a corpus not open
+    to them is refused ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)). The caller of a tool can leave it
+    out: to hold a connector to one audience, bind it with [`make_search()`](_autosummary/ir.html.md#ir.make_search).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
@@ -3188,7 +3204,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
+### ir.cli.discover(name, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False, audience=None)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -3207,7 +3223,7 @@ the synonym ledger (`ir synonyms`). `--filter` takes the JSON form of the
 metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
 (`--min-score auto` is refused with it: the floors are calibrated on BM25 scores).
 `--log` writes the search to the query log (`ir misses` reads it), as `ir find`
-always does.
+always does. `--audience`: see `search`.
 
 ### ir.cli.eval(name, cases, `*`, mode='hybrid', k=10)
 
@@ -3309,7 +3325,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False, page=None)
+### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False, page=None, audience=None)
 
 Show what NAME links to and what links to it, with the line each link is on.
 
@@ -3323,7 +3339,8 @@ call after a build takes a few seconds; `--refresh` reads the files again.
 `--json` prints a nodes-and-links document. `--page links.html` writes a web page
 to look around from NAME instead, over the file if there is one: the 500 nearest items
 at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
-apply to it).
+apply to it). `--audience relay` (or `public`) reads only the corpora open to those
+who will see the result (see `ir visibility`).
 
 ### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 
@@ -3346,7 +3363,7 @@ window by `ir maintain`).
 `--visibility relay` (owner | relay | public) is the widest audience the corpus is
 for, which `ir find --audience` goes by (see `ir visibility`).
 
-### ir.cli.related(query, `*`, k=10, seeds=5, scope=None, types=None, caller=None, json=False)
+### ir.cli.related(query, `*`, k=10, seeds=5, scope=None, types=None, caller=None, json=False, audience=None)
 
 What is linked to what QUERY finds: the search picks the start, the links go on.
 
@@ -3355,8 +3372,9 @@ Runs `ir find` for the first `--seeds` hits, then ranks what their links reach
 to it. For “what is related”, “what replaced this”, “what else touches it”; for a plain
 lookup use `ir find`, whose results this does not change. `--scope` is where the
 search looks (as in `ir find`; the links go anywhere); `--types supersedes,amends`
-follows those links only. The links go to every built corpus, whoever it is for
-(`ir visibility`): do not relay the result to other people unread. `--json` prints a
+follows those links only. `--audience relay` (or `public`) searches, and follows
+links into, only the corpora open to those who will see the result (see `ir
+visibility`); without it the links go to every built corpus. `--json` prints a
 nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
 
 ### ir.cli.rm(name)
@@ -3385,7 +3403,7 @@ backend: whenthen | launchd | cron (default: whenthen when it is installed, else
 asked_by: whenthen: who asked (a session or tool name).
 quote: whenthen: the request, in the words it was made.
 
-### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, audience=None)
 
 Search a built corpus and print the top-k hits.
 
@@ -3406,6 +3424,8 @@ operators: $eq $ne $in $nin $gt $gte $lt $lte $exists, plus $and/$or/$not.
 `--lexical fts5` ranks the lexical leg (mode lexical / hybrid) with the persisted
 SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
 BM25; `--prefix` then also matches the last query word as a prefix.
+`--audience relay` (or `public`) refuses a corpus not open to those who will see
+the result (see `ir visibility`), and `--mode grep`, which reads files as they are now.
 
 ### ir.cli.sweep_select(name, cases, `*`, strategy='conservative', mode='hybrid', k=10, objective='selection_f1')
 
@@ -5492,7 +5512,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`evaluate_find`](_autosummary/ir.find.html.md#ir.find.evaluate_find)(cases, \*[, k, find])                  | Score `find` on `cases` (MRR, recall@1, recall@k over targets); nothing is logged.                                                                                |
 | [`federated_discover`](_autosummary/ir.find.html.md#ir.find.federated_discover)(corpora, query, \*, k, ...)       | The default engine: federated `ir.select.discover()`, a ranked top-k commit.                                                                                      |
 | [`find`](_autosummary/ir.find.html.md#ir.find.find)(query, \*[, scope, k, caller, session, ...])    | Find `query` among the corpora of `scope` (default: the configured scopes).                                                                                       |
-| [`find_by_id`](_autosummary/ir.find.html.md#ir.find.find_by_id)(query, corpora, \*, kinds)                | The things of `corpora` whose full id was typed.                                                                                                                  |
+| [`find_by_id`](_autosummary/ir.find.html.md#ir.find.find_by_id)(query, corpora, \*, kinds[, ...])         | The things of `corpora` whose full id was typed.                                                                                                                  |
 | [`frontmatter_description`](_autosummary/ir.find.html.md#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
 | [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](_autosummary/ir.find.html.md#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
@@ -5503,7 +5523,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`merge_same_thing`](_autosummary/ir.find.html.md#ir.find.merge_same_thing)(hits, \*[, keys])                   | Collapse hits that share an identity key; each result keeps its best rank.                                                                                        |
 | [`open_built_corpus`](_autosummary/ir.find.html.md#ir.find.open_built_corpus)(name)                              | The built corpus `name`, or `None` when it is not registered or not built.                                                                                        |
 | [`target_ranks`](_autosummary/ir.find.html.md#ir.find.target_ranks)(hits, gold)                             | The 1-based rank of the first result holding any alias of each target (or None).                                                                                  |
-| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds[, redact])         | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
+| [`to_find_hit`](_autosummary/ir.find.html.md#ir.find.to_find_hit)(disclosure, \*, kinds[, redact, ...])    | A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus). |
 
 ### Classes
 
@@ -5703,7 +5723,7 @@ and `query_id` is `None`.
 * **Return type:**
   [`FindResult`](_autosummary/ir.find.html.md#ir.find.FindResult)
 
-### ir.find.find_by_id(query, corpora, `*`, kinds)
+### ir.find.find_by_id(query, corpora, `*`, kinds, read_files=True)
 
 The things of `corpora` whose full id was typed.
 
@@ -5829,12 +5849,13 @@ The 1-based rank of the first result holding any alias of each target (or None).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-### ir.find.to_find_hit(disclosure, \*, kinds, redact=<function redact_secrets>)
+### ir.find.to_find_hit(disclosure, \*, kinds, redact=<function redact_secrets>, read_files=True)
 
 A [`Disclosure`](_autosummary/ir.html.md#ir.Disclosure) as a [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit) (kind from its corpus).
 
 `redact` is applied to a description read from the file itself, which never went
-through the build’s redaction (see [`live_redactor()`](_autosummary/ir.find.html.md#ir.find.live_redactor)).
+through the build’s redaction (see [`live_redactor()`](_autosummary/ir.find.html.md#ir.find.live_redactor)). `read_files=False` reads
+none: the description is then what was indexed.
 
 * **Return type:**
   [`FindHit`](_autosummary/ir.find.html.md#ir.find.FindHit)
@@ -7021,29 +7042,29 @@ repository of a bare `#12`).
 
 ### Functions
 
-| [`decision_links`](_autosummary/ir.links.html.md#ir.links.decision_links)(doc)                            | `Supersedes` / `Amends` lines, in either direction, with whatever they name.                                                                                          |
-|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`describe`](_autosummary/ir.links.html.md#ir.links.describe)(around)                               | An [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document as text: one line per link, with where it was read.                                                |
-| [`documents`](_autosummary/ir.links.html.md#ir.links.documents)(corpora, \*[, exclude])              | `(document, node)` for each artifact of `corpora` (`{name: corpus}`).                                                                                                 |
-| [`ego`](_autosummary/ir.links.html.md#ir.links.ego)(node_id, \*[, depth, types, limit, graph]) | [`LinkGraph.ego()`](_autosummary/ir.links.html.md#ir.links.LinkGraph.ego) in `graph` (default: [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph) of every corpus). |
-| [`field_links`](_autosummary/ir.links.html.md#ir.links.field_links)(doc)                               | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
-| [`github_links`](_autosummary/ir.links.html.md#ir.links.github_links)(doc)                              | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
-| [`link_graph`](_autosummary/ir.links.html.md#ir.links.link_graph)([corpora, refresh, open_corpus])    | The links of the built `corpora` (default: every registered one).                                                                                                     |
-| [`link_rank`](_autosummary/ir.links.html.md#ir.links.link_rank)(link)                                | What orders links, the most telling first: typed before `mentions`, then the more certain.                                                                            |
-| [`link_record`](_autosummary/ir.links.html.md#ir.links.link_record)(link)                              | `link` as an entry of a nodes-and-links document.                                                                                                                     |
-| [`links_of`](_autosummary/ir.links.html.md#ir.links.links_of)(doc, \*[, extractors])                | The links of one document: each target once per type, at its first line.                                                                                              |
-| [`make_graph`](_autosummary/ir.links.html.md#ir.links.make_graph)(docs, \*[, extractors, exclude])    | The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
-| [`markdown_links`](_autosummary/ir.links.html.md#ir.links.markdown_links)(doc)                            | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
-| [`notes_on`](_autosummary/ir.links.html.md#ir.links.notes_on)(node)                                 | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
-| [`skill_mentions`](_autosummary/ir.links.html.md#ir.links.skill_mentions)(doc)                            | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
-| [`wiki_links`](_autosummary/ir.links.html.md#ir.links.wiki_links)(doc)                                | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
+| [`decision_links`](_autosummary/ir.links.html.md#ir.links.decision_links)(doc)                              | `Supersedes` / `Amends` lines, in either direction, with whatever they name.                                                                                          |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`describe`](_autosummary/ir.links.html.md#ir.links.describe)(around)                                 | An [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document as text: one line per link, with where it was read.                                                |
+| [`documents`](_autosummary/ir.links.html.md#ir.links.documents)(corpora, \*[, exclude, read_files])    | `(document, node)` for each artifact of `corpora` (`{name: corpus}`).                                                                                                 |
+| [`ego`](_autosummary/ir.links.html.md#ir.links.ego)(node_id, \*[, depth, types, limit, graph])   | [`LinkGraph.ego()`](_autosummary/ir.links.html.md#ir.links.LinkGraph.ego) in `graph` (default: [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph) of every corpus). |
+| [`field_links`](_autosummary/ir.links.html.md#ir.links.field_links)(doc)                                 | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
+| [`github_links`](_autosummary/ir.links.html.md#ir.links.github_links)(doc)                                | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
+| [`link_graph`](_autosummary/ir.links.html.md#ir.links.link_graph)([corpora, refresh, open_corpus, ...]) | The links of the built `corpora` (default: every registered one).                                                                                                     |
+| [`link_rank`](_autosummary/ir.links.html.md#ir.links.link_rank)(link)                                  | What orders links, the most telling first: typed before `mentions`, then the more certain.                                                                            |
+| [`link_record`](_autosummary/ir.links.html.md#ir.links.link_record)(link)                                | `link` as an entry of a nodes-and-links document.                                                                                                                     |
+| [`links_of`](_autosummary/ir.links.html.md#ir.links.links_of)(doc, \*[, extractors])                  | The links of one document: each target once per type, at its first line.                                                                                              |
+| [`make_graph`](_autosummary/ir.links.html.md#ir.links.make_graph)(docs, \*[, extractors, exclude, ...]) | The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
+| [`markdown_links`](_autosummary/ir.links.html.md#ir.links.markdown_links)(doc)                              | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
+| [`notes_on`](_autosummary/ir.links.html.md#ir.links.notes_on)(node)                                   | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
+| [`skill_mentions`](_autosummary/ir.links.html.md#ir.links.skill_mentions)(doc)                              | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
+| [`wiki_links`](_autosummary/ir.links.html.md#ir.links.wiki_links)(doc)                                  | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
 
 ### Classes
 
-| [`Link`](_autosummary/ir.links.html.md#ir.links.Link)(src, dst[, type, source_file, ...])     | One typed link.                                                                                          |
-|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| [`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument)(id, text[, path, repo, fields]) | What an extractor reads: one artifact's text, and where it comes from.                                   |
-| [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)(nodes, links[, unread])            | Nodes (`{id: node}`) and the [`Link`](_autosummary/ir.links.html.md#ir.links.Link) records between them. |
+| [`Link`](_autosummary/ir.links.html.md#ir.links.Link)(src, dst[, type, source_file, ...])         | One typed link.                                                                                          |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument)(id, text[, path, place, repo, ...]) | What an extractor reads: one artifact's text, and where it comes from.                                   |
+| [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)(nodes, links[, unread])                | Nodes (`{id: node}`) and the [`Link`](_autosummary/ir.links.html.md#ir.links.Link) records between them. |
 
 ### ir.links.DFLT_LIMIT *= 50*
 
@@ -7063,7 +7084,7 @@ One typed link. `dst` is a node id, or what the text names (see `_NAMED`).
 
 What the text calls the target, if anything.
 
-### *class* ir.links.LinkDocument(id, text, path=None, repo=None, fields=dict())
+### *class* ir.links.LinkDocument(id, text, path=None, place=None, repo=None, fields=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -7079,6 +7100,11 @@ A [`Link`](_autosummary/ir.links.html.md#ir.links.Link) from this document, with
 #### path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 The file `text` was read from; `None` when it comes from the index.
+
+#### place *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Where its relative links start from when `text` comes from the index and nothing
+may be looked up on the disk: what they name is then told by the path alone.
 
 #### *property* prose *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -7170,7 +7196,7 @@ An [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document as text: one l
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.links.documents(corpora, `*`, exclude=())
+### ir.links.documents(corpora, `*`, exclude=(), read_files=True)
 
 `(document, node)` for each artifact of `corpora` (`{name: corpus}`).
 
@@ -7178,6 +7204,9 @@ The text is the file’s, so that a link has a line; the indexed text when there
 readable file, or when the corpus was built with a redaction that cannot be repeated
 here. A file’s text is as it is on disk; what [`make_graph()`](_autosummary/ir.links.html.md#ir.links.make_graph) keeps of it is
 redacted. Artifacts under an `exclude` pattern are left out.
+
+`read_files=False` gives the indexed text of them all, and looks nothing up on the
+disk: a file can hold more than was indexed, or be a link to another corpus’s.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
@@ -7224,7 +7253,7 @@ not known: nothing then says which issue it is.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
 
-### ir.links.link_graph(corpora=None, \*, refresh=False, open_corpus=<function open_built_corpus>)
+### ir.links.link_graph(corpora=None, \*, refresh=False, open_corpus=<function open_built_corpus>, audience=None)
 
 The links of the built `corpora` (default: every registered one).
 
@@ -7232,6 +7261,12 @@ Kept in the cache folder, and read again from the sources when a build changed a
 corpus or the exclude file was edited since, or with `refresh=True`. A corpus that
 cannot be opened is left out and named in `unread`. `LookupError` when one of
 `corpora` is not built.
+
+`audience` (`"relay"`, `"public"`) says who will see it: only the corpora open to
+them are read, and naming another in `corpora` is refused
+([`ir.visibility.NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen)). Only what was indexed is then read, not the files, so
+a link has no line, and a bare `#12` no repository. A link to a file that is in none of
+the corpora is left out, whether the file is there or not.
 
 * **Return type:**
   [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)
@@ -7257,12 +7292,14 @@ The links of one document: each target once per type, at its first line.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
 
-### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=())
+### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=(), follow=True)
 
 The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).
 
 Links to files under an `exclude` pattern are left out, and secrets redacted from
-what the graph keeps of a text: the names of its targets and their labels.
+what the graph keeps of a text: the names of its targets and their labels. With
+`follow=False` a target is matched by its path as written, not by where symbolic
+links lead.
 
 * **Return type:**
   [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)
@@ -8134,8 +8171,9 @@ over at a hit. Something close to several hits comes first; a thing with a hundr
 passes little on to each. ([`ir.traverse`](_autosummary/ir.html.md#ir.traverse) spends a budget on a walk through one
 corpus and scores what it meets against the query; here only the links count.)
 
-Nothing here changes what `ir find` returns. The links go to every built corpus,
-whatever its label ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)): a result is for the owner of the machine.
+Nothing here changes what `ir find` returns. Without an `audience` the links go to every
+built corpus, whatever its label ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)): the result is for the owner of the
+machine.
 
 ### Module Attributes
 
@@ -8166,7 +8204,7 @@ A [`related()`](_autosummary/ir.related.html.md#ir.related.related) document as 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.related.related(query, \*, k=10, seeds=5, types=None, graph=None, find=functools.partial(<function find>, verb='related'), rank=<function walk_scores>)
+### ir.related.related(query, \*, k=10, seeds=5, types=None, graph=None, find=functools.partial(<function find>, verb='related'), rank=<function walk_scores>, audience=None)
 
 The `k` things most linked to the first `seeds` hits of `query`, and how.
 
@@ -8184,7 +8222,13 @@ holds; a name several things answer to is not walked at all.
 `types` keeps only those link types. `find(query, k=)` is the search, so
 `functools.partial(ir.find.find, scope="research", verb="related")` narrows the
 start, and only the start: the links are followed into every corpus of `graph`
-(default: every built one), also those an `audience` given to `find` leaves out.
+(default: every built one).
+`audience` (`"relay"`, `"public"`) says who will see the result: it is given to
+`find`, and only the links of the corpora open to them are followed. It cannot go with
+a `graph` of one’s own, which may hold more: make that with
+`link_graph(audience=...)`, and give `find` the audience. An audience given to
+`find` alone (`partial(find, audience=...)`) narrows the start and not the links:
+the result can then hold what is closed to them.
 `rank(pairs, starts)` gives the scores (`{id: score}`) from the list of links and
 `{id: weight}` of the hits; what it scores that no link leads to is left out, and
 counted in `note`. For a walk that goes further,
@@ -11568,7 +11612,7 @@ front door.
 |------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
 | [`make_search`](_autosummary/ir.tools.html.md#ir.tools.make_search)(corpus, \*[, name, description, ...])   | Return a **corpus-bound** `search(query, k=...) -> dict` tool.           |
 
-### ir.tools.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
+### ir.tools.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface', audience=None)
 
 Return a **corpus-bound** `search(query, k=...) -> dict` tool.
 
@@ -11582,10 +11626,13 @@ name and description. Use this when wiring a single-corpus connector; use
 shared corpus). With `expose_filter=True` the tool also takes a per-call
 `filter`, ANDed with the bound one.
 
+`audience` is bound into the tool too, and is not one of its parameters: each call is
+refused while the corpus is not open to it, in words that name the tool and not the corpus.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### ir.tools.search(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
+### ir.tools.search(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface', audience=None)
 
 Search a named `ir` corpus and return a JSON-serializable result dict.
 
@@ -11603,6 +11650,9 @@ single function serves any corpus.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
     default. `rerank_text` picks the text it reads.
+  * **audience** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – who will see the result, `"relay"` or `"public"`: a corpus not open
+    to them is refused ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)). The caller of a tool can leave it
+    out: to hold a connector to one audience, bind it with [`make_search()`](_autosummary/ir.tools.html.md#ir.tools.make_search).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
@@ -11629,23 +11679,46 @@ A label speaks of what is in the index. A corpus with a label of its own that is
 defined otherwise goes back to its owner: build it again before labelling it, since until
 then the index holds what the old definition read.
 
-Who is asking is for the caller to say: `ir.find.find(query, audience="relay")` leaves
-out every corpus not open to that audience, before opening it. Without `audience`
-nothing is left out, whatever the labels. A label is per corpus: it does not tell the
-private items of a mixed corpus from the others, and only `find` reads it.
+Who is asking is for the caller to say, with `audience="relay"` or `"public"`:
+
+- `find`, `related` and `link_graph`, which search what there is, leave out every
+  corpus not open to that audience, before opening it;
+- `search` and `discover`, which are told their corpora, refuse one that is not
+  ([`NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen)), in the words they use for one that does not exist.
+
+Only what was indexed is then read, not the files as they are now: one can hold more than
+was indexed, or be a link to a file of another corpus. So `mode="grep"` is refused, and
+`find` searches a scope that has it in its own default mode. The links are those between things
+in open corpora, or to what is not a file (an issue, a package): whether another file is
+there is not told.
+
+Without `audience` nothing is left out, whatever the labels. A label is per corpus: it
+does not tell the private items of a mixed corpus from the others. `ir info`, `ir ls`,
+`ir audit` and the other commands that look after the corpora are for their owner and
+read no label.
 
 ### Module Attributes
 
-| [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES)       | The audiences, from the one that sees most to the one that sees least.   |
-|------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`DFLT_VISIBILITY`](_autosummary/ir.visibility.html.md#ir.visibility.DFLT_VISIBILITY) | What a corpus nobody labelled is.                                        |
+| [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES)       | The audiences, from the one that sees most to the one that sees least.       |
+|------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`DFLT_VISIBILITY`](_autosummary/ir.visibility.html.md#ir.visibility.DFLT_VISIBILITY) | What a corpus nobody labelled is.                                            |
+| [`LIVE_MODES`](_autosummary/ir.visibility.html.md#ir.visibility.LIVE_MODES)      | Ranking modes that read the files as they are now, and not what was indexed. |
 
 ### Functions
 
-| [`is_open_to`](_autosummary/ir.visibility.html.md#ir.visibility.is_open_to)(visibility, audience)                | Whether a corpus labelled `visibility` may be shown to `audience`.                                                   |
-|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`validate_audience`](_autosummary/ir.visibility.html.md#ir.visibility.validate_audience)(value, \*[, what])            | `value` if it is one of [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES), else a `ValueError` naming them. |
-| [`visibility_of`](_autosummary/ir.visibility.html.md#ir.visibility.visibility_of)(corpus, \*[, scopes, registered]) | The label of `corpus`: the strictest of its own and of the scopes naming it.                                         |
+| [`check_mode`](_autosummary/ir.visibility.html.md#ir.visibility.check_mode)(audience, mode)                      | `ValueError` when `mode` reads files and `audience` is someone else than the owner.                                            |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| [`is_for_others`](_autosummary/ir.visibility.html.md#ir.visibility.is_for_others)(audience)                         | Whether `audience` is someone else than the owner; `ValueError` if there is no such.                                           |
+| [`is_open_to`](_autosummary/ir.visibility.html.md#ir.visibility.is_open_to)(visibility, audience)                | Whether a corpus labelled `visibility` may be shown to `audience`.                                                             |
+| [`opened_to`](_autosummary/ir.visibility.html.md#ir.visibility.opened_to)(audience, corpora, \*[, mode])        | `corpora` as `audience` may search them, or [`NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen) if one is not open to it. |
+| [`validate_audience`](_autosummary/ir.visibility.html.md#ir.visibility.validate_audience)(value, \*[, what])            | `value` if it is one of [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES), else a `ValueError` naming them.           |
+| [`visibility_of`](_autosummary/ir.visibility.html.md#ir.visibility.visibility_of)(corpus, \*[, scopes, registered]) | The label of `corpus`: the strictest of its own and of the scopes naming it.                                                   |
+| [`withheld_from`](_autosummary/ir.visibility.html.md#ir.visibility.withheld_from)(audience, corpora, \*[, scopes])  | Those of `corpora` that `audience` may not see; none for the owner or `None`.                                                  |
+
+### Exceptions
+
+| [`NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen)   | A corpus that was named is not open to the audience, or does not exist.   |
+|------------------------------------------------------------|---------------------------------------------------------------------------|
 
 ### ir.visibility.AUDIENCES *= ('owner', 'relay', 'public')*
 
@@ -11654,6 +11727,40 @@ The audiences, from the one that sees most to the one that sees least.
 ### ir.visibility.DFLT_VISIBILITY *= 'owner'*
 
 What a corpus nobody labelled is.
+
+### ir.visibility.LIVE_MODES *= ('grep',)*
+
+Ranking modes that read the files as they are now, and not what was indexed.
+
+### *exception* ir.visibility.NotOpen
+
+Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError)
+
+A corpus that was named is not open to the audience, or does not exist.
+
+### ir.visibility.check_mode(audience, mode)
+
+`ValueError` when `mode` reads files and `audience` is someone else than the owner.
+
+```pycon
+>>> check_mode("owner", "grep"), check_mode("relay", "lexical")
+(None, None)
+```
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.visibility.is_for_others(audience)
+
+Whether `audience` is someone else than the owner; `ValueError` if there is no such.
+
+```pycon
+>>> [is_for_others(audience) for audience in (None, *AUDIENCES)]
+[False, False, True, True]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.visibility.is_open_to(visibility, audience)
 
@@ -11670,6 +11777,19 @@ False
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.visibility.opened_to(audience, corpora, `*`, mode=None)
+
+`corpora` as `audience` may search them, or [`NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen) if one is not open to it.
+
+`corpora` is a corpus or several, each by its name or opened. For someone else than
+the owner an opened one is given back by its name, to be opened again: it goes by the
+label of its name, and it may still hold what was read before that label was given. So
+one that was never registered is its owner’s. `mode` is checked too
+([`check_mode()`](_autosummary/ir.visibility.html.md#ir.visibility.check_mode)).
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 ### ir.visibility.validate_audience(value, `*`, what='audience')
 
@@ -11696,6 +11816,17 @@ which needs a label under each.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.visibility.withheld_from(audience, corpora, `*`, scopes=())
+
+Those of `corpora` that `audience` may not see; none for the owner or `None`.
+
+`scopes` are read besides the configured ones, whose labels hold in any case.
+`ValueError` when the labels cannot be read, in words that quote nothing: the reason
+can name a scope or a path.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # ai-agents.html.md
@@ -11772,18 +11903,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 15:50 UTC** from commit 3e1dbc2 on branch master, for **ir 0.1.139** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:11 UTC** from commit ca893d0 on branch master, for **ir 0.1.141** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.141) is ahead of the latest release on PyPI (0.1.140): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 3e1dbc220042d3e42fcc981e4101706573708d30 |
+| Commit              | ca893d0355c2504a576e290e3132407c1b704c2f |
 | Branch              | master                                   |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.1.141                                  |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -11792,9 +11925,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51099830230                                                                   |
+| Run          | 51104824045                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 3e1dbc220042d3e42fcc981e4101706573708d30 (in the history of the built commit) |
+| Event commit | 74d494fea65ba7684ab07a941af30a3178d02ee5 (in the history of the built commit) |
 
 ## Tools
 
@@ -11819,13 +11952,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.139, the same as the documented version.
+Latest release: 0.1.140, older than the documented version (0.1.141).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 3e1dbc220042d3e42fcc981e4101706573708d30
+git checkout ca893d0355c2504a576e290e3132407c1b704c2f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

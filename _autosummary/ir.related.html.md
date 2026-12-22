@@ -19,8 +19,9 @@ over at a hit. Something close to several hits comes first; a thing with a hundr
 passes little on to each. ([`ir.traverse`](ir.html.md#ir.traverse) spends a budget on a walk through one
 corpus and scores what it meets against the query; here only the links count.)
 
-Nothing here changes what `ir find` returns. The links go to every built corpus,
-whatever its label ([`ir.visibility`](ir.visibility.html.md#module-ir.visibility)): a result is for the owner of the machine.
+Nothing here changes what `ir find` returns. Without an `audience` the links go to every
+built corpus, whatever its label ([`ir.visibility`](ir.visibility.html.md#module-ir.visibility)): the result is for the owner of the
+machine.
 
 ### Module Attributes
 
@@ -51,7 +52,7 @@ A [`related()`](#ir.related.related) document as text: each related thing, and t
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.related.related(query, \*, k=10, seeds=5, types=None, graph=None, find=functools.partial(<function find>, verb='related'), rank=<function walk_scores>)
+### ir.related.related(query, \*, k=10, seeds=5, types=None, graph=None, find=functools.partial(<function find>, verb='related'), rank=<function walk_scores>, audience=None)
 
 The `k` things most linked to the first `seeds` hits of `query`, and how.
 
@@ -69,7 +70,13 @@ holds; a name several things answer to is not walked at all.
 `types` keeps only those link types. `find(query, k=)` is the search, so
 `functools.partial(ir.find.find, scope="research", verb="related")` narrows the
 start, and only the start: the links are followed into every corpus of `graph`
-(default: every built one), also those an `audience` given to `find` leaves out.
+(default: every built one).
+`audience` (`"relay"`, `"public"`) says who will see the result: it is given to
+`find`, and only the links of the corpora open to them are followed. It cannot go with
+a `graph` of one’s own, which may hold more: make that with
+`link_graph(audience=...)`, and give `find` the audience. An audience given to
+`find` alone (`partial(find, audience=...)`) narrows the start and not the links:
+the result can then hold what is closed to them.
 `rank(pairs, starts)` gives the scores (`{id: score}`) from the list of links and
 `{id: weight}` of the hits; what it scores that no link leads to is left out, and
 counted in `note`. For a walk that goes further,

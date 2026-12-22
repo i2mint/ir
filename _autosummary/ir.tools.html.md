@@ -20,7 +20,7 @@ front door.
 |------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
 | [`make_search`](#ir.tools.make_search)(corpus, \*[, name, description, ...])   | Return a **corpus-bound** `search(query, k=...) -> dict` tool.           |
 
-### ir.tools.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
+### ir.tools.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface', audience=None)
 
 Return a **corpus-bound** `search(query, k=...) -> dict` tool.
 
@@ -34,10 +34,13 @@ name and description. Use this when wiring a single-corpus connector; use
 shared corpus). With `expose_filter=True` the tool also takes a per-call
 `filter`, ANDed with the bound one.
 
+`audience` is bound into the tool too, and is not one of its parameters: each call is
+refused while the corpus is not open to it, in words that name the tool and not the corpus.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### ir.tools.search(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
+### ir.tools.search(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface', audience=None)
 
 Search a named `ir` corpus and return a JSON-serializable result dict.
 
@@ -55,5 +58,8 @@ single function serves any corpus.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
     default. `rerank_text` picks the text it reads.
+  * **audience** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – who will see the result, `"relay"` or `"public"`: a corpus not open
+    to them is refused ([`ir.visibility`](ir.visibility.html.md#module-ir.visibility)). The caller of a tool can leave it
+    out: to hold a connector to one audience, bind it with [`make_search()`](#ir.tools.make_search).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
