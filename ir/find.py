@@ -25,6 +25,7 @@ indexes is measured before and after. ``ir eval find CASES`` runs it.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import threading
@@ -483,11 +484,13 @@ def to_find_hit(
     *,
     kinds: Mapping[str, str],
     redact: Callable[[str], str] = redact_secrets,
+    read_files: bool = True,
 ) -> FindHit:
     """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus).
 
     ``redact`` is applied to a description read from the file itself, which never went
-    through the build's redaction (see :func:`live_redactor`).
+    through the build's redaction (see :func:`live_redactor`). ``read_files=False`` reads
+    none: the description is then what was indexed.
     """
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
@@ -497,7 +500,7 @@ def to_find_hit(
     # is only where the query's words were.
     description = (
         meta.get("description")
-        or redact(_file_description(local))
+        or (redact(_file_description(local)) if read_files else "")
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
     return FindHit(
@@ -520,7 +523,11 @@ def to_find_hit(
 
 
 def find_by_id(
-    query: str, corpora: Mapping[str, Any], *, kinds: Mapping[str, str]
+    query: str,
+    corpora: Mapping[str, Any],
+    *,
+    kinds: Mapping[str, str],
+    read_files: bool = True,
 ) -> list[FindHit]:
     """The things of ``corpora`` whose full id was typed.
 
@@ -557,7 +564,14 @@ def find_by_id(
                 source=source,
                 score=0.0,
             )
-            hits.append(to_find_hit(found, kinds=kinds, redact=live_redactor(corpus)))
+            hits.append(
+                to_find_hit(
+                    found,
+                    kinds=kinds,
+                    redact=live_redactor(corpus),
+                    read_files=read_files,
+                )
+            )
     return hits
 
 
@@ -788,6 +802,8 @@ def find(
     """
     started = time.perf_counter()
     to_others = is_for_others(audience)
+    if to_others and lookup is find_by_id:
+        lookup = functools.partial(find_by_id, read_files=False)
     withheld: list[str] = []
     try:
         if scopes is None:
@@ -855,7 +871,10 @@ def find(
             redactors = {name: live_redactor(c) for name, c in opened.items()}
             raw = [
                 to_find_hit(
-                    d, kinds=kinds, redact=redactors.get(d.source, redact_secrets)
+                    d,
+                    kinds=kinds,
+                    redact=redactors.get(d.source, redact_secrets),
+                    read_files=not to_others,
                 )
                 for d in _fuse_results(results, k=fetch_k)
             ]

@@ -622,6 +622,8 @@ def neighbors(
             limit=int(limit),
         )
     except (LookupError, ValueError) as error:
+        if audience is None and not isinstance(error, LookupError):
+            raise
         raise SystemExit(f"ir neighbors: {error.args[0]}") from None
     except OSError as error:
         if not page:

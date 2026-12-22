@@ -561,6 +561,131 @@ def test_labels_that_cannot_be_read_are_not_quoted_by_the_links(linked, damaged)
         )
 
 
+def _build_open(name, records):
+    ir.registry.register(name, "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name=name, fetcher=lambda: records, metadata_keys=["path", "title"]
+    )
+    ir.build(source, embedder="light")
+    ir.registry.set_visibility(name, "public")
+
+
+def test_a_file_is_not_read_for_others(linked):
+    """An open item can point to a file that holds more than was indexed, or another's."""
+    from ir.links import link_graph
+
+    closed = linked / "closed" / "SKILL.md"
+    closed.write_text(
+        "---\nname: x\ndescription: Nightfall layoffs\n---\n# Nightfall\n\n[[nightplan]] acme/night#7\n",
+        encoding="utf-8",
+    )
+    text = "# A summary\n\nAbout zebras, see acme/tool#1.\n"
+    _build_open("sums", [{"id": "sum1", "text": text, "path": str(closed)}])
+    graph = link_graph(audience="public")
+    assert graph["sums:sum1"]["title"] == "A summary"
+    assert [x.dst for x in graph.links_at("sums:sum1")] == ["github:acme/tool#1"]
+    shown = [graph]
+    for ask in ("zebras", "sum1"):  # by its words, and by its id
+        found = _find(
+            ask,
+            audience="public",
+            scopes={"sums": Scope("sums", ("sums",))},
+            scope="sums",
+        )
+        assert [h.id for h in found.hits] == ["sum1"]
+        shown.append(found)
+    for level in ("metadata", "body"):
+        for loader in (None, "package"):
+            done = ir.discover(
+                "sums",
+                "zebras",
+                mode="lexical",
+                disclose_level=level,
+                loader=loader,
+                audience="public",
+            )
+            assert done.results and done.results[0].body is None
+            shown.append(done)
+    said = repr([(x.nodes, x.links) if x is graph else x for x in shown])
+    assert not any(word in said for word in ("Nightfall", "nightplan", "acme/night"))
+    assert done.results[0].metadata["disclosure"] == "file_not_read"
+    mine = ir.discover("sums", "zebras", mode="lexical", disclose_level="body")
+    assert "Nightfall" in mine.results[0].body
+    given = ir.discover(
+        "sums",
+        "zebras",
+        mode="lexical",
+        disclose_level="body",
+        audience="public",
+        loader=lambda m: "mine",
+    )
+    assert given.results[0].body == "mine"
+    assert (
+        "github:acme/night#7" in link_graph().nodes
+    )  # its owner's graph reads the file
+
+
+def test_symbolic_links_do_not_tell_which_files_are_there(linked):
+    from ir.links import link_graph
+
+    real, via, priv = (linked / n for n in ("real", "via", "priv"))
+    for folder in (real, via, priv):
+        folder.mkdir()
+    (real / "b.md").write_text("# B\n", encoding="utf-8")
+    (real / "a.md").write_text("# A\n", encoding="utf-8")
+    (via / "a.md").symlink_to(real / "a.md")
+    a = {
+        "id": "a",
+        "text": "# A\n\n[b](b.md) [alias](../priv/alias.md) [r](../real/b.md)\n",
+        "path": str(via / "a.md"),
+    }
+    b = {
+        "id": "b",
+        "text": "# B\n\nSuperseded by [x](../priv/alias.md)\n",
+        "path": str(real / "b.md"),
+    }
+    _build_open("ab", [a, b])
+
+    def links():
+        found = link_graph(audience="public", refresh=True).links
+        return [
+            (x.src, x.dst)
+            for x in found
+            if x.src.startswith("ab:") or x.dst.startswith("ab:")
+        ]
+
+    before = links()
+    assert before == [("ab:a", "ab:b")]  # by its path as written
+    (priv / "alias.md").symlink_to(real / "b.md")
+    (via / "b.md").write_text("# closed\n", encoding="utf-8")
+    assert links() == before
+
+
+def test_the_kept_graphs_of_two_audiences_stay_on_the_disk(linked):
+    from ir.config import cache_dir
+    from ir.links import link_graph
+
+    def kept():
+        return {f.name for f in (cache_dir() / "links").glob("*.json")}
+
+    link_graph()
+    [mine] = kept()
+    link_graph(audience="relay")
+    both = kept()
+    assert mine in both and len(both) == 2
+    link_graph(refresh=True)
+    assert kept() == both
+
+
+def test_a_bound_tool_does_not_name_its_corpus(world):
+    for corpus in ("mine", ir.open_corpus("mine")):
+        tool = ir.make_search(corpus, name="notes", audience="relay")
+        with pytest.raises(NotOpen) as refused:
+            tool("tea")
+        assert "mine" not in str(refused.value) and "search_notes" in str(refused.value)
+        assert refused.value.__suppress_context__
+
+
 def test_a_corpus_that_cannot_be_opened_is_told_to_others_without_why(linked):
     from ir.links import link_graph
 

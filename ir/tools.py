@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from .select import discover
+from .visibility import NotOpen
 
 __all__ = ["search", "make_search"]
 
@@ -103,21 +104,25 @@ def make_search(
     ``filter``, ANDed with the bound one.
 
     ``audience`` is bound into the tool too, and is not one of its parameters: each call is
-    refused while the corpus is not open to it.
+    refused while the corpus is not open to it, in words that name the tool and not the corpus.
     """
     label = name or (corpus if isinstance(corpus, str) else "corpus")
     safe = "".join(c if c.isalnum() else "_" for c in str(label)).strip("_") or "corpus"
 
     def run(query, k, call_filter):
-        return discover(
-            corpus,
-            query,
-            k=k,
-            mode=mode,
-            filter=_and_filters(filter, call_filter),
-            audience=audience,
-            **_rerank_kw(rerank, rerank_text),
-        ).to_dict()
+        try:
+            found = discover(
+                corpus,
+                query,
+                k=k,
+                mode=mode,
+                filter=_and_filters(filter, call_filter),
+                audience=audience,
+                **_rerank_kw(rerank, rerank_text),
+            )
+        except NotOpen:  # it names the corpus, which the caller of the tool did not
+            raise NotOpen(f"{bound_search.__name__} is not open here") from None
+        return found.to_dict()
 
     if expose_filter:
 

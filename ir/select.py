@@ -80,7 +80,7 @@ from .rerank import (
 from .retrieve import NoLedgerEntry
 from .retrieve import search as _search
 from .search_defaults import apply_search_defaults
-from .visibility import opened_to
+from .visibility import is_for_others, opened_to
 
 #: A selector: ranked hits → the committed subset (a pure ranking decision).
 Selector = Callable[[Sequence[SearchHit]], list[SearchHit]]
@@ -681,6 +681,10 @@ def _default_body_loader(
     return None
 
 
+def _no_body(metadata: Mapping[str, Any]) -> None:
+    """The body for somebody else than the owner: the file may hold more than was indexed."""
+
+
 #: What :func:`package_body_loader` can include, in the order it writes them.
 PACKAGE_BODY_PARTS = ("description", "dependencies", "readme")
 
@@ -883,7 +887,9 @@ def disclose(
         if level in ("body", "bundled"):
             body = load(meta)
             if body is None and pointer is not None:
-                meta["disclosure"] = "pointer_unreadable"
+                meta["disclosure"] = (
+                    "file_not_read" if load is _no_body else "pointer_unreadable"
+                )
         passage = None
         if expand is not None:
             passage, note = _expand_passage(
@@ -1249,8 +1255,10 @@ def discover(
         audience: who will see the result: ``"relay"`` (an assistant that may pass it
             on) or ``"public"``. If one of the corpora is not open to them, nothing is
             searched and :class:`ir.visibility.NotOpen` is raised; one given opened is
-            opened again, by its name. ``None`` (default)
-            and ``"owner"`` refuse nothing.
+            opened again, by its name. No file is read for them either, since it may hold
+            more than was indexed: a ``disclose_level`` of ``"body"`` gives none, unless
+            ``store`` or a ``loader`` of one's own does. ``None`` (default) and ``"owner"``
+            refuse nothing.
         **search_kw: any other :func:`ir.retrieve.search` keyword (``rrf_k``,
             ``rerank``, ``bm25``, …).
 
@@ -1261,6 +1269,8 @@ def discover(
         its ``source``.
     """
     corpus = opened_to(audience, corpus)
+    if is_for_others(audience) and store is None and not callable(loader):
+        loader = _no_body
     rerank_id = _rerank_tag_of(search_kw)
     min_score = _drop_auto_floor_if_rescaled(min_score, search_kw)
     if isinstance(corpus, (list, tuple)):

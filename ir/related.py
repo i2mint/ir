@@ -141,11 +141,11 @@ def related(
     start, and only the start: the links are followed into every corpus of ``graph``
     (default: every built one).
     ``audience`` (``"relay"``, ``"public"``) says who will see the result: it is given to
-    ``find``, and only the links of the corpora open to them are followed. An audience given
-    to ``find`` alone (``partial(find, audience=...)``) narrows the start and not the links:
-    the result can then hold what is closed to them. It excludes a
-    ``graph`` of one's own, which may hold more: make that with
-    ``link_graph(audience=...)``, and give ``find`` the audience.
+    ``find``, and only the links of the corpora open to them are followed. It cannot go with
+    a ``graph`` of one's own, which may hold more: make that with
+    ``link_graph(audience=...)``, and give ``find`` the audience. An audience given to
+    ``find`` alone (``partial(find, audience=...)``) narrows the start and not the links:
+    the result can then hold what is closed to them.
     ``rank(pairs, starts)`` gives the scores (``{id: score}``) from the list of links and
     ``{id: weight}`` of the hits; what it scores that no link leads to is left out, and
     counted in ``note``. For a walk that goes further,

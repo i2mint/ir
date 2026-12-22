@@ -23,8 +23,10 @@ Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"`
 - ``search`` and ``discover``, which are told their corpora, refuse one that is not
   (:class:`NotOpen`), in the words they use for one that does not exist.
 
-The links are then only those between things in open corpora, or to what is not a file
-(an issue, a package): whether another file is there is not told.
+Only what was indexed is then read, not the files as they are now: one can hold more than
+was indexed, or be a link to a file of another corpus. The links are those between things
+in open corpora, or to what is not a file (an issue, a package): whether another file is
+there is not told.
 
 Without ``audience`` nothing is left out, whatever the labels. A label is per corpus: it
 does not tell the private items of a mixed corpus from the others. ``ir info``, ``ir ls``,
@@ -150,7 +152,7 @@ def withheld_from(
             raise ValueError("the scopes config is not a file")
         labelled = [*scopes, *load_scopes().values()]
         entries = registered()
-    except (ValueError, RuntimeError, OSError):
+    except (ValueError, RuntimeError, OSError, TypeError, AttributeError):
         raise ValueError("who may see a corpus cannot be read here") from None
     return [
         name
