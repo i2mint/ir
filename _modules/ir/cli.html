@@ -478,7 +478,7 @@
 </span><span id="line-260">    <span class="o">*</span><span class="p">,</span>
 </span><span id="line-261">    <span class="n">k</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
 </span><span id="line-262">    <span class="n">mode</span><span class="o">=</span><span class="s2">"dense"</span><span class="p">,</span>
-</span><span id="line-263">    <span class="n">fusion</span><span class="o">=</span><span class="s2">"rrf"</span><span class="p">,</span>
+</span><span id="line-263">    <span class="n">fusion</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 </span><span id="line-264">    <span class="n">rerank</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 </span><span id="line-265">    <span class="n">rerank_text</span><span class="o">=</span><span class="s2">"surface"</span><span class="p">,</span>
 </span><span id="line-266">    <span class="n">expand</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
@@ -490,10 +490,10 @@
 </span><span id="line-272"><span class="w">    </span><span class="sd">"""Search a built corpus and print the top-k hits.</span>
 </span><span id="line-273">
 </span><span id="line-274"><span class="sd">    mode: dense (cosine) | lexical (BM25) | hybrid (dense + BM25 fused). fusion</span>
-</span><span id="line-275"><span class="sd">    (hybrid only): rrf (rank-based, default) | blend (magnitude-preserving;</span>
-</span><span id="line-276"><span class="sd">    better abstention separability — see ir_08). ``--rerank cross-encoder`` adds</span>
-</span><span id="line-277"><span class="sd">    the cross-encoder precision stage (needs the ``ir[rerank]`` extra; without it</span>
-</span><span id="line-278"><span class="sd">    the search warns and keeps the first-stage ranking); ``--rerank-text``</span>
+</span><span id="line-275"><span class="sd">    (hybrid only): rrf (rank-based, default unless the corpus sets its own) | blend</span>
+</span><span id="line-276"><span class="sd">    (magnitude-preserving; better abstention separability — see ir_08).</span>
+</span><span id="line-277"><span class="sd">    ``--rerank cross-encoder`` adds the cross-encoder precision stage (needs the</span>
+</span><span id="line-278"><span class="sd">    ``ir[rerank]`` extra; without it the search warns and keeps the first-stage ranking); ``--rerank-text``</span>
 </span><span id="line-279"><span class="sd">    picks what it reads: surface (default) | artifact. Reranked scores are on the</span>
 </span><span id="line-280"><span class="sd">    reranker's own scale. ``--expand`` also searches the query's variants from the</span>
 </span><span id="line-281"><span class="sd">    synonym ledger (``ir synonyms``) and fuses them (best score per artifact across</span>
@@ -515,7 +515,7 @@
 </span><span id="line-297">        <span class="n">query</span><span class="p">,</span>
 </span><span id="line-298">        <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
 </span><span id="line-299">        <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
-</span><span id="line-300">        <span class="n">fusion</span><span class="o">=</span><span class="n">fusion</span><span class="p">,</span>
+</span><span id="line-300">        <span class="n">fusion</span><span class="o">=</span><span class="n">fusion</span><span class="p">,</span>  <span class="c1"># None: the corpus's own default (or rrf) decides</span>
 </span><span id="line-301">        <span class="o">**</span><span class="n">_rerank_kw</span><span class="p">(</span><span class="n">rerank</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">),</span>
 </span><span id="line-302">        <span class="o">**</span><span class="n">_expand_kw</span><span class="p">(</span><span class="n">expand</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">variant_weight</span><span class="p">),</span>
 </span><span id="line-303">        <span class="o">**</span><span class="n">_filter_kw</span><span class="p">(</span><span class="nb">filter</span><span class="p">),</span>
@@ -1497,7 +1497,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=0c7ce844"></script>
+    <script src="../../_static/documentation_options.js?v=9ffce637"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,32 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T02:14:00Z",
+  "built_at": "2026-12-22T06:21:05Z",
   "package": {
     "name": "ir",
-    "version": "0.1.134",
+    "version": "0.1.136",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "76e57a3cf7f6cdbc1c8bf0d3d24634593085174e",
-    "short_commit": "76e57a3",
+    "commit": "097128fb59305b8904363e6b51c6d9ed201dc0fc",
+    "short_commit": "097128f",
     "branch": "master",
-    "tags": [],
+    "tags": [
+      "0.1.136"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/76e57a3cf7f6cdbc1c8bf0d3d24634593085174e",
+    "commit_url": "https://github.com/i2mint/ir/commit/097128fb59305b8904363e6b51c6d9ed201dc0fc",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "76e57a3cf7f6cdbc1c8bf0d3d24634593085174e",
+    "sha": "47afebccb2d35e9fca696f7e0c67a2a3e10ab3ac",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "50951553371",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/50951553371",
+    "run_id": "50988865853",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/50988865853",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +62,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.134",
+    "latest": "0.1.136",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 76e57a3cf7f6cdbc1c8bf0d3d24634593085174e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 097128fb59305b8904363e6b51c6d9ed201dc0fc\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

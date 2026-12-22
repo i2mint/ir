@@ -283,15 +283,15 @@ backend: whenthen | launchd | cron (default: whenthen when it is installed, else
 asked_by: whenthen: who asked (a session or tool name).
 quote: whenthen: the request, in the words it was made.
 
-### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a built corpus and print the top-k hits.
 
 mode: dense (cosine) | lexical (BM25) | hybrid (dense + BM25 fused). fusion
-(hybrid only): rrf (rank-based, default) | blend (magnitude-preserving;
-better abstention separability — see ir_08). `--rerank cross-encoder` adds
-the cross-encoder precision stage (needs the `ir[rerank]` extra; without it
-the search warns and keeps the first-stage ranking); `--rerank-text`
+(hybrid only): rrf (rank-based, default unless the corpus sets its own) | blend
+(magnitude-preserving; better abstention separability — see ir_08).
+`--rerank cross-encoder` adds the cross-encoder precision stage (needs the
+`ir[rerank]` extra; without it the search warns and keeps the first-stage ranking); `--rerank-text`
 picks what it reads: surface (default) | artifact. Reranked scores are on the
 reranker’s own scale. `--expand` also searches the query’s variants from the
 synonym ledger (`ir synonyms`) and fuses them (best score per artifact across

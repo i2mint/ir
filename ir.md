@@ -1,4 +1,4 @@
-> built 2026-12-22 02:14 UTC from 76e57a3 (master) · ir 0.1.134. Details: build_info.json
+> built 2026-12-22 06:21 UTC from 097128f (master) · ir 0.1.136. Details: build_info.json
 
 # index.html.md
 
@@ -3343,15 +3343,15 @@ backend: whenthen | launchd | cron (default: whenthen when it is installed, else
 asked_by: whenthen: who asked (a session or tool name).
 quote: whenthen: the request, in the words it was made.
 
-### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a built corpus and print the top-k hits.
 
 mode: dense (cosine) | lexical (BM25) | hybrid (dense + BM25 fused). fusion
-(hybrid only): rrf (rank-based, default) | blend (magnitude-preserving;
-better abstention separability — see ir_08). `--rerank cross-encoder` adds
-the cross-encoder precision stage (needs the `ir[rerank]` extra; without it
-the search warns and keeps the first-stage ranking); `--rerank-text`
+(hybrid only): rrf (rank-based, default unless the corpus sets its own) | blend
+(magnitude-preserving; better abstention separability — see ir_08).
+`--rerank cross-encoder` adds the cross-encoder precision stage (needs the
+`ir[rerank]` extra; without it the search warns and keeps the first-stage ranking); `--rerank-text`
 picks what it reads: surface (default) | artifact. Reranked scores are on the
 reranker’s own scale. `--expand` also searches the query’s variants from the
 synonym ledger (`ir synonyms`) and fuses them (best score per artifact across
@@ -11501,7 +11501,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 02:14 UTC** from commit 76e57a3 on branch master, for **ir 0.1.134** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:21 UTC** from commit 097128f on branch master, for **ir 0.1.136** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11510,9 +11510,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 76e57a3cf7f6cdbc1c8bf0d3d24634593085174e |
+| Commit              | 097128fb59305b8904363e6b51c6d9ed201dc0fc |
 | Branch              | master                                   |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.1.136                                  |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -11521,9 +11521,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50951553371                                                                   |
+| Run          | 50988865853                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 76e57a3cf7f6cdbc1c8bf0d3d24634593085174e (in the history of the built commit) |
+| Event commit | 47afebccb2d35e9fca696f7e0c67a2a3e10ab3ac (in the history of the built commit) |
 
 ## Tools
 
@@ -11548,13 +11548,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.134, the same as the documented version.
+Latest release: 0.1.136, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 76e57a3cf7f6cdbc1c8bf0d3d24634593085174e
+git checkout 097128fb59305b8904363e6b51c6d9ed201dc0fc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
