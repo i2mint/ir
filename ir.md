@@ -1,4 +1,4 @@
-> built 2026-12-22 01:31 UTC from b784ea1 (master) · ir 0.1.131. Details: build_info.json
+> built 2026-12-22 01:44 UTC from 1dcc6b1 (master) · ir 0.1.132. Details: build_info.json
 
 # index.html.md
 
@@ -337,6 +337,7 @@ ir eval find shipped                                   # MRR / recall@k on a fin
 - **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical`, which needs no model and answers in about a second where hybrid first loads one; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
 - **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
 - **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
+- **Searches only what an audience may see, when told who it is**: `ir find --audience relay` (an assistant that may pass on what it finds) or `public` leaves out every corpus not open to that audience. Label a corpus with `ir visibility NAME relay`, or a scope with `visibility = "relay"` in `scopes.toml`; the strictest label holds, and an unlabelled or unregistered corpus is its owner’s, as is one with a label of its own that was registered with another definition since. The result says how many corpora were left out, not which. Without `--audience` everything is searched, as before. The label is per corpus, not per item, and only `find` reads it.
 - **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
 - **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
 - **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir’s public examples, `ir eval find local` an install’s own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
@@ -2452,7 +2453,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](_autosummary/ir.base.html.md#ir.base.Record)]
 
-### ir.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
+### ir.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, visibility=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -2469,6 +2470,11 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `search_defaults` — this user’s preferred `search` keywords for the corpus
   (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
   are rejected here (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults)).
+- `visibility` — the widest audience the corpus is for (`owner`, `relay` or
+  `public`; see [`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
+  the label if nothing else changes; a labelled corpus that is redefined becomes its
+  owner’s until it is labelled again. A corpus that has an index already is opened
+  by `set_visibility()` only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 
@@ -2771,6 +2777,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                                 |
 | [`tiers`](_autosummary/ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](_autosummary/ir.find.html.md#ir.find.find). |
 | [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
+| [`visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)           | Who may see a corpus, and which corpora an audience may search (issue #215).                                                 |
 
 
 # _autosummary/ir.audit.html.md
@@ -3100,6 +3107,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms`](_autosummary/ir.cli.html.md#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
 | [`synonyms_add`](_autosummary/ir.cli.html.md#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](_autosummary/ir.cli.html.md#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
+| [`visibility`](_autosummary/ir.cli.html.md#ir.cli.visibility)([name, level])                          | Show who each corpus is for, or label corpus NAME: owner | relay | public.            |
 
 ### ir.cli.audit(name=None, `*`, depth=2)
 
@@ -3202,7 +3210,7 @@ Record that search QUERY_ID missed: what was wanted, what was wrong, where it wa
 `--wrong ID[,ID]`: what came back and is not it; `--found-elsewhere TEXT`: where
 it was found in the end. `ir misses` reports these with their searches.
 
-### ir.cli.find(query, `*`, scope=None, k=8, caller=None, session=None, mode=None, budget=None, json=False)
+### ir.cli.find(query, `*`, scope=None, k=8, caller=None, session=None, mode=None, budget=None, audience=None, json=False)
 
 Find QUERY among your things: scoped, federated search, logged for improvement.
 
@@ -3217,7 +3225,8 @@ link, local_path, source, score per hit). `--caller` names who asked (default
 Claude Code’s). `--mode` forces dense | lexical | hybrid for every corpus (default:
 each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
-named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
+named, not waited on. `--audience relay` (or `public`) leaves out every corpus not
+open to those who will see the result (see `ir visibility`). Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
 A failed search exits 1, after printing its result (with `--json`, as JSON).
 
 ### ir.cli.improve(`*`, since='7d', apply=False, mode=None, desk=False, json=False)
@@ -3260,7 +3269,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 
 Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -3277,6 +3286,9 @@ Background-work policy (optional; smart per-kind defaults otherwise — see
 `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
 interval), synopsis (enable LLM synopses, run only in the policy’s downtime
 window by `ir maintain`).
+
+`--visibility relay` (owner | relay | public) is the widest audience the corpus is
+for, which `ir find --audience` goes by (see `ir visibility`).
 
 ### ir.cli.rm(name)
 
@@ -3366,6 +3378,16 @@ its expansion through `ir.eval`: `helps`, `no_effect`, `hurts` or
 Dry run by default; `--apply` bumps `verified` on a win and demotes a `hurts`
 (or a `no_effect` that never won). Demoted entries stay in the file but stop
 expanding searches.
+
+### ir.cli.visibility(name=None, level=None)
+
+Show who each corpus is for, or label corpus NAME: owner | relay | public.
+
+`owner`: its owner only (what an unlabelled corpus is). `relay`: also an assistant
+that may pass on what it finds. `public`: anyone. `ir find --audience relay` then
+searches only what is open to that audience. A scope’s `visibility` in scopes.toml
+counts too, and the strictest holds. A corpus with a label of its own that is
+registered with another definition becomes its owner’s: build it, then label it.
 
 
 # _autosummary/ir.config.html.md
@@ -5562,7 +5584,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis, audience=None)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -5592,6 +5614,13 @@ retrieval did not return ([`find_by_id()`](_autosummary/ir.find.html.md#ir.find.
 default ([`ir.tiers.order_by_tiers()`](_autosummary/ir.tiers.html.md#ir.tiers.order_by_tiers)) puts first the result whose id the
 query names or starts, then title matches, and leaves the rest in fused order.
 `None` keeps the fused order throughout.
+
+`audience` (`"owner"`, `"relay"` or `"public"`) says who will see the
+result, and leaves out every corpus not open to them ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility): a corpus
+nobody labelled is the owner’s). `None` leaves out none. For an audience other than
+the owner the result says how many corpora were left out, not which, and gives no
+detail of a failure or of the query variants; the log has them. It still names the
+scopes it searched and gives the local paths of its hits.
 
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is
@@ -7459,13 +7488,15 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 
 ### Functions
 
-| [`get`](_autosummary/ir.registry.html.md#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
+| [`built_presets`](_autosummary/ir.registry.html.md#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
 |--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| [`get`](_autosummary/ir.registry.html.md#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
 | [`policy_for`](_autosummary/ir.registry.html.md#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
 | [`register`](_autosummary/ir.registry.html.md#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
 | [`registered`](_autosummary/ir.registry.html.md#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                         |
 | [`retriever_for`](_autosummary/ir.registry.html.md#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](_autosummary/ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                 |
 | [`retrievers`](_autosummary/ir.registry.html.md#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                      |
+| [`set_visibility`](_autosummary/ir.registry.html.md#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                               |
 | [`source_for`](_autosummary/ir.registry.html.md#ir.registry.source_for)(name)                          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
 | [`source_from_entry`](_autosummary/ir.registry.html.md#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
 | [`unregister`](_autosummary/ir.registry.html.md#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
@@ -7473,6 +7504,13 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 ### ir.registry.PARAMETRIC_KINDS *= ('files', 'records')*
 
 Kinds that need parameters, so they are never auto-registered from a bare name.
+
+### ir.registry.built_presets()
+
+The presets with a built corpus on this machine, registered or not.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.registry.get(name)
 
@@ -7489,7 +7527,7 @@ Resolves the registered entry’s `maintenance` over its kind’s smart default
 over the global default (see [`ir.policy.resolve_policy()`](_autosummary/ir.policy.html.md#ir.policy.resolve_policy)). An unregistered
 name resolves to the global default policy.
 
-### ir.registry.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
+### ir.registry.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, visibility=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -7506,6 +7544,11 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `search_defaults` — this user’s preferred `search` keywords for the corpus
   (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
   are rejected here (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults)).
+- `visibility` — the widest audience the corpus is for (`owner`, `relay` or
+  `public`; see [`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
+  the label if nothing else changes; a labelled corpus that is redefined becomes its
+  owner’s until it is labelled again. A corpus that has an index already is opened
+  by [`set_visibility()`](_autosummary/ir.registry.html.md#ir.registry.set_visibility) only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 
@@ -7539,6 +7582,18 @@ set. `search_defaults` apply to every source.
 
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.registry.set_visibility(name, visibility)
+
+Label the corpus `name` with the widest audience it is for.
+
+A preset that was built and never registered is registered, as one that is only built
+by hand: a label must not start background work. Any other unregistered name is a
+`KeyError`. The label holds for the index as it is: after a change of definition,
+build before labelling.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### ir.registry.source_for(name)
 
@@ -8825,13 +8880,13 @@ them by name (`--scope research`).
 * **Type:**
   The scopes a scope-less `find` searches when the config sets no `default`
 
-### ir.scopes.DFLT_SCOPES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Scope](_autosummary/ir.scopes.html.md#ir.scopes.Scope)]* *= {'packages': Scope(name='packages', corpora=('packages',), description='local packages and repos on disk', mode=None, budget_s=None), 'repos': Scope(name='repos', corpora=('gh_repos',), description='GitHub repositories, cloned or not (ghir)', mode=None, budget_s=None), 'research': Scope(name='research', corpora=('reports', 'agent_work'), description='reports and research notes', mode='lexical', budget_s=None), 'sessions': Scope(name='sessions', corpora=('session_synopses',), description='past agent sessions', mode='lexical', budget_s=None), 'skills': Scope(name='skills', corpora=('skills', 'agents'), description='agent skills and subagents', mode=None, budget_s=None)}*
+### ir.scopes.DFLT_SCOPES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Scope](_autosummary/ir.scopes.html.md#ir.scopes.Scope)]* *= {'packages': Scope(name='packages', corpora=('packages',), description='local packages and repos on disk', mode=None, budget_s=None, visibility=None), 'repos': Scope(name='repos', corpora=('gh_repos',), description='GitHub repositories, cloned or not (ghir)', mode=None, budget_s=None, visibility=None), 'research': Scope(name='research', corpora=('reports', 'agent_work'), description='reports and research notes', mode='lexical', budget_s=None, visibility=None), 'sessions': Scope(name='sessions', corpora=('session_synopses',), description='past agent sessions', mode='lexical', budget_s=None, visibility=None), 'skills': Scope(name='skills', corpora=('skills', 'agents'), description='agent skills and subagents', mode=None, budget_s=None, visibility=None)}*
 
 Shipped scopes. Corpus names are the ones ir’s presets and its known record
 providers register (`gh_repos` is registered by `ghir refresh`); a corpus this
 install has not built is skipped at search time.
 
-### *class* ir.scopes.Scope(name, corpora, description='', mode=None, budget_s=None)
+### *class* ir.scopes.Scope(name, corpora, description='', mode=None, budget_s=None, visibility=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -8839,6 +8894,7 @@ A named set of corpora (`corpora` in priority order, used for rank ties).
 
 `mode` is the ranking mode for its corpora (`None`: the caller’s, else hybrid),
 e.g. `"lexical"` for a scope served where no embedding model is installed.
+`visibility` is the widest audience its corpora are for ([`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)).
 
 ### ir.scopes.corpus_kinds(scopes, scope_names)
 
@@ -10940,6 +10996,97 @@ single function serves any corpus.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
+# _autosummary/ir.visibility.html.md
+
+# ir.visibility
+
+Who may see a corpus, and which corpora an audience may search (issue #215).
+
+Three audiences, each seeing less than the one before it:
+
+- `owner`: the person whose machine this is, and tools that answer only to them;
+- `relay`: an assistant that may pass on to other people what it finds;
+- `public`: anyone.
+
+A corpus is labelled with the widest audience it is for: `public` is open to all three,
+`owner` to its owner alone. The label is set on the corpus (`ir visibility NAME relay`,
+or `ir.registry.register(..., visibility=)`) or on a scope that names it (`visibility`
+in `scopes.toml`). Where several apply the strictest holds. What nobody labelled is the owner’s, and so are a
+corpus missing from the registry and a label that cannot be read.
+
+A label speaks of what is in the index. A corpus with a label of its own that is then
+defined otherwise goes back to its owner: build it again before labelling it, since until
+then the index holds what the old definition read.
+
+Who is asking is for the caller to say: `ir.find.find(query, audience="relay")` leaves
+out every corpus not open to that audience, before opening it. Without `audience`
+nothing is left out, whatever the labels. A label is per corpus: it does not tell the
+private items of a mixed corpus from the others, and only `find` reads it.
+
+### Module Attributes
+
+| [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES)       | The audiences, from the one that sees most to the one that sees least.   |
+|------------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`DFLT_VISIBILITY`](_autosummary/ir.visibility.html.md#ir.visibility.DFLT_VISIBILITY) | What a corpus nobody labelled is.                                        |
+
+### Functions
+
+| [`is_open_to`](_autosummary/ir.visibility.html.md#ir.visibility.is_open_to)(visibility, audience)                | Whether a corpus labelled `visibility` may be shown to `audience`.                                                   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`validate_audience`](_autosummary/ir.visibility.html.md#ir.visibility.validate_audience)(value, \*[, what])            | `value` if it is one of [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES), else a `ValueError` naming them. |
+| [`visibility_of`](_autosummary/ir.visibility.html.md#ir.visibility.visibility_of)(corpus, \*[, scopes, registered]) | The label of `corpus`: the strictest of its own and of the scopes naming it.                                         |
+
+### ir.visibility.AUDIENCES *= ('owner', 'relay', 'public')*
+
+The audiences, from the one that sees most to the one that sees least.
+
+### ir.visibility.DFLT_VISIBILITY *= 'owner'*
+
+What a corpus nobody labelled is.
+
+### ir.visibility.is_open_to(visibility, audience)
+
+Whether a corpus labelled `visibility` may be shown to `audience`.
+
+A label this version does not know is read as the owner’s.
+
+```pycon
+>>> [is_open_to("relay", audience) for audience in AUDIENCES]
+[True, True, False]
+>>> is_open_to("everybody?", "relay")
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.visibility.validate_audience(value, `*`, what='audience')
+
+`value` if it is one of [`AUDIENCES`](_autosummary/ir.visibility.html.md#ir.visibility.AUDIENCES), else a `ValueError` naming them.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.visibility.visibility_of(corpus, `*`, scopes=None, registered=None)
+
+The label of `corpus`: the strictest of its own and of the scopes naming it.
+
+`scopes` (default: the configured ones) and `registered` (default: the registry)
+are what is read. Two names that are kept in one folder are one corpus here,
+which needs a label under each.
+
+```pycon
+>>> from ir.scopes import Scope
+>>> scopes = [Scope("s", ("notes", "blog", "gone"), visibility="public")]
+>>> entries = {"notes": {"visibility": "relay"}, "blog": {}}
+>>> [visibility_of(c, scopes=scopes, registered=entries) for c in ("notes", "blog", "gone")]
+['relay', 'public', 'owner']
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # ai-agents.html.md
 
 # For AI agents
@@ -11014,16 +11161,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 01:31 UTC** from commit b784ea1 on branch master, for **ir 0.1.131** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:44 UTC** from commit 1dcc6b1 on branch master, for **ir 0.1.132** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.132) is behind the latest release on PyPI (0.1.133): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b784ea13e3b462c57493312a0bd8130f7a7f8af0 |
+| Commit              | 1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11034,9 +11183,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50944882872                                                                   |
+| Run          | 50947058772                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | b784ea13e3b462c57493312a0bd8130f7a7f8af0 (in the history of the built commit) |
+| Event commit | 1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399 (in the history of the built commit) |
 
 ## Tools
 
@@ -11061,13 +11210,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.131, the same as the documented version.
+Latest release: 0.1.133, newer than the documented version (0.1.132).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout b784ea13e3b462c57493312a0bd8130f7a7f8af0
+git checkout 1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

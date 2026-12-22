@@ -43,8 +43,9 @@
 - [ir.synopsis](_autosummary/ir.synopsis.html.md): Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).
 - [ir.tiers](_autosummary/ir.tiers.html.md): Ordered tiers in front of the fused ranking of ir.find.find().
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
+- [ir.visibility](_autosummary/ir.visibility.html.md): Who may see a corpus, and which corpora an audience may search (issue #215).
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:31 UTC from commit b784ea1 on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:44 UTC from commit 1dcc6b1 on branch master, for ir 0....
 
 ## Optional
 

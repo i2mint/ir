@@ -29,13 +29,15 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 
 ### Functions
 
-| [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
+| [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
 |--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
 | [`policy_for`](#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
 | [`register`](#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
 | [`registered`](#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                         |
 | [`retriever_for`](#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                 |
 | [`retrievers`](#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                      |
+| [`set_visibility`](#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                               |
 | [`source_for`](#ir.registry.source_for)(name)                          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
 | [`source_from_entry`](#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
 | [`unregister`](#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
@@ -43,6 +45,13 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 ### ir.registry.PARAMETRIC_KINDS *= ('files', 'records')*
 
 Kinds that need parameters, so they are never auto-registered from a bare name.
+
+### ir.registry.built_presets()
+
+The presets with a built corpus on this machine, registered or not.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.registry.get(name)
 
@@ -59,7 +68,7 @@ Resolves the registered entry’s `maintenance` over its kind’s smart default
 over the global default (see [`ir.policy.resolve_policy()`](ir.policy.html.md#ir.policy.resolve_policy)). An unregistered
 name resolves to the global default policy.
 
-### ir.registry.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
+### ir.registry.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, visibility=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -76,6 +85,11 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `search_defaults` — this user’s preferred `search` keywords for the corpus
   (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
   are rejected here (see [`ir.search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults)).
+- `visibility` — the widest audience the corpus is for (`owner`, `relay` or
+  `public`; see [`ir.visibility`](ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
+  the label if nothing else changes; a labelled corpus that is redefined becomes its
+  owner’s until it is labelled again. A corpus that has an index already is opened
+  by [`set_visibility()`](#ir.registry.set_visibility) only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 
@@ -109,6 +123,18 @@ set. `search_defaults` apply to every source.
 
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.registry.set_visibility(name, visibility)
+
+Label the corpus `name` with the widest audience it is for.
+
+A preset that was built and never registered is registered, as one that is only built
+by hand: a label must not start background work. Any other unregistered name is a
+`KeyError`. The label holds for the index as it is: after a change of definition,
+build before labelling.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### ir.registry.source_for(name)
 

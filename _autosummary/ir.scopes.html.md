@@ -76,13 +76,13 @@ them by name (`--scope research`).
 * **Type:**
   The scopes a scope-less `find` searches when the config sets no `default`
 
-### ir.scopes.DFLT_SCOPES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Scope](#ir.scopes.Scope)]* *= {'packages': Scope(name='packages', corpora=('packages',), description='local packages and repos on disk', mode=None, budget_s=None), 'repos': Scope(name='repos', corpora=('gh_repos',), description='GitHub repositories, cloned or not (ghir)', mode=None, budget_s=None), 'research': Scope(name='research', corpora=('reports', 'agent_work'), description='reports and research notes', mode='lexical', budget_s=None), 'sessions': Scope(name='sessions', corpora=('session_synopses',), description='past agent sessions', mode='lexical', budget_s=None), 'skills': Scope(name='skills', corpora=('skills', 'agents'), description='agent skills and subagents', mode=None, budget_s=None)}*
+### ir.scopes.DFLT_SCOPES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Scope](#ir.scopes.Scope)]* *= {'packages': Scope(name='packages', corpora=('packages',), description='local packages and repos on disk', mode=None, budget_s=None, visibility=None), 'repos': Scope(name='repos', corpora=('gh_repos',), description='GitHub repositories, cloned or not (ghir)', mode=None, budget_s=None, visibility=None), 'research': Scope(name='research', corpora=('reports', 'agent_work'), description='reports and research notes', mode='lexical', budget_s=None, visibility=None), 'sessions': Scope(name='sessions', corpora=('session_synopses',), description='past agent sessions', mode='lexical', budget_s=None, visibility=None), 'skills': Scope(name='skills', corpora=('skills', 'agents'), description='agent skills and subagents', mode=None, budget_s=None, visibility=None)}*
 
 Shipped scopes. Corpus names are the ones ir’s presets and its known record
 providers register (`gh_repos` is registered by `ghir refresh`); a corpus this
 install has not built is skipped at search time.
 
-### *class* ir.scopes.Scope(name, corpora, description='', mode=None, budget_s=None)
+### *class* ir.scopes.Scope(name, corpora, description='', mode=None, budget_s=None, visibility=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -90,6 +90,7 @@ A named set of corpora (`corpora` in priority order, used for rank ties).
 
 `mode` is the ranking mode for its corpora (`None`: the caller’s, else hybrid),
 e.g. `"lexical"` for a scope served where no embedding model is installed.
+`visibility` is the widest audience its corpora are for ([`ir.visibility`](ir.visibility.html.md#module-ir.visibility)).
 
 ### ir.scopes.corpus_kinds(scopes, scope_names)
 

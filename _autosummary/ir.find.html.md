@@ -208,7 +208,7 @@ scope is listed as unscored, not raised.
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
-### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis)
+### ir.find.find(query, \*, scope=None, k=8, caller=None, session=None, mode=None, log=Ellipsis, scopes=None, default_scopes=None, open_corpus=<function open_built_corpus>, search=<function federated_discover>, merge=<function merge_same_thing>, fetch_factor=2, order=<function order_by_tiers>, budget_s=None, lookup=<function find_by_id>, exclude=None, formulate=Ellipsis, audience=None)
 
 Find `query` among the corpora of `scope` (default: the configured scopes).
 
@@ -238,6 +238,13 @@ retrieval did not return ([`find_by_id()`](#ir.find.find_by_id)), from the corpo
 default ([`ir.tiers.order_by_tiers()`](ir.tiers.html.md#ir.tiers.order_by_tiers)) puts first the result whose id the
 query names or starts, then title matches, and leaves the rest in fused order.
 `None` keeps the fused order throughout.
+
+`audience` (`"owner"`, `"relay"` or `"public"`) says who will see the
+result, and leaves out every corpus not open to them ([`ir.visibility`](ir.visibility.html.md#module-ir.visibility): a corpus
+nobody labelled is the owner’s). `None` leaves out none. For an audience other than
+the owner the result says how many corpora were left out, not which, and gives no
+detail of a failure or of the query variants; the log has them. It still names the
+scopes it searched and gives the local paths of its hits.
 
 A failed search is returned (`outcome="error"`, `error`), not raised. One record
 goes to `log` (default: the install’s query log; `None`: no record); its id is

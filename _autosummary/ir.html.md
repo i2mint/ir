@@ -2045,7 +2045,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](ir.base.html.md#ir.base.Record)]
 
-### ir.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
+### ir.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, visibility=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -2062,6 +2062,11 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
 - `search_defaults` — this user’s preferred `search` keywords for the corpus
   (`fusion`, `surface_weights`), used when a caller passes none; unknown keys
   are rejected here (see [`ir.search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults)).
+- `visibility` — the widest audience the corpus is for (`owner`, `relay` or
+  `public`; see [`ir.visibility`](ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
+  the label if nothing else changes; a labelled corpus that is redefined becomes its
+  owner’s until it is labelled again. A corpus that has an index already is opened
+  by `set_visibility()` only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
 
@@ -2364,3 +2369,4 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`synopsis`](ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                                 |
 | [`tiers`](ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](ir.find.html.md#ir.find.find). |
 | [`tools`](ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
+| [`visibility`](ir.visibility.html.md#module-ir.visibility)           | Who may see a corpus, and which corpora an audience may search (issue #215).                                                 |

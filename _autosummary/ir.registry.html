@@ -120,6 +120,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
 </ul>
 </li>
 </ul>
@@ -181,23 +182,29 @@ auto-registered with defaults on first use, so <code class="docutils literal not
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.get" title="ir.registry.get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.built_presets" title="ir.registry.built_presets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">built_presets</span></code></a>()</p></td>
+<td><p>The presets with a built corpus on this machine, registered or not.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.get" title="ir.registry.get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get</span></code></a>(name)</p></td>
 <td><p>The registry entry for <em>name</em>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.policy_for" title="ir.registry.policy_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy_for</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.policy_for" title="ir.registry.policy_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy_for</span></code></a>(name)</p></td>
 <td><p>The effective <a class="reference internal" href="ir.policy.html#ir.policy.MaintenancePolicy" title="ir.policy.MaintenancePolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">ir.policy.MaintenancePolicy</span></code></a> for corpus <em>name</em>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.register" title="ir.registry.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, embedder, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.register" title="ir.registry.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, embedder, ...])</p></td>
 <td><p>Register (or overwrite) a named corpus definition.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.registered" title="ir.registry.registered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registered</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.registered" title="ir.registry.registered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registered</span></code></a>()</p></td>
 <td><p>All registered corpus definitions, keyed by name.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.retriever_for" title="ir.registry.retriever_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retriever_for</span></code></a>(name, **search_defaults)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.retriever_for" title="ir.registry.retriever_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retriever_for</span></code></a>(name, **search_defaults)</p></td>
 <td><p>A <a class="reference internal" href="ir.retrieve.html#ir.retrieve.Retriever" title="ir.retrieve.Retriever"><code class="xref py py-data docutils literal notranslate"><span class="pre">Retriever</span></code></a> bound to the registered corpus <em>name</em>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.retrievers" title="ir.registry.retrievers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retrievers</span></code></a>(**search_defaults)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.retrievers" title="ir.registry.retrievers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retrievers</span></code></a>(**search_defaults)</p></td>
 <td><p>A lazy <code class="docutils literal notranslate"><span class="pre">Mapping[name,</span> <span class="pre">Retriever]</span></code> view over the registry (ir_09 §8).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.set_visibility" title="ir.registry.set_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_visibility</span></code></a>(name, visibility)</p></td>
+<td><p>Label the corpus <code class="docutils literal notranslate"><span class="pre">name</span></code> with the widest audience it is for.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.source_for" title="ir.registry.source_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_for</span></code></a>(name)</p></td>
 <td><p>Resolve <em>name</em> to a source, auto-registering a preset if needed.</p></td>
@@ -214,6 +221,16 @@ auto-registered with defaults on first use, so <code class="docutils literal not
 <dt class="sig sig-object py" id="ir.registry.PARAMETRIC_KINDS">
 <span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">PARAMETRIC_KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('files',</span> <span class="pre">'records')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.PARAMETRIC_KINDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.PARAMETRIC_KINDS'">¶</a></dt>
 <dd><p>Kinds that need parameters, so they are never auto-registered from a bare name.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.registry.built_presets">
+<span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">built_presets</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#built_presets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.built_presets" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.built_presets'">¶</a></dt>
+<dd><p>The presets with a built corpus on this machine, registered or not.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.registry.get">
@@ -237,7 +254,7 @@ name resolves to the global default policy.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.registry.register">
-<span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">register</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maintenance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">search_defaults</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#register"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.register" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.register'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">register</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maintenance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">search_defaults</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">visibility</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#register"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.register" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.register'">¶</a></dt>
 <dd><p>Register (or overwrite) a named corpus definition.</p>
 <p>Beyond the v1 <code class="docutils literal notranslate"><span class="pre">kind</span></code> / <code class="docutils literal notranslate"><span class="pre">embedder</span></code> / <code class="docutils literal notranslate"><span class="pre">params</span></code>, an entry may now carry
 (all optional, with smart per-kind defaults applied at resolution time — see
@@ -252,6 +269,11 @@ validated here, see <a class="reference internal" href="ir.policy.html#ir.policy
 <li><p><code class="docutils literal notranslate"><span class="pre">search_defaults</span></code> — this user’s preferred <code class="docutils literal notranslate"><span class="pre">search</span></code> keywords for the corpus
 (<code class="docutils literal notranslate"><span class="pre">fusion</span></code>, <code class="docutils literal notranslate"><span class="pre">surface_weights</span></code>), used when a caller passes none; unknown keys
 are rejected here (see <a class="reference internal" href="ir.search_defaults.html#module-ir.search_defaults" title="ir.search_defaults"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.search_defaults</span></code></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">visibility</span></code> — the widest audience the corpus is for (<code class="docutils literal notranslate"><span class="pre">owner</span></code>, <code class="docutils literal notranslate"><span class="pre">relay</span></code> or
+<code class="docutils literal notranslate"><span class="pre">public</span></code>; see <a class="reference internal" href="ir.visibility.html#module-ir.visibility" title="ir.visibility"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.visibility</span></code></a>). Registering a corpus again without it keeps
+the label if nothing else changes; a labelled corpus that is redefined becomes its
+owner’s until it is labelled again. A corpus that has an index already is opened
+by <a class="reference internal" href="#ir.registry.set_visibility" title="ir.registry.set_visibility"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_visibility()</span></code></a> only: build, then label.</p></li>
 </ul>
 <p>Entries written by older <code class="docutils literal notranslate"><span class="pre">ir</span></code> (none of these keys) keep working unchanged.</p>
 <dl class="field-list simple">
@@ -296,6 +318,20 @@ set. <code class="docutils literal notranslate"><span class="pre">search_default
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.registry.set_visibility">
+<span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">set_visibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">visibility</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#set_visibility"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.set_visibility" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.set_visibility'">¶</a></dt>
+<dd><p>Label the corpus <code class="docutils literal notranslate"><span class="pre">name</span></code> with the widest audience it is for.</p>
+<p>A preset that was built and never registered is registered, as one that is only built
+by hand: a label must not start background work. Any other unregistered name is a
+<code class="docutils literal notranslate"><span class="pre">KeyError</span></code>. The label holds for the index as it is: after a change of definition,
+build before labelling.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.registry.source_for">
 <span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">source_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#source_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.source_for" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.source_for'">¶</a></dt>
 <dd><p>Resolve <em>name</em> to a source, auto-registering a preset if needed.</p>
@@ -334,12 +370,14 @@ default — unchanged behavior.</p>
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#ir.registry.PARAMETRIC_KINDS'" class="reference internal" href="#ir.registry.PARAMETRIC_KINDS"><code class="docutils literal notranslate"><span class="pre">PARAMETRIC_KINDS</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.registry.built_presets'" class="reference internal" href="#ir.registry.built_presets"><code class="docutils literal notranslate"><span class="pre">built_presets()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.get'" class="reference internal" href="#ir.registry.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.policy_for'" class="reference internal" href="#ir.registry.policy_for"><code class="docutils literal notranslate"><span class="pre">policy_for()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.register'" class="reference internal" href="#ir.registry.register"><code class="docutils literal notranslate"><span class="pre">register()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.registered'" class="reference internal" href="#ir.registry.registered"><code class="docutils literal notranslate"><span class="pre">registered()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.retriever_for'" class="reference internal" href="#ir.registry.retriever_for"><code class="docutils literal notranslate"><span class="pre">retriever_for()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.retrievers'" class="reference internal" href="#ir.registry.retrievers"><code class="docutils literal notranslate"><span class="pre">retrievers()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.registry.set_visibility'" class="reference internal" href="#ir.registry.set_visibility"><code class="docutils literal notranslate"><span class="pre">set_visibility()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.source_for'" class="reference internal" href="#ir.registry.source_for"><code class="docutils literal notranslate"><span class="pre">source_for()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.source_from_entry'" class="reference internal" href="#ir.registry.source_from_entry"><code class="docutils literal notranslate"><span class="pre">source_from_entry()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.unregister'" class="reference internal" href="#ir.registry.unregister"><code class="docutils literal notranslate"><span class="pre">unregister()</span></code></a></li>
@@ -356,7 +394,7 @@ default — unchanged behavior.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=547576fa"></script>
+<script src="../_static/documentation_options.js?v=638dfc90"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -150,6 +150,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.synopsis.html">ir.synopsis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.tools.html">ir.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.visibility.html">ir.visibility</a></li>
 </ul>
 </li>
 </ul>
@@ -250,6 +251,8 @@
         <li><a href="_autosummary/ir.retrieve.html#ir.retrieve.as_retriever">(in module ir.retrieve)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/ir.visibility.html#ir.visibility.AUDIENCES">AUDIENCES (in module ir.visibility)</a>
+</li>
       <li><a href="_autosummary/ir.cli.html#ir.cli.audit">audit() (in module ir.cli)</a>
 </li>
       <li><a href="_autosummary/ir.audit.html#ir.audit.audit_corpus">audit_corpus() (in module ir.audit)</a>
@@ -294,6 +297,8 @@
       <li><a href="_autosummary/ir.html#ir.build_corpus">build_corpus() (in module ir)</a>
 </li>
       <li><a href="_autosummary/ir.eval_gen.html#ir.eval_gen.build_eval_set">build_eval_set() (in module ir.eval_gen)</a>
+</li>
+      <li><a href="_autosummary/ir.registry.html#ir.registry.built_presets">built_presets() (in module ir.registry)</a>
 </li>
   </ul></td>
   </tr>
@@ -616,6 +621,8 @@
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_SWEEP_REL">DFLT_SWEEP_REL (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.synopsis.html#ir.synopsis.DFLT_THIN_DESCRIPTION_CHARS">DFLT_THIN_DESCRIPTION_CHARS (in module ir.synopsis)</a>
+</li>
+      <li><a href="_autosummary/ir.visibility.html#ir.visibility.DFLT_VISIBILITY">DFLT_VISIBILITY (in module ir.visibility)</a>
 </li>
       <li><a href="_autosummary/ir.html#ir.disclose">disclose() (in module ir)</a>
 </li>
@@ -1275,11 +1282,20 @@
         <li><a href="_autosummary/ir.tools.html#module-ir.tools">module</a>
 </li>
       </ul></li>
+      <li>
+    ir.visibility
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.visibility.html#module-ir.visibility">module</a>
+</li>
+      </ul></li>
       <li><a href="_autosummary/ir.rerank.html#ir.rerank.is_anonymous">is_anonymous() (in module ir.rerank)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.PackageRelevanceCase.is_distractor">is_distractor (ir.eval.PackageRelevanceCase attribute)</a>
 </li>
       <li><a href="_autosummary/ir.tiers.html#ir.tiers.is_identifier_shaped">is_identifier_shaped() (in module ir.tiers)</a>
+</li>
+      <li><a href="_autosummary/ir.visibility.html#ir.visibility.is_open_to">is_open_to() (in module ir.visibility)</a>
 </li>
       <li><a href="_autosummary/ir.policy.html#ir.policy.is_reindex_due">is_reindex_due() (in module ir.policy)</a>
 </li>
@@ -1696,6 +1712,8 @@
         <li><a href="_autosummary/ir.tiers.html#module-ir.tiers">ir.tiers</a>
 </li>
         <li><a href="_autosummary/ir.tools.html#module-ir.tools">ir.tools</a>
+</li>
+        <li><a href="_autosummary/ir.visibility.html#module-ir.visibility">ir.visibility</a>
 </li>
       </ul></li>
   </ul></td>
@@ -2186,6 +2204,8 @@
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.registry.html#ir.registry.set_visibility">set_visibility() (in module ir.registry)</a>
+</li>
       <li><a href="_autosummary/ir.find.html#ir.find.SHIPPED_CASES">SHIPPED_CASES (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.synonyms.html#ir.synonyms.SHORT_TERM_CHARS">SHORT_TERM_CHARS (in module ir.synonyms)</a>
@@ -2413,6 +2433,8 @@
   <h2 id="V">V</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.visibility.html#ir.visibility.validate_audience">validate_audience() (in module ir.visibility)</a>
+</li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.validate_cases">validate_cases() (in module ir.eval)</a>
 </li>
       <li><a href="_autosummary/ir.search_defaults.html#ir.search_defaults.validate_search_defaults">validate_search_defaults() (in module ir.search_defaults)</a>
@@ -2428,6 +2450,10 @@
       <li><a href="_autosummary/ir.improve.html#ir.improve.Verdict">Verdict (class in ir.improve)</a>
 </li>
       <li><a href="_autosummary/ir.requirements.html#ir.requirements.version_satisfies">version_satisfies() (in module ir.requirements)</a>
+</li>
+      <li><a href="_autosummary/ir.cli.html#ir.cli.visibility">visibility() (in module ir.cli)</a>
+</li>
+      <li><a href="_autosummary/ir.visibility.html#ir.visibility.visibility_of">visibility_of() (in module ir.visibility)</a>
 </li>
   </ul></td>
   </tr>
@@ -2499,7 +2525,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=547576fa"></script>
+    <script src="_static/documentation_options.js?v=638dfc90"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

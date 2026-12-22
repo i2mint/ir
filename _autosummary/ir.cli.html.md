@@ -60,6 +60,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms`](#ir.cli.synonyms)([term, corpus])                           | Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.  |
 | [`synonyms_add`](#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
+| [`visibility`](#ir.cli.visibility)([name, level])                          | Show who each corpus is for, or label corpus NAME: owner | relay | public.            |
 
 ### ir.cli.audit(name=None, `*`, depth=2)
 
@@ -162,7 +163,7 @@ Record that search QUERY_ID missed: what was wanted, what was wrong, where it wa
 `--wrong ID[,ID]`: what came back and is not it; `--found-elsewhere TEXT`: where
 it was found in the end. `ir misses` reports these with their searches.
 
-### ir.cli.find(query, `*`, scope=None, k=8, caller=None, session=None, mode=None, budget=None, json=False)
+### ir.cli.find(query, `*`, scope=None, k=8, caller=None, session=None, mode=None, budget=None, audience=None, json=False)
 
 Find QUERY among your things: scoped, federated search, logged for improvement.
 
@@ -177,7 +178,8 @@ link, local_path, source, score per hit). `--caller` names who asked (default
 Claude Code’s). `--mode` forces dense | lexical | hybrid for every corpus (default:
 each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
-named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
+named, not waited on. `--audience relay` (or `public`) leaves out every corpus not
+open to those who will see the result (see `ir visibility`). Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
 A failed search exits 1, after printing its result (with `--json`, as JSON).
 
 ### ir.cli.improve(`*`, since='7d', apply=False, mode=None, desk=False, json=False)
@@ -220,7 +222,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 
 Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -237,6 +239,9 @@ Background-work policy (optional; smart per-kind defaults otherwise — see
 `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
 interval), synopsis (enable LLM synopses, run only in the policy’s downtime
 window by `ir maintain`).
+
+`--visibility relay` (owner | relay | public) is the widest audience the corpus is
+for, which `ir find --audience` goes by (see `ir visibility`).
 
 ### ir.cli.rm(name)
 
@@ -326,3 +331,13 @@ its expansion through `ir.eval`: `helps`, `no_effect`, `hurts` or
 Dry run by default; `--apply` bumps `verified` on a win and demotes a `hurts`
 (or a `no_effect` that never won). Demoted entries stay in the file but stop
 expanding searches.
+
+### ir.cli.visibility(name=None, level=None)
+
+Show who each corpus is for, or label corpus NAME: owner | relay | public.
+
+`owner`: its owner only (what an unlabelled corpus is). `relay`: also an assistant
+that may pass on what it finds. `public`: anyone. `ir find --audience relay` then
+searches only what is open to that audience. A scope’s `visibility` in scopes.toml
+counts too, and the strictest holds. A corpus with a label of its own that is
+registered with another definition becomes its owner’s: build it, then label it.

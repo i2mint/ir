@@ -1,0 +1,21 @@
+ir.visibility
+=============
+
+.. automodule:: ir.visibility
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      AUDIENCES
+      DFLT_VISIBILITY
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      is_open_to
+      validate_audience
+      visibility_of
+   

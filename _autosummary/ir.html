@@ -120,6 +120,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
 </ul>
 </li>
 </ul>
@@ -2608,7 +2609,7 @@ a known artifact with no surfaces of that kind yields <code class="docutils lite
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.register">
-<span class="sig-prename descclassname"><span class="pre">ir.</span></span><span class="sig-name descname"><span class="pre">register</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maintenance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">search_defaults</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#register"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.register" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.register'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ir.</span></span><span class="sig-name descname"><span class="pre">register</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maintenance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">search_defaults</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">visibility</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#register"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.register" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.register'">¶</a></dt>
 <dd><p>Register (or overwrite) a named corpus definition.</p>
 <p>Beyond the v1 <code class="docutils literal notranslate"><span class="pre">kind</span></code> / <code class="docutils literal notranslate"><span class="pre">embedder</span></code> / <code class="docutils literal notranslate"><span class="pre">params</span></code>, an entry may now carry
 (all optional, with smart per-kind defaults applied at resolution time — see
@@ -2623,6 +2624,11 @@ validated here, see <a class="reference internal" href="ir.policy.html#ir.policy
 <li><p><code class="docutils literal notranslate"><span class="pre">search_defaults</span></code> — this user’s preferred <code class="docutils literal notranslate"><span class="pre">search</span></code> keywords for the corpus
 (<code class="docutils literal notranslate"><span class="pre">fusion</span></code>, <code class="docutils literal notranslate"><span class="pre">surface_weights</span></code>), used when a caller passes none; unknown keys
 are rejected here (see <a class="reference internal" href="ir.search_defaults.html#module-ir.search_defaults" title="ir.search_defaults"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.search_defaults</span></code></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">visibility</span></code> — the widest audience the corpus is for (<code class="docutils literal notranslate"><span class="pre">owner</span></code>, <code class="docutils literal notranslate"><span class="pre">relay</span></code> or
+<code class="docutils literal notranslate"><span class="pre">public</span></code>; see <a class="reference internal" href="ir.visibility.html#module-ir.visibility" title="ir.visibility"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.visibility</span></code></a>). Registering a corpus again without it keeps
+the label if nothing else changes; a labelled corpus that is redefined becomes its
+owner’s until it is labelled again. A corpus that has an index already is opened
+by <code class="xref py py-func docutils literal notranslate"><span class="pre">set_visibility()</span></code> only: build, then label.</p></li>
 </ul>
 <p>Entries written by older <code class="docutils literal notranslate"><span class="pre">ir</span></code> (none of these keys) keep working unchanged.</p>
 <dl class="field-list simple">
@@ -3034,6 +3040,9 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 <tr class="row-even"><td><p><a class="reference internal" href="ir.tools.html#module-ir.tools" title="ir.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>Agent-callable tool surface over <code class="docutils literal notranslate"><span class="pre">ir</span></code> — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.visibility.html#module-ir.visibility" title="ir.visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility</span></code></a></p></td>
+<td><p>Who may see a corpus, and which corpora an audience may search (issue #215).</p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -3234,7 +3243,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=547576fa"></script>
+<script src="../_static/documentation_options.js?v=638dfc90"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

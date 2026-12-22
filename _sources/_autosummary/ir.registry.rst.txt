@@ -14,12 +14,14 @@ ir.registry
 
    .. autosummary::
    
+      built_presets
       get
       policy_for
       register
       registered
       retriever_for
       retrievers
+      set_visibility
       source_for
       source_from_entry
       unregister

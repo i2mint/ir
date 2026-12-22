@@ -31,4 +31,5 @@ ir.cli
       synonyms
       synonyms_add
       synonyms_replay
+      visibility
    
