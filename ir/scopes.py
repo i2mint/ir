@@ -42,6 +42,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .visibility import validate_audience
+
+
 #: The scope name that means "every defined scope".
 ALL = "all"
 
@@ -55,6 +58,7 @@ class Scope:
 
     ``mode`` is the ranking mode for its corpora (``None``: the caller's, else hybrid),
     e.g. ``"lexical"`` for a scope served where no embedding model is installed.
+    ``visibility`` is the widest audience its corpora are for (:mod:`ir.visibility`).
     """
 
     name: str
@@ -62,6 +66,7 @@ class Scope:
     description: str = ""
     mode: str | None = None
     budget_s: float | None = None
+    visibility: str | None = None
 
 
 def _scope(
@@ -145,8 +150,16 @@ def _parse(config: Mapping[str, Any], *, origin: str) -> dict[str, Scope]:
             isinstance(budget, bool) or not isinstance(budget, (int, float))
         ):
             raise ValueError(f"{origin}: [scopes.{name}] budget_s must be a number")
-        out[name] = _scope(
-            name, [str(c) for c in corpora], spec.get("description", ""), mode, budget
+        visibility = spec.get("visibility")
+        if visibility is not None:
+            validate_audience(visibility, what=f"{origin}: [scopes.{name}] visibility")
+        out[name] = Scope(
+            name,
+            tuple(str(c) for c in corpora),
+            spec.get("description", ""),
+            mode,
+            budget,
+            visibility,
         )
     return out
 

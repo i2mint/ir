@@ -29,6 +29,7 @@ from typing import Any
 
 from .config import registry_path
 from .sources import CorpusSource
+from .visibility import validate_audience
 
 PRESETS = ("skills", "packages", "reports", "sessions")
 
@@ -56,6 +57,7 @@ def register(
     maintenance: Mapping[str, Any] | None = None,
     storage: Mapping[str, Any] | None = None,
     search_defaults: Mapping[str, Any] | None = None,
+    visibility: str | None = None,
     **params,
 ) -> dict:
     """Register (or overwrite) a named corpus definition.
@@ -73,6 +75,9 @@ def register(
     - ``search_defaults`` — this user's preferred ``search`` keywords for the corpus
       (``fusion``, ``surface_weights``), used when a caller passes none; unknown keys
       are rejected here (see :mod:`ir.search_defaults`).
+    - ``visibility`` — the widest audience the corpus is for (``owner``, ``relay`` or
+      ``public``; see :mod:`ir.visibility`). Registering a corpus again without it takes
+      the label off, so a corpus whose content changed is its owner's until labelled.
 
     Entries written by older ``ir`` (none of these keys) keep working unchanged.
     """
@@ -106,10 +111,29 @@ def register(
 
         entry["search_defaults"] = validate_search_defaults(search_defaults)
 
+    if visibility is not None:
+        entry["visibility"] = validate_audience(visibility, what="visibility")
+
     entries = _load()
     entries[name] = entry
     _save(entries)
     return entries[name]
+
+
+def set_visibility(name: str, visibility: str) -> None:
+    """Label the corpus ``name`` with the widest audience it is for.
+
+    A preset that is not registered yet is registered with its defaults; any other
+    unknown name is a ``KeyError``.
+    """
+    validate_audience(visibility, what="visibility")
+    if get(name) is None:
+        if name not in PRESETS:
+            raise KeyError(f"no corpus is registered as {name!r}")
+        register(name, name)
+    entries = _load()
+    entries[name]["visibility"] = visibility
+    _save(entries)
 
 
 def registered() -> dict[str, Any]:

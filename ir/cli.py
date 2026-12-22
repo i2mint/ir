@@ -141,6 +141,7 @@ def register(
     every_hours=None,
     synopsis=False,
     extra_roots=None,
+    visibility=None,
 ):
     """Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -157,6 +158,9 @@ def register(
     `ir.policy`): reindex_on (source-change | interval | manual), every_hours (for
     interval), synopsis (enable LLM synopses, run only in the policy's downtime
     window by `ir maintain`).
+
+    ``--visibility relay`` (owner | relay | public) is the widest audience the corpus is
+    for, which `ir find --audience` goes by (see `ir visibility`).
     """
     params = {}
     if root:
@@ -206,8 +210,36 @@ def register(
         elif reindex_on:
             reindex = {"on": reindex_on}
         maintenance = {"reindex": reindex, "synopsis": {"enabled": bool(synopsis)}}
-    registry.register(name, kind, embedder=embedder, maintenance=maintenance, **params)
+    registry.register(
+        name,
+        kind,
+        embedder=embedder,
+        maintenance=maintenance,
+        visibility=visibility,
+        **params,
+    )
     return f"registered {name!r} (kind={kind}, embedder={embedder})"
+
+
+def visibility(name=None, level=None):
+    """Show who each corpus is for, or label corpus NAME: owner | relay | public.
+
+    ``owner``: its owner only (what an unlabelled corpus is). ``relay``: also an assistant
+    that may pass on what it finds. ``public``: anyone. `ir find --audience relay` then
+    searches only what is open to that audience. A scope's ``visibility`` in scopes.toml
+    counts too, and the strictest holds.
+    """
+    from .scopes import load_scopes
+    from .visibility import visibility_of
+
+    if level is not None:
+        try:
+            registry.set_visibility(name, level)
+        except (KeyError, ValueError) as error:
+            raise SystemExit(f"ir visibility: {error.args[0]}") from None
+    scopes = load_scopes()
+    names = [name] if name else sorted(registry.registered())
+    return "\n".join(f"{visibility_of(n, scopes=scopes):<8}{n}" for n in names)
 
 
 def build(name, *, embedder=None, full=True):
@@ -467,6 +499,7 @@ def find(
     session=None,
     mode=None,
     budget=None,
+    audience=None,
     json=False,
 ):
     """Find QUERY among your things: scoped, federated search, logged for improvement.
@@ -482,7 +515,8 @@ def find(
     Claude Code's). ``--mode`` forces dense | lexical | hybrid for every corpus (default:
     each scope's own mode, else hybrid). ``--budget 10`` is how many seconds to wait
     for each scope (default: the scope's, else 30; 0: no limit); a scope over budget is
-    named, not waited on. Hits under ``~/.config/ir/exclude`` are never shown. Report a miss with ``ir feedback QUERY_ID``.
+    named, not waited on. ``--audience relay`` (or ``public``) leaves out every corpus not
+    open to those who will see the result (see `ir visibility`). Hits under ``~/.config/ir/exclude`` are never shown. Report a miss with ``ir feedback QUERY_ID``.
     A failed search exits 1, after printing its result (with ``--json``, as JSON).
     """
     import json as _json
@@ -498,6 +532,7 @@ def find(
             session=session,
             mode=mode,
             budget_s=None if budget is None else float(budget),
+            audience=audience,
         )
     except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
         if json:
@@ -1108,6 +1143,7 @@ def synonyms_replay(name, *, apply=False, mode="lexical"):
 COMMANDS = [
     ls,
     register,
+    visibility,
     build,
     search,
     discover,
