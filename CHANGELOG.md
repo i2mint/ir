@@ -57,6 +57,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
+## [0.1.143] - 2026-12-22
+
+- A corpus is open to others only when its index was built from the definition registered now, and other faults of audiences and links ([#254](https://github.com/i2mint/ir/issues/254)) ([#261](https://github.com/i2mint/ir/pull/261))
+
 ## [0.1.142] - 2026-12-22
 
 - links: a link to a file of several records is to none of them in particular ([#257](https://github.com/i2mint/ir/issues/257)) ([#260](https://github.com/i2mint/ir/pull/260))
