@@ -578,6 +578,9 @@ def test_cli_neighbors_writes_a_page(world, tmp_path):
     with pytest.raises(SystemExit, match="nothing indexed"):
         neighbors("zzzz", page=str(tmp_path / "none.html"))
     assert not (tmp_path / "none.html").exists()
+    for place in (tmp_path, tmp_path / "no_folder" / "links.html"):
+        with pytest.raises(SystemExit, match="the page was not written"):
+            neighbors("plan.md", page=str(place))
 
 
 def test_a_label_that_only_repeats_the_number_is_left_out():

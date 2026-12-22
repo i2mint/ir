@@ -574,8 +574,9 @@ def neighbors(
     ``--corpora reports,skills`` reads only those (default: every built one). The first
     call after a build takes a few seconds; ``--refresh`` reads the files again.
     ``--json`` prints a nodes-and-links document. ``--page links.html`` writes a web page
-    to look around from NAME instead, as far as two links away (``--types``, ``--depth``
-    and ``--limit`` do not apply to it).
+    to look around from NAME instead, over the file if there is one: the 500 nearest items
+    at most two links away (``--types``, ``--depth``, ``--limit`` and ``--json`` do not
+    apply to it).
     """
     import json as _json
     from pathlib import Path
@@ -599,6 +600,10 @@ def neighbors(
         )
     except LookupError as error:
         raise SystemExit(f"ir neighbors: {error.args[0]}") from None
+    except OSError as error:
+        if not page:
+            raise
+        raise SystemExit(f"ir neighbors: the page was not written: {error}") from None
     if json:
         return _json.dumps(around, indent=2, ensure_ascii=False)
     return describe(around)

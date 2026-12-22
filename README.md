@@ -253,7 +253,7 @@ To look around by hand, make a page:
 ir neighbors my_repo/docs/adr/0012-storage.md --page links.html
 ```
 
-It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. It goes as far as two links away; in Python, `ir.links_page.page()` without a `focus` holds the whole graph and opens on a search box. It shows titles and paths of your files, so it is as private as they are.
+It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. It holds the 500 nearest items, at most two links away; in Python, `ir.links_page.page()` without a `focus` holds the whole graph and opens on a search box. It shows titles and paths of your files, so it is as private as they are.
 
 ### Graph & traverse (opt-in)
 

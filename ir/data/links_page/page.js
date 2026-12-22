@@ -122,9 +122,10 @@
   const MOST_FOUND = 50;
   const BOX = { height: 40, gap: 8, words: 20, font: 12, charWidth: 7.3, most: 230, wide: 840 };
   let cy = null;
-  let shown = null;
+  let shown = null; // an item, "list" or "search"
   let isMove = false; // a move of this page, not Back
-  const places = new Map(); // how far down each item was left
+  let movedAt = -1000;
+  const pageTitle = document.title;
 
   $("search").placeholder = "Find among " + plural(graph.nodes.length, "item");
   if (data.unread.length) {
@@ -144,17 +145,27 @@
   function row(node, where, withId) {
     const label = [node.title, " ", el("span", { className: "kind" }, withId ? node.id : node.kind)];
     if (node.notes) label.push(" ", el("span", { className: "kind bad" }, node.notes));
-    const button = el("button", { type: "button", onclick: () => go(node) }, ...label);
+    const button = el("button", { type: "button", onclick: (event) => tap(node, event) }, ...label);
     return el("li", {}, button, where ? el("p", { className: "where" }, where) : null);
+  }
+
+  // The second tap of a double one lands on what the first one brought: it is not a choice.
+  function tap(node, event) {
+    if (event.detail && event.timeStamp - movedAt < 300) return;
+    movedAt = event.timeStamp;
+    go(node);
   }
 
   // Moving is a change of address, so the browser's Back and a kept address both work.
   function go(node) {
+    keepPlace();
     $("search").value = "";
     const address = "#" + encodeURIComponent(node.id);
-    if (location.hash === address) return show();
-    keepPlace();
     isMove = true;
+    if (location.hash === address) {
+      shown = null;
+      return show();
+    }
     location.hash = address;
     history.replaceState({ inside: true }, ""); // so that Back is offered only where it stays here
   }
@@ -173,25 +184,38 @@
     $("back").hidden = !(history.state && history.state.inside);
     $("found").hidden = !(words || !node);
     $("item").hidden = !!(words || !node);
-    if (words || !node) return showFound(words);
-    const isNew = shown !== node;
-    shown = node;
-    if (isNew) showItem(node);
-    draw(node); // before the scroll: it moves what is below
-    if (isNew) {
-      const [page, list] = (!isMove && places.get(node.i)) || [0, 0];
+    const next = words ? "search" : node || "list";
+    const isNew = shown !== next;
+    shown = next;
+    if (typeof next === "string") {
+      showFound(words);
+    } else {
+      if (isNew) showItem(node);
+      draw(node); // before the scroll: it moves what is below
+    }
+    if (isNew && next !== "search") {
+      const [page, list] = (!isMove && history.state && history.state.place) || [0, 0];
       window.scrollTo(0, page);
       $("links").scrollTo(0, list);
     }
     isMove = false;
   }
 
-  // Before the item gives way to another, or to what a search finds
+  // How far down the page is, kept with its place in the browser's history: before it gives
+  // way to another or to a search, and after each scroll, for the browser's own Back.
   function keepPlace() {
-    if (shown && !$("item").hidden) places.set(shown.i, [window.scrollY, $("links").scrollTop]);
+    clearTimeout(scrolled);
+    if (shown === null || shown === "search") return;
+    history.replaceState({ ...history.state, place: [window.scrollY, $("links").scrollTop] }, "");
   }
+  let scrolled = 0;
+  const keepSoon = () => {
+    clearTimeout(scrolled);
+    scrolled = setTimeout(keepPlace, 200);
+  };
 
   function showFound(words) {
+    document.title = pageTitle;
     const { count, first } = graph.search(words, MOST_FOUND);
     const cutShort = count > first.length ? ", the first " + first.length : "";
     $("found-title").textContent = words
@@ -257,8 +281,8 @@
     }];
     drawn.forEach(({ boxes, headings }, k) => {
       const x = k ? right : left;
-      headings.forEach(({ words, y }) => elements.push({
-        data: { id: k + ":" + words, label: cut(words, chars, 1), width: box }, position: { x, y }, classes: "words",
+      headings.forEach(({ words, type, y }) => elements.push({
+        data: { id: k + ":type " + type, label: cut(words, chars, 1), width: box }, position: { x, y }, classes: "words",
       }));
       boxes.forEach(({ link, y }) => {
         const id = k + ":" + link.other.i;
@@ -321,7 +345,7 @@
     for (const link of links) {
       const above = link.type === type ? 0 : BOX.words;
       if (boxes.length && y + above + BOX.height > room) break;
-      if (above) headings.push({ words: wording(link.type, link.isOut), y: y + BOX.words / 2 - 2 });
+      if (above) headings.push({ words: wording(link.type, link.isOut), type: link.type, y: y + BOX.words / 2 - 2 });
       type = link.type;
       boxes.push({ link, y: y + above + BOX.height / 2 });
       y += above + BOX.height + BOX.gap;
@@ -339,13 +363,16 @@
   }
   $("graph").parentElement.onclick = (event) => {
     const node = drawnAt(event);
-    if (node) go(node);
+    if (node) tap(node, event);
   };
   $("graph").parentElement.onmousemove = (event) => {
     event.currentTarget.style.cursor = drawnAt(event) ? "pointer" : "";
   };
 
-  history.scrollRestoration = "manual"; // `places` does it, for the list of a wide window too
+  history.scrollRestoration = "manual"; // `keepPlace` does it, for the list of a wide window too
+  window.addEventListener("scroll", keepSoon, { passive: true });
+  $("links").addEventListener("scroll", keepSoon, { passive: true });
+  window.addEventListener("popstate", () => clearTimeout(scrolled));
   $("back").onclick = () => {
     keepPlace();
     history.back();
@@ -353,8 +380,7 @@
   $("search").oninput = () => {
     keepPlace();
     const isSearch = $("search").value.trim();
-    if (!isSearch) shown = null; // the item comes back where it was left
-    show();
+    show(); // without words, what was there comes back where it was left
     if (isSearch) window.scrollTo(0, 0);
   };
   $("search").onkeydown = (event) => {

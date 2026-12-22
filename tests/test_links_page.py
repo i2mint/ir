@@ -197,6 +197,13 @@ def test_a_file_that_all_links_of_a_type_share_is_said_once():
 
 
 @needs_node
+def test_each_link_says_its_file_when_they_differ():
+    links = [Link(x, "a", "mentions", source_file=f"{x}.md", source_line=n) for n, x in enumerate("bc", 1)]
+    said = _run(page_data(_graph(links)), GROUPS % "a")
+    assert said == [["← mentioned by", None, [["b", "b.md:1"], ["c", "c.md:2"]]]]
+
+
+@needs_node
 def test_that_links_come_from_no_file_is_said_once():
     data = page_data(_graph([Link("a", x, "depends_on") for x in "bc"]))
     [[_, said, links]] = _run(data, GROUPS % "a")
@@ -298,6 +305,7 @@ def browser_page(request, tmp_path):
 def _tap_drawing(tab, *, right):
     box = tab.locator("#graph").bounding_box()
     x = box["x"] + (box["width"] - 40 if right else 40)
+    tab.wait_for_timeout(350)  # a second tap at once is taken for a double one
     tab.mouse.click(x, box["y"] + 8 + 20 + 20)  # the first box, under the words of its type
 
 
@@ -315,6 +323,7 @@ def test_one_moves_around_and_comes_back(browser_page, chain):
     assert tab.is_hidden("#back")
     _tap_drawing(tab, right=False)
     _wait_for(tab, "e")
+    tab.wait_for_timeout(350)
     tab.click("#links button")
     _wait_for(tab, "The bread")
     assert tab.is_visible("#back")
@@ -342,6 +351,71 @@ def test_what_a_search_finds_is_in_sight_and_the_item_comes_back_where_it_was(br
     tab.click("#back")
     _wait_for(tab, "hub")
     assert tab.evaluate(place) == before
+
+
+PLACE = "[scrollY, document.getElementById('links').scrollTop]"
+SCROLL = "scrollTo(0, 2000); document.getElementById('links').scrollTo(0, 2000)"
+
+
+def _wait_place(tab, place):
+    tab.wait_for_function(f"(p) => JSON.stringify({PLACE}) === JSON.stringify(p)", arg=place, timeout=5000)
+
+
+def test_each_visit_keeps_its_own_place(browser_page):
+    links = [Link("hub", f"n{i}", "mentions") for i in range(200)]
+    tab = browser_page(_graph(links), None)
+    tab.evaluate("scrollTo(0, 700)")
+    tab.wait_for_timeout(300)
+    tab.locator("#found-list button").first.evaluate("(e) => e.click()")
+    _wait_for(tab, "hub")
+    assert tab.evaluate(PLACE) == [0, 0]
+    tab.evaluate(SCROLL)
+    left = tab.evaluate(PLACE)
+    tab.locator("#links button").nth(50).evaluate("(e) => e.click()")
+    _wait_for(tab, "n50")
+    tab.locator("#links button").first.evaluate("(e) => e.click()")
+    _wait_for(tab, "hub")
+    assert tab.evaluate(PLACE) == [0, 0]  # come to again, not come back to
+    tab.go_back()
+    tab.go_back()
+    _wait_for(tab, "hub")
+    _wait_place(tab, left)
+    tab.reload()
+    _wait_place(tab, left)
+    tab.go_back()
+    tab.wait_for_function("!document.getElementById('found').hidden")
+    assert tab.evaluate("scrollY") == 700 and tab.title() == "Links"
+
+
+def test_the_item_shown_already_opens_at_its_title_from_a_search(browser_page):
+    tab = browser_page(_graph([Link("hub", f"n{i}", "mentions") for i in range(200)]), "hub")
+    tab.fill("#search", "hub")
+    tab.locator("#found-list button").first.click()
+    tab.evaluate(SCROLL)
+    tab.fill("#search", "h")
+    tab.locator("#found-list button").first.evaluate("(e) => e.click()")
+    assert tab.inner_text("#title") == "hub" and tab.evaluate(PLACE) == [0, 0]
+
+
+def test_the_second_tap_of_a_double_one_moves_no_further(browser_page):
+    chain = _graph([Link(f"n{i}", f"n{i + 1}", "uses") for i in range(5)])
+    tab = browser_page(chain, "n0")
+    box = tab.locator("#graph").bounding_box()
+    tab.mouse.dblclick(box["x"] + box["width"] - 40, box["y"] + 48)
+    tab.wait_for_timeout(100)
+    assert tab.inner_text("#title") == "n1"
+
+
+def test_what_the_page_says_of_its_sources_shows(browser_page):
+    links = [Link("a", x, "uses", source_file="notes/a.md", source_line=1) for x in "bc"]
+    graph = LinkGraph(_graph(links, b="Plan", c="Plan").nodes, links, {"adrs": "denied"})
+    tab = browser_page(graph, "a")
+    assert tab.inner_text("#unread").endswith("missing: adrs.")
+    assert tab.inner_text("#links > .where") == "notes/a.md"
+    rows = tab.locator("#links li").all_inner_texts()
+    assert [r.split() for r in rows] == [["Plan", "b", "line", "1"], ["Plan", "c", "line", "1"]]
+    tab.fill("#search", "zzz")
+    assert tab.inner_text("#found-title") == "None of the 3 items of this page"
 
 
 def test_what_is_left_out_is_said_first(browser_page):
