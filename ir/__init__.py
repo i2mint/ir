@@ -234,7 +234,7 @@ def search(corpus, query, *, audience=None, **kwargs):
     ``audience`` (``"relay"``, ``"public"``) says who will see the hits: a corpus not open
     to them is refused, with :class:`ir.visibility.NotOpen`.
     """
-    corpus = opened_to(audience, corpus)
+    corpus = opened_to(audience, corpus, mode=kwargs.get("mode"))
     if isinstance(corpus, str):
         corpus = open_corpus_reused(corpus)
     return _search(corpus, query, **kwargs)

@@ -24,7 +24,8 @@ Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"`
   (:class:`NotOpen`), in the words they use for one that does not exist.
 
 Only what was indexed is then read, not the files as they are now: one can hold more than
-was indexed, or be a link to a file of another corpus. The links are those between things
+was indexed, or be a link to a file of another corpus. So ``mode="grep"`` is refused, and
+``find`` searches a scope that has it in its own default mode. The links are those between things
 in open corpora, or to what is not a file (an issue, a package): whether another file is
 there is not told.
 
@@ -163,14 +164,33 @@ def withheld_from(
     ]
 
 
-def opened_to(audience: str | None, corpora: Any) -> Any:
+#: Ranking modes that read the files as they are now, and not what was indexed.
+LIVE_MODES = ("grep",)
+
+
+def check_mode(audience: str | None, mode: str | None) -> None:
+    """``ValueError`` when ``mode`` reads files and ``audience`` is someone else than the owner.
+
+    >>> check_mode("owner", "grep"), check_mode("relay", "lexical")
+    (None, None)
+    """
+    if is_for_others(audience) and mode in LIVE_MODES:
+        raise ValueError(
+            f"mode={mode!r} reads the files as they are now, which may hold more than was "
+            "indexed: it is for the owner only"
+        )
+
+
+def opened_to(audience: str | None, corpora: Any, *, mode: str | None = None) -> Any:
     """``corpora`` as ``audience`` may search them, or :class:`NotOpen` if one is not open to it.
 
     ``corpora`` is a corpus or several, each by its name or opened. For someone else than
     the owner an opened one is given back by its name, to be opened again: it goes by the
     label of its name, and it may still hold what was read before that label was given. So
-    one that was never registered is its owner's.
+    one that was never registered is its owner's. ``mode`` is checked too
+    (:func:`check_mode`).
     """
+    check_mode(audience, mode)
     if not is_for_others(audience):
         return corpora
     is_one = not isinstance(corpora, (list, tuple))

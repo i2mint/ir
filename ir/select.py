@@ -681,6 +681,13 @@ def _default_body_loader(
     return None
 
 
+def _check_loader(loader: str | None) -> None:
+    if loader is not None and loader not in BODY_LOADERS:
+        raise ValueError(
+            f"unknown loader {loader!r}; expected one of {sorted(BODY_LOADERS)}"
+        )
+
+
 def _no_body(metadata: Mapping[str, Any]) -> None:
     """The body for somebody else than the owner: the file may hold more than was indexed."""
 
@@ -864,10 +871,7 @@ def disclose(
         load = _store_body_loader(store)
     elif loader is not None:
         if isinstance(loader, str):
-            if loader not in BODY_LOADERS:
-                raise ValueError(
-                    f"unknown loader {loader!r}; expected one of {sorted(BODY_LOADERS)}"
-                )
+            _check_loader(loader)
             loader = BODY_LOADERS[loader]()
         load = loader
     else:
@@ -1268,8 +1272,9 @@ def discover(
         ``top_score`` / ``floor`` / ``abstained``) and each disclosure carries
         its ``source``.
     """
-    corpus = opened_to(audience, corpus)
+    corpus = opened_to(audience, corpus, mode=mode)
     if is_for_others(audience) and store is None and not callable(loader):
+        _check_loader(loader)
         loader = _no_body
     rerank_id = _rerank_tag_of(search_kw)
     min_score = _drop_auto_floor_if_rescaled(min_score, search_kw)

@@ -290,9 +290,9 @@ def search(
     SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
     BM25; ``--prefix`` then also matches the last query word as a prefix.
     ``--audience relay`` (or ``public``) refuses a corpus not open to those who will see
-    the result (see `ir visibility`).
+    the result (see `ir visibility`), and ``--mode grep``, which reads files as they are now.
     """
-    _check_open("search", audience, name)
+    _check_open("search", audience, name, mode=mode)
     corpus = _open_ready(name)
     if len(corpus) == 0:
         return _empty_corpus_msg(name)
@@ -314,12 +314,12 @@ def search(
     return "\n".join(lines) or "(no matches)"
 
 
-def _check_open(verb, audience, corpora):
+def _check_open(verb, audience, corpora, *, mode=None):
     """End the command if ``audience`` may not see one of ``corpora``, before opening any."""
     from .visibility import opened_to
 
     try:
-        opened_to(audience, corpora)
+        opened_to(audience, corpora, mode=mode)
     except (LookupError, ValueError) as error:
         raise SystemExit(f"ir {verb}: {error}") from None
 
@@ -435,7 +435,7 @@ def discover(
     from .select import discover as _discover
 
     started = time.perf_counter()
-    _check_open("discover", audience, name)
+    _check_open("discover", audience, name, mode=mode)
     corpus = _open_ready(name)
     if len(corpus) == 0:
         return _empty_corpus_msg(name)

@@ -167,7 +167,7 @@ def _shared_overlap(prev: str, nxt: str, *, min_overlap: int) -> int:
     return 0
 
 
-def _stitch(
+def stitch(
     records: Sequence[Record], *, min_overlap: int = DFLT_MIN_STITCH_OVERLAP
 ) -> str:
     """Assemble plan-ordered records into one text, deduping chunker overlap.
@@ -262,7 +262,7 @@ def expand(
         artifact_id=hit.artifact_id,
         surface_kind=hit.surface_kind,
         score=float(hit.score),
-        text=_stitch(ordered),
+        text=stitch(ordered),
         record_ids=tuple(r.id for r in ordered),
         source=hit.source,
         surface_index=hit.surface_index,

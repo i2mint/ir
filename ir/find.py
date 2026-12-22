@@ -47,7 +47,7 @@ from .scopes import (
     load_scopes,
     split_names,
 )
-from .visibility import is_for_others, withheld_from
+from .visibility import LIVE_MODES, check_mode, is_for_others, withheld_from
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -802,6 +802,7 @@ def find(
     """
     started = time.perf_counter()
     to_others = is_for_others(audience)
+    check_mode(audience, mode)
     if to_others and lookup is find_by_id:
         lookup = functools.partial(find_by_id, read_files=False)
     withheld: list[str] = []
@@ -844,6 +845,8 @@ def find(
         if s not in searched_scopes and not set(withheld) & set(scopes[s].corpora)
     ]
     modes = corpus_modes(opened, scopes=scopes, kinds=kinds, mode=mode)
+    if to_others:  # a scope's own mode may read files
+        modes = {c: DFLT_MODE if m in LIVE_MODES else m for c, m in modes.items()}
 
     groups: dict[str, list[str]] = {}
     for name in opened:

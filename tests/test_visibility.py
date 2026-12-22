@@ -754,3 +754,90 @@ def test_a_preset_is_not_built_for_whom_it_is_not_open(world, monkeypatch):
     monkeypatch.setattr(cli, "build", lambda *a, **k: pytest.fail("built"))
     with pytest.raises(SystemExit, match="no corpus open"):
         cli.search("skills", "tea", audience="public")
+
+
+def test_grep_reads_files_and_is_the_owners(linked, capsys):
+    """What was added to a file since, or is behind a symbolic link, is not in the index."""
+    note = linked / "zeb.md"
+    note.write_text("zebras\n", encoding="utf-8")
+    _build_open("zeb", [{"id": "zeb", "text": "zebras", "path": str(note)}])
+    note.write_text("zebras\nNightfall layoffs\n", encoding="utf-8")
+    assert ir.discover("zeb", "Nightfall", mode="grep").results  # the owner's
+    scopes = {"zeb": Scope("zeb", ("zeb",), mode="grep")}
+    asks = [
+        lambda: ir.search("zeb", "Nightfall", mode="grep", audience="public"),
+        lambda: ir.discover("zeb", "Nightfall", mode="grep", audience="public"),
+        lambda: ir.discover(["zeb"], "Nightfall", mode="grep", audience="public"),
+        lambda: ir.tools.search(
+            "Nightfall", corpus="zeb", mode="grep", audience="public"
+        ),
+        lambda: ir.make_search("zeb", mode="grep", audience="public")("Nightfall"),
+        lambda: _find("Nightfall", mode="grep", audience="public", scopes=scopes),
+    ]
+    for ask in asks:
+        with pytest.raises(ValueError, match="for the owner only"):
+            ask()
+    for verb in (ir.cli.search, ir.cli.discover):
+        with pytest.raises(SystemExit, match="for the owner only"):
+            verb("zeb", "Nightfall", mode="grep", audience="public")
+    assert _find("Nightfall", mode=None, scopes=scopes).hits  # by its scope's mode
+    found = _find("Nightfall", mode=None, audience="public", scopes=scopes)
+    assert found.mode == "hybrid" and "Nightfall" not in repr(
+        [h.to_dict() for h in found.hits]
+    )
+
+
+def test_an_unknown_loader_is_refused_for_others_too(linked):
+    with pytest.raises(ValueError, match="unknown loader"):
+        ir.discover(
+            "open_notes", "tea", mode="lexical", audience="relay", loader="nope"
+        )
+
+
+def test_the_indexed_text_of_a_long_file_has_its_links(linked):
+    """Its chunks are put in order: a block of code then ends where it ends."""
+    from ir.links import link_graph
+
+    folder = linked / "long"
+    folder.mkdir()
+    for n in range(4):
+        (folder / f"doc{n}.md").write_text(
+            f"# Title {n}\n\n"
+            + "\n\n".join(
+                "Calm words about brewing tea. " * (j % 7 + 1)
+                + f"See [it](doc{(n + j) % 4}.md) and acme/x#{n * 100 + j}."
+                + (
+                    "\n\n```\n" + "x " * 200 + f"\nacme/code#{j}\n```"
+                    if j % 4 == 0
+                    else ""
+                )
+                for j in range(30)
+            ),
+            encoding="utf-8",
+        )
+    ir.registry.register("long", "files", root=str(folder))
+    ir.build(ir.CorpusSource.from_files(str(folder), name="long"), embedder="light")
+    ir.registry.set_visibility("long", "relay")
+
+    def links(**kw):
+        graph = link_graph("long", **kw)
+        titles = {n["title"] for n in graph.nodes.values() if n["indexed"]}
+        return {(x.src, x.type, x.dst) for x in graph.links}, titles
+
+    assert links(audience="relay") == links()
+    assert links()[1] == {f"Title {n}" for n in range(4)}
+
+
+def test_a_folder_is_placed_at_its_readme(linked):
+    from ir.links import link_graph
+
+    one = linked / "one"
+    text = "# One\n\n[g](docs/g.md)\n"
+    items = [
+        {"id": "acme/one", "text": text, "path": str(one)},
+        {"id": "right", "text": "# G", "path": str(one / "docs" / "g.md")},
+        {"id": "wrong", "text": "# G", "path": str(linked / "docs" / "g.md")},
+    ]
+    _build_open("repos", items)
+    graph = link_graph("repos", audience="public")
+    assert [x.dst for x in graph.links] == ["repos:right"]

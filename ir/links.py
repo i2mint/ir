@@ -52,6 +52,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+import numpy as np
+
+from .base import Record
 from .config import cache_dir, excluded_patterns
 from .find import LOCAL_PATH_KEYS, git_origin, live_redactor, open_built_corpus
 from .graph import normalize_dist_name
@@ -68,7 +71,7 @@ PART_OF = "part_of"
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 2
+_GRAPH_VERSION = 3
 
 #: Graphs kept in the cache folder beside the default one, for calls with ``corpora=``.
 _MAX_KEPT = 4
@@ -537,13 +540,13 @@ def documents(
     repos: dict[Path, str | None] = {}
     for corpus_name, corpus in corpora.items():
         may_quote_files = read_files and bool(live_redactor(corpus)("x"))
-        artifacts: dict[str, tuple[dict, list[str]]] = {}
+        artifacts: dict[str, tuple[dict, list[Record]]] = {}
         _ids, metas = corpus.store.metas()
         for meta in metas:
             extra = meta.get("metadata") or {}
-            _, texts = artifacts.setdefault(meta["artifact_id"], (extra, []))
-            texts.append(meta.get("text", ""))
-        for artifact_id, (fields, texts) in artifacts.items():
+            _, records = artifacts.setdefault(meta["artifact_id"], (extra, []))
+            records.append(_record_of(meta))
+        for artifact_id, (fields, records) in artifacts.items():
             path = next(
                 (str(fields[k]) for k in LOCAL_PATH_KEYS if fields.get(k)), None
             )
@@ -559,18 +562,43 @@ def documents(
                     file = None
             doc = LinkDocument(
                 f"{corpus_name}:{artifact_id}",
-                "\n".join(texts) if text is None else text,
+                _indexed_text(records) if text is None else text,
                 path=str(file) if file else None,
-                place=None if read_files else _place_of(path, fields),
+                place=None if read_files else _place_of(path),
                 repo=_repo_of(file.parent, known=repos) if file else None,
                 fields=fields,
             )
             yield doc, _node_of(doc, corpus_name, artifact_id, path=path)
 
 
-def _place_of(path: str | None, fields: Mapping[str, Any]) -> str | None:
-    """The file an item's text is of, by its fields alone: a package's is its README."""
-    return os.path.join(path, "README.md") if path and "deps" in fields else path
+def _record_of(meta: Mapping[str, Any]) -> Record:
+    """A stored record without its vector."""
+    return Record(
+        id="",
+        artifact_id=meta["artifact_id"],
+        surface_kind=meta.get("surface_kind", ""),
+        surface_index=meta.get("surface_index") or 0,
+        text=meta.get("text", ""),
+        vector=np.empty(0, dtype=np.float32),
+    )
+
+
+def _indexed_text(records: Sequence[Record]) -> str:
+    """The text of an artifact, from its records: in their order, what two chunks share once.
+
+    In the order they are stored in, a chunk that begins in a block of code would turn the
+    rest of the text into code, or code into text.
+    """
+    from .expand import stitch
+
+    return stitch(sorted(records, key=lambda record: record.surface_index))
+
+
+def _place_of(path: str | None) -> str | None:
+    """The file an item's text is of, by its path alone: a folder's is its README."""
+    if path and Path(path).suffix.lower() not in _TEXT_SUFFIXES:
+        return os.path.join(path, "README.md")
+    return path
 
 
 def _node_of(doc: LinkDocument, corpus: str, artifact_id: str, *, path) -> dict:
