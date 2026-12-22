@@ -415,3 +415,270 @@ def test_an_index_redacted_earlier_is_not_shown_unredacted(world):
     corpus = _build("t_mix", records, redact=None)  # unchanged: stays redacted
     assert GH not in _stored_text(corpus)
     assert GH not in live_redactor(corpus)(f"use {GH}")
+
+
+# ----- a new redaction id repairs in both directions (issue #238) ----- #
+
+
+def _greedy(text):
+    """An older default redaction that took too much: every ``sk-`` slug."""
+    import re
+
+    return re.sub(r"sk-[a-z0-9-]{8,}", "[redacted api-key-sk]", text)
+
+
+_greedy.redact_id = "secrets-0"
+
+
+def _counting(monkeypatch):
+    """The texts embedded from now on (the build's embedder still runs)."""
+    from ir import index
+
+    texts, embed = [], index._embed
+
+    def spy(emb, batch, input_type):
+        texts.extend(batch)
+        return embed(emb, batch, input_type)
+
+    monkeypatch.setattr(index, "_embed", spy)
+    return texts
+
+
+SLUG = "sk-" + "learn-pipeline-guide"
+
+
+def test_a_rebuild_restores_what_an_older_redaction_took_too_much_of(
+    world, monkeypatch
+):
+    records = [
+        {"id": "over", "text": f"see {SLUG} for more", "owner": SLUG},
+        {"id": "plain", "text": "nothing here"},
+        {"id": "real", "text": f"deploy with {GH} today"},
+    ]
+    corpus = _build(
+        "t_over",
+        records,
+        keys=["owner"],
+        redact=lambda t: _greedy(redact_secrets(t)),
+    )
+    # as the default redaction of an earlier version would have recorded it
+    for key, entry in list(corpus.store.ledger_items()):
+        corpus.store.set_ledger_entry(key, {**entry, "redact_id": "secrets-0"})
+    assert SLUG not in _stored_text(corpus)
+
+    embedded = _counting(monkeypatch)
+    rebuilt = _build("t_over", records, keys=["owner"])
+    stored = _stored_text(rebuilt)
+    assert f"see {SLUG} for more" in stored and GH not in stored
+    ids = {e["artifact_id"]: e["redact_id"] for _k, e in rebuilt.store.ledger_items()}
+    assert set(ids.values()) == {redact_secrets.redact_id}
+    # only the artifact that differs is embedded again
+    assert embedded and all(SLUG in text for text in embedded)
+
+    embedded.clear()
+    _build("t_over", records, keys=["owner"])
+    assert embedded == []  # looked at once
+
+
+def test_over_redacted_metadata_alone_is_repaired(world):
+    records = [{"id": "m", "text": "plain", "owner": SLUG}]
+    _build("t_meta", records, keys=["owner"], redact=_greedy)
+    _ids, metas = _build("t_meta", records, keys=["owner"]).store.metas()
+    assert metas[0]["metadata"]["owner"] == SLUG
+
+
+def test_a_custom_redaction_is_undone_by_the_default_one(world):
+    def initials(text):  # leaves no mark
+        return text.replace("Ada Lovelace", "A.L.")
+
+    records = [{"id": "c", "text": "written by Ada Lovelace"}]
+    assert "A.L." in _stored_text(_build("t_custom", records, redact=initials))
+    assert "Ada Lovelace" in _stored_text(_build("t_custom", records))
+
+
+def test_a_new_redaction_id_does_not_synthesize_again_where_nothing_is_redacted(world):
+    calls = []
+
+    def synthesize(artifact):
+        calls.append(artifact.id)
+        return "a synopsis"
+
+    texts = {"clean": "nothing to hide", "keyed": f"deploy with {GH}"}
+
+    def build(redact):
+        strategy = ir.with_synopsis(
+            ir.WholeText(), synthesize=synthesize, synthesizer_id="test"
+        )
+        source = ir.CorpusSource.from_mapping(texts, name="t_syn", strategy=strategy)
+        return ir.build(source, embedder="light", redact=redact)
+
+    build(_greedy)
+    calls.clear()
+    build(redact_secrets)
+    assert calls == ["keyed"]
+
+
+def test_a_repair_killed_half_way_is_done_again(world, monkeypatch):
+    from ir.store import CorpusStore
+
+    words = " ".join(f"word{i}" for i in range(900))
+    records = [{"id": "d", "text": f"{SLUG} {words} {SLUG}"}]
+
+    def swallow(text):  # takes the slug and most of the text with it
+        return text if SLUG not in text else "see [redacted api-key-sk] end"
+
+    swallow.redact_id = "secrets-0"
+    _build("t_kill", records, redact=swallow)
+
+    put, n = CorpusStore.put_record, []
+
+    def dying(self, record):
+        if len(n) == 2:
+            raise KeyboardInterrupt
+        n.append(record.id)
+        put(self, record)
+
+    monkeypatch.setattr(CorpusStore, "put_record", dying)
+    with pytest.raises(KeyboardInterrupt):
+        _build("t_kill", records)
+    monkeypatch.setattr(CorpusStore, "put_record", put)
+    repaired = _build("t_kill", records)
+    fresh = _build("t_fresh", records)
+    assert set(repaired.store.record_ids()) == set(fresh.store.record_ids())
+    assert set(_stored_text(repaired).split()) >= set(words.split())
+    # ... and no record is left behind when the document goes
+    assert len(_build("t_kill", [{"id": "other", "text": "x"}])) == 1
+
+
+@pytest.mark.parametrize("then", ["same", "removed", "shortened", "reverted"])
+def test_a_build_stopped_at_any_write_leaves_nothing_wrong_behind(world, then):
+    from ir.retrieve import records_for_artifact
+    from ir.store import CorpusStore
+
+    class Stopping:
+        """A store that raises at its ``left``-th write."""
+
+        def __init__(self, store, left):
+            self._store, self.left = store, left
+
+        def __getattr__(self, name):
+            method = getattr(self._store, name)
+            if name not in ("put_record", "delete_record", "set_ledger_entry"):
+                return method
+
+            def write(*args):
+                if not self.left:
+                    raise KeyboardInterrupt
+                self.left -= 1
+                return method(*args)
+
+            return write
+
+    def build(store, text):
+        docs = {"other": "stays"} | ({} if text is None else {"d": text})
+        source = ir.CorpusSource.from_mapping(
+            docs, name="t", strategy=ir.Chunked(chunk_size=80, overlap=0)
+        )
+        return ir.build(source, store=store, embedder="light")
+
+    def stored(store):
+        ledger = {e["artifact_id"]: e for _k, e in store.ledger_items()}
+        return {rid: store.meta[rid] for rid in store.record_ids()}, ledger
+
+    def text(word, n):
+        return " ".join(f"{word}{i}" for i in range(n))
+
+    for old, new in ((text("old", 30), text("new", 60)), (text("old", 60), "tiny")):
+        after = {"same": new, "removed": None, "shortened": "short", "reverted": old}
+        fresh = CorpusStore.memory()
+        build(fresh, after[then])
+        for left in range(100):
+            store = CorpusStore.memory()
+            build(store, old)
+            try:
+                build(Stopping(store, left), new)
+            except KeyboardInterrupt:
+                assert records_for_artifact(store, "d")  # still readable
+                build(store, after[then])
+                assert stored(store) == stored(fresh), left
+            else:
+                break
+        assert 3 < left < 99
+
+
+def test_a_new_artifact_not_written_yet_reads_as_unknown(world):
+    from ir.base import ledger_key
+    from ir.retrieve import NoLedgerEntry, records_for_artifact
+
+    corpus = _build("t_new", [{"id": "a", "text": "x"}])
+    entry = {"artifact_id": "b", "version": None, "strategy_id": None}
+    corpus.store.set_ledger_entry(ledger_key("b"), {**entry, "record_ids": ["r1"]})
+    with pytest.raises(NoLedgerEntry):
+        records_for_artifact(corpus, "b")
+
+
+def test_a_redaction_mark_cut_by_a_chunk_edge_is_found(world):
+    def build(redact=redact_secrets):
+        source = ir.CorpusSource.from_mapping(
+            {"e": "x" * 194 + f" {SLUG} " + "tail " * 60},
+            name="t_edge",
+            strategy=ir.Chunked(chunk_size=200, overlap=0),
+        )
+        return ir.build(source, embedder="light", redact=redact)
+
+    corpus = build(_greedy)
+    _ids, metas = corpus.store.metas()
+    assert not any("redacted" in m["text"] for m in metas)
+    build()
+    assert "[red" not in _stored_text(build())
+
+
+def test_a_custom_redaction_may_have_any_id(world):
+    def custom(text):
+        return text.replace("Ada", "A.")
+
+    custom.redact_id = 7
+    records = [{"id": "s", "text": "by Ada"}]
+    _build("t_seven", records, redact=custom)
+    assert "by Ada" in _stored_text(_build("t_seven", records))
+
+
+def _as_indexed_before(corpus):
+    """Mark ``corpus`` as indexed by an earlier default redaction."""
+    for key, entry in list(corpus.store.ledger_items()):
+        corpus.store.set_ledger_entry(key, {**entry, "redact_id": "secrets-0"})
+
+
+def test_a_secret_no_stored_chunk_shows_whole_is_redone(world):
+    def build(redact):
+        source = ir.CorpusSource.from_mapping(
+            {"e": "x" * 185 + f" {GH} " + "tail " * 60},
+            name="t_cut",
+            strategy=ir.Chunked(chunk_size=200, overlap=0),
+        )
+        return ir.build(source, embedder="light", redact=redact)
+
+    corpus = build(None)
+    assert GH not in _stored_text(corpus) and GH[-12:] in _stored_text(corpus)
+    _as_indexed_before(corpus)
+    assert GH[-12:] not in _stored_text(build(redact_secrets))
+
+
+def test_a_secret_in_stored_metadata_only_is_redone(world):
+    source = ir.CorpusSource.from_mapping(
+        {"m": "plain text"}, name="t_only", metadata_of=lambda aid, raw: {"owner": GH}
+    )
+    _as_indexed_before(ir.build(source, embedder="light", redact=None))
+    _ids, metas = ir.build(source, embedder="light").store.metas()
+    assert GH not in str(metas)
+
+
+def test_an_over_redacted_text_is_found_without_its_brackets(world):
+    corpus = _build("t_mark", [{"id": "m", "text": f"see {SLUG}"}])
+    _as_indexed_before(corpus)
+    (rid,) = corpus.store.record_ids()  # as a normalizer would have folded it
+    corpus.store.meta[rid] = {
+        **corpus.store.meta[rid],
+        "text": "see Redacted api key sk",
+    }
+    assert SLUG in _stored_text(_build("t_mark", [{"id": "m", "text": f"see {SLUG}"}]))

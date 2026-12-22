@@ -24,6 +24,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Changed
 
+- The next build after a change of the default redaction repairs what an earlier version redacted too much, not only too little: an artifact that something was redacted in is compared with a fresh plan and embedded again only if it differs (with a synopsis strategy, those artifacts are summarised again). The redaction id is now `secrets-4`, so every index is looked at once. An index built with a custom `redact` has every artifact compared; one that a default build has already gone over since keeps the custom redaction until it is built anew ([#238](https://github.com/i2mint/ir/issues/238))
 - The old words of a document that was pruned or edited leave the FTS5 file during the build, and no longer linger in it after a sync (a process that still holds the earlier corpus open can write them back until it reopens it); `ir find` applies to a description read from a file the redaction its corpus was built with ([#234](https://github.com/i2mint/ir/issues/234))
 - `ir find` expands each query from the synonym ledger by default (identity while the ledger is empty or names none of its words; `formulate=None` turns it off). `ir eval find` does not, unless given `formulate=`, so its numbers stay reproducible ([#218](https://github.com/i2mint/ir/issues/218))
 - `ir find` shows a Markdown hit's frontmatter `description` (agents, skills) instead of the line its matched chunk starts with ([#218](https://github.com/i2mint/ir/issues/218))
