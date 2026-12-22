@@ -17,6 +17,7 @@ ir.index
       build
       open_corpus
       open_corpus_reused
+      redaction_of
    
    .. rubric:: Classes
 

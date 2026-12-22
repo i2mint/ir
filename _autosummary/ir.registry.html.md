@@ -29,8 +29,10 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 
 ### Functions
 
-| [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
+| [`awaits_build`](#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                               |
 |--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
+| [`definition_id`](#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
 | [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
 | [`policy_for`](#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
 | [`register`](#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
@@ -46,12 +48,41 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 
 Kinds that need parameters, so they are never auto-registered from a bare name.
 
+### ir.registry.awaits_build(name, entry)
+
+Whether the index of `name` is not known to hold only what `entry` defines.
+
+It is known when the last full build that ended read this very definition, as
+[`source_for()`](#ir.registry.source_for) gives it. So an index of an earlier definition, one that Python code
+built from a source of its own, and one that cannot be read all await a build.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### ir.registry.built_presets()
 
 The presets with a built corpus on this machine, registered or not.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.registry.definition_id(entry)
+
+What `entry` says a build is to read, as a digest that a full build leaves in its index.
+
+A relative folder in an entry from an older ir is another one in every working folder,
+and so is the digest.
+
+```pycon
+>>> notes = {"kind": "files", "params": {"root": "notes"}}
+>>> definition_id(notes) == definition_id({**notes, "visibility": "relay"})
+True
+>>> definition_id(notes) == definition_id({**notes, "params": {"root": "blog"}})
+False
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.registry.get(name)
 

@@ -187,6 +187,9 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.</p
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.open_corpus_reused" title="ir.index.open_corpus_reused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_corpus_reused</span></code></a>(name)</p></td>
 <td><p><a class="reference internal" href="#ir.index.open_corpus" title="ir.index.open_corpus"><code class="xref py py-func docutils literal notranslate"><span class="pre">open_corpus()</span></code></a>, but the same object while the stored corpus is unchanged.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.redaction_of" title="ir.index.redaction_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redaction_of</span></code></a>(store)</p></td>
+<td><p>What the records of <code class="docutils literal notranslate"><span class="pre">store</span></code> went through: <code class="docutils literal notranslate"><span class="pre">"default"</span></code>, <code class="docutils literal notranslate"><span class="pre">"custom"</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Classes</p>
@@ -253,12 +256,17 @@ A rebuild <em>without</em> an extractor leaves existing edges untouched
 (they are only refreshed by re-running with one, and only cleared per
 artifact by the <code class="docutils literal notranslate"><span class="pre">full</span></code> prune below) — so dropping <code class="docutils literal notranslate"><span class="pre">edge_extractor</span></code>
 does not wipe a graph.</p></li>
+<li><p><strong>time</strong> (<em>One build</em><em> of </em><em>a corpus on disk runs at a</em>)</p></li>
+<li><p><strong>apart</strong> (<em>from another process. Where the disk has no file locks they are not kept</em>)</p></li>
+<li><p><strong>and</strong></p></li>
+<li><p><strong>definition</strong> (<em>then the index is not taken to be that</em><em> of </em><em>the registered</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.index.Corpus" title="ir.index.Corpus"><code class="xref py py-class docutils literal notranslate"><span class="pre">Corpus</span></code></a></span></p>
 </dd>
 </dl>
+<p>:param (<a class="reference internal" href="ir.registry.html#ir.registry.awaits_build" title="ir.registry.awaits_build"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.registry.awaits_build()</span></code></a>).:</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.index.open_corpus">
@@ -298,6 +306,19 @@ name use it.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.index.redaction_of">
+<span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">redaction_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/index.html#redaction_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.redaction_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.redaction_of'">¶</a></dt>
+<dd><p>What the records of <code class="docutils literal notranslate"><span class="pre">store</span></code> went through: <code class="docutils literal notranslate"><span class="pre">"default"</span></code>, <code class="docutils literal notranslate"><span class="pre">"custom"</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p>A reader of the source files applies the same before showing a file’s text. Read from
+the ledger, not from the last build: <code class="docutils literal notranslate"><span class="pre">redact=None</span></code> leaves what an earlier build
+redacted as it is.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -310,6 +331,7 @@ name use it.</p>
 <li><a :data-current="activeSection === '#ir.index.build'" class="reference internal" href="#ir.index.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus'" class="reference internal" href="#ir.index.open_corpus"><code class="docutils literal notranslate"><span class="pre">open_corpus()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus_reused'" class="reference internal" href="#ir.index.open_corpus_reused"><code class="docutils literal notranslate"><span class="pre">open_corpus_reused()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.index.redaction_of'" class="reference internal" href="#ir.index.redaction_of"><code class="docutils literal notranslate"><span class="pre">redaction_of()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -323,7 +345,7 @@ name use it.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=b16b4167"></script>
+<script src="../_static/documentation_options.js?v=8693cb0d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

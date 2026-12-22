@@ -20,6 +20,7 @@ ir.visibility
       is_for_others
       is_open_to
       opened_to
+      shown_to
       validate_audience
       visibility_of
       withheld_from

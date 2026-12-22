@@ -14,7 +14,9 @@ ir.registry
 
    .. autosummary::
    
+      awaits_build
       built_presets
+      definition_id
       get
       policy_for
       register

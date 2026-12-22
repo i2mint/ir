@@ -13,7 +13,8 @@ Record kinds, one JSON object per line:
 - `find`: `query_id, ts, caller, session, query, scopes, corpora, k, mode, hits
   [{source, id, score}], outcome (hits | abstained | zero | timeout | error), skipped_scopes,
   skipped_corpora, latency_ms` (and `error` when the outcome is one; `verb` when the
-  search was a step of another verb, as `related`);
+  search was a step of another verb, as `related`; `audience` when it was asked for
+  someone else than the owner, and `withheld_corpora`, those not open to them);
 - `feedback`: `query_id, ts, caller, wanted, wrong, found_elsewhere`.
 
 The log is a seam (`log=`): anything with `append(record)` and iteration over

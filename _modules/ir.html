@@ -317,7 +317,7 @@
 </span><span id="line-114"><span class="p">)</span>
 </span><span id="line-115"><span class="kn">from</span><span class="w"> </span><span class="nn">.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_search</span>
 </span><span id="line-116"><span class="kn">from</span><span class="w"> </span><span class="nn">.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">search</span> <span class="k">as</span> <span class="n">search_tool</span>
-</span><span id="line-117"><span class="kn">from</span><span class="w"> </span><span class="nn">.visibility</span><span class="w"> </span><span class="kn">import</span> <span class="n">opened_to</span>
+</span><span id="line-117"><span class="kn">from</span><span class="w"> </span><span class="nn">.visibility</span><span class="w"> </span><span class="kn">import</span> <span class="n">opened_to</span><span class="p">,</span> <span class="n">shown_to</span>
 </span><span id="line-118"><span class="kn">from</span><span class="w"> </span><span class="nn">.traverse</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span id="line-119">    <span class="n">WalkPolicy</span><span class="p">,</span>
 </span><span id="line-120">    <span class="n">WalkState</span><span class="p">,</span>
@@ -443,18 +443,20 @@
 </span><span id="line-235"><span class="sd">    to them is refused, with :class:`ir.visibility.NotOpen`.</span>
 </span><span id="line-236"><span class="sd">    """</span>
 </span><span id="line-237">    <span class="n">corpus</span> <span class="o">=</span> <span class="n">opened_to</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="n">corpus</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">))</span>
-</span><span id="line-238">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-239">        <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus_reused</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
-</span><span id="line-240">    <span class="k">return</span> <span class="n">_search</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+</span><span id="line-238">    <span class="k">if</span> <span class="p">(</span><span class="n">doc_filter</span> <span class="o">:=</span> <span class="n">shown_to</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"doc_filter"</span><span class="p">)))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-239">        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"doc_filter"</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc_filter</span>
+</span><span id="line-240">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-241">        <span class="n">corpus</span> <span class="o">=</span> <span class="n">open_corpus_reused</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+</span><span id="line-242">    <span class="k">return</span> <span class="n">_search</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
-</span><span id="line-241">
-</span><span id="line-242">
-</span><span id="line-243"><span class="c1"># The evaluation harness is reachable as ``ir.eval`` (its ``ef`` imports are</span>
-</span><span id="line-244"><span class="c1"># lazy, so this does not weigh down ``import ir``). Kept out of ``__all__`` so a</span>
-</span><span id="line-245"><span class="c1"># star-import does not shadow the ``eval`` builtin. ``ir.eval_gen`` is the</span>
-</span><span id="line-246"><span class="c1"># build-time case generator (its ``aix`` import is lazy too).</span>
-</span><span id="line-247"><span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="nb">eval</span>  <span class="c1"># noqa: E402,F401  (submodule attribute: ir.eval)</span>
-</span><span id="line-248"><span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">eval_gen</span>  <span class="c1"># noqa: E402,F401  (submodule attribute: ir.eval_gen)</span>
+</span><span id="line-243">
+</span><span id="line-244">
+</span><span id="line-245"><span class="c1"># The evaluation harness is reachable as ``ir.eval`` (its ``ef`` imports are</span>
+</span><span id="line-246"><span class="c1"># lazy, so this does not weigh down ``import ir``). Kept out of ``__all__`` so a</span>
+</span><span id="line-247"><span class="c1"># star-import does not shadow the ``eval`` builtin. ``ir.eval_gen`` is the</span>
+</span><span id="line-248"><span class="c1"># build-time case generator (its ``aix`` import is lazy too).</span>
+</span><span id="line-249"><span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="nb">eval</span>  <span class="c1"># noqa: E402,F401  (submodule attribute: ir.eval)</span>
+</span><span id="line-250"><span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">eval_gen</span>  <span class="c1"># noqa: E402,F401  (submodule attribute: ir.eval_gen)</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -468,7 +470,7 @@
 </footer>
     </div>
     
-    <script src="../_static/documentation_options.js?v=b16b4167"></script>
+    <script src="../_static/documentation_options.js?v=8693cb0d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

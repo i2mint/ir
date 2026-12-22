@@ -376,3 +376,4 @@ that may pass on what it finds. `public`: anyone. `ir find --audience relay` the
 searches only what is open to that audience. A scope’s `visibility` in scopes.toml
 counts too, and the strictest holds. A corpus with a label of its own that is
 registered with another definition becomes its owner’s: build it, then label it.
+One that awaits a build of its definition is its owner’s until then, and marked so.

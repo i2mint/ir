@@ -327,8 +327,8 @@ package directory’s git `origin` is that repository.
 
 What to apply to text read from a source file of `corpus` before showing it.
 
-The redaction its build used: the default one (also for a corpus that does not say),
-nothing for a corpus built with `redact=None`. A custom callable cannot be reopened
+The redaction its build used (read in the ledger when the config does not say): the
+default one, nothing for a corpus built with `redact=None`. A custom callable cannot be reopened
 from the store, so its corpus’s files are not quoted (`""`): the indexed text, which
 did go through it, is shown instead.
 

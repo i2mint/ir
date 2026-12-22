@@ -26,6 +26,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
 | [`open_corpus_reused`](#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
+| [`redaction_of`](#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
 
 ### Classes
 
@@ -84,8 +85,14 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
     (they are only refreshed by re-running with one, and only cleared per
     artifact by the `full` prune below) — so dropping `edge_extractor`
     does not wipe a graph.
+  * **time** (*One build* *of* *a corpus on disk runs at a*)
+  * **apart** (*from another process. Where the disk has no file locks they are not kept*)
+  * **and**
+  * **definition** (*then the index is not taken to be that* *of* *the registered*)
 * **Return type:**
   [`Corpus`](#ir.index.Corpus)
+
+:param ([`ir.registry.awaits_build()`](ir.registry.html.md#ir.registry.awaits_build)).:
 
 ### ir.index.open_corpus(name, `*`, embedder=None, query_normalize=None)
 
@@ -122,3 +129,14 @@ name use it.
 
 * **Return type:**
   [`Corpus`](#ir.index.Corpus)
+
+### ir.index.redaction_of(store)
+
+What the records of `store` went through: `"default"`, `"custom"` or `None`.
+
+A reader of the source files applies the same before showing a file’s text. Read from
+the ledger, not from the last build: `redact=None` leaves what an earlier build
+redacted as it is.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

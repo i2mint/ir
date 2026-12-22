@@ -588,8 +588,8 @@ package directory’s git <code class="docutils literal notranslate"><span class
 <dt class="sig sig-object py" id="ir.find.live_redactor">
 <span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">live_redactor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">corpus</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/find.html#live_redactor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.live_redactor" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.live_redactor'">¶</a></dt>
 <dd><p>What to apply to text read from a source file of <code class="docutils literal notranslate"><span class="pre">corpus</span></code> before showing it.</p>
-<p>The redaction its build used: the default one (also for a corpus that does not say),
-nothing for a corpus built with <code class="docutils literal notranslate"><span class="pre">redact=None</span></code>. A custom callable cannot be reopened
+<p>The redaction its build used (read in the ledger when the config does not say): the
+default one, nothing for a corpus built with <code class="docutils literal notranslate"><span class="pre">redact=None</span></code>. A custom callable cannot be reopened
 from the store, so its corpus’s files are not quoted (<code class="docutils literal notranslate"><span class="pre">""</span></code>): the indexed text, which
 did go through it, is shown instead.</p>
 <dl class="field-list simple">
@@ -721,7 +721,7 @@ none: the description is then what was indexed.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=b16b4167"></script>
+<script src="../_static/documentation_options.js?v=8693cb0d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

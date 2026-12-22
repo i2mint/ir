@@ -53,6 +53,7 @@ repository of a bare `#12`).
 | [`describe`](#ir.links.describe)(around)                                 | An [`ego()`](#ir.links.ego) document as text: one line per link, with where it was read.                                                |
 | [`documents`](#ir.links.documents)(corpora, \*[, exclude, read_files])    | `(document, node)` for each artifact of `corpora` (`{name: corpus}`).                                                                                                 |
 | [`ego`](#ir.links.ego)(node_id, \*[, depth, types, limit, graph])   | [`LinkGraph.ego()`](#ir.links.LinkGraph.ego) in `graph` (default: [`link_graph()`](#ir.links.link_graph) of every corpus). |
+| [`exclusion`](#ir.links.exclusion)(patterns)                              | `(path) -> whether it is under one of the exclude ``patterns`.                                                                                                        |
 | [`field_links`](#ir.links.field_links)(doc)                                 | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
 | [`github_links`](#ir.links.github_links)(doc)                                | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
 | [`link_graph`](#ir.links.link_graph)([corpora, refresh, open_corpus, ...]) | The links of the built `corpora` (default: every registered one).                                                                                                     |
@@ -62,6 +63,7 @@ repository of a bare `#12`).
 | [`make_graph`](#ir.links.make_graph)(docs, \*[, extractors, exclude, ...]) | The [`LinkGraph`](#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
 | [`markdown_links`](#ir.links.markdown_links)(doc)                              | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
 | [`notes_on`](#ir.links.notes_on)(node)                                   | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
+| [`real_path`](#ir.links.real_path)(path)                                  | Where the symbolic links of `path` lead; itself when no file can have that name.                                                                                      |
 | [`skill_mentions`](#ir.links.skill_mentions)(doc)                              | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
 | [`wiki_links`](#ir.links.wiki_links)(doc)                                  | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
 
@@ -234,6 +236,13 @@ disk: a file can hold more than was indexed, or be a link to another corpus’s.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### ir.links.exclusion(patterns)
+
+`(path) -> whether it is under one of the exclude ``patterns`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
 ### ir.links.field_links(doc)
 
 What the index records as a field: a package’s `deps`, a skill’s `parent`.
@@ -329,6 +338,13 @@ What a reader has to know of a node that is not simply an indexed thing.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.links.real_path(path)
+
+Where the symbolic links of `path` lead; itself when no file can have that name.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.links.skill_mentions(doc)
 

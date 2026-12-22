@@ -14,9 +14,11 @@ or `ir.registry.register(..., visibility=)`) or on a scope that names it (`visib
 in `scopes.toml`). Where several apply the strictest holds. What nobody labelled is the owner’s, and so are a
 corpus missing from the registry and a label that cannot be read.
 
-A label speaks of what is in the index. A corpus with a label of its own that is then
-defined otherwise goes back to its owner: build it again before labelling it, since until
-then the index holds what the old definition read.
+A label speaks of what is in the index. A corpus that is then defined otherwise goes back
+to its owner, and cannot be labelled until a full build of its registered definition
+(`ir build NAME`) has ended, since until then the index holds what the old one read. The
+same goes for an index made by an ir from before this check, and for one that Python code
+built from a source of its own. One that only a scope labels is its owner’s meanwhile.
 
 Who is asking is for the caller to say, with `audience="relay"` or `"public"`:
 
@@ -30,6 +32,9 @@ was indexed, or be a link to a file of another corpus. So `mode="grep"` is refus
 `find` searches a scope that has it in its own default mode. The links are those between things
 in open corpora, or to what is not a file (an issue, a package): whether another file is
 there is not told.
+
+What the exclude file names (`~/.config/ir/exclude`) is not shown to them either, even
+when it was indexed before it was excluded.
 
 Without `audience` nothing is left out, whatever the labels. A label is per corpus: it
 does not tell the private items of a mixed corpus from the others. `ir info`, `ir ls`,
@@ -45,14 +50,15 @@ read no label.
 
 ### Functions
 
-| [`check_mode`](#ir.visibility.check_mode)(audience, mode)                      | `ValueError` when `mode` reads files and `audience` is someone else than the owner.                                            |
-|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`is_for_others`](#ir.visibility.is_for_others)(audience)                         | Whether `audience` is someone else than the owner; `ValueError` if there is no such.                                           |
-| [`is_open_to`](#ir.visibility.is_open_to)(visibility, audience)                | Whether a corpus labelled `visibility` may be shown to `audience`.                                                             |
-| [`opened_to`](#ir.visibility.opened_to)(audience, corpora, \*[, mode])        | `corpora` as `audience` may search them, or [`NotOpen`](#ir.visibility.NotOpen) if one is not open to it. |
-| [`validate_audience`](#ir.visibility.validate_audience)(value, \*[, what])            | `value` if it is one of [`AUDIENCES`](#ir.visibility.AUDIENCES), else a `ValueError` naming them.           |
-| [`visibility_of`](#ir.visibility.visibility_of)(corpus, \*[, scopes, registered]) | The label of `corpus`: the strictest of its own and of the scopes naming it.                                                   |
-| [`withheld_from`](#ir.visibility.withheld_from)(audience, corpora, \*[, scopes])  | Those of `corpora` that `audience` may not see; none for the owner or `None`.                                                  |
+| [`check_mode`](#ir.visibility.check_mode)(audience, mode)                      | `ValueError` when `mode` reads files and `audience` is someone else than the owner.                                                              |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`is_for_others`](#ir.visibility.is_for_others)(audience)                         | Whether `audience` is someone else than the owner; `ValueError` if there is no such.                                                             |
+| [`is_open_to`](#ir.visibility.is_open_to)(visibility, audience)                | Whether a corpus labelled `visibility` may be shown to `audience`.                                                                               |
+| [`opened_to`](#ir.visibility.opened_to)(audience, corpora, \*[, mode])        | `corpora` as `audience` may search them, or [`NotOpen`](#ir.visibility.NotOpen) if one is not open to it.                   |
+| [`shown_to`](#ir.visibility.shown_to)(audience[, doc_filter, patterns])      | `doc_filter` (of [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search)), and for others not what is excluded. |
+| [`validate_audience`](#ir.visibility.validate_audience)(value, \*[, what])            | `value` if it is one of [`AUDIENCES`](#ir.visibility.AUDIENCES), else a `ValueError` naming them.                             |
+| [`visibility_of`](#ir.visibility.visibility_of)(corpus, \*[, scopes, registered]) | The label of `corpus`: the strictest of its own and of the scopes naming it.                                                                     |
+| [`withheld_from`](#ir.visibility.withheld_from)(audience, corpora, \*[, scopes])  | Those of `corpora` that `audience` may not see; none for the owner or `None`.                                                                    |
 
 ### Exceptions
 
@@ -130,6 +136,16 @@ one that was never registered is its owner’s. `mode` is checked too
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
+### ir.visibility.shown_to(audience, doc_filter=None, `*`, patterns=None)
+
+`doc_filter` (of [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search)), and for others not what is excluded.
+
+A file that was indexed and then named in the exclude file is in the index until the
+next build. `patterns`: instead of those of the exclude file.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### ir.visibility.validate_audience(value, `*`, what='audience')
 
 `value` if it is one of [`AUDIENCES`](#ir.visibility.AUDIENCES), else a `ValueError` naming them.
@@ -147,9 +163,9 @@ which needs a label under each.
 
 ```pycon
 >>> from ir.scopes import Scope
->>> scopes = [Scope("s", ("notes", "blog", "gone"), visibility="public")]
->>> entries = {"notes": {"visibility": "relay"}, "blog": {}}
->>> [visibility_of(c, scopes=scopes, registered=entries) for c in ("notes", "blog", "gone")]
+>>> scopes = [Scope("s", ("demo_a", "demo_b", "demo_c"), visibility="public")]
+>>> entries = {"demo_a": {"visibility": "relay"}, "demo_b": {}}
+>>> [visibility_of(c, scopes=scopes, registered=entries) for c in scopes[0].corpora]
 ['relay', 'public', 'owner']
 ```
 

@@ -20,6 +20,7 @@ ir.links
       describe
       documents
       ego
+      exclusion
       field_links
       github_links
       link_graph
@@ -29,6 +30,7 @@ ir.links
       make_graph
       markdown_links
       notes_on
+      real_path
       skill_mentions
       wiki_links
    

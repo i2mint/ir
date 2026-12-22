@@ -55,7 +55,7 @@ Smart-default constructors cover the common ways to define a source:
 
 Folder-name prefix of a private companion repository at the projects root.
 
-### *class* ir.sources.CorpusSource(name, scope, indexing_strategy=WholeText(), change_signal=<function content_hash_signal>, embedder='default', metadata_of=None)
+### *class* ir.sources.CorpusSource(name, scope, indexing_strategy=WholeText(), change_signal=<function content_hash_signal>, embedder='default', metadata_of=None, definition=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -67,6 +67,12 @@ Default change signal: a content hash of the raw payload.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### definition *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Which registered definition this is ([`ir.registry.definition_id()`](ir.registry.html.md#ir.registry.definition_id)), if it is one.
+An index built from it can be opened to others, so a source that `dataclasses.replace`
+makes of it with another scope or strategy needs `definition=None`.
 
 #### *classmethod* from_claude_sessions(`*`, name='sessions', since=90, projects=None, include_full=False, include_session_title=True, max_sessions=None, root=None, fetcher=None, strategy=None, \*\*kwargs)
 
