@@ -260,7 +260,7 @@ def search(
     *,
     k=10,
     mode="dense",
-    fusion="rrf",
+    fusion=None,
     rerank=None,
     rerank_text="surface",
     expand=False,
@@ -272,10 +272,10 @@ def search(
     """Search a built corpus and print the top-k hits.
 
     mode: dense (cosine) | lexical (BM25) | hybrid (dense + BM25 fused). fusion
-    (hybrid only): rrf (rank-based, default) | blend (magnitude-preserving;
-    better abstention separability — see ir_08). ``--rerank cross-encoder`` adds
-    the cross-encoder precision stage (needs the ``ir[rerank]`` extra; without it
-    the search warns and keeps the first-stage ranking); ``--rerank-text``
+    (hybrid only): rrf (rank-based, default unless the corpus sets its own) | blend
+    (magnitude-preserving; better abstention separability — see ir_08).
+    ``--rerank cross-encoder`` adds the cross-encoder precision stage (needs the
+    ``ir[rerank]`` extra; without it the search warns and keeps the first-stage ranking); ``--rerank-text``
     picks what it reads: surface (default) | artifact. Reranked scores are on the
     reranker's own scale. ``--expand`` also searches the query's variants from the
     synonym ledger (``ir synonyms``) and fuses them (best score per artifact across
@@ -297,7 +297,7 @@ def search(
         query,
         k=k,
         mode=mode,
-        fusion=fusion,
+        fusion=fusion,  # None: the corpus's own default (or rrf) decides
         **_rerank_kw(rerank, rerank_text),
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
