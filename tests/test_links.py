@@ -399,10 +399,12 @@ def _build_records(name, *records):
 
 
 @pytest.mark.parametrize("audience", [None, "relay"])
-def test_a_link_to_a_file_of_several_records_is_to_none_of_them(world, audience):
+def test_a_link_to_a_file_of_several_records_is_to_none_of_them(
+    world, audience, monkeypatch
+):
     log, note = world / "log.md", world / "note.md"
     log.write_text("# Log\n\nMonday, see [the log](log.md).\n\nTuesday\n")
-    note.write_text("# Note\n\nIt is in [the log](log.md).\n")
+    note.write_text("# Note\n\nIt is in [the log](log.md), that is [[log]].\n")
     text = "Monday, see [the log](log.md)."
     _build_records(
         "days",
@@ -415,6 +417,8 @@ def test_a_link_to_a_file_of_several_records_is_to_none_of_them(world, audience)
     file = f"file:{log.as_posix()}"
     assert graph.neighbors("days:note") == [file]
     assert graph.nodes[file]["ambiguous"] and not graph.nodes[file]["dangling"]
+    monkeypatch.chdir(world)
+    assert graph.resolve("log.md") == graph.resolve(str(log)) == file
     assert graph.neighbors("days:rec1") == []  # its own file
     assert not graph.links_at("days:rec1") and not graph.links_at("days:rec2")
 
@@ -432,7 +436,7 @@ def test_the_corpus_of_the_link_settles_which_record_of_a_file_it_is_to(world):
     _build_records("a_note", {"id": "n", "text": note.read_text(), "path": str(note)})
     graph = link_graph()
     assert graph.neighbors("whole:note") == ["whole:log"]  # one record in its own corpus
-    assert graph.nodes[graph.neighbors("a_note:n")[0]]["ambiguous"]  # "days" comes first
+    assert graph.neighbors("a_note:n") == ["whole:log"]  # and not "days", the first by name
 
 
 def test_a_readme_linked_into_an_excluded_folder_is_not_read(world, tmp_path):

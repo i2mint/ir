@@ -672,13 +672,13 @@ class _Index:
         self._grouped: dict[tuple, tuple[int, dict]] = {}
 
     def find(self, target: str, *, near: str) -> tuple[str | None, bool]:
-        """The node ``target`` names in a link of the node ``near``, and whether several do.
+        """The id ``target`` names in a link of the node ``near``, and whether several have it.
 
         Of several things that answer to a name, the one in the same folder; if that does
         not settle it, none, rather than a guess. One file indexed in two corpora is one
-        thing: its node in the corpus of ``near``, else in the first by name. When that corpus
-        has several records of the file, the link is to none of them in particular; one that
-        ``near`` makes to its own file is to itself.
+        thing: its node in the corpus of ``near``, else in the first by name that has one
+        record of it. When there are only several records of a file, the link is to the file,
+        and to none of them in particular; one that ``near`` makes to its own file is to itself.
         """
         form, _, name = target.partition(":")
         if form == "skill":  # ``plugin:skill`` is listed under the skill's own name
@@ -703,10 +703,14 @@ class _Index:
         by_corpus: dict[str, list[str]] = defaultdict(list)
         for id_ in same:
             by_corpus[self._nodes[id_]["corpus"]].append(id_)
-        records = (
-            by_corpus.get(self._nodes[near]["corpus"]) or min(by_corpus.items())[1]
-        )
-        return (records[0], False) if len(records) == 1 else (None, True)
+        own = by_corpus.get(self._nodes[near]["corpus"])
+        for records in (
+            [own] if own else [by_corpus[name] for name in sorted(by_corpus)]
+        ):
+            if len(records) == 1:
+                return records[0], False
+        path = self._nodes[same[0]]["path"]
+        return (f"file:{Path(path).as_posix()}" if path else None), True
 
     def _things(self, form: str, name: str, found: Sequence[str]) -> tuple[int, dict]:
         """How many files ``found`` are, and ``{folder: {file: [ids]}}``."""
@@ -802,6 +806,10 @@ class LinkGraph:
         if issue and (id_ := _github_id(*issue.groups())) in self.nodes:
             return id_
         path = os.path.abspath(os.path.expanduser(name))
+        # the links to a file of several records are at the file, not at one of them
+        file = f"file:{Path(path).as_posix()}"
+        if file in self.nodes and self.nodes[file]["ambiguous"]:
+            return file
         for matches in (
             lambda node: node["id"].partition(":")[2] == name,
             lambda node: node["path"] in (name, path),
@@ -968,8 +976,8 @@ def make_graph(
             return target
         near = link.src if link.src in nodes else link.dst
         found, is_ambiguous = index.find(target, near=near)
-        if found is None:
-            found = redact_location(target)
+        if found is None or is_ambiguous:
+            found = redact_location(found or target)
             if is_ambiguous:
                 ambiguous.add(found)
             if not labels.get(found):
