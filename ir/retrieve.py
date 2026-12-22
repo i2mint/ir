@@ -1271,7 +1271,9 @@ def records_for_artifact(
     Raises:
         NoLedgerEntry: the ledger has no entry for *artifact_id* (an unknown
             artifact, or a corpus built without :func:`ir.index.build`'s
-            ledger bookkeeping). A ``KeyError`` subclass.
+            ledger bookkeeping), or a build has not written any of its records
+            yet. A ``KeyError`` subclass. While a build is writing them, or after it
+            was stopped, those written so far are returned.
         KeyError: an entry exists but lists a record missing from the store
             (a stale ledger: interrupted build or out-of-band
             ``delete_record``) — data corruption, named in the message.
@@ -1287,16 +1289,22 @@ def records_for_artifact(
             f"no ledger entry for artifact {artifact_id!r}: unknown artifact, "
             f"or a corpus built without ledger bookkeeping"
         )
+    # An artifact being written is ledgered without a version, under every id it may hold.
+    is_unfinished = entry.get("version", "") is None and not entry.get("strategy_id")
     records = []
     for rid in entry.get("record_ids", []):
         try:
             records.append(store.get_record(rid))
         except KeyError:
+            if is_unfinished:
+                continue
             raise KeyError(
                 f"ledger entry for artifact {artifact_id!r} lists record "
                 f"{rid!r}, which is missing from the store (stale ledger — "
                 f"interrupted build or out-of-band delete?); rebuild the corpus"
             ) from None
+    if is_unfinished and not records:
+        raise NoLedgerEntry(f"artifact {artifact_id!r} is not written yet: rebuild")
     if surface_kind is not None:
         records = [r for r in records if r.surface_kind == surface_kind]
     return sorted(records, key=lambda r: r.surface_index)

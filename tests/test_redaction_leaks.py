@@ -550,6 +550,99 @@ def test_a_repair_killed_half_way_is_done_again(world, monkeypatch):
     assert len(_build("t_kill", [{"id": "other", "text": "x"}])) == 1
 
 
+@pytest.mark.parametrize("then", ["same", "removed", "shortened", "reverted"])
+def test_a_build_stopped_at_any_write_leaves_nothing_wrong_behind(world, then):
+    from ir.retrieve import records_for_artifact
+    from ir.store import CorpusStore
+
+    class Stopping:
+        """A store that raises at its ``left``-th write."""
+
+        def __init__(self, store, left):
+            self._store, self.left = store, left
+
+        def __getattr__(self, name):
+            method = getattr(self._store, name)
+            if name not in ("put_record", "delete_record", "set_ledger_entry"):
+                return method
+
+            def write(*args):
+                if not self.left:
+                    raise KeyboardInterrupt
+                self.left -= 1
+                return method(*args)
+
+            return write
+
+    def build(store, text):
+        docs = {"other": "stays"} | ({} if text is None else {"d": text})
+        source = ir.CorpusSource.from_mapping(
+            docs, name="t", strategy=ir.Chunked(chunk_size=80, overlap=0)
+        )
+        return ir.build(source, store=store, embedder="light")
+
+    def stored(store):
+        ledger = {e["artifact_id"]: e for _k, e in store.ledger_items()}
+        return {rid: store.meta[rid] for rid in store.record_ids()}, ledger
+
+    def text(word, n):
+        return " ".join(f"{word}{i}" for i in range(n))
+
+    for old, new in ((text("old", 30), text("new", 60)), (text("old", 60), "tiny")):
+        after = {"same": new, "removed": None, "shortened": "short", "reverted": old}
+        fresh = CorpusStore.memory()
+        build(fresh, after[then])
+        for left in range(100):
+            store = CorpusStore.memory()
+            build(store, old)
+            try:
+                build(Stopping(store, left), new)
+            except KeyboardInterrupt:
+                assert records_for_artifact(store, "d")  # still readable
+                build(store, after[then])
+                assert stored(store) == stored(fresh), left
+            else:
+                break
+        assert 3 < left < 99
+
+
+def test_a_new_artifact_not_written_yet_reads_as_unknown(world):
+    from ir.base import ledger_key
+    from ir.retrieve import NoLedgerEntry, records_for_artifact
+
+    corpus = _build("t_new", [{"id": "a", "text": "x"}])
+    entry = {"artifact_id": "b", "version": None, "strategy_id": None}
+    corpus.store.set_ledger_entry(ledger_key("b"), {**entry, "record_ids": ["r1"]})
+    with pytest.raises(NoLedgerEntry):
+        records_for_artifact(corpus, "b")
+
+
+def test_a_redaction_mark_cut_by_a_chunk_edge_is_found(world):
+    def build(redact=redact_secrets):
+        source = ir.CorpusSource.from_mapping(
+            {"e": "x" * 194 + f" {SLUG} " + "tail " * 60},
+            name="t_edge",
+            strategy=ir.Chunked(chunk_size=200, overlap=0),
+        )
+        return ir.build(source, embedder="light", redact=redact)
+
+    corpus = build(_greedy)
+    _ids, metas = corpus.store.metas()
+    assert not any("redacted" in m["text"] for m in metas)
+    build()
+    assert "[red" not in _stored_text(build())
+
+
+def test_a_custom_redaction_may_have_any_id(world):
+    def custom(text):
+        return text.replace("Ada", "A.")
+
+    custom.redact_id = 7
+    records = [{"id": "s", "text": "by Ada"}]
+    _build("t_seven", records, redact=custom)
+    assert "by Ada" in _stored_text(_build("t_seven", records))
+
+
 def _as_indexed_before(corpus):
     """Mark ``corpus`` as indexed by an earlier default redaction."""
     for key, entry in list(corpus.store.ledger_items()):

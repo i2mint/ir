@@ -190,8 +190,8 @@ def build(
         strings are replaced, see :mod:`ir.secret_scan`); ``None`` stores them as
         they are. An artifact indexed under other redaction is looked at once and
         redone only if what is stored would change, whether it was redacted too little
-        or too much; with ``None``, what is indexed stays as it is. Artifact ids are
-        never changed.
+        or too much; with ``None``, what is indexed stays as it is, except an artifact
+        that a stopped build left unfinished. Artifact ids are never changed.
     edge_extractor : an optional :data:`~ir.graph.EdgeExtractor`
         (``(artifact_id, filter_fields) -> {edge_type: [target]}``) that
         populates the corpus's semantic ``links`` graph (see :mod:`ir.graph`;
@@ -227,7 +227,7 @@ def build(
         calls).
         """
         before = entry.get("redact_id")
-        if before and not before.startswith(DEFAULT_REDACT_ID):
+        if before and not str(before).startswith(DEFAULT_REDACT_ID):
             return True  # a custom redaction leaves no mark to look for
         # A token cut across a chunk edge matches no single stored chunk, so the whole
         # text is looked at too.
@@ -239,9 +239,11 @@ def build(
             (meta.get("text", ""), meta.get("metadata", {}))
             for meta in map(store.meta.__getitem__, entry.get("record_ids", []))
         ]
-        return (
-            before and REDACTED_MARK in json.dumps(stored, default=str).lower()
-        ) or redact_values(stored, redact, by_key=by_key) != stored
+        # The mark itself may be cut in two by a chunk edge, so the texts are joined too.
+        shown = json.dumps(stored, default=str) + "".join(text for text, _ in stored)
+        return (before and REDACTED_MARK in shown.lower()) or redact_values(
+            stored, redact, by_key=by_key
+        ) != stored
 
     def surfaces_to_store(plan, fields) -> list[tuple[str, int, str, dict]]:
         """``(kind, index, text, metadata)`` of each surface, redacted, as stored."""
