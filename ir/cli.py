@@ -273,9 +273,9 @@ def search(
 
     mode: dense (cosine) | lexical (BM25) | hybrid (dense + BM25 fused). fusion
     (hybrid only): rrf (rank-based, default unless the corpus sets its own) | blend
-    (magnitude-preserving; better abstention separability — see ir_08). ``--rerank cross-encoder`` adds
-    the cross-encoder precision stage (needs the ``ir[rerank]`` extra; without it
-    the search warns and keeps the first-stage ranking); ``--rerank-text``
+    (magnitude-preserving; better abstention separability — see ir_08).
+    ``--rerank cross-encoder`` adds the cross-encoder precision stage (needs the
+    ``ir[rerank]`` extra; without it the search warns and keeps the first-stage ranking); ``--rerank-text``
     picks what it reads: surface (default) | artifact. Reranked scores are on the
     reranker's own scale. ``--expand`` also searches the query's variants from the
     synonym ledger (``ir synonyms``) and fuses them (best score per artifact across

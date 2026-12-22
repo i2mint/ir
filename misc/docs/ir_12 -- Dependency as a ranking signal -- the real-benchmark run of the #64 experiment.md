@@ -213,6 +213,6 @@ ir.open_corpus("skills").store.set_search_defaults({"fusion": "blend"})
 ir calibrate-min-score skills cases.jsonl --persist   # then: ir discover skills "..." --min-score auto
 ```
 
-The default reaches `ir discover`, `ir find`, `ir calibrate-min-score` and `ir.search(mode="hybrid")` over that corpus, but not the `ir search` command, which names its fusion itself. Without `--persist` no floor is stored, and `--min-score auto` has nothing to apply.
+The default reaches `ir search`, `ir discover`, `ir find`, `ir calibrate-min-score` and `ir.search(mode="hybrid")` over that corpus. Without `--persist` no floor is stored, and `--min-score auto` has nothing to apply.
 
 **The cases** are fewer than in ir_08 §8 and written another way: 100, 100 and 80 artifacts drawn at random among those with more than 150 characters of text, one query each by a language model that saw a description with the name masked, and no search result; queries that named their target were dropped. One gold per query (and its copies, on `skills`), so recall and precision are lower bounds. `packages` and `skills` are built from live checkouts, so the third decimal moves from day to day. The files hold queries about private corpora and are not committed.
