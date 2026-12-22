@@ -54,9 +54,18 @@ The `by_key` for [`redact_values()`](#ir.secret_scan.redact_values) when `redact
 
 `text` with each long random string replaced by the start of its hash.
 
+A string joined to a word is masked too, when 32 letters and digits or more of it
+stand without a separator. Not masked: a joined token whose own `-`, `_`, `+` or
+`/` leaves no 32 in a row (one is enough in a token of 40 characters; about half of
+the base64 ones), which reads as a path; when 32 do stand in a row, only they are
+masked, and the rest of the token stays. Masked without need: a file id of 44
+characters, a hash glued to letters, or a long name with a digit and no separator.
+
 ```pycon
 >>> mask_random_strings("a plain title")
 'a plain title'
+>>> mask_random_strings("notes/" + "Zk3vQ9tLw8XbR2mN" + "c7YpJ5sHd4GfUa1E" + ".md")
+'notes/[random string, sha1 7e394d90].md'
 ```
 
 * **Return type:**
@@ -127,6 +136,15 @@ made of digits only after a word and `pass:` (`db pass: <digits>`), which reads 
 `second pass: 1000000 rows`, or after `passed`, `passing` or `passenger`, or
 given to a `pass` in the shape of a decimal, a date or a time. Nor is any after a
 `pass` joined to a word (`DBPASS`), which could be `bypass` or `compass`.
+
+Nor are these seen: a value under 6 characters; what follows `secrets:`,
+`tokens:` or `api_keys:` (often names or counts); a list under any name, or a
+mapping whose keys are not password-like names (`credentials:` then `bob: <x>`);
+and a random string joined by `/`, `-`, `_` or `=` to a lower-case word of
+three letters or more (`notes/<token>.md`, `session=<token>`), or, when it has no
+capitals, to anything (`a1-<token>`), which is how links and file names are made.
+[`mask_random_strings()`](#ir.secret_scan.mask_random_strings) does mask most of those. A long random string of its own
+is seen wherever it stands, under `secrets:` or in a list as well.
 
 ```pycon
 >>> suspect_kinds("db password: " + "hunter" + "2x")

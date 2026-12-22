@@ -1,4 +1,4 @@
-> built 2026-12-22 06:25 UTC from 0b11206 (master) · ir 0.1.136. Details: build_info.json
+> built 2026-12-22 14:46 UTC from 70e0dfd (master) · ir 0.1.137. Details: build_info.json
 
 # index.html.md
 
@@ -2823,11 +2823,16 @@ broader detector ([`suspect_kinds()`](_autosummary/ir.secret_scan.html.md#ir.sec
 | [`AuditReport`](_autosummary/ir.audit.html.md#ir.audit.AuditReport)(name[, built, artifacts, ...])   | One corpus: artifact counts by folder, and the artifacts to look at.   |
 |-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
 
-### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict(), suspects=dict())
+### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict(), suspects=dict(), ids=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One corpus: artifact counts by folder, and the artifacts to look at.
+
+`excluded`, `secrets` and `suspects` name an artifact by a label fit to print:
+its id, with what looks like a secret masked, and a hash when two labels are the
+same. `ids` gives the id behind each label. It may hold a secret, so neither
+`str` nor `repr` shows it; `dataclasses.asdict` does.
 
 ### ir.audit.DFLT_DEPTH *= 2*
 
@@ -2851,7 +2856,8 @@ Audit the built corpus `name`. Reads every record; writes nothing.
 `scan` names the secrets of known formats; `suspect` the broader finds for a
 person to look at (`None` skips them). `suspect` is not given the paths and
 links of a record’s metadata, whose slugs and ids look random. In the ids and folders
-of the report, what a rule takes for a secret is masked.
+of the report (`scan` is given each of those too), what a rule takes for a secret
+is masked; `AuditReport.ids` leads from a masked id back to the real one.
 
 * **Return type:**
   [`AuditReport`](_autosummary/ir.audit.html.md#ir.audit.AuditReport)
@@ -9431,9 +9437,18 @@ The `by_key` for [`redact_values()`](_autosummary/ir.secret_scan.html.md#ir.secr
 
 `text` with each long random string replaced by the start of its hash.
 
+A string joined to a word is masked too, when 32 letters and digits or more of it
+stand without a separator. Not masked: a joined token whose own `-`, `_`, `+` or
+`/` leaves no 32 in a row (one is enough in a token of 40 characters; about half of
+the base64 ones), which reads as a path; when 32 do stand in a row, only they are
+masked, and the rest of the token stays. Masked without need: a file id of 44
+characters, a hash glued to letters, or a long name with a digit and no separator.
+
 ```pycon
 >>> mask_random_strings("a plain title")
 'a plain title'
+>>> mask_random_strings("notes/" + "Zk3vQ9tLw8XbR2mN" + "c7YpJ5sHd4GfUa1E" + ".md")
+'notes/[random string, sha1 7e394d90].md'
 ```
 
 * **Return type:**
@@ -9504,6 +9519,15 @@ made of digits only after a word and `pass:` (`db pass: <digits>`), which reads 
 `second pass: 1000000 rows`, or after `passed`, `passing` or `passenger`, or
 given to a `pass` in the shape of a decimal, a date or a time. Nor is any after a
 `pass` joined to a word (`DBPASS`), which could be `bypass` or `compass`.
+
+Nor are these seen: a value under 6 characters; what follows `secrets:`,
+`tokens:` or `api_keys:` (often names or counts); a list under any name, or a
+mapping whose keys are not password-like names (`credentials:` then `bob: <x>`);
+and a random string joined by `/`, `-`, `_` or `=` to a lower-case word of
+three letters or more (`notes/<token>.md`, `session=<token>`), or, when it has no
+capitals, to anything (`a1-<token>`), which is how links and file names are made.
+[`mask_random_strings()`](_autosummary/ir.secret_scan.html.md#ir.secret_scan.mask_random_strings) does mask most of those. A long random string of its own
+is seen wherever it stands, under `secrets:` or in a list as well.
 
 ```pycon
 >>> suspect_kinds("db password: " + "hunter" + "2x")
@@ -11505,18 +11529,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 06:25 UTC** from commit 0b11206 on branch master, for **ir 0.1.136** (from pyproject.toml).
+This documentation was built on **2026-12-22 14:46 UTC** from commit 70e0dfd on branch master, for **ir 0.1.137** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.136) is ahead of the latest release on PyPI (0.1.135): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0b112065f559fb1744e8533f6e1f050498910aeb |
+| Commit              | 70e0dfdae6574446d5fa2601e2cbe54bc024122f |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11527,9 +11549,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50989548340                                                                   |
+| Run          | 51085956946                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 0b112065f559fb1744e8533f6e1f050498910aeb (in the history of the built commit) |
+| Event commit | 70e0dfdae6574446d5fa2601e2cbe54bc024122f (in the history of the built commit) |
 
 ## Tools
 
@@ -11554,13 +11576,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.135, older than the documented version (0.1.136).
+Latest release: 0.1.137, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 0b112065f559fb1744e8533f6e1f050498910aeb
+git checkout 70e0dfdae6574446d5fa2601e2cbe54bc024122f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T06:25:11Z",
+  "built_at": "2026-12-22T14:46:52Z",
   "package": {
     "name": "ir",
-    "version": "0.1.136",
+    "version": "0.1.137",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "0b112065f559fb1744e8533f6e1f050498910aeb",
-    "short_commit": "0b11206",
+    "commit": "70e0dfdae6574446d5fa2601e2cbe54bc024122f",
+    "short_commit": "70e0dfd",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/0b112065f559fb1744e8533f6e1f050498910aeb",
+    "commit_url": "https://github.com/i2mint/ir/commit/70e0dfdae6574446d5fa2601e2cbe54bc024122f",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "0b112065f559fb1744e8533f6e1f050498910aeb",
+    "sha": "70e0dfdae6574446d5fa2601e2cbe54bc024122f",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "50989548340",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/50989548340",
+    "run_id": "51085956946",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/51085956946",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.135",
-    "relation": "ahead",
+    "latest": "0.1.137",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 0b112065f559fb1744e8533f6e1f050498910aeb\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 70e0dfdae6574446d5fa2601e2cbe54bc024122f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.136) is ahead of the latest release on PyPI (0.1.135): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

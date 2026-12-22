@@ -26,11 +26,16 @@ broader detector ([`suspect_kinds()`](ir.secret_scan.html.md#ir.secret_scan.susp
 | [`AuditReport`](#ir.audit.AuditReport)(name[, built, artifacts, ...])   | One corpus: artifact counts by folder, and the artifacts to look at.   |
 |-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
 
-### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict(), suspects=dict())
+### *class* ir.audit.AuditReport(name, built=True, artifacts=0, folders=dict(), excluded=list(), secrets=dict(), suspects=dict(), ids=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One corpus: artifact counts by folder, and the artifacts to look at.
+
+`excluded`, `secrets` and `suspects` name an artifact by a label fit to print:
+its id, with what looks like a secret masked, and a hash when two labels are the
+same. `ids` gives the id behind each label. It may hold a secret, so neither
+`str` nor `repr` shows it; `dataclasses.asdict` does.
 
 ### ir.audit.DFLT_DEPTH *= 2*
 
@@ -54,7 +59,8 @@ Audit the built corpus `name`. Reads every record; writes nothing.
 `scan` names the secrets of known formats; `suspect` the broader finds for a
 person to look at (`None` skips them). `suspect` is not given the paths and
 links of a record’s metadata, whose slugs and ids look random. In the ids and folders
-of the report, what a rule takes for a secret is masked.
+of the report (`scan` is given each of those too), what a rule takes for a secret
+is masked; `AuditReport.ids` leads from a masked id back to the real one.
 
 * **Return type:**
   [`AuditReport`](#ir.audit.AuditReport)

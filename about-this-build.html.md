@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-22 06:25 UTC** from commit 0b11206 on branch master, for **ir 0.1.136** (from pyproject.toml).
+This documentation was built on **2026-12-22 14:46 UTC** from commit 70e0dfd on branch master, for **ir 0.1.137** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.136) is ahead of the latest release on PyPI (0.1.135): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0b112065f559fb1744e8533f6e1f050498910aeb |
+| Commit              | 70e0dfdae6574446d5fa2601e2cbe54bc024122f |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50989548340                                                                   |
+| Run          | 51085956946                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 0b112065f559fb1744e8533f6e1f050498910aeb (in the history of the built commit) |
+| Event commit | 70e0dfdae6574446d5fa2601e2cbe54bc024122f (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.135, older than the documented version (0.1.136).
+Latest release: 0.1.137, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 0b112065f559fb1744e8533f6e1f050498910aeb
+git checkout 70e0dfdae6574446d5fa2601e2cbe54bc024122f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
