@@ -247,6 +247,17 @@ ir related "storage decisions" --types supersedes,amends --scope research
 
 The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label, so a result is for you, not for relaying unread. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
 
+To look around by hand, make a page:
+
+```python
+from pathlib import Path
+from ir.links_page import page
+
+Path("links.html").write_text(page(focus="my_repo/docs/adr/0012-storage.md"), encoding="utf-8")
+```
+
+It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. With `focus`, it holds only what is at most two links away; without, the whole graph and a search box. It shows titles and paths of your files, so it is as private as they are.
+
 ### Graph & traverse (opt-in)
 
 Artifacts refer to each other — a package depends on packages, a skill has a parent. `ir` models those as a **semantic link graph**: a typed-edge `links` view on the store, populated at build time by an `EdgeExtractor`.

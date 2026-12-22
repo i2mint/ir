@@ -724,6 +724,10 @@ class LinkGraph:
         out = (link for link in self._around.get(node_id, ()) if link.src == node_id)
         return list(dict.fromkeys(x.dst for x in out if edge_type in (None, x.type)))
 
+    def links_at(self, node_id: str) -> Sequence[Link]:
+        """The links with ``node_id`` at either end."""
+        return self._around.get(node_id, ())
+
     def resolve(self, name: str) -> str:
         """The id of the node ``name`` stands for.
 
