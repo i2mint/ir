@@ -68,7 +68,7 @@ PART_OF = "part_of"
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 1
+_GRAPH_VERSION = 2
 
 #: Graphs kept in the cache folder beside the default one, for calls with ``corpora=``.
 _MAX_KEPT = 4
@@ -684,7 +684,8 @@ def _outside_node(id_: str, label: str, *, ambiguous: bool) -> dict:
         name = f"ADR {name.rpartition('#')[2]}"
     return {
         "id": id_,
-        "title": f"{name}: {label}" if label and label != name else name,
+        # a label such as "#12" says nothing that "owner/repo#12" does not
+        "title": f"{name}: {label}" if label and not name.endswith(label) else name,
         "kind": {"github": "issue", "wiki": "document", "adr": "document"}.get(
             form, form
         ),

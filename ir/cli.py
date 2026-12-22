@@ -554,7 +554,15 @@ def find(
 
 
 def neighbors(
-    name, *, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False
+    name,
+    *,
+    types=None,
+    depth=1,
+    limit=50,
+    corpora=None,
+    refresh=False,
+    json=False,
+    page=None,
 ):
     """Show what NAME links to and what links to it, with the line each link is on.
 
@@ -565,15 +573,24 @@ def neighbors(
     ``--depth 2`` adds the neighbours' neighbours; ``--limit`` is how many to show.
     ``--corpora reports,skills`` reads only those (default: every built one). The first
     call after a build takes a few seconds; ``--refresh`` reads the files again.
-    ``--json`` prints a nodes-and-links document.
+    ``--json`` prints a nodes-and-links document. ``--page links.html`` writes a web page
+    to look around from NAME instead, as far as two links away (``--types``, ``--depth``
+    and ``--limit`` do not apply to it).
     """
     import json as _json
+    from pathlib import Path
 
     from .links import describe, link_graph
     from .scopes import split_names
 
     try:
         graph = link_graph(split_names(corpora) or None, refresh=refresh)
+        if page:
+            from .links_page import page as page_of
+
+            text = page_of(focus=name, graph=graph)
+            Path(page).expanduser().write_text(text, encoding="utf-8")
+            return f"wrote {page}"
         around = graph.ego(
             name,
             depth=int(depth),

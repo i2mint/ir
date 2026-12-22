@@ -10,11 +10,12 @@ mounts it, whoever has none writes it to a file::
 
 The page fetches nothing: its data, its script and the library that draws it (Cytoscape.js,
 MIT, in ``ir/data/links_page``) are all inside. It shows one item by its title, with what
-links to it at the left and what it links to at the right, then every link with the file
-and the line it was read from. A tap on a neighbour moves there, and Back comes back.
+links to it at the left and what it links to at the right, then each link with the file and
+the line it was read from, if it was read from a file. A tap on a neighbour moves there,
+and Back comes back.
 
 Like ``ir neighbors``, it shows paths and titles of the machine's own files, so it is as
-private as they are.
+private as they are. ``ir neighbors NAME --page links.html`` writes one.
 """
 
 from __future__ import annotations
@@ -64,7 +65,9 @@ def page(
         "cytoscape": _asset("cytoscape.min.js"),
     }
     # in one pass, so that nothing in a part is taken for the place of another
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m[1]], _asset("page.html"))
+    text = re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m[1]], _asset("page.html"))
+    # a file name that is not text (a lone surrogate) must not keep the page from being saved
+    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 def page_data(
@@ -74,10 +77,11 @@ def page_data(
     depth: int = DFLT_DEPTH,
     limit: int = DFLT_ITEMS,
 ) -> dict:
-    """What the page reads: ``{"focus", "nodes", "links", "files"}``, compact.
+    """What the page reads: ``{"focus", "nodes", "links", "files", "unread"}``, compact.
 
     A node is ``[id, title, kind, notes, number of links in the graph]``; a link is
-    ``[source, target, type, how, file, line]``, its ends and file by position.
+    ``[source, target, type, how, file, line]``, its ends and file by position. ``unread``
+    names the corpora that could not be opened.
     """
     degree = {id_: len(graph.links_at(id_)) for id_ in graph.nodes}
     if focus is None:
@@ -101,6 +105,7 @@ def page_data(
         "nodes": [_node_row(graph[id_], degree[id_]) for id_ in ids],
         "links": rows,
         "files": list(names),
+        "unread": sorted(graph.unread),
     }
 
 
@@ -116,7 +121,7 @@ def _node_row(node: Mapping, degree: int) -> list:
 
 def _as_script(data: dict) -> str:
     """``data`` as JSON that no text in it can end, or open, an element of the page with."""
-    text = json.dumps(data, separators=(",", ":"))
+    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
     return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 

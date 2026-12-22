@@ -84,6 +84,23 @@ def test_the_number_of_items_is_bounded():
     assert len(page_data(hub, focus="hub", limit=10)["nodes"]) == 11
 
 
+def test_a_page_goes_as_far_as_it_is_told(chain):
+    ids = lambda **kw: {n[0] for n in json.loads(_Page(page(focus="a", graph=chain, **kw)).data["data"])["nodes"]}
+    assert ids(depth=1) == {"a", "b"} and ids() == set("abce") and len(ids(limit=1)) == 2
+
+
+def test_a_corpus_that_could_not_be_read_is_named(chain):
+    graph = LinkGraph(chain.nodes, chain.links, {"notes": "/some/where: denied"})
+    text = page(focus="b", graph=graph)
+    assert json.loads(_Page(text).data["data"])["unread"] == ["notes"] and "denied" not in text
+
+
+def test_a_name_that_is_not_text_does_not_keep_the_page_from_being_saved():
+    graph = _graph([Link("a\udcff", "b", "mentions")])
+    for focus in ("a\udcff", None):
+        assert page(focus=focus, graph=graph).encode("utf-8")
+
+
 def test_an_unknown_focus_is_an_error(chain):
     with pytest.raises(LookupError, match="nothing indexed"):
         page(focus="nowhere", graph=chain)
@@ -99,6 +116,8 @@ def test_the_page_carries_its_data_whole(chain):
     "title",
     [
         "</script><script>alert(1)</script>",
+        "</script x",
+        "</script/",
         "<!-- <script>",
         "</title><img src=x onerror=alert(1)>",
         "{{js}} {{data}} \\1 \\g<0>",
@@ -119,7 +138,10 @@ def test_it_fetches_nothing(chain):
     text = _Page(page(graph=chain))
     assert not [v for k, v in text.attrs if k in ("src", "srcset") or (k == "href" and v != "data:,")]
     [policy] = [v for k, v in text.attrs if k == "content" and "default-src" in v]
-    assert policy.startswith("default-src 'none';") and "connect-src" not in policy
+    assert policy == (
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+        "img-src data:; base-uri 'none'; form-action 'none'"
+    )
     own = (ASSETS / "page.js").read_text(encoding="utf-8") + (ASSETS / "page.css").read_text(encoding="utf-8")
     assert not re.search(r"fetch\(|XMLHttpRequest|import\(|@import|url\(|innerHTML|insertAdjacentHTML", own)
 
@@ -152,21 +174,59 @@ def _run(data, expression):
     return json.loads(done.stdout)
 
 
+GROUPS = "m.groups(node('%s')).map((g) => [g.words, g.file, g.links.map((x) => [x.other.id, m.where(x, g)])])"
+
+
 @needs_node
 def test_the_links_of_an_item_read_from_its_side(chain):
-    groups = "m.groups(node('b')).map((g) => [g.words, g.links.map((x) => [x.other.id, x.where])])"
-    assert _run(page_data(chain), groups) == [
-        ["superseded by", [["e", "notes/e.md:9"]]],
-        ["mentioned by", [["a", "notes/a.md:3"]]],
-        ["mentions", [["c", "notes/b.md:1"]]],
+    assert _run(page_data(chain), GROUPS % "b") == [
+        ["← superseded by", None, [["e", "notes/e.md:9"]]],
+        ["← mentioned by", None, [["a", "notes/a.md:3"]]],
+        ["mentions →", None, [["c", "notes/b.md:1 · inferred"]]],
     ]
-    assert _run(page_data(chain), "m.groups(node('d'))[0].links[0].where") is None
+    [[words, _, [[_, where]]]] = _run(page_data(chain), GROUPS % "d")
+    assert words == "← needed by" and "not from a file" in where
+
+
+@needs_node
+def test_a_file_that_all_links_of_a_type_share_is_said_once():
+    data = page_data(
+        _graph([Link("a", x, "mentions", source_file="a.md", source_line=n) for n, x in enumerate("bc", 1)])
+    )
+    assert _run(data, GROUPS % "a") == [["mentions →", "a.md", [["b", "line 1"], ["c", "line 2"]]]]
+
+
+@needs_node
+def test_that_links_come_from_no_file_is_said_once():
+    data = page_data(_graph([Link("a", x, "depends_on") for x in "bc"]))
+    [[_, said, links]] = _run(data, GROUPS % "a")
+    assert "not from a file" in said and links == [["b", ""], ["c", ""]]
+
+
+@needs_node
+def test_neighbours_of_the_same_title_are_told_apart():
+    data = page_data(_graph([Link("a", x, "uses") for x in "bcd"], b="Plan", c="Plan"))
+    same = "((is) => m.side(node('a'), true).map((x) => is(x.other)))(m.sameTitle(node('a')))"
+    assert _run(data, same) == [True, True, False]
+
+
+@needs_node
+def test_each_type_reads_from_its_two_ends():
+    read = "Object.fromEntries(%s.map((t) => [t, [p.wording(t, true), p.wording(t, false)]]))"
+    said = _run(page_data(_graph([])), read % json.dumps(["blocked_by", "supersedes", "part_of", "closes"]))
+    assert said == {
+        "blocked_by": ["blocked by →", "← blocks"],
+        "supersedes": ["supersedes →", "← superseded by"],
+        "part_of": ["part of →", "← has the part"],
+        "closes": ["closes →", "← closed by"],
+    }
 
 
 @needs_node
 def test_a_type_of_ones_own_shows_its_direction():
-    words = "[p.wording('baked_with', true), p.wording('baked_with', false)]"
-    assert _run(page_data(_graph([])), words) == ["baked with →", "← baked with"]
+    words = "[p.wording('baked_with', true), p.wording('baked_with', false), p.wording('constructor', true)]"
+    said = _run(page_data(_graph([])), words)
+    assert said == ["baked with →", "← baked with", "constructor →"]
 
 
 @needs_node
@@ -203,3 +263,94 @@ def test_every_word_of_a_search_counts(chain):
 )
 def test_a_title_is_cut_at_its_words(text, lines):
     assert _run(page_data(_graph([])), f"p.cut({json.dumps(text)}, 10, 2)").split("\n") == lines
+
+
+# ------------------------------------------------------------- the page, in a browser
+
+
+@pytest.fixture(params=[(390, 844), (1440, 900)], ids=["phone", "desktop"])
+def browser_page(request, tmp_path):
+    """``open(graph, focus, at="")``: the page in Chromium, where the machine has Playwright."""
+    api = pytest.importorskip("playwright.sync_api")
+    width, height = request.param
+    with api.sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except api.Error:
+            pytest.skip("Playwright has no Chromium here")
+        tab = browser.new_page(viewport={"width": width, "height": height})
+        tab.wrong = []
+        tab.on("pageerror", lambda error: tab.wrong.append(str(error)))
+        tab.on("console", lambda message: tab.wrong.append(message.text))
+        tab.on("request", lambda r: r.url.startswith("file:") or tab.wrong.append(r.url))
+
+        def open_(graph, focus=None, at=""):
+            file = tmp_path / "links.html"
+            file.write_text(page(focus=focus, graph=graph), encoding="utf-8")
+            tab.goto(file.as_uri() + at)
+            return tab
+
+        yield open_
+        assert tab.wrong == []
+        browser.close()
+
+
+def _tap_drawing(tab, *, right):
+    box = tab.locator("#graph").bounding_box()
+    x = box["x"] + (box["width"] - 40 if right else 40)
+    tab.mouse.click(x, box["y"] + 8 + 20 + 20)  # the first box, under the words of its type
+
+
+def _wait_for(tab, title):
+    tab.wait_for_function("(t) => document.getElementById('title').textContent === t", arg=title, timeout=5000)
+
+
+def test_one_moves_around_and_comes_back(browser_page, chain):
+    tab = browser_page(chain, "b")
+    assert tab.inner_text("#title") == "The bread" and tab.is_hidden("#back")
+    _tap_drawing(tab, right=True)
+    _wait_for(tab, "c")
+    tab.click("#back")
+    _wait_for(tab, "The bread")
+    assert tab.is_hidden("#back")
+    _tap_drawing(tab, right=False)
+    _wait_for(tab, "e")
+    tab.click("#links button")
+    _wait_for(tab, "The bread")
+    assert tab.is_visible("#back")
+
+
+def test_an_address_opens_its_item_and_offers_no_way_out(browser_page, chain):
+    tab = browser_page(chain, None, at="#c")
+    assert tab.inner_text("#title") == "c" and tab.is_hidden("#back")
+
+
+def test_what_a_search_finds_is_in_sight_and_the_item_comes_back_where_it_was(browser_page):
+    hub = _graph([Link("hub", f"n{i}", "mentions") for i in range(200)])
+    tab = browser_page(hub, "hub")
+    place = "[scrollY, document.getElementById('links').scrollTop]"
+    tab.evaluate("scrollTo(0, 3000); document.getElementById('links').scrollTo(0, 3000)")
+    before = tab.evaluate(place)
+    assert sum(before) == 3000
+    tab.fill("#search", "n1")
+    top = tab.locator("#found-title").bounding_box()["y"]
+    assert 0 < top < 200 and tab.inner_text("#found-title").startswith("111 items")
+    tab.press("#search", "Escape")
+    assert tab.evaluate(place) == before
+    tab.locator("#links button").nth(50).evaluate("(e) => e.click()")
+    _wait_for(tab, "n50")
+    tab.click("#back")
+    _wait_for(tab, "hub")
+    assert tab.evaluate(place) == before
+
+
+def test_what_is_left_out_is_said_first(browser_page):
+    hub = _graph([Link("hub", f"n{i}", "mentions") for i in range(600)])
+    tab = browser_page(hub, "hub")
+    assert "100 more links" in tab.locator("#links > *").first.inner_text()
+
+
+def test_hostile_text_is_only_text(browser_page):
+    title = "</script x><img src=x onerror=alert(1)>"
+    tab = browser_page(_graph([Link("a", "b", title, source_file=title)], b=title), "b")
+    assert tab.inner_text("#title") == title and tab.locator("img").count() == 0

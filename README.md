@@ -249,14 +249,11 @@ The search picks the starting points and a personalised PageRank over the same l
 
 To look around by hand, make a page:
 
-```python
-from pathlib import Path
-from ir.links_page import page
-
-Path("links.html").write_text(page(focus="my_repo/docs/adr/0012-storage.md"), encoding="utf-8")
+```bash
+ir neighbors my_repo/docs/adr/0012-storage.md --page links.html
 ```
 
-It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. With `focus`, it holds only what is at most two links away; without, the whole graph and a search box. It shows titles and paths of your files, so it is as private as they are.
+It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. It goes as far as two links away; in Python, `ir.links_page.page()` without a `focus` holds the whole graph and opens on a search box. It shows titles and paths of your files, so it is as private as they are.
 
 ### Graph & traverse (opt-in)
 
