@@ -10,6 +10,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
+- `ir related QUERY` and `ir.related`: what the typed links lead to from the first hits of a search, ranked by a personalised PageRank, each with the links that lead to it. What `ir find` returns is unchanged ([#241](https://github.com/i2mint/ir/issues/241))
 - Who may see a corpus: `ir visibility NAME owner|relay|public` (also `register(visibility=)`, and `visibility` on a scope in `scopes.toml`), and `ir find --audience relay|public` / `find(audience=)`, which leaves out every corpus not open to that audience. A corpus nobody labelled is its owner's. Without an audience nothing changes ([#215](https://github.com/i2mint/ir/issues/215))
 - `ir neighbors NAME` and `ir.links`: the typed links around one artifact, read with no model from what the indexed things already say (Markdown and wiki links, GitHub issues, Supersedes / Amends lines, skill mentions, package dependencies), each with its file, its line and how certain it is. `from ir.links import ego` returns the same as a nodes-and-links document. Search results are unchanged ([#241](https://github.com/i2mint/ir/issues/241))
 - `ir audit` also lists what may be a secret that no known pattern names, for a person to look at (`AuditReport.suspects`, `ir.secret_scan.suspect_kinds`: a value given to something called a password, token or key; a long random string; a base64 key line), and says that its count of secret-shaped strings covers known patterns only ([#234](https://github.com/i2mint/ir/issues/234))

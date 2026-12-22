@@ -238,6 +238,15 @@ ir neighbors my_repo/docs/adr/0012-storage.md --json     # nodes and links, for 
 
 The links are read from the indexed things themselves, with no model: Markdown and `[[wiki links]]`, GitHub issues, `Supersedes` / `Amends` lines, skill mentions, package dependencies. Each keeps the file and the line it is on, and `how` it was read: `recorded` (written as a link), `observed` (named in the text) or `inferred` (a bare `#12`, read in the document's own repository). A target that nothing answers to, or several things do, is shown as such. In Python, `from ir.links import ego` and `ego(name)` give the same document; `link_graph()` there is the whole graph, and `make_graph(docs, extractors=...)` takes your own extractors. The graph is kept in the cache folder until a build changes a corpus; `--refresh` reads the files again. It does not change what a search returns.
 
+When what you want is around the answer rather than the answer (what replaced it, what else touches it, what two hits share), start from a query:
+
+```bash
+ir related "where do we keep uploads"                    # the first hits, then what their links lead to
+ir related "storage decisions" --types supersedes,amends --scope research
+```
+
+The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
+
 ### Graph & traverse (opt-in)
 
 Artifacts refer to each other — a package depends on packages, a skill has a parent. `ir` models those as a **semantic link graph**: a typed-edge `links` view on the store, populated at build time by an `EdgeExtractor`.

@@ -800,7 +800,7 @@ class LinkGraph:
         return {
             "focus": focus,
             "nodes": [dict(self.nodes[id_]) for id_ in kept],
-            "links": [_link_record(x) for x in sorted(links, key=rank)],
+            "links": [link_record(x) for x in sorted(links, key=rank)],
             "omitted": len(omitted - set(kept)),
             "unread": dict(self.unread),
         }
@@ -837,7 +837,7 @@ def describe(around: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _link_record(link: Link) -> dict:
+def link_record(link: Link) -> dict:
     """``link`` as an entry of a nodes-and-links document."""
     record = asdict(link)
     return {"source": record.pop("src"), "target": record.pop("dst"), **record}
