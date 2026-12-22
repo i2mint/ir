@@ -44,6 +44,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+## [0.1.141] - 2026-12-22
+
+- audience on related, neighbors, search and discover ([#215](https://github.com/i2mint/ir/issues/215)) ([#259](https://github.com/i2mint/ir/pull/259))
+
 ## [0.1.140] - 2026-12-22
 
 - ir neighbors --page: one HTML file to look around from an item ([#241](https://github.com/i2mint/ir/issues/241)) ([#258](https://github.com/i2mint/ir/pull/258))
