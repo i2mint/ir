@@ -138,6 +138,9 @@ def redact_secrets(
 #: Shannon entropy, in bits per character, from which a run of characters reads as random:
 #: 32 random letters and digits have about 4.5, a long identifier about 4.
 _MIN_ENTROPY = 4.2
+#: The same for masking an id, where a name masked for nothing costs little: 32 random
+#: characters of base32, or of lower case and digits, seldom have less than 3.7.
+_MIN_ENTROPY_TO_MASK = 3.7
 
 _SECRET_NAME = (
     r"(?P<name>(?i:password|passwd|passphrase|pwd|(?<![a-z])pass|secret|token|credential"
@@ -171,13 +174,15 @@ _PASS_OVER_DATA = re.compile(r"(?i)(?<=[a-z0-9] )pass:|pass(?:ed|ing|enger)\b")
 #: Nor is a decimal, a date or a time (``pass_rate: 0.9123``). Kept narrow: a password
 #: such as ``4815:1623`` must not read as one.
 _MEASURE = re.compile(
-    r"\d{1,3}\.\d+[.%]?|(?:19|20)\d\d-[01]\d-[0-3]\d|[0-2]?\d(?::[0-5]\d){1,2}"
+    r"\d{1,3}\.\d+[.%]?|(?:19|20)\d\d-[01]\d-[0-3]\d\.?|[0-2]?\d(?::[0-5]\d){1,2}\.?"
 )
 _ENV_REFERENCE = re.compile(r"\$[a-z_][a-z0-9_]*")
 _PLACEHOLDER = re.compile(_PLACEHOLDER_PASSWORD)
 _DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 
 _RANDOM_RUN = re.compile(r"(?<![A-Za-z0-9_+=/-])[A-Za-z0-9_+=/-]{32,}")
+#: A piece of a run between its separators: a token joined to a word (``invite-<token>``).
+_RANDOM_PIECE = re.compile(r"[A-Za-z0-9]{32,}")
 _HASH = re.compile(r"[0-9a-f-]+|sha(?:1|256|384|512)-.*", re.DOTALL)
 _WORD_PART = re.compile(r"(?<![A-Za-z0-9+])[A-Za-z]?[a-z]{3,}(?![A-Za-z0-9+])")
 _KEY_LINE = re.compile(
@@ -230,6 +235,16 @@ def _is_random(run: str) -> bool:
     )
 
 
+def _may_be_token(piece: str) -> bool:
+    """Whether letters and digits without a separator may be a token: wider than :func:`_is_random`, to mask by."""
+    return (
+        bool(_RANDOM_PIECE.fullmatch(piece))
+        and bool(re.search("[0-9]", piece) and re.search("[A-Za-z]", piece))
+        and not _HASH.fullmatch(piece.lower())
+        and _entropy(piece) >= _MIN_ENTROPY_TO_MASK
+    )
+
+
 def suspect_kinds(text: str) -> list[str]:
     """What in ``text`` may be a secret that :data:`SECRET_PATTERNS` does not name.
 
@@ -243,6 +258,15 @@ def suspect_kinds(text: str) -> list[str]:
     ``second pass: 1000000 rows``, or after ``passed``, ``passing`` or ``passenger``, or
     given to a ``pass`` in the shape of a decimal, a date or a time. Nor is any after a
     ``pass`` joined to a word (``DBPASS``), which could be ``bypass`` or ``compass``.
+
+    Nor are these seen: a value under 6 characters; what follows ``secrets:``,
+    ``tokens:`` or ``api_keys:`` (often names or counts); a list under any name, or a
+    mapping whose keys are not password-like names (``credentials:`` then ``bob: <x>``);
+    and a random string joined by ``/``, ``-``, ``_`` or ``=`` to a lower-case word of
+    three letters or more (``notes/<token>.md``, ``session=<token>``), or, when it has no
+    capitals, to anything (``a1-<token>``), which is how links and file names are made.
+    :func:`mask_random_strings` does mask most of those. A long random string of its own
+    is seen wherever it stands, under ``secrets:`` or in a list as well.
 
     >>> suspect_kinds("db password: " + "hunter" + "2x")
     ['named-value']
@@ -268,15 +292,26 @@ def suspect_kinds(text: str) -> list[str]:
 def mask_random_strings(text: str) -> str:
     """``text`` with each long random string replaced by the start of its hash.
 
+    A string joined to a word is masked too, when 32 letters and digits or more of it
+    stand without a separator. Not masked: a joined token whose own ``-``, ``_``, ``+`` or
+    ``/`` leaves no 32 in a row (one is enough in a token of 40 characters; about half of
+    the base64 ones), which reads as a path; when 32 do stand in a row, only they are
+    masked, and the rest of the token stays. Masked without need: a file id of 44
+    characters, a hash glued to letters, or a long name with a digit and no separator.
+
     >>> mask_random_strings("a plain title")
     'a plain title'
+    >>> mask_random_strings("notes/" + "Zk3vQ9tLw8XbR2mN" + "c7YpJ5sHd4GfUa1E" + ".md")
+    'notes/[random string, sha1 7e394d90].md'
     """
 
     def mask(match: re.Match) -> str:
         run = match.group()
-        if not _is_random(run):
-            return run
-        return f"[random string, sha1 {hashlib.sha1(run.encode()).hexdigest()[:8]}]"
+        if _is_random(run) or _may_be_token(run):
+            digest = hashlib.sha1(run.encode()).hexdigest()[:8]
+            return f"[random string, sha1 {digest}]"
+        # The word a token is joined to clears the whole run: look at each piece.
+        return run if _RANDOM_PIECE.fullmatch(run) else _RANDOM_PIECE.sub(mask, run)
 
     return _RANDOM_RUN.sub(mask, text)
 

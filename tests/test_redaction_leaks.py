@@ -185,13 +185,17 @@ def test_grep_metadata_is_redacted(tmp_path):
     assert hits and GH not in str(hits[0].metadata)
 
 
-def test_audit_merges_labels_that_redact_alike(world):
+def test_audit_counts_ids_that_redact_alike_apart(world):
     records = [{"id": f"{GH[:-1]}{c}", "text": "text"} for c in "XY"]
     _build("t_dup", records)
-    kinds = iter([["aws-access-key"], ["jwt"]])
-    report = audit_corpus("t_dup", scan=lambda t: next(kinds))
-    # one label holding both ids' kinds: the second no longer overwrites the first
-    assert list(report.secrets.values()) == [["aws-access-key", "jwt"]]
+    kinds = {"X": ["aws-access-key"], "Y": ["jwt"]}
+    report = audit_corpus(
+        "t_dup",
+        scan=lambda t: next((k for c, k in kinds.items() if GH[:-1] + c in t), []),
+    )
+    # each id keeps its own line and kinds: the second does not overwrite the first
+    assert sorted(report.secrets.values()) == [["aws-access-key"], ["jwt"]]
+    assert GH[:-1] not in str(report)
 
 
 def test_scans_are_linear_on_adversarial_runs():

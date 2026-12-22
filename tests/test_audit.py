@@ -1,5 +1,7 @@
 """What a corpus holds, and credentials kept out of what is indexed."""
 
+import hashlib
+
 import pytest
 
 import ir
@@ -412,7 +414,8 @@ def test_the_audit_masks_what_looks_secret_in_ids_and_folders():
     report = audit_corpus("any", patterns=["password*"], open_corpus=lambda name: Held)
     text = str(report)
     assert token not in text and VALUE not in text
-    assert "signing value [random string, sha1 " in text and "kept" in str(metas)
+    assert "signing value [random string, sha1 " in text
+    assert report.excluded == ["kept"]
     assert report.artifacts == sum(report.folders.values()) == 2
 
 
@@ -518,6 +521,168 @@ def test_digits_that_only_resemble_a_measure_are_a_password(text):
     ],
 )
 def test_a_pass_over_some_data_is_not_a_password(text):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(text) == []
+
+
+# ----- ids and labels of the report (issue #245) ----- #
+
+
+def _corpus_of(*ids, text="plain", **metadata):
+    """An ``open_corpus`` for a corpus of artifacts that only have an id and a text."""
+    metas = [{"artifact_id": i, "text": text, "metadata": metadata} for i in ids]
+
+    class Store:
+        def metas(self):
+            return [f"r{n}" for n in range(len(metas))], metas
+
+    class Held:
+        store = Store()
+
+    return lambda name: Held
+
+
+#: 64 hexadecimal digits: random to look at, and no secret.
+HEX_HASH = hashlib.sha256(b"a").hexdigest()
+
+
+@pytest.mark.parametrize(
+    "form", ["invite-{}", "notes/{}.md", "team/{}/c-d", "key_{}=y"]
+)
+def test_a_token_joined_to_words_is_masked(form):
+    from ir.secret_scan import mask_random_strings
+
+    masked = mask_random_strings(form.format(RANDOM))
+    assert RANDOM not in masked and "[random string, sha1 " in masked
+    before, after = form.split("{}")
+    assert masked.startswith(before) and masked.endswith(after)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        f"notes/{HEX_HASH}.md",
+        f"notes/{HEX_HASH.upper()}.md",
+        "a" * 30 + "1b2",  # a digit and letters, of low entropy
+        "notes/" + "AbCdEfGhIjKlMnOpQrStUvWxYzabcdefgh",  # no digit
+        "misc/docs/Reports2026/SomeLongFolder/Another_One7/file",
+        "test_the_first_load_of_an_embedder_runs_alone_v2",
+    ],
+)
+def test_hashes_and_paths_are_not_masked(name):
+    from ir.secret_scan import mask_random_strings
+
+    assert mask_random_strings(name) == name
+
+
+def test_an_id_that_holds_a_wrapped_key_is_not_shown():
+    last = "Qx7" + "Zp=="
+    key = "\n".join(["MIIEow1BAAKCAQ7A" * 3] * 4 + [last])
+    edge = "-----{} PRIVATE" + " KEY-----"
+    wrapped = "\n".join([edge.format("BEGIN"), key, edge.format("END")])
+    for id_ in (key, wrapped):
+        report = audit_corpus("any", patterns=[], open_corpus=_corpus_of(id_))
+        assert report.secrets and last not in str(report)
+        assert "(not shown" in str(report)
+
+
+def test_a_secret_that_redacting_another_breaks_up_is_not_shown():
+    login = ":".join(["bob", f"{KEY}-tail9Pass"])
+    id_ = f"https://{login}@h.org/x"
+    report = audit_corpus("any", patterns=[], open_corpus=_corpus_of(id_))
+    assert report.secrets and "tail9Pass" not in str(report)
+
+
+def test_the_way_back_is_mentioned_only_when_something_is_masked():
+    open_corpus = _corpus_of("plain id", text=f"password: {VALUE}")
+    report = audit_corpus("any", patterns=[], open_corpus=open_corpus)
+    assert "plain id" in str(report) and ".ids" not in str(report)
+
+
+def test_an_id_only_a_custom_scan_flags_is_not_shown():
+    def scan(text):
+        return ["badge"] if "badge-77" in text else []
+
+    open_corpus = _corpus_of("about badge-77", "about nothing")
+    report = audit_corpus("any", patterns=[], open_corpus=open_corpus, scan=scan)
+    assert list(report.secrets.values()) == [["badge"]]
+    assert "badge-77" not in str(report) and "badge-77" not in repr(report)
+
+
+def test_what_redacting_breaks_up_is_not_shown():
+    """A scan sees the id as it is: a redacted part must not hide the rest from it."""
+    import re
+
+    def scan(text):
+        return ["acme"] if re.search(r"acme:\w+:pin\d+", text) else []
+
+    open_corpus = _corpus_of(f"acme:{KEY}:pin998877")
+    report = audit_corpus("any", patterns=[], open_corpus=open_corpus, scan=scan)
+    assert "pin998877" not in str(report) and "(not shown" in str(report)
+
+
+def test_ids_that_mask_alike_are_counted_apart_and_can_be_found_again():
+    ids = [f"note {KEY[:-1]}{c}" for c in "RST"]
+    report = audit_corpus("any", patterns=[], open_corpus=_corpus_of(*ids))
+    assert len(report.secrets) == 3 and "3 with a secret-shaped string" in str(report)
+    assert all(i.startswith("note [redacted aws-access-key] (") for i in report.secrets)
+    assert sorted(report.ids[shown] for shown in report.secrets) == ids
+    assert KEY[:-1] not in str(report) and KEY[:-1] not in repr(report)
+    assert "audit_corpus('any').ids" in str(report)
+    # the labels that carry a hash do not move when another id appears
+    more = audit_corpus("any", patterns=[], open_corpus=_corpus_of("a " + ids[0], *ids))
+    assert set(report.secrets) < set(more.secrets)
+
+
+def test_most_tokens_joined_to_a_word_are_masked():
+    import random
+    import string
+
+    from ir.secret_scan import mask_random_strings
+
+    rnd = random.Random(3)
+    for alphabet in (
+        string.ascii_letters + string.digits,
+        string.ascii_lowercase + string.digits,
+        string.ascii_uppercase + "234567",
+    ):
+        tokens = ["".join(rnd.choices(alphabet, k=32)) for _ in range(500)]
+        shown = sum(t in mask_random_strings(f"invite-{t}") for t in tokens)
+        assert shown <= 15, (alphabet, shown)  # one without a digit is not seen
+
+
+def test_a_report_leads_from_every_label_to_its_id():
+    ids = [f"doc-{RANDOM}", "plain id"]
+    open_corpus = _corpus_of(*ids, text=f"password: {VALUE}", path="private/x/f.md")
+    report = audit_corpus("any", patterns=["private"], open_corpus=open_corpus)
+    assert set(report.excluded) == set(report.suspects) == set(report.ids)
+    assert sorted(report.ids.values()) == sorted(ids)
+    assert report.ids["plain id"] == "plain id" and RANDOM not in repr(report)
+
+
+@pytest.mark.parametrize("measure", ["2024-01-15.", "12:34:56."])
+def test_a_date_or_a_time_that_ends_a_sentence_is_not_a_password(measure):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(f"pass: {measure}") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "password: " + "ab12x",  # under 6 characters
+        f"secrets: {VALUE}",
+        f"passwords:\n  - {VALUE}",
+        f"credentials:\n  bob: {VALUE}",
+        f"see notes/{RANDOM}.md",
+        f"session={RANDOM}",
+        f"tokens: {VALUE}",
+        f"token:\n  - {VALUE}",
+    ],
+)
+def test_the_gaps_the_docstring_states(text):
+    """Not wanted, only stated: a rule that closes one updates the docstring."""
     from ir.secret_scan import suspect_kinds
 
     assert suspect_kinds(text) == []
