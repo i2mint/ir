@@ -39,6 +39,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+## [0.1.136] - 2026-12-22
+
+- ir search follows the corpus's own search defaults ([#251](https://github.com/i2mint/ir/issues/251)) ([#252](https://github.com/i2mint/ir/pull/252))
+
 ## [0.1.135] - 2026-12-22
 
 - Preset search defaults, measured: no preset changes, blend is a trade for skills ([#183](https://github.com/i2mint/ir/issues/183)) ([#250](https://github.com/i2mint/ir/pull/250))
