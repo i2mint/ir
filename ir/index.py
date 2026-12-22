@@ -32,6 +32,7 @@ from .lexical_fts5 import drop_index as drop_lexical_index
 from .secret_scan import (
     DEFAULT_REDACT_ID,
     LOCATION_REDACTORS,
+    REDACTED_MARK,
     redact_secrets,
     redact_values,
 )
@@ -96,6 +97,11 @@ def _redaction_of(store: CorpusStore) -> str | None:
         return None
     default = all(str(i).startswith(DEFAULT_REDACT_ID) for i in ids)
     return "default" if default else "custom"
+
+
+def _as_stored(value: Any) -> Any:
+    """``value`` after a round trip through JSON, as a store gives it back."""
+    return json.loads(json.dumps(value, default=str))
 
 
 class _LazyEmbedder:
@@ -183,7 +189,9 @@ def build(
         artifact before they are embedded and stored (default: credential-shaped
         strings are replaced, see :mod:`ir.secret_scan`); ``None`` stores them as
         they are. An artifact indexed under other redaction is looked at once and
-        redone only if what is stored would change. Artifact ids are never changed.
+        redone only if what is stored would change, whether it was redacted too little
+        or too much; with ``None``, what is indexed stays as it is. Artifact ids are
+        never changed.
     edge_extractor : an optional :data:`~ir.graph.EdgeExtractor`
         (``(artifact_id, filter_fields) -> {edge_type: [target]}``) that
         populates the corpus's semantic ``links`` graph (see :mod:`ir.graph`;
@@ -211,18 +219,53 @@ def build(
     # default redaction knows which those are).
     by_key = LOCATION_REDACTORS if redact is redact_secrets else None
 
-    def holds_unredacted(entry) -> bool:
-        """Whether a record stored for ``entry`` would be changed by ``redact``."""
-        for rid in entry.get("record_ids", []):
-            meta = store.meta[rid]
-            stored = (meta.get("text", ""), meta.get("metadata", {}))
-            if redact_values(stored, redact, by_key=by_key) != stored:
-                return True
-        return False
+    def may_differ(entry, raw) -> bool:
+        """Whether ``entry``, indexed under other redaction, could differ under ``redact``.
+
+        False when it shows no trace of a redaction and nothing in it would be redacted,
+        which spares most artifacts the comparison (and a synopsis strategy its LLM
+        calls).
+        """
+        before = entry.get("redact_id")
+        if before and not before.startswith(DEFAULT_REDACT_ID):
+            return True  # a custom redaction leaves no mark to look for
+        # A token cut across a chunk edge matches no single stored chunk, so the whole
+        # text is looked at too.
+        if isinstance(raw, (str, Mapping)) and redact_values(
+            raw, redact, by_key=by_key
+        ) != redact_values(raw, str):
+            return True
+        stored = [
+            (meta.get("text", ""), meta.get("metadata", {}))
+            for meta in map(store.meta.__getitem__, entry.get("record_ids", []))
+        ]
+        return (
+            before and REDACTED_MARK in json.dumps(stored, default=str).lower()
+        ) or redact_values(stored, redact, by_key=by_key) != stored
+
+    def surfaces_to_store(plan, fields) -> list[tuple[str, int, str, dict]]:
+        """``(kind, index, text, metadata)`` of each surface, redacted, as stored."""
+        out = []
+        for i, surface in enumerate(plan.surfaces):
+            text, extra = surface.text, dict(surface.metadata)
+            if redact:
+                text = redact(text)
+                extra = redact_values(extra, redact, by_key=by_key)
+            out.append((surface.kind, i, text, {**fields, **extra}))
+        return out
+
+    def is_stored(entry, surfaces) -> bool:
+        """Whether the records of ``entry`` hold exactly ``surfaces``."""
+        metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
+        stored = [
+            (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
+            for m in metas
+        ]
+        return _as_stored(stored) == _as_stored(surfaces)
 
     seen: set[str] = set()
     changed: dict[str, tuple] = {}
-    scrub = False  # whether a record was redone only to take a secret out of it
+    scrub = False  # whether an artifact was indexed under other redaction
     # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
@@ -244,19 +287,13 @@ def build(
         # dropped once, whether or not this artifact changed.
         if redact and prev and prev.get("redact_id") != redact_id:
             scrub = True
+        compare = False  # whether what is stored must be compared with a new plan
         if unchanged and redact and prev.get("redact_id") != redact_id:
-            # A token cut across a chunk edge matches no single stored chunk, so the
-            # whole text is looked at too.
-            if holds_unredacted(prev) or (
-                isinstance(raw, (str, Mapping))
-                and redact_values(raw, redact, by_key=by_key) != redact_values(raw, str)
-            ):
-                unchanged = False
-                scrub = True
-            else:
+            compare = may_differ(prev, raw)
+            if not compare:
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
         # Unchanged + no edges to refresh → nothing to do for this artifact.
-        if unchanged and edge_extractor is None:
+        if unchanged and not compare and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
         # Redact the whole text first: cut into chunks, a key or a token would be
@@ -269,8 +306,14 @@ def build(
         fields = plan.filter_fields
         if redact:
             fields = redact_values(dict(fields), redact, by_key=by_key)
+        surfaces = surfaces_to_store(plan, fields) if compare or not unchanged else []
+        if compare:
+            if is_stored(prev, surfaces):
+                store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
+            else:
+                unchanged = False
         if not unchanged:
-            changed[artifact_id] = (key, version, prev, plan, fields)
+            changed[artifact_id] = (key, version, prev, surfaces)
         if edge_extractor is not None:
             store.set_links(artifact_id, edge_extractor(artifact_id, fields))
 
@@ -280,49 +323,51 @@ def build(
 
     # Embed all surfaces of changed artifacts together (cache makes this cheap).
     flat = [
-        (artifact_id, i, surface)
-        for artifact_id, (_k, _v, _p, plan, _f) in changed.items()
-        for i, surface in enumerate(plan.surfaces)
+        (artifact_id, surface)
+        for artifact_id, (_k, _v, _p, surfaces) in changed.items()
+        for surface in surfaces
     ]
-    texts = [redact(s.text) if redact else s.text for _, _, s in flat]
+    texts = [text for _, (_kind, _i, text, _m) in flat]
     vectors = _embed_batched(emb, texts, "document", batch_size)
 
     # Replace each changed artifact atomically: write its new records, then drop
     # the old ones that are not reused, then update its ledger entry. A run
     # killed part-way never leaves an artifact ledgered without records.
     new_rows: dict[str, list] = defaultdict(list)
-    for item, text, vec in zip(flat, texts, vectors, strict=True):  # one per surface
-        new_rows[item[0]].append((item, text, vec))
+    for (artifact_id, surface), vec in zip(flat, vectors, strict=True):
+        new_rows[artifact_id].append((surface, vec))
 
     # {id of a record that was there: its new text, or None when it is gone}
     lexical_changes: dict[str, str | None] = {}
-    for artifact_id, (key, version, prev, _plan, fields) in changed.items():
-        record_ids: list[str] = []
-        for (_aid, i, surface), text, vec in new_rows.get(artifact_id, []):
-            rid = Record.make_id(artifact_id, surface.kind, i)
-            extra = dict(surface.metadata)
-            if redact:
-                extra = redact_values(extra, redact, by_key=by_key)
-            metadata = {**fields, **extra}
+    for artifact_id, (key, version, prev, _surfaces) in changed.items():
+        rows = new_rows.get(artifact_id, [])
+        record_ids = [Record.make_id(artifact_id, kind, i) for (kind, i, *_), _ in rows]
+        before = (prev or {}).get("record_ids", [])
+        # Until its last record is written the artifact is ledgered as unfinished, under
+        # every id it may hold: a build killed in between redoes it and loses no record.
+        store.set_ledger_entry(
+            key,
+            {
+                **(prev or {"artifact_id": artifact_id}),
+                "version": None,
+                "strategy_id": None,
+                "record_ids": list(dict.fromkeys([*before, *record_ids])),
+            },
+        )
+        for rid, ((kind, i, text, metadata), vec) in zip(record_ids, rows, strict=True):
             store.put_record(
                 Record(
                     id=rid,
                     artifact_id=artifact_id,
-                    surface_kind=surface.kind,
+                    surface_kind=kind,
                     surface_index=i,
                     text=text,
                     vector=vec,
                     metadata=metadata,
                 )
             )
-            record_ids.append(rid)
-        texts_now = {
-            rid: text
-            for rid, (_, text, _v) in zip(
-                record_ids, new_rows.get(artifact_id, []), strict=True
-            )
-        }
-        for rid in (prev or {}).get("record_ids", []):
+        texts_now = {rid: row[0][2] for rid, row in zip(record_ids, rows, strict=True)}
+        for rid in before:
             lexical_changes[rid] = texts_now.get(rid)
             if rid not in texts_now:
                 store.delete_record(rid)
@@ -339,9 +384,8 @@ def build(
         )
 
     if scrub:
-        # Records were rewritten because they held a secret: a persisted lexical index
-        # still holds that text. It is derived, and the next lexical="fts5" search
-        # rebuilds it.
+        # A persisted lexical index may still hold text from before the redaction. It is
+        # derived, and the next lexical="fts5" search rebuilds it.
         drop_lexical_index(store.index_dir)
 
     if full:

@@ -114,6 +114,10 @@ def secret_kinds(
     return [kind for kind, pattern in patterns.items() if pattern.search(text)]
 
 
+#: The word :func:`redact_secrets` leaves in place of a secret: ``[redacted <kind>]``.
+REDACTED_MARK = "redacted"
+
+
 def redact_secrets(
     text: str, *, patterns: Mapping[str, re.Pattern] = SECRET_PATTERNS
 ) -> str:
@@ -123,7 +127,7 @@ def redact_secrets(
     'use [redacted aws-access-key] here'
     """
     for kind, pattern in patterns.items():
-        text = pattern.sub(f"[redacted {kind}]", text)
+        text = pattern.sub(f"[{REDACTED_MARK} {kind}]", text)
     return text
 
 
@@ -259,8 +263,10 @@ def mask_random_strings(text: str) -> str:
 #: How the identity of every version of the default redaction starts.
 DEFAULT_REDACT_ID = "secrets-"
 #: Identity of the default redaction: bump it when the patterns change, so that
-#: the next build looks again at what is already indexed.
-redact_secrets.redact_id = DEFAULT_REDACT_ID + "3"
+#: the next build looks again at what is already indexed, and repairs what an earlier
+#: version redacted too little or too much. (4: the patterns of 3; a build under 3 did
+#: not repair what 2 had redacted too much.)
+redact_secrets.redact_id = DEFAULT_REDACT_ID + "4"
 
 #: Kinds a *location* (a path or a link) cannot hold: a docs path segment can look like
 #: a PEM body, and redacting it breaks the link, the folder counts and filters.
