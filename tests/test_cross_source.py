@@ -257,6 +257,16 @@ def test_fuse_hits_ties_min_a_fully_tied_source_changes_nothing(position):
     assert {h.source for h in fused} <= {"a", "b"}
 
 
+def test_fuse_hits_ties_min_a_tied_source_that_holds_some_items_only():
+    a = [_hit(i, 9 - n) for n, i in enumerate("xyzqp")]
+    b = [_hit(i, 9 - n) for n, i in enumerate("xyzpq")]
+    alone = _fused_ids({"a": a, "b": b}, ties="min")
+    flat = [_hit("p", 0.0), _hit("q", 0.0)]
+    with_flat = _fused_ids({"flat": flat, "a": a, "b": b}, ties="min")
+    order = [i for i in with_flat if i in "pq"]
+    assert order == [i for i in alone if i in "pq"] == ["q", "p"]
+
+
 def test_fuse_hits_ties_min_tied_identity_duplicates_ignore_the_input_order():
     tied = [_hit("a1", 0.5), _hit("z1", 0.5), _hit("m", 0.5)]
     page = {"a1": "P", "z1": "P"}

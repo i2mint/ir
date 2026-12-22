@@ -59,7 +59,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import reduce
 from itertools import groupby
-from operator import add
+from operator import add, itemgetter
 from types import SimpleNamespace
 from typing import Any, Callable, Literal, get_args
 
@@ -1111,11 +1111,12 @@ def fuse_hits(
             interleaved one by one, but lets the input order (often time or id)
             decide who leads once ``identity`` merges the sources. ``"min"``:
             equal scores share their best rank (1, 1, 3), so a source that
-            cannot tell its items apart has no say between them, and the input
-            order has none anywhere. Use it with an ``identity``, when sources
-            score the same items and one ties often (a word-overlap score that is
-            0.0 for most). Between sources that share few items it lets a mostly
-            tied one fill the top ``k`` with its tied hits.
+            cannot tell its items apart has no say between them, nor has the
+            order in which tied artifacts are listed. Use it with an
+            ``identity``, when sources score the same items and one ties often
+            (a word-overlap score that is 0.0 for most). Between sources that
+            share few items it lets a mostly tied one fill the top ``k`` with
+            its tied hits.
         k: truncate the fused ranking to this many hits.
 
     Returns:
@@ -1124,7 +1125,8 @@ def fuse_hits(
         ``"source_rank"``), so downstream consumers (abstention gates, LLM
         judges) never lose the per-source signal. When an ``identity`` merge
         combined several sources' hits, ``metadata["fused_sources"]`` lists
-        them and the representative hit is the one with the best rank.
+        them and the representative hit is the one with the best rank (for
+        ``ties="min"``, see the end of this section).
         **Single-source input passes through with raw scores** (RRF of one
         list is that list's order — same convention as the hybrid fusion's
         single-channel fallback), so the fused-score rescaling only happens
@@ -1133,10 +1135,11 @@ def fuse_hits(
         absolute floors — apply calibrated ``min_score`` floors per source,
         *before* fusing (see ir_07/ir_08 and ``ir.discover``'s federated form).
 
-        Equal fused scores are ordered by best per-source rank (under
-        ``ties="min"`` a tied hit counts as the last of its group), then the
-        order of ``hits_by_source``, then ``artifact_id``. The representative of
-        an ``identity`` merge is chosen the same way.
+        Equal fused scores are ordered by best per-source rank, then the order
+        of ``hits_by_source``, then ``artifact_id``. Under ``ties="min"`` a tied
+        hit counts here as the last of its group (of two such, the one in the
+        smaller group is better), for the representative of an ``identity`` merge
+        too: a source that ranked the item stands for it before one that did not.
 
     >>> def hits(*scores):
     ...     return [SearchHit(i, "text", s, "") for i, s in zip("abc", scores)]
@@ -1158,7 +1161,7 @@ def fuse_hits(
     for name, hits in hits_by_source.items():
         deduped = best_per_artifact(tag_source(hits, name))
         if ties == "min":  # which of two tied identity-duplicates stays, too
-            deduped.sort(key=lambda h: (-h.score, h.artifact_id))
+            deduped.sort(key=lambda h: (-float(h.score), h.artifact_id))
         if ident is not None:
             # Identity-duplicates within ONE source must also collapse before
             # ranking — otherwise two same-identity artifacts in one list both
@@ -1180,9 +1183,9 @@ def fuse_hits(
 
     w = dict(weights) if weights else {}
     parts: dict[Any, list[float]] = {}
-    # key -> (place, source position, rank, representative hit), least place first. A place
-    # is the last one of the hit's tie group, then the smaller group.
-    rep: dict[Any, tuple[tuple[int, int], int, int, SearchHit]] = {}
+    # key -> [((place, source position), rank, hit)]. A place is the last one of the hit's
+    # tie group, then the smaller group.
+    places: dict[Any, list[tuple[tuple, int, SearchHit]]] = {}
     members: dict[Any, list[str]] = {}
     for pos, (name, ranked) in enumerate(ranked_by_source):
         weight = float(w.get(name, 1.0))
@@ -1192,19 +1195,18 @@ def fuse_hits(
                 key = (h.source, h.artifact_id)
             parts.setdefault(key, []).append(weight / (rrf_k + rank))
             members.setdefault(key, []).append(name)
-            cur = rep.get(key)
-            place = (last, -rank)
-            if cur is None or (place, pos) < (cur[0], cur[1]):
-                rep[key] = (place, pos, rank, h)
+            places.setdefault(key, []).append((((last, -rank), pos), rank, h))
 
     scored = []
     for key, contributions in parts.items():
         # Exact under "min", so that ranks (1, 1, 2) and (2, 1, 1) sum to the same score;
         # left to right by default, which keeps those scores to the last bit.
-        score = (
-            math.fsum(contributions) if ties == "min" else reduce(add, contributions)
-        )
-        place, pos, rank, h = rep[key]
+        if ties == "min":
+            score = math.fsum(contributions)
+        else:
+            score = reduce(add, contributions, 0.0)
+        _, rank, h = min(places[key], key=itemgetter(0))
+        standing = sorted(place for place, _, _ in places[key])
         meta = {
             **dict(h.metadata),
             "source_score": float(h.score),
@@ -1213,12 +1215,12 @@ def fuse_hits(
         sources = list(dict.fromkeys(members[key]))
         if len(sources) > 1:
             meta["fused_sources"] = sources
-        scored.append((float(score), place, pos, h, meta))
+        scored.append((float(score), standing, h, meta))
     # Deterministic order: fused score, then best pre-fusion rank, then the
     # caller's source order (documented as the priority order for rank ties —
     # raw scores never break cross-source ties), then artifact_id.
-    scored.sort(key=lambda t: (-t[0], t[1], t[2], t[3].artifact_id))
-    out = [replace(h, score=score, metadata=meta) for score, _, _, h, meta in scored]
+    scored.sort(key=lambda t: (-t[0], t[1], t[2].artifact_id))
+    out = [replace(h, score=score, metadata=meta) for score, _, h, meta in scored]
     return out[:k] if k is not None else out
 
 
