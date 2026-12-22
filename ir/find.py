@@ -46,7 +46,7 @@ from .scopes import (
     load_scopes,
     split_names,
 )
-from .visibility import validate_audience, withheld_from
+from .visibility import is_for_others, withheld_from
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -787,7 +787,7 @@ def find(
     and ``query_id`` is ``None``.
     """
     started = time.perf_counter()
-    to_others = audience is not None and validate_audience(audience) != "owner"
+    to_others = is_for_others(audience)
     withheld: list[str] = []
     try:
         if scopes is None:

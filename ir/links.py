@@ -955,18 +955,20 @@ def link_graph(
 
     ``audience`` (``"relay"``, ``"public"``) says who will see it: only the corpora open to
     them are read, and naming another in ``corpora`` is refused
-    (:class:`ir.visibility.NotOpen`). What an open document says of a closed one, its
-    path or its title in a link, is in the open document, and stays.
+    (:class:`ir.visibility.NotOpen`). A link to a file that is in none of them is left out:
+    it would tell which files are there.
     """
     from . import registry
-    from .visibility import check_open, validate_audience, withheld_from
+    from .visibility import is_for_others, opened_to, withheld_from
 
+    to_others = is_for_others(audience)
+    if to_others:
+        withheld_from(audience, ())  # says that the labels cannot be read, and not why
     names = sorted(
         set(registry.registered() if corpora is None else split_names(corpora))
     )
-    to_others = audience is not None and validate_audience(audience) != "owner"
     if to_others and corpora is not None:
-        check_open(audience, names)
+        opened_to(audience, names)
     elif to_others:
         withheld = set(withheld_from(audience, names))
         names = [name for name in names if name not in withheld]
@@ -988,6 +990,7 @@ def link_graph(
     exclude = excluded_patterns()
     # what the exclude patterns are relative to is part of what they say
     rules = [_GRAPH_VERSION, exclude, _exclusion_base()]
+    rules += ["for others"] if to_others else []
     signature = json.loads(json.dumps([*rules, stamps]))
     which = "all" if corpora is None and not to_others else _digest(names)
     file = cache_dir() / "links" / f"{_digest(rules)}-{which}.json"
@@ -999,10 +1002,23 @@ def link_graph(
             _LOADED[str(file)] = (signature, graph)
             return graph
     graph = make_graph(documents(opened, exclude=exclude), exclude=exclude)
+    if to_others:
+        graph = _without_other_files(graph)
     if can_keep:
         _write_graph(file, signature, graph)
         _LOADED[str(file)] = (signature, graph)
     return replace(graph, unread=unread) if unread else graph
+
+
+def _without_other_files(graph: LinkGraph) -> LinkGraph:
+    """``graph`` without the files that no indexed thing answers to, and their links."""
+    nodes = {
+        id_: node
+        for id_, node in graph.nodes.items()
+        if node["indexed"] or not id_.startswith("file:")
+    }
+    links = [x for x in graph.links if x.src in nodes and x.dst in nodes]
+    return replace(graph, nodes=nodes, links=links)
 
 
 def _exclusion_base() -> str | None:

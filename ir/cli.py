@@ -316,10 +316,10 @@ def search(
 
 def _check_open(verb, audience, corpora):
     """End the command if ``audience`` may not see one of ``corpora``, before opening any."""
-    from .visibility import check_open
+    from .visibility import opened_to
 
     try:
-        check_open(audience, corpora)
+        opened_to(audience, corpora)
     except (LookupError, ValueError) as error:
         raise SystemExit(f"ir {verb}: {error}") from None
 
@@ -460,7 +460,9 @@ def discover(
         **_lexical_kw(lexical, prefix),
     )
     if log:
-        _log_discover(name, query, result, k=k, mode=mode, started=started)
+        _log_discover(
+            name, query, result, k=k, mode=mode, started=started, audience=audience
+        )
     if result.abstained:
         return (
             f"(abstained: {result.reason}; {result.n_retrieved} candidates retrieved)"
@@ -477,7 +479,7 @@ def discover(
     return "\n".join(lines)
 
 
-def _log_discover(name, query, result, *, k, mode, started):
+def _log_discover(name, query, result, *, k, mode, started, audience=None):
     """One query-log record for an opted-in ``ir discover`` (kind ``discover``).
 
     A log that cannot be written warns on stderr; the search result stands.
@@ -503,6 +505,7 @@ def _log_discover(name, query, result, *, k, mode, started):
             k=k,
             mode=mode,
             latency_ms=(time.perf_counter() - started) * 1000,
+            **({"audience": audience} if audience else {}),
         )
     except Exception as error:  # bookkeeping never costs the answer
         print(

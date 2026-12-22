@@ -23,6 +23,9 @@ Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"`
 - ``search`` and ``discover``, which are told their corpora, refuse one that is not
   (:class:`NotOpen`), in the words they use for one that does not exist.
 
+The links are then only those between things in open corpora, or to what is not a file
+(an issue, a package): whether another file is there is not told.
+
 Without ``audience`` nothing is left out, whatever the labels. A label is per corpus: it
 does not tell the private items of a mixed corpus from the others. ``ir info``, ``ir ls``,
 ``ir audit`` and the other commands that look after the corpora are for their owner and
@@ -115,24 +118,40 @@ def visibility_of(
     return min(labels, key=AUDIENCES.index)
 
 
+def is_for_others(audience: str | None) -> bool:
+    """Whether ``audience`` is someone else than the owner; ``ValueError`` if there is no such.
+
+    >>> [is_for_others(audience) for audience in (None, *AUDIENCES)]
+    [False, False, True, True]
+    """
+    return audience is not None and validate_audience(audience) != "owner"
+
+
 def withheld_from(
-    audience: str | None, corpora: Iterable[str], *, scopes: Iterable[Any] | None = None
+    audience: str | None,
+    corpora: Iterable[str],
+    *,
+    scopes: Iterable[Any] = (),
 ) -> list[str]:
     """Those of ``corpora`` that ``audience`` may not see; none for the owner or ``None``.
 
     ``scopes`` are read besides the configured ones, whose labels hold in any case.
-    ``ValueError`` when the scopes config is there and cannot be read, nor its labels.
+    ``ValueError`` when the labels cannot be read, in words that quote nothing: the reason
+    can name a scope or a path.
     """
-    if audience is None or validate_audience(audience) == "owner":
+    if not is_for_others(audience):
         return []
     from .registry import registered
     from .scopes import load_scopes, scopes_path
 
-    config = scopes_path()
-    if (config.is_symlink() or config.exists()) and not config.is_file():
-        raise ValueError("the scopes config cannot be read")
-    labelled = [*(scopes or ()), *load_scopes().values()]
-    entries = registered()
+    try:
+        config = scopes_path()
+        if (config.is_symlink() or config.exists()) and not config.is_file():
+            raise ValueError("the scopes config is not a file")
+        labelled = [*scopes, *load_scopes().values()]
+        entries = registered()
+    except (ValueError, RuntimeError, OSError):
+        raise ValueError("who may see a corpus cannot be read here") from None
     return [
         name
         for name in corpora
@@ -142,20 +161,26 @@ def withheld_from(
     ]
 
 
-def check_open(audience: str | None, corpora: Any) -> None:
-    """:class:`NotOpen` unless ``audience`` may see each of ``corpora``.
+def opened_to(audience: str | None, corpora: Any) -> Any:
+    """``corpora`` as ``audience`` may search them, or :class:`NotOpen` if one is not open to it.
 
-    ``corpora`` is a corpus or several, each by its name or opened. An opened one goes by
-    the label of its name, so one that was never registered is its owner's.
+    ``corpora`` is a corpus or several, each by its name or opened. For someone else than
+    the owner an opened one is given back by its name, to be opened again: it goes by the
+    label of its name, and it may still hold what was read before that label was given. So
+    one that was never registered is its owner's.
     """
-    if audience is None or validate_audience(audience) == "owner":
-        return
-    several = corpora if isinstance(corpora, (list, tuple)) else [corpora]
-    names = [c if isinstance(c, str) else str(getattr(c, "name", "")) for c in several]
+    if not is_for_others(audience):
+        return corpora
+    is_one = not isinstance(corpora, (list, tuple))
+    names = [
+        c if isinstance(c, str) else str(getattr(c, "name", ""))
+        for c in ([corpora] if is_one else corpora)
+    ]
     try:
         withheld = withheld_from(audience, names)
-    except (ValueError, RuntimeError, OSError):  # the message can name other scopes
-        raise NotOpen("who may see a corpus cannot be read here") from None
+    except ValueError as error:
+        raise NotOpen(str(error)) from None
     if withheld:
         named = ", ".join(map(repr, withheld))
         raise NotOpen(f"no corpus open to this audience is named {named}")
+    return names[0] if is_one else names

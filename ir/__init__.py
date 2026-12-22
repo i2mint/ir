@@ -114,7 +114,7 @@ from .synopsis import (
 )
 from .tools import make_search
 from .tools import search as search_tool
-from .visibility import check_open
+from .visibility import opened_to
 from .traverse import (
     WalkPolicy,
     WalkState,
@@ -234,7 +234,7 @@ def search(corpus, query, *, audience=None, **kwargs):
     ``audience`` (``"relay"``, ``"public"``) says who will see the hits: a corpus not open
     to them is refused, with :class:`ir.visibility.NotOpen`.
     """
-    check_open(audience, corpus)
+    corpus = opened_to(audience, corpus)
     if isinstance(corpus, str):
         corpus = open_corpus_reused(corpus)
     return _search(corpus, query, **kwargs)

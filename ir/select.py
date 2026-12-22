@@ -80,7 +80,7 @@ from .rerank import (
 from .retrieve import NoLedgerEntry
 from .retrieve import search as _search
 from .search_defaults import apply_search_defaults
-from .visibility import check_open
+from .visibility import opened_to
 
 #: A selector: ranked hits → the committed subset (a pure ranking decision).
 Selector = Callable[[Sequence[SearchHit]], list[SearchHit]]
@@ -1248,7 +1248,8 @@ def discover(
             the agent layer's Evaluator, never a re-query.
         audience: who will see the result: ``"relay"`` (an assistant that may pass it
             on) or ``"public"``. If one of the corpora is not open to them, nothing is
-            searched and :class:`ir.visibility.NotOpen` is raised. ``None`` (default)
+            searched and :class:`ir.visibility.NotOpen` is raised; one given opened is
+            opened again, by its name. ``None`` (default)
             and ``"owner"`` refuse nothing.
         **search_kw: any other :func:`ir.retrieve.search` keyword (``rrf_k``,
             ``rerank``, ``bm25``, …).
@@ -1259,7 +1260,7 @@ def discover(
         ``top_score`` / ``floor`` / ``abstained``) and each disclosure carries
         its ``source``.
     """
-    check_open(audience, corpus)
+    corpus = opened_to(audience, corpus)
     rerank_id = _rerank_tag_of(search_kw)
     min_score = _drop_auto_floor_if_rescaled(min_score, search_kw)
     if isinstance(corpus, (list, tuple)):

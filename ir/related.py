@@ -15,8 +15,9 @@ over at a hit. Something close to several hits comes first; a thing with a hundr
 passes little on to each. (:mod:`ir.traverse` spends a budget on a walk through one
 corpus and scores what it meets against the query; here only the links count.)
 
-Nothing here changes what ``ir find`` returns. The links go to every built corpus,
-whatever its label (:mod:`ir.visibility`): a result is for the owner of the machine.
+Nothing here changes what ``ir find`` returns. Without an ``audience`` the links go to every
+built corpus, whatever its label (:mod:`ir.visibility`): the result is for the owner of the
+machine.
 """
 
 from __future__ import annotations
@@ -140,7 +141,9 @@ def related(
     start, and only the start: the links are followed into every corpus of ``graph``
     (default: every built one).
     ``audience`` (``"relay"``, ``"public"``) says who will see the result: it is given to
-    ``find``, and only the links of the corpora open to them are followed. It excludes a
+    ``find``, and only the links of the corpora open to them are followed. An audience given
+    to ``find`` alone (``partial(find, audience=...)``) narrows the start and not the links:
+    the result can then hold what is closed to them. It excludes a
     ``graph`` of one's own, which may hold more: make that with
     ``link_graph(audience=...)``, and give ``find`` the audience.
     ``rank(pairs, starts)`` gives the scores (``{id: score}``) from the list of links and
