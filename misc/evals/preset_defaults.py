@@ -166,9 +166,17 @@ def _with_copies(corpus, cases):
     }
     copies = defaultdict(set)
     for artifact_id, value in values.items():
-        copies[value].add(artifact_id)
+        # as in ``ir.discover``, what has no key is a copy of nothing
+        copies[artifact_id if value is None else value].add(artifact_id)
     return [
-        replace(c, gold=type(c.gold)(set().union(*(copies[values[g]] for g in c.gold))))
+        replace(
+            c,
+            gold=type(c.gold)(
+                set().union(
+                    *(copies[g if values[g] is None else values[g]] for g in c.gold)
+                )
+            ),
+        )
         for c in cases
     ]
 
