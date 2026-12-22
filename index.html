@@ -100,6 +100,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.index.html">ir.index</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.lexical_fts5.html">ir.lexical_fts5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.links.html">ir.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.links_page.html">ir.links_page</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.policy.html">ir.policy</a></li>
@@ -389,6 +390,11 @@
 </span></code></pre></div>
 </div>
 <p>The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">visibility</span></code> label, so a result is for you, not for relaying unread. In Python, <code class="docutils literal notranslate"><span class="pre">ir.related.related(query)</span></code> gives the nodes-and-links document. For a plain lookup use <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code>; its results do not change.</p>
+<p>To look around by hand, make a page:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">ir<span class="w"> </span>neighbors<span class="w"> </span>my_repo/docs/adr/0012-storage.md<span class="w"> </span>--page<span class="w"> </span>links.html
+</span></code></pre></div>
+</div>
+<p>It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. It holds the 500 nearest items, at most two links away; in Python, <code class="docutils literal notranslate"><span class="pre">ir.links_page.page()</span></code> without a <code class="docutils literal notranslate"><span class="pre">focus</span></code> holds the whole graph and opens on a search box. It shows titles and paths of your files, so it is as private as they are.</p>
 </section>
 <section id="graph-traverse-opt-in">
 <span id="graph--traverse-opt-in"></span><h3>Graph &amp; traverse (opt-in)<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#graph-traverse-opt-in" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#graph-traverse-opt-in'">¶</a></h3>
@@ -544,7 +550,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 15:06 UTC from <a href="https://github.com/i2mint/ir/commit/87e2d5ab8096906812eb2fb16cd7b63d4be4b15b">87e2d5a</a> (master) · ir 0.1.138 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 15:50 UTC from <a href="https://github.com/i2mint/ir/commit/3e1dbc220042d3e42fcc981e4101706573708d30">3e1dbc2</a> (master) · ir 0.1.139 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -582,7 +588,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=d39ec1ec"></script>
+<script src="_static/documentation_options.js?v=77e645f5"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -143,6 +143,13 @@ that were reached.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+#### links_at(node_id)
+
+The links with `node_id` at either end.
+
+* **Return type:**
+  [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`Link`](#ir.links.Link)]
+
 #### neighbors(node_id, `*`, edge_type=None)
 
 The ids `node_id` links to, by links of `edge_type` if given.

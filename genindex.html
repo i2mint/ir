@@ -131,6 +131,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.index.html">ir.index</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.lexical_fts5.html">ir.lexical_fts5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.links.html">ir.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.links_page.html">ir.links_page</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.policy.html">ir.policy</a></li>
@@ -557,7 +558,11 @@
       <li><a href="_autosummary/ir.scopes.html#ir.scopes.DFLT_DEFAULT_SCOPES">DFLT_DEFAULT_SCOPES (in module ir.scopes)</a>
 </li>
       <li><a href="_autosummary/ir.audit.html#ir.audit.DFLT_DEPTH">DFLT_DEPTH (in module ir.audit)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.links_page.html#ir.links_page.DFLT_DEPTH">(in module ir.links_page)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_DESCRIPTION_CHARS">DFLT_DESCRIPTION_CHARS (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.DFLT_DISTRACTOR_SIZES">DFLT_DISTRACTOR_SIZES (in module ir.eval)</a>
@@ -572,10 +577,10 @@
         <li><a href="_autosummary/ir.sources.html#ir.sources.DFLT_EXCLUDE_DIRS">(in module ir.sources)</a>
 </li>
       </ul></li>
-      <li><a href="_autosummary/ir.documents.html#ir.documents.DFLT_EXTENSIONS">DFLT_EXTENSIONS (in module ir.documents)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.documents.html#ir.documents.DFLT_EXTENSIONS">DFLT_EXTENSIONS (in module ir.documents)</a>
+</li>
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_FETCH_FACTOR">DFLT_FETCH_FACTOR (in module ir.find)</a>
 </li>
       <li><a href="_autosummary/ir.find.html#ir.find.DFLT_K">DFLT_K (in module ir.find)</a>
@@ -1177,6 +1182,13 @@
         <li><a href="_autosummary/ir.links.html#module-ir.links">module</a>
 </li>
       </ul></li>
+      <li>
+    ir.links_page
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/ir.links_page.html#module-ir.links_page">module</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
@@ -1459,6 +1471,8 @@
       <li><a href="_autosummary/ir.links.html#ir.links.LinkExtractor">LinkExtractor (in module ir.links)</a>
 </li>
       <li><a href="_autosummary/ir.links.html#ir.links.LinkGraph">LinkGraph (class in ir.links)</a>
+</li>
+      <li><a href="_autosummary/ir.links.html#ir.links.LinkGraph.links_at">links_at() (ir.links.LinkGraph method)</a>
 </li>
       <li><a href="_autosummary/ir.links.html#ir.links.links_of">links_of() (in module ir.links)</a>
 </li>
@@ -1743,6 +1757,8 @@
 </li>
         <li><a href="_autosummary/ir.links.html#module-ir.links">ir.links</a>
 </li>
+        <li><a href="_autosummary/ir.links_page.html#module-ir.links_page">ir.links_page</a>
+</li>
         <li><a href="_autosummary/ir.maintenance.html#module-ir.maintenance">ir.maintenance</a>
 </li>
         <li><a href="_autosummary/ir.miss.html#module-ir.miss">ir.miss</a>
@@ -1891,6 +1907,10 @@
 </li>
       <li><a href="_autosummary/ir.coverage.html#ir.coverage.packages_coverage">packages_coverage() (in module ir.coverage)</a>
 </li>
+      <li><a href="_autosummary/ir.links_page.html#ir.links_page.page">page() (in module ir.links_page)</a>
+</li>
+      <li><a href="_autosummary/ir.links_page.html#ir.links_page.page_data">page_data() (in module ir.links_page)</a>
+</li>
       <li><a href="_autosummary/ir.registry.html#ir.registry.PARAMETRIC_KINDS">PARAMETRIC_KINDS (in module ir.registry)</a>
 </li>
       <li><a href="_autosummary/ir.eval.html#ir.eval.SelectionGridPoint.params">params (ir.eval.SelectionGridPoint property)</a>
@@ -1911,10 +1931,10 @@
 </li>
       <li><a href="_autosummary/ir.links.html#ir.links.LinkDocument.path">path (ir.links.LinkDocument attribute)</a>
 </li>
-      <li><a href="_autosummary/ir.schedule.html#ir.schedule.plist_bytes">plist_bytes() (in module ir.schedule)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/ir.schedule.html#ir.schedule.plist_bytes">plist_bytes() (in module ir.schedule)</a>
+</li>
       <li><a href="_autosummary/ir.schedule.html#ir.schedule.plist_dict">plist_dict() (in module ir.schedule)</a>
 </li>
       <li><a href="_autosummary/ir.base.html#ir.base.SearchHit.pointer">pointer (ir.base.SearchHit property)</a>
@@ -2623,7 +2643,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=d39ec1ec"></script>
+    <script src="_static/documentation_options.js?v=77e645f5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

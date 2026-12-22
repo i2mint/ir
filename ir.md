@@ -1,4 +1,4 @@
-> built 2026-12-22 15:06 UTC from 87e2d5a (master) · ir 0.1.138. Details: build_info.json
+> built 2026-12-22 15:50 UTC from 3e1dbc2 (master) · ir 0.1.139. Details: build_info.json
 
 # index.html.md
 
@@ -245,6 +245,14 @@ ir related "storage decisions" --types supersedes,amends --scope research
 ```
 
 The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label, so a result is for you, not for relaying unread. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
+
+To look around by hand, make a page:
+
+```bash
+ir neighbors my_repo/docs/adr/0012-storage.md --page links.html
+```
+
+It shows what links to the item and what the item links to; tap one to move there. The file holds everything it needs and fetches nothing. It holds the 500 nearest items, at most two links away; in Python, `ir.links_page.page()` without a `focus` holds the whole graph and opens on a search box. It shows titles and paths of your files, so it is as private as they are.
 
 ### Graph & traverse (opt-in)
 
@@ -2779,6 +2787,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                           |
 | [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                          |
 | [`links`](_autosummary/ir.links.html.md#module-ir.links)                     | Typed links between indexed things, read from what they already say (issue #241).                                            |
+| [`links_page`](_autosummary/ir.links_page.html.md#module-ir.links_page)           | One web page to look around the links between indexed things (issue #241).                                                   |
 | [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                               |
 | [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                                 |
 | [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                       |
@@ -3300,7 +3309,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False)
+### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False, page=None)
 
 Show what NAME links to and what links to it, with the line each link is on.
 
@@ -3311,7 +3320,10 @@ mentions, package dependencies. `--types supersedes,mentions` keeps those types;
 `--depth 2` adds the neighbours’ neighbours; `--limit` is how many to show.
 `--corpora reports,skills` reads only those (default: every built one). The first
 call after a build takes a few seconds; `--refresh` reads the files again.
-`--json` prints a nodes-and-links document.
+`--json` prints a nodes-and-links document. `--page links.html` writes a web page
+to look around from NAME instead, over the file if there is one: the 500 nearest items
+at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
+apply to it).
 
 ### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 
@@ -7104,6 +7116,13 @@ that were reached.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+#### links_at(node_id)
+
+The links with `node_id` at either end.
+
+* **Return type:**
+  [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
 #### neighbors(node_id, `*`, edge_type=None)
 
 The ids `node_id` links to, by links of `edge_type` if given.
@@ -7292,6 +7311,77 @@ A skill named as one: “the `x` skill”, “skill `x`”, `skills/x/SKILL.md`.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+
+# _autosummary/ir.links_page.html.md
+
+# ir.links_page
+
+One web page to look around the links between indexed things (issue #241).
+
+[`page()`](_autosummary/ir.links_page.html.md#ir.links_page.page) returns the page as text, a pure function of the graph: whoever has a server
+mounts it, whoever has none writes it to a file:
+
+```default
+from pathlib import Path
+from ir.links_page import page
+
+Path("links.html").write_text(page(focus="owner/repo#12"), encoding="utf-8")
+```
+
+The page fetches nothing: its data, its script and the library that draws it (Cytoscape.js,
+MIT, in `ir/data/links_page`) are all inside. It shows one item by its title, with what
+links to it at the left and what it links to at the right, then each link with the file and
+the line it was read from, if it was read from a file. A tap on a neighbour moves there,
+and Back comes back.
+
+Like `ir neighbors`, it shows paths and titles of the machine’s own files, so it is as
+private as they are. `ir neighbors NAME --page links.html` writes one.
+
+### Module Attributes
+
+| [`DFLT_DEPTH`](_autosummary/ir.links_page.html.md#ir.links_page.DFLT_DEPTH)   | How far from `focus`, and how many items, its page goes.   |
+|---------------------------------------------------------------|------------------------------------------------------------|
+
+### Functions
+
+| [`page`](_autosummary/ir.links_page.html.md#ir.links_page.page)(\*[, focus, graph, depth, limit])      | A self-contained HTML page of `graph` (default: [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph)).   |
+|----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+| [`page_data`](_autosummary/ir.links_page.html.md#ir.links_page.page_data)(graph, \*[, focus, depth, limit]) | What the page reads: `{"focus", "nodes", "links", "files", "unread"}`, compact.                                                       |
+
+### ir.links_page.DFLT_DEPTH *= 2*
+
+How far from `focus`, and how many items, its page goes.
+
+### ir.links_page.page(`*`, focus=None, graph=None, depth=2, limit=500)
+
+A self-contained HTML page of `graph` (default: [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph)).
+
+With `focus` (an id, a path, a title or `owner/repo#12`) it opens on that item and
+holds only what is at most `depth` links from it, the `limit` nearest; an item with
+more links than the page holds says how many are left out. Without, it holds the whole
+graph and opens on a search box. Raises `LookupError` when no item, or more than one,
+answers to `focus`.
+
+```pycon
+>>> text = page(graph=LinkGraph({}, []))
+>>> text.startswith("<!doctype html>"), "https://cdn" in text
+(True, False)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.links_page.page_data(graph, `*`, focus=None, depth=2, limit=500)
+
+What the page reads: `{"focus", "nodes", "links", "files", "unread"}`, compact.
+
+A node is `[id, title, kind, notes, number of links in the graph]`; a link is
+`[source, target, type, how, file, line]`, its ends and file by position. `unread`
+names the corpora that could not be opened.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/ir.maintenance.html.md
@@ -11682,18 +11772,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 15:06 UTC** from commit 87e2d5a on branch master, for **ir 0.1.138** (from pyproject.toml).
+This documentation was built on **2026-12-22 15:50 UTC** from commit 3e1dbc2 on branch master, for **ir 0.1.139** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.138) is behind the latest release on PyPI (0.1.139): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 87e2d5ab8096906812eb2fb16cd7b63d4be4b15b |
+| Commit              | 3e1dbc220042d3e42fcc981e4101706573708d30 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11704,9 +11792,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51090188649                                                                   |
+| Run          | 51099830230                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 87e2d5ab8096906812eb2fb16cd7b63d4be4b15b (in the history of the built commit) |
+| Event commit | 3e1dbc220042d3e42fcc981e4101706573708d30 (in the history of the built commit) |
 
 ## Tools
 
@@ -11731,13 +11819,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.139, newer than the documented version (0.1.138).
+Latest release: 0.1.139, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 87e2d5ab8096906812eb2fb16cd7b63d4be4b15b
+git checkout 3e1dbc220042d3e42fcc981e4101706573708d30
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

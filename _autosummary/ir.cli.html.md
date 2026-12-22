@@ -224,7 +224,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False)
+### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False, page=None)
 
 Show what NAME links to and what links to it, with the line each link is on.
 
@@ -235,7 +235,10 @@ mentions, package dependencies. `--types supersedes,mentions` keeps those types;
 `--depth 2` adds the neighbours’ neighbours; `--limit` is how many to show.
 `--corpora reports,skills` reads only those (default: every built one). The first
 call after a build takes a few seconds; `--refresh` reads the files again.
-`--json` prints a nodes-and-links document.
+`--json` prints a nodes-and-links document. `--page links.html` writes a web page
+to look around from NAME instead, over the file if there is one: the 500 nearest items
+at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
+apply to it).
 
 ### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 

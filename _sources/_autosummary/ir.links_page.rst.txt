@@ -1,0 +1,19 @@
+ir.links\_page
+==============
+
+.. automodule:: ir.links_page
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_DEPTH
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      page
+      page_data
+   
