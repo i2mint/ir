@@ -390,6 +390,55 @@ def test_a_file_indexed_in_two_corpora_keeps_its_links(world):
     assert link_graph().neighbors("adrs:y.md") == ["again:plan.md"]
 
 
+def _build_records(name, *records):
+    ir.registry.register(name, "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name=name, fetcher=lambda: list(records), metadata_keys=["path"]
+    )
+    ir.build(source, embedder="light")
+
+
+@pytest.mark.parametrize("audience", [None, "relay"])
+def test_a_link_to_a_file_of_several_records_is_to_none_of_them(
+    world, audience, monkeypatch
+):
+    log, note = world / "log.md", world / "note.md"
+    log.write_text("# Log\n\nMonday, see [the log](log.md).\n\nTuesday\n")
+    note.write_text("# Note\n\nIt is in [the log](log.md), that is [[log]].\n")
+    text = "Monday, see [the log](log.md)."
+    _build_records(
+        "days",
+        {"id": "rec1", "text": text, "path": str(log)},
+        {"id": "rec2", "text": "Tuesday", "path": str(log)},
+        {"id": "note", "text": note.read_text(), "path": str(note)},
+    )
+    ir.registry.set_visibility("days", "relay")
+    graph = link_graph("days", audience=audience)
+    file = f"file:{log.as_posix()}"
+    assert graph.neighbors("days:note") == [file]
+    assert graph.nodes[file]["ambiguous"] and not graph.nodes[file]["dangling"]
+    monkeypatch.chdir(world)
+    assert graph.resolve("log.md") == graph.resolve(str(log)) == file
+    assert graph.neighbors("days:rec1") == []  # its own file
+    assert not graph.links_at("days:rec1") and not graph.links_at("days:rec2")
+
+
+def test_the_corpus_of_the_link_settles_which_record_of_a_file_it_is_to(world):
+    log, note = world / "log.md", world / "note.md"
+    log.write_text("# Log\n")
+    note.write_text("[the log](log.md)\n")
+    days = [{"id": f"rec{n}", "text": f"Day {n}", "path": str(log)} for n in (1, 2)]
+    _build_records("days", *days)
+    whole = {"id": "log", "text": "# Log", "path": str(log)}
+    _build_records(
+        "whole", whole, {"id": "note", "text": note.read_text(), "path": str(note)}
+    )
+    _build_records("a_note", {"id": "n", "text": note.read_text(), "path": str(note)})
+    graph = link_graph()
+    assert graph.neighbors("whole:note") == ["whole:log"]  # one record in its own corpus
+    assert graph.neighbors("a_note:n") == ["whole:log"]  # and not "days", the first by name
+
+
 def test_a_readme_linked_into_an_excluded_folder_is_not_read(world, tmp_path):
     hidden = tmp_path / "hidden"
     hidden.mkdir()
