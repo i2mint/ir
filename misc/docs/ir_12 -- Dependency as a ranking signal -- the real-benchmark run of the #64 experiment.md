@@ -171,8 +171,8 @@ Three corpora over the same labelled packages, identical except strategy: **a** 
 Should a preset ship its own search defaults: `embed_deps=True` with `{"deps": 2.0}` for `packages`, `fusion="blend"` for `skills` and `reports`? Hybrid search with `all-MiniLM-L6-v2`, ten results per query. Script: `misc/evals/preset_defaults.py`.
 
 - **J, answered, silent** need a `min_score` floor. It is fitted on a random half of the cases and scored on the other, over 200 splits. "Answered" is the share of in-scope queries whose gold is in the top 10 and passes the floor; "silent" is the share of out-of-scope queries that get no answer; J is Youden's J on the scored half, queries whose gold was not retrieved left out.
-- **Precision, gold kept** are what `discover` commits to with its defaults and no floor, on in-scope queries.
-- In brackets: the 95% paired bootstrap interval of the difference to the default, over the queries.
+- **Precision, gold kept** are what `discover` commits to with its defaults and no floor, on in-scope queries. A skill's copies (same name) count as one thing, as `discover` takes them.
+- In brackets: the 95% paired bootstrap interval of the difference to the default, over the queries. Floors are not fitted again for each resample, so those of "answered" and "silent" are somewhat too narrow; J has none.
 
 ### packages (510 artifacts; 92 queries in scope, 30 out of scope; 1 left out, their gold is not indexed)
 
@@ -186,8 +186,8 @@ Should a preset ship its own search defaults: `embed_deps=True` with `{"deps": 2
 
 | arm | J | recall@10 | nDCG@10 | hit@1 | answered | silent | precision | gold kept |
 |---|---|---|---|---|---|---|---|---|
-| rrf (default) | 0.561 | 0.937 | 0.726 | 0.484 | 0.846 | 0.658 | 0.304 | 0.800 |
-| blend | 0.887 | 0.937 [+0.000, +0.000] | 0.724 [-0.034, +0.031] | 0.474 [-0.074, +0.053] | 0.897 [+0.011, +0.094] | 0.929 [+0.133, +0.426] | 0.458 [+0.102, +0.211] | 0.779 [-0.095, +0.053] |
+| rrf (default) | 0.561 | 0.937 | 0.799 | 0.663 | 0.846 | 0.658 | 0.411 | 0.884 |
+| blend | 0.887 | 0.937 [+0.000, +0.000] | 0.809 [-0.021, +0.041] | 0.684 [-0.032, +0.084] | 0.897 [+0.011, +0.094] | 0.929 [+0.133, +0.426] | 0.651 [+0.168, +0.309] | 0.832 [-0.116, +0.000] |
 
 ### reports (1659 artifacts; 78 queries in scope, 25 out of scope; 0 left out, their gold is not indexed)
 
@@ -196,13 +196,13 @@ Should a preset ship its own search defaults: `embed_deps=True` with `{"deps": 2
 | rrf (default) | 0.648 | 0.974 | 0.745 | 0.513 | 0.890 | 0.734 | 0.389 | 0.769 |
 | blend | 0.982 | 0.923 [-0.103, -0.013] | 0.719 [-0.070, +0.015] | 0.500 [-0.090, +0.077] | 0.910 [-0.041, +0.078] | 0.996 [+0.111, +0.436] | 0.348 [-0.085, +0.002] | 0.731 [-0.090, +0.013] |
 
-**`packages`: no.** On ordinary queries the deps surface finds nothing more: recall@10 is identical. At w=2.0 J falls from 0.493 to 0.387 and no column gains. At w=1.5 the one gain clear of 0 is 0.016 of precision. The theme sweep of #68 was run again too, with 211 of its 230 packages at hand, two of its eleven hard positives missing (they count as never found). At w=2.0 the graphs theme still gains (nDCG 0.734 to 0.795, distractor FP-rate 0.33 to 0.00). On the embeddings theme nDCG goes from 0.835 to 0.844 and the FP-rate from 0.07 to 0.00, but one hard positive of five drops out of the top 20. The setting suits theme queries over dependencies, and stays the caller's choice.
+**`packages`: no.** On ordinary queries the deps surface finds nothing more: recall@10 is identical. At w=2.0 no column gains, and J is lower (0.493 to 0.387), mostly from "silent", whose interval still touches 0. At w=1.5 the one gain clear of 0 is 0.016 of precision. The theme sweep of #68 was run again too, with 211 of its 229 packages at hand, three of its eleven hard positives missing (they count as never found). At w=2.0 the graphs theme still gains (nDCG 0.734 to 0.795, distractor FP-rate 0.33 to 0.00). On the embeddings theme nDCG goes from 0.835 to 0.844 and the FP-rate from 0.07 to 0.00, but one hard positive of five drops out of the top 20. The setting suits theme queries over dependencies, and stays the caller's choice.
 
-**`skills`: the numbers support blend.** Out-of-scope queries get no answer far more often (0.658 to 0.929), "answered" rises a little (0.846 to 0.897), and `discover` without a floor is more precise (0.304 to 0.458). Ranking is level. "Gold kept" is 0.021 lower, with an interval from -0.095 to +0.053, so a small loss there is not excluded.
+**`skills`: blend is much more precise, at a small cost.** Out-of-scope queries get no answer far more often (0.658 to 0.929), "answered" rises a little (0.846 to 0.897), and without a floor `discover` commits to far fewer wrong skills (precision 0.411 to 0.651). Against that, it keeps the right one less often (0.884 to 0.832, 5 of 95 queries, interval from -0.116 to 0). Ranking is level.
 
 **`reports`: only with a floor.** Blend separates in-scope from out-of-scope queries almost perfectly (J 0.648 to 0.982), but recall@10 falls from 0.974 to 0.923, and `discover` without a floor gains nothing.
 
-**Decision: no preset changes here.** `ir find` and `search` always show their top k, so for them blend only reorders the results, with no gain in ranking. Making it the default of `skills` would trade that for a better `discover`: a separate choice, left open in #183. Until then a corpus can carry it, on its own machine:
+**Decision: no preset changes here.** `ir find` and `search` always show their top k: for them blend changes which results show, and their order, with no gain in ranking. Making it the default of `skills` would trade that, and a few right answers, for a more precise `discover`: a separate choice, left open in #183. Until then a corpus can carry it, on its own machine:
 
 ```python
 ir.open_corpus("skills").store.set_search_defaults({"fusion": "blend"})
@@ -212,6 +212,6 @@ ir.open_corpus("skills").store.set_search_defaults({"fusion": "blend"})
 ir calibrate-min-score skills cases.jsonl --persist   # then: ir discover skills "..." --min-score auto
 ```
 
-This also reorders `ir find` and `search` over that corpus. Without `--persist` no floor is stored, and `--min-score auto` has nothing to apply.
+The default reaches `ir discover`, `ir find`, `ir calibrate-min-score` and `ir.search(mode="hybrid")` over that corpus, but not the `ir search` command, which names its fusion itself. Without `--persist` no floor is stored, and `--min-score auto` has nothing to apply.
 
 **The cases** are fewer than in ir_08 §8 and written another way: 100, 100 and 80 artifacts drawn at random among those with more than 150 characters of text, one query each by a language model that saw a description with the name masked, and no search result; queries that named their target were dropped. One gold per query, so recall and precision are lower bounds. `packages` and `skills` are built from live checkouts, so the third decimal moves from day to day. The files hold queries about private corpora and are not committed.

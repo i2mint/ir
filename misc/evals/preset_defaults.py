@@ -12,10 +12,15 @@ Columns, all over the same top 10 of each query:
   ``N_SPLITS`` splits, the same for every arm;
 - ``answered`` / ``silent``: the share of in-scope queries whose gold is in the top 10 and
   passes that floor, and of out-of-scope queries that get no answer;
-- ``precision`` / ``gold kept``: what :func:`ir.select.select` commits to with its
-  defaults and no floor (as ``ir.discover`` does), for in-scope queries.
+- ``precision`` / ``gold kept``: what ``ir.discover`` commits to with its defaults and no
+  floor (its own steps, on the hits already found), for in-scope queries.
 
-Differences to the default come with a 95% paired bootstrap interval over the queries.
+A copy of the gold counts as the gold where ``ir.discover`` takes copies for one thing
+(skills of one name).
+
+Differences to the default come with a 95% paired bootstrap interval over the queries. The
+floors are not fitted again for each resample, so those of ``answered`` and ``silent``
+are somewhat too narrow.
 Cases whose gold is not in the corpus are left out, and counted.
 
 Aggregates only on stdout; the case files hold queries about private corpora.
@@ -32,12 +37,14 @@ import argparse
 import math
 import random
 import time
+from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 import ir
 from ir import eval as ev
 from ir.index import open_corpus
-from ir.select import select
+from ir.select import DFLT_DEDUP_BY, _dedup_hits, select
 from ir.store import CorpusStore
 
 K = 10
@@ -103,7 +110,9 @@ def score(corpus, cases, kw):
         if case.gold_is_none:
             rows["silent"][i] = 1 - share[i]
             continue
-        kept = [h.artifact_id for h in select(hits[i]).selected]
+        kept = [
+            h.artifact_id for h in select(_dedup_hits(hits[i], "auto", corpus)).selected
+        ]
         n_right = len(set(kept) & set(case.gold))
         rows["recall@10"][i] = float(rank is not None)
         rows["nDCG@10"][i] = 1 / math.log2(rank + 1) if rank else 0.0
@@ -147,6 +156,23 @@ def interval(a, b, *, rng):
     return means[int(0.025 * N_BOOTSTRAP)], means[int(0.975 * N_BOOTSTRAP) - 1]
 
 
+def _with_copies(corpus, cases):
+    """The cases, their gold extended to its copies: same value of the de-dup key."""
+    key = DFLT_DEDUP_BY.get(corpus.name)
+    if not key:
+        return cases
+    values = {
+        m["artifact_id"]: m["metadata"].get(key) for m in corpus.store.matrix()[2]
+    }
+    copies = defaultdict(set)
+    for artifact_id, value in values.items():
+        copies[value].add(artifact_id)
+    return [
+        replace(c, gold=type(c.gold)(set().union(*(copies[values[g]] for g in c.gold))))
+        for c in cases
+    ]
+
+
 def report(name, cases):
     arms = arms_of(name)
     absent = set().union(*(ev.validate_cases(c, cases) for c, _ in arms.values()))
@@ -154,6 +180,7 @@ def report(name, cases):
     n_none = sum(c.gold_is_none for c in cases)
     if n_none == len(cases):
         raise SystemExit(f"{name}: no case has its gold in the corpus ({len(absent)})")
+    cases = _with_copies(next(iter(arms.values()))[0], cases)
     n_things = len(ev.corpus_artifact_ids(next(iter(arms.values()))[0]))
     out = [
         f"### {name} ({n_things} artifacts; {len(cases) - n_none} queries in scope, "
