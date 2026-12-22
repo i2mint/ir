@@ -1,5 +1,6 @@
 """Who may see a corpus, and ``find`` for an audience (#215)."""
 
+import dataclasses
 import json
 import os
 
@@ -841,3 +842,100 @@ def test_a_folder_is_placed_at_its_readme(linked):
     _build_open("repos", items)
     graph = link_graph("repos", audience="public")
     assert [x.dst for x in graph.links] == ["repos:right"]
+
+
+def _register_folder(name, folder, **kw):
+    return ir.registry.register(name, "files", root=str(folder), **kw)
+
+
+def _build_registered(name, **kw):
+    return ir.build(ir.registry.source_for(name), embedder="light", **kw)
+
+
+@pytest.fixture
+def redefined(linked):
+    """``moves``: built on a private folder and labelled, then defined on a public one."""
+    for folder, text in (("private", "salary zebra"), ("open", "zebra at the zoo")):
+        (linked / folder).mkdir(exist_ok=True)
+        (linked / folder / f"{folder}_moves.md").write_text(text, encoding="utf-8")
+    _register_folder("moves", linked / "private")
+    _build_registered("moves")
+    ir.registry.set_visibility("moves", "relay")
+    _register_folder("moves", linked / "open")
+    return linked
+
+
+def test_a_redefined_corpus_is_labelled_only_when_built_again(redefined):
+    source = ir.registry.source_for("moves")
+
+    class Stops(dict):
+        def items(self):
+            yield from source.scope.items()
+            raise RuntimeError("stopped")
+
+    for attempt in ("no build", "stopped", "not full"):
+        if attempt == "stopped":
+            with pytest.raises(RuntimeError):
+                ir.build(dataclasses.replace(source, scope=Stops()), embedder="light")
+        elif attempt == "not full":  # it leaves what the old definition read
+            _build_registered("moves", full=False)
+        with pytest.raises(ValueError, match="was defined otherwise since it was built"):
+            ir.registry.set_visibility("moves", "relay")
+        with pytest.raises(ir.visibility.NotOpen):
+            ir.discover("moves", "zebra", mode="lexical", audience="relay")
+    _register_folder("moves", redefined / "open", search_defaults={"fusion": "rrf"})
+    with pytest.raises(ValueError, match="defined otherwise"):  # that did not settle it
+        ir.registry.set_visibility("moves", "relay")
+    _build_registered("moves")
+    ir.registry.set_visibility("moves", "relay")
+    found = ir.discover("moves", "salary zebra", mode="lexical", audience="relay")
+    assert [h.artifact_id for h in found.results] == ["open_moves.md"]
+
+
+def test_a_scope_does_not_open_a_redefined_corpus_either(linked):
+    scopes = [Scope("s", ("moves",), visibility="public")]
+    (linked / "one").mkdir()
+    (linked / "one" / "x.md").write_text("zebra", encoding="utf-8")
+    _register_folder("moves", linked / "one")
+    _build_registered("moves")
+    assert visibility_of("moves", scopes=scopes) == "public"
+    _register_folder("moves", linked)
+    assert visibility_of("moves", scopes=scopes) == "owner"
+    _build_registered("moves")
+    assert visibility_of("moves", scopes=scopes) == "public"
+
+
+def test_other_preferences_need_no_new_build(linked):
+    (linked / "one").mkdir()
+    (linked / "one" / "x.md").write_text("zebra", encoding="utf-8")
+    _register_folder("moves", linked / "one")
+    _build_registered("moves")
+    _register_folder("moves", linked / "one", search_defaults={"fusion": "rrf"})
+    ir.registry.set_visibility("moves", "relay")
+
+
+def test_what_was_excluded_since_it_was_indexed_is_not_shown_to_others(linked):
+    folder = linked / "later"
+    folder.mkdir()
+    for name in ("kept", "budget"):
+        (folder / f"{name}.md").write_text(f"okapi {name}", encoding="utf-8")
+    _register_folder("later", folder)
+    _build_registered("later")
+    ir.registry.set_visibility("later", "relay")
+    (ir.config.config_dir() / "exclude").write_text(f"{folder.as_posix()}/budget*\n")
+
+    def ids(hits):
+        return {h.artifact_id for h in hits}
+
+    asks = {
+        "search": lambda **kw: ids(ir.search("later", "okapi", **kw)),
+        "discover": lambda **kw: ids(ir.discover("later", "okapi", strategy="top_k", **kw).results),
+        "federated": lambda **kw: ids(ir.discover(["later"], "okapi", strategy="top_k", **kw).results),
+    }
+    for verb, ask in asks.items():
+        assert ask(mode="lexical") == {"kept.md", "budget.md"}, verb  # the owner's, as before
+        assert ask(mode="lexical", audience="relay") == {"kept.md"}, verb
+        mine = {"doc_filter": lambda metadata: False}  # a filter of the caller's holds too
+        assert ask(mode="lexical", audience="relay", **mine) == set(), verb
+    for verb in (ir.cli.search, ir.cli.discover):
+        assert "budget" not in verb("later", "okapi", mode="lexical", audience="relay")

@@ -2,11 +2,13 @@
 
 import json
 import os
+import re
 
 import pytest
 
 import ir
 from ir import links as L
+from ir import secret_scan
 from ir.links import LinkDocument, ego, link_graph, links_of
 
 
@@ -650,3 +652,80 @@ def test_cli_neighbors(world, capsys):
     assert json.loads(neighbors("plan.md", json=True))["focus"] == "notes:plan.md"
     with pytest.raises(SystemExit, match="nothing indexed"):
         neighbors("zzzz")
+
+
+def _quoting(world, name="r", **kw):
+    """A corpus whose file says more than its record, built with the redaction of ``kw``."""
+    (world / "a.md").write_text("# A\n\nsee [plan CODENAME-FALCON](b.md)\n")
+    (world / "b.md").write_text("# B\n")
+    records = [{"id": x, "text": "plans", "path": str(world / f"{x}.md")} for x in "ab"]
+    ir.registry.register(name, "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name=name, fetcher=lambda: records, metadata_keys=["path"]
+    )
+    return ir.build(source, embedder="light", **kw)
+
+
+def _hide(text):
+    return text.replace("CODENAME-FALCON", "[hidden]")
+
+
+def test_the_kept_graph_goes_with_the_redaction(world, monkeypatch):
+    stamp = _quoting(world).store.write_stamp()
+    assert "FALCON" in repr(link_graph("r"))
+    assert _quoting(world, redact=_hide).store.write_stamp() == stamp  # no record changed
+    assert "FALCON" not in repr(link_graph("r"))
+    _quoting(world, name="other")
+    assert "FALCON" in repr(link_graph("other"))
+    codename = re.compile("CODENAME-[A-Z]+")
+    monkeypatch.setitem(secret_scan.SECRET_PATTERNS, "codename", codename)
+    monkeypatch.setattr(secret_scan.redact_secrets, "redact_id", "secrets-next")
+    assert "FALCON" not in repr(link_graph("other"))
+
+
+def test_a_store_that_does_not_say_its_redaction_is_read_by_its_ledger(world):
+    store = _quoting(world, redact=_hide).store
+    config = store.get_config()
+    del config["redact"]  # as an older ir left it
+    store.set_config(config)
+    L._LOADED.clear()
+    assert "FALCON" not in repr(link_graph("r", refresh=True))
+    _quoting(world, name="plain")
+    config = ir.open_corpus("plain").store.get_config()
+    del config["redact"]
+    ir.open_corpus("plain").store.set_config(config)
+    assert "FALCON" in repr(link_graph("plain", refresh=True))
+
+
+def test_a_path_that_no_file_can_have_does_not_stop_the_graph(world, monkeypatch):
+    _build(world)
+    closed = world / "closed" / "x.md"
+    real = L.Path.is_dir
+
+    def is_dir(self, **kw):
+        if self == closed:
+            raise PermissionError(13, "Permission denied")
+        return real(self, **kw)
+
+    monkeypatch.setattr(L.Path, "is_dir", is_dir)
+    paths = ("q" * 5000, "nul\0", str(closed))
+    _build_records("bad", *({"id": f"x{i}", "text": "x", "path": p} for i, p in enumerate(paths)))
+    graph = link_graph(refresh=True)
+    assert "bad:x0" in graph.nodes and graph.neighbors("notes:plan.md")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no such modes there")
+def test_the_kept_graph_is_its_owners(world):
+    _build(world)
+    folder = ir.config.cache_dir() / "links"
+    folder.mkdir(parents=True)
+    folder.chmod(0o755)
+    left, fresh = folder / ".x.json.1.tmp", folder / ".x.json.2.tmp"
+    for file in (left, fresh):
+        file.write_text("x")
+    os.utime(left, (0, 0))
+    link_graph()
+    assert folder.stat().st_mode & 0o777 == 0o700
+    [file] = folder.glob("*.json")
+    assert file.stat().st_mode & 0o777 == 0o600
+    assert not left.exists() and fresh.exists()

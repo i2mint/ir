@@ -45,6 +45,14 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+### Fixed
+
+- A corpus that is defined otherwise over an index cannot be opened to others (`ir visibility`, a scope's `visibility`) until a full build has ended: until then the index holds what the old definition read
+- What the exclude file names is not shown by `ir search` and `ir discover` to an `audience`, even from an index made before it was excluded
+- A corpus built by an older ir with a redaction of its own: `ir find` and `ir neighbors` no longer quote its files with the default redaction only; and the link graph kept in the cache is read again after a change of redaction
+- One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir neighbors` and `ir related`
+- The link graph kept in the cache can be read by its owner only
+
 ## [0.1.141] - 2026-12-22
 
 - audience on related, neighbors, search and discover ([#215](https://github.com/i2mint/ir/issues/215)) ([#259](https://github.com/i2mint/ir/pull/259))

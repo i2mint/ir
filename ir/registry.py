@@ -130,7 +130,13 @@ def register(
     saved = entries.get(name)
     before = dict(saved) if isinstance(saved, Mapping) else {}
     label = before.pop("visibility", None)
+    waits = {_REDEFINED: before.pop(_REDEFINED)} if _REDEFINED in before else {}
     same = before == as_saved
+    reads_same = all(before.get(key) == as_saved.get(key) for key in _WHAT_IS_READ)
+    if before and not reads_same and _is_built(name):
+        entry[_REDEFINED] = _whole_build(name)
+    else:
+        entry.update(waits)
     if visibility is not None:
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
         if opens and _is_built(name):
@@ -165,6 +171,11 @@ def set_visibility(name: str, visibility: str) -> None:
         raise ValueError(
             f"the registry entry of {name!r} is damaged: register it again"
         )
+    if visibility != DFLT_VISIBILITY and awaits_build(name, entries[name]):
+        raise ValueError(
+            f"{name!r} was defined otherwise since it was built, and its index still holds "
+            f"what the old definition read: build it (ir build {name}), then label it"
+        )
     entries[name]["visibility"] = visibility
     _save(entries)
 
@@ -176,6 +187,30 @@ def built_presets() -> list[str]:
 
 def _is_built(name: str) -> bool:
     return (data_dir() / "corpora" / safe_name(name)).is_dir()
+
+
+#: The key of an entry that was redefined over an index; its value names the build that was
+#: the last whole one then.
+_REDEFINED = "redefined_over"
+#: The keys of an entry that say what a build reads.
+_WHAT_IS_READ = ("kind", "params", "strategy", "storage")
+
+
+def _whole_build(name: str) -> str | None:
+    from .store import CorpusStore
+
+    return CorpusStore.local(name).get_config().get("whole_build")
+
+
+def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
+    """Whether the index of ``name`` may still hold what an earlier definition read.
+
+    So it is from the moment a built corpus is registered otherwise until a build with
+    ``full=True`` has ended.
+    """
+    if _REDEFINED not in entry or not _is_built(name):
+        return False
+    return _whole_build(name) == entry[_REDEFINED]
 
 
 def registered() -> dict[str, Any]:

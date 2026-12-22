@@ -306,6 +306,7 @@ def search(
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
         **_lexical_kw(lexical, prefix),
+        **_shown_kw(audience),
     )
     for h in hits:
         # artifact_id is the unique label across corpora (skill name[@parent],
@@ -322,6 +323,14 @@ def _check_open(verb, audience, corpora, *, mode=None):
         opened_to(audience, corpora, mode=mode)
     except (LookupError, ValueError) as error:
         raise SystemExit(f"ir {verb}: {error}") from None
+
+
+def _shown_kw(audience):
+    """The ``search`` kwarg that keeps what is excluded from others than the owner."""
+    from .visibility import shown_to
+
+    doc_filter = shown_to(audience)
+    return {} if doc_filter is None else {"doc_filter": doc_filter}
 
 
 def _lexical_kw(lexical="bm25", prefix=False):
@@ -458,6 +467,7 @@ def discover(
         **_expand_kw(expand, name, variant_weight),
         **_filter_kw(filter),
         **_lexical_kw(lexical, prefix),
+        **_shown_kw(audience),
     )
     if log:
         _log_discover(

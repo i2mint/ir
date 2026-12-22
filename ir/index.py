@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import threading
+import uuid
 from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -85,7 +86,7 @@ def _embed_batched(emb, texts, input_type, batch_size):
     return np.vstack(out) if out else np.zeros((0, 0), dtype=np.float32)
 
 
-def _redaction_of(store: CorpusStore) -> str | None:
+def redaction_of(store: CorpusStore) -> str | None:
     """What the records of ``store`` went through: ``"default"``, ``"custom"`` or ``None``.
 
     A reader of the source files applies the same before showing a file's text. Read from
@@ -267,7 +268,7 @@ def build(
         now = dict(held if stored_ids else config)
         used = {_redaction_kind(redact_id)}
         if stored_ids:
-            used.add(held.get("redact", "default"))
+            used.add(held["redact"] if "redact" in held else redaction_of(store))
         # Until the end some records went through one and some through the other: a
         # reader of the source files must apply the stricter.
         now["redact"] = next((k for k in ("custom", "default") if k in used), None)
@@ -472,7 +473,11 @@ def build(
     )
 
     # What a reader of the source files must apply to show what the index may.
-    config["redact"] = _redaction_of(store) if len(store.ledger) else "default"
+    config["redact"] = redaction_of(store) if len(store.ledger) else "default"
+    # Which build last left nothing of an earlier definition (see registry.awaits_build).
+    whole = uuid.uuid4().hex if full else held.get("whole_build")
+    if whole:
+        config["whole_build"] = whole
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
     return Corpus(source.name, store, emb, emb_id, query_normalize)
