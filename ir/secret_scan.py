@@ -9,6 +9,7 @@ split across chunks.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 from collections import Counter
@@ -139,7 +140,8 @@ _SECRET_NAME = (
     r"|(?:api|access|private|auth|account|encryption|signing)[ _-]?key))"
     r"(?P<suffix>[A-Za-z0-9_-]{0,32}|(?i:[ ]key))"
 )
-_VALUE = r"(?P<value>[^\s\"'`,;(){}\[\]<>|*]{6,256})"
+#: Looked at, not consumed: under ``secrets:`` the next line has a name of its own.
+_VALUE = r"(?=(?P<value>[^\s\"'`,;(){}\[\]<>|*]{6,256}))"
 _NAMED_VALUES = (
     # ``password: x``, ``**API key**: x``, ``| token | x |``, ``DB_PASS="x"``,
     # ``<secret>x</secret>``, or the value on the next line. Every repetition is bounded,
@@ -156,6 +158,10 @@ _ABOUT_A_SECRET = re.compile(
     r"(?i)(?:i[sz]e|i[sz]er|i[sz]ation|s|[_-]?(?:path|file|dir|url|uri|hash|id|type|name"
     r"|len|length|count|limit|model))$"
 )
+#: The plurals that do hold secrets (``tokens`` and ``keys`` are mostly counted).
+_PLURAL = re.compile(r"(?i)(?:password|credential)s")
+#: What can be digits only. A ``pass`` followed by a number is a pass over some data.
+_MAY_BE_DIGITS = re.compile(r"(?i)password|passwd|passphrase|pwd")
 _ENV_REFERENCE = re.compile(r"\$[a-z_][a-z0-9_]*")
 _PLACEHOLDER = re.compile(_PLACEHOLDER_PASSWORD)
 _DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
@@ -177,11 +183,10 @@ def _entropy(run: str) -> float:
 def _is_named_value(match: re.Match) -> bool:
     """Whether what a password-like name is given could be one: not a word or a link."""
     name, suffix, value = match.group("name", "suffix", "value")
-    if _ABOUT_A_SECRET.search(suffix):
+    if _ABOUT_A_SECRET.search(suffix) and not _PLURAL.fullmatch(name + suffix):
         return False
-    has_letter = re.search(r"[A-Za-z]", value) or name.lower().startswith("p")
     return bool(
-        has_letter
+        (re.search(r"[A-Za-z]", value) or _MAY_BE_DIGITS.fullmatch(name))
         and re.search(r"[0-9]", value)
         and "://" not in value
         and value[0] not in "/~"
@@ -233,6 +238,22 @@ def suspect_kinds(text: str) -> list[str]:
         ),
     }
     return [kind for kind, is_found in found.items() if is_found]
+
+
+def mask_random_strings(text: str) -> str:
+    """``text`` with each long random string replaced by the start of its hash.
+
+    >>> mask_random_strings("a plain title")
+    'a plain title'
+    """
+
+    def mask(match: re.Match) -> str:
+        run = match.group()
+        if not _is_random(run):
+            return run
+        return f"[random string, sha1 {hashlib.sha1(run.encode()).hexdigest()[:8]}]"
+
+    return _RANDOM_RUN.sub(mask, text)
 
 
 #: How the identity of every version of the default redaction starts.

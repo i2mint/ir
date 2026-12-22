@@ -628,7 +628,7 @@ def audit(name=None, *, depth=2):
     """Show what a corpus holds (every registered one without a name).
 
     Artifacts by folder, those under a folder the exclude file names, and those
-    whose indexed text holds a secret-shaped string (the secret is not printed).
+    whose indexed text holds a secret-shaped string (what was found is not printed).
     --depth is the number of folder levels shown.
     """
     from .audit import audit_corpus

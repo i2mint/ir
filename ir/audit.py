@@ -20,7 +20,13 @@ from typing import Any
 
 from .config import excluded_patterns
 from .find import LOCAL_PATH_KEYS, open_built_corpus
-from .secret_scan import LOCATION_KEYS, redact_location, secret_kinds, suspect_kinds
+from .secret_scan import (
+    LOCATION_KEYS,
+    mask_random_strings,
+    redact_location,
+    secret_kinds,
+    suspect_kinds,
+)
 from .sources import _is_under_excluded, _projects_root
 
 #: Folder levels shown: ``<letter>/<repo>`` under the projects folder.
@@ -86,12 +92,12 @@ def _folder_of(path: str | None, *, root: Path | None, depth: int) -> str:
     return folder.as_posix()
 
 
-def _label(id_: str, *, suspect: Callable[[str], list[str]] | None) -> str:
-    """``id_`` ready to print: an id is often a title, which can hold a secret itself."""
-    if _suspects_in_id(id_, suspect=suspect):
-        digest = hashlib.sha1(id_.encode("utf-8", "replace")).hexdigest()[:8]
-        return f"(id not shown: it may hold a secret; sha1 {digest})"
-    return redact_location(id_)
+def _label(text: str, *, suspect: Callable[[str], list[str]] | None) -> str:
+    """An id or a folder ready to print: a title or a path can hold a secret itself."""
+    if _suspects_in_id(text, suspect=suspect):
+        digest = hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:8]
+        return f"(not shown: it may hold a secret; sha1 {digest})"
+    return mask_random_strings(redact_location(text))
 
 
 def _suspects_in_id(id_: str, *, suspect) -> list[str]:
@@ -121,7 +127,8 @@ def audit_corpus(
 
     ``scan`` names the secrets of known formats; ``suspect`` the broader finds for a
     person to look at (``None`` skips them). ``suspect`` is not given the paths and
-    links of a record's metadata, whose slugs and ids look random.
+    links of a record's metadata, whose slugs and ids look random. In the ids and folders
+    of the report, what a rule takes for a secret is masked.
     """
     corpus = open_corpus(name)
     if corpus is None:
@@ -153,7 +160,7 @@ def audit_corpus(
     folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
     shown_folders: Counter = Counter()  # two folders can redact to the same label
     for folder, n in folders.items():
-        shown_folders[redact_location(folder)] += n
+        shown_folders[label(folder)] += n
     return AuditReport(
         name,
         artifacts=len(paths),

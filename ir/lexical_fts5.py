@@ -128,8 +128,8 @@ def apply_changes(
     the file holds are touched: the words of a pruned or edited document leave it now and
     not at the next ``lexical="fts5"`` search, which adds the new records. A record whose
     text is the same is left alone, so a corpus already open keeps finding it. A file that
-    another process holds locked is left to that next search; one that cannot be read is
-    dropped, since it is derived.
+    another process holds locked is left to that next search, as is one whose build was
+    killed before this call; one that cannot be read is dropped, since it is derived.
     """
     if index_dir is None or not changes:
         return
@@ -199,6 +199,9 @@ def _connect(path: str) -> sqlite3.Connection:
             f"for the tokenizer {TOKENIZER!r}); this one is {sqlite3.sqlite_version}: {e}. "
             "Use lexical='bm25' (the default)."
         ) from e
+    except sqlite3.Error:  # not a database: Windows cannot delete it while it is open
+        db.close()
+        raise
     return db
 
 

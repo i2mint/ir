@@ -313,6 +313,13 @@ VALUE = "hunter" + "2xYq"
         "Password:\n  {}",
         "`token`: `{}`",
         "password: ${}",
+        "secrets:\n  db_password: {}",
+        "credentials:\n  token: {}",
+        "## Credentials:\npassword: {}",
+        "credentials: password={}",
+        'password: ""\ntoken: "{}"',
+        "passwords: {}",
+        "credentials: admin/{}",
     ],
 )
 def test_the_forms_a_note_gives_a_password_in(form):
@@ -331,6 +338,8 @@ def test_the_forms_a_note_gives_a_password_in(form):
         "the password x1y2z3w4 is never quoted here",  # no separator: prose
         "misc/docs/Reports2026/SomeLongFolder/Another_One7/file",
         "compass: north25 west",
+        "second pass: 1000000 rows",
+        "max_tokens: 128000k",
         "row " + "ABCabc123" * 5,  # mixed, but far from random
         "id 3f2b8c1e-9a4d-4c7b-8e21-0d5f6a7b8c9d",
     ],
@@ -371,7 +380,37 @@ def test_the_audit_never_prints_an_id_that_holds_a_secret(world):
     ir.build(source, embedder="light")
     report = audit_corpus("t_title", patterns=[])
     assert list(report.suspects.values()) == [["named-value"]]
-    assert VALUE not in str(report) and "id not shown" in str(report)
+    assert VALUE not in str(report) and "(not shown" in str(report)
+
+
+def test_the_audit_masks_what_looks_secret_in_ids_and_folders():
+    import random
+    import string
+
+    token = "".join(
+        random.Random(1).choices(string.ascii_letters + string.digits, k=40)
+    )
+    metas = [
+        {"artifact_id": f"signing value {token}", "text": f"see {token}"},
+        {
+            "artifact_id": "kept",
+            "text": "plain",
+            "metadata": {"path": f"password={VALUE}/repo/f.md"},
+        },
+    ]
+
+    class Store:
+        def metas(self):
+            return ["r0", "r1"], metas
+
+    class Held:
+        store = Store()
+
+    report = audit_corpus("any", patterns=["password*"], open_corpus=lambda name: Held)
+    text = str(report)
+    assert token not in text and VALUE not in text
+    assert "signing value [random string, sha1 " in text and "kept" in str(metas)
+    assert report.artifacts == sum(report.folders.values()) == 2
 
 
 def test_a_redacted_secret_is_no_suspect():
