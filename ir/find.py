@@ -93,7 +93,8 @@ class FindHit:
     ``id`` is the best-ranked hit's id; ``ids`` every id merged into this result,
     best first (a package name and its ``owner/repo``); ``kind`` the scope(s) it came
     from (``"packages+repos"``); ``link`` a web URL and ``local_path`` where it is on
-    this machine, when known. ``state`` and ``time`` come from the corpus metadata of
+    this machine, when known. ``parts`` are the ``(source, id)`` pairs merged into this
+    result. ``state`` and ``time`` come from the corpus metadata of
     the same names, for corpora that record them.
     """
 
@@ -109,6 +110,7 @@ class FindHit:
     sources: tuple[str, ...] = ()
     state: str | None = None
     time: str | None = None
+    parts: tuple[tuple[str | None, str], ...] = ()
 
     def to_dict(self) -> dict:
         known = {"state": self.state, "time": self.time}
@@ -364,6 +366,7 @@ def _combine(group: Sequence[FindHit]) -> FindHit:
                 **h.__dict__,
                 "ids": h.ids or (h.id,),
                 "sources": h.sources or _unique([h.source]),
+                "parts": h.parts or ((h.source, h.id),),
             }
         )
     best = group[0]
@@ -380,6 +383,7 @@ def _combine(group: Sequence[FindHit]) -> FindHit:
         sources=_unique(s for h in group for s in (h.sources or (h.source,))),
         state=next((h.state for h in group if h.state), None),
         time=next((h.time for h in group if h.time), None),
+        parts=_unique(p for h in group for p in (h.parts or ((h.source, h.id),))),
     )
 
 
@@ -738,6 +742,7 @@ def find(
     exclude: Iterable[str] | None = None,
     formulate: Callable[[str], Any] | None = ...,
     audience: str | None = None,
+    verb: str | None = None,
 ) -> FindResult:
     """Find ``query`` among the corpora of ``scope`` (default: the configured scopes).
 
@@ -774,6 +779,9 @@ def find(
     the owner the result says how many corpora were left out, not which, and gives no
     detail of a failure or of the query variants; the log has them. It still names the
     scopes it searched and gives the local paths of its hits.
+
+    ``verb`` names what the search is a step of (``"related"``), for the log: such a search
+    is not taken for a reformulation of the one before it.
 
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
@@ -936,6 +944,7 @@ def find(
         error=error,
         variants=variants[1:] or None,
         audience=audience,
+        verb=verb,
         withheld_corpora=withheld or None,
     )
     if to_others:  # the log has the details: they may quote what was left out

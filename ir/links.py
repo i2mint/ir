@@ -779,15 +779,13 @@ class LinkGraph:
             links = self._around.get(id_, ())
             return [x for x in links if types is None or x.type in types]
 
-        def rank(link: Link) -> tuple:
-            how = HOW.index(link.how) if link.how in HOW else len(HOW)
-            return (link.type == MENTIONS, how)
-
         kept, omitted, frontier = {focus: None}, set(), [focus]
         for _ in range(depth):
             reached = {
                 other: None
-                for link in sorted((x for i in frontier for x in around(i)), key=rank)
+                for link in sorted(
+                    (x for i in frontier for x in around(i)), key=link_rank
+                )
                 for other in (link.src, link.dst)
                 if other not in kept
             }
@@ -800,10 +798,22 @@ class LinkGraph:
         return {
             "focus": focus,
             "nodes": [dict(self.nodes[id_]) for id_ in kept],
-            "links": [_link_record(x) for x in sorted(links, key=rank)],
+            "links": [link_record(x) for x in sorted(links, key=link_rank)],
             "omitted": len(omitted - set(kept)),
             "unread": dict(self.unread),
         }
+
+
+def link_rank(link: Link) -> tuple:
+    """What orders links, the most telling first: typed before ``mentions``, then the more certain."""
+    how = HOW.index(link.how) if link.how in HOW else len(HOW)
+    return (link.type == MENTIONS, how)
+
+
+def notes_on(node: Mapping[str, Any]) -> list[str]:
+    """What a reader has to know of a node that is not simply an indexed thing."""
+    notes = ["nothing answers to it"] if node["dangling"] else []
+    return notes + (["several things answer to it"] if node["ambiguous"] else [])
 
 
 def describe(around: Mapping[str, Any]) -> str:
@@ -820,9 +830,7 @@ def describe(around: Mapping[str, Any]) -> str:
         else:  # between two neighbours
             what, other = f"{nodes[a]['title']} {link['type']} ->", b
         node = nodes[other]
-        notes = [node["id"]]
-        notes += ["nothing answers to it"] if node["dangling"] else []
-        notes += ["several things answer to it"] if node["ambiguous"] else []
+        notes = [node["id"], *notes_on(node)]
         notes += [link["how"]] if link["how"] != HOW[0] else []
         lines.append(f"  {what} {node['title']}  ({', '.join(notes)})")
         if link["source_file"]:
@@ -837,7 +845,7 @@ def describe(around: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _link_record(link: Link) -> dict:
+def link_record(link: Link) -> dict:
     """``link`` as an entry of a nodes-and-links document."""
     record = asdict(link)
     return {"source": record.pop("src"), "target": record.pop("dst"), **record}

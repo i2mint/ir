@@ -587,6 +587,47 @@ def neighbors(
     return describe(around)
 
 
+def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=False):
+    """What is linked to what QUERY finds: the search picks the start, the links go on.
+
+    Runs ``ir find`` for the first ``--seeds`` hits, then ranks what their links reach
+    (see `ir neighbors`), nearest and best connected first, each with the links that lead
+    to it. For "what is related", "what replaced this", "what else touches it"; for a plain
+    lookup use ``ir find``, whose results this does not change. ``--scope`` is where the
+    search looks (as in ``ir find``; the links go anywhere); ``--types supersedes,amends``
+    follows those links only. The links go to every built corpus, whoever it is for
+    (`ir visibility`): do not relay the result to other people unread. ``--json`` prints a
+    nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
+    """
+    import json as _json
+    from functools import partial
+
+    from .find import find as _find
+    from .related import describe_related
+    from .related import related as _related
+    from .scopes import split_names
+
+    try:
+        document = _related(
+            query,
+            k=int(k),
+            seeds=int(seeds),
+            types=split_names(types) or None,
+            find=partial(_find, scope=scope, caller=caller, verb="related"),
+        )
+    except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
+        raise SystemExit(f"ir related: {error}") from None
+    out = (
+        _json.dumps(document, indent=2, ensure_ascii=False)
+        if json
+        else describe_related(document)
+    )
+    if document["outcome"] == "error":
+        print(out)
+        raise SystemExit(1)
+    return out
+
+
 def feedback(query_id, *, wanted=None, wrong=None, found_elsewhere=None, caller=None):
     """Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.
 
@@ -1201,6 +1242,7 @@ COMMANDS = [
     synonyms_replay,
     find,
     neighbors,
+    related,
     feedback,
     misses,
     improve,
