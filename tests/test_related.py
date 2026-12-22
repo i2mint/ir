@@ -84,7 +84,7 @@ def test_the_walk_with_nothing_to_walk():
     for weights in ({"a": 0}, {"a": 1, "b": -1}, {"a": float("inf")}):
         with pytest.raises(ValueError, match="weights"):
             walk_scores([("a", "b")], weights)
-    for restart in (0, -1, 1.5):
+    for restart in (0, -1, 1.5, 1e-17):
         with pytest.raises(ValueError, match="restart"):
             walk_scores([("a", "b")], {"a": 1}, restart=restart)
 
@@ -268,6 +268,41 @@ def test_a_ranking_of_the_whole_graph_gives_only_what_the_hits_reach():
     document = related("q", graph=graph, find=_finds(_hit("a")), rank=degree)
     assert document["related"] == ["n:b", "n:c", "n:d"] and seen == [4, 4]
     assert "2 scored, but no link leads there" in document["note"]
+
+
+def test_a_way_is_told_from_the_hit_on():
+    graph = _graph(("n:b", "n:a"), ("n:b", "n:c"), ("n:d", "n:c"))
+    document = related("q", graph=graph, find=_finds(_hit("a")))
+    ways = {n["id"]: n["way"] for n in document["nodes"] if "way" in n}
+    steps = [(x["source"], x["target"]) for x in document["links"]]
+    assert [steps[i] for i in ways["n:d"]] == [
+        ("n:b", "n:a"),
+        ("n:b", "n:c"),
+        ("n:d", "n:c"),
+    ]
+
+
+def test_the_weight_of_a_hit_is_shared_by_its_nodes_and_summed_for_one_file(tmp_path):
+    graph = _graph(("p:lib", "n:x"), ("r:lib", "n:x"), ("a:f", "n:y"), ("b:f", "n:y"))
+    for id_ in ("a:f", "b:f"):
+        graph.nodes[id_]["path"] = str(tmp_path / "f.md")
+    seen = {}
+    rank = lambda pairs, starts: seen.update(starts) or {}
+    hits = [
+        _hit("lib", parts=(("p", "lib"), ("r", "lib"))),
+        _hit("f", source="a"),
+        _hit("f", source="b"),
+    ]
+    related("q", graph=graph, find=_finds(*hits), rank=rank)
+    assert seen == {"p:lib": 0.5, "r:lib": 0.5, "a:f": pytest.approx(1 / 2 + 1 / 3)}
+
+
+def test_a_relative_path_does_not_say_which_file():
+    graph = _graph(("a:x", "n:one"), ("b:x", "n:two"))
+    for id_ in ("a:x", "b:x"):
+        graph.nodes[id_]["path"] = "README.md"
+    document = related("q", graph=graph, find=_finds(_hit("x", source="a")))
+    assert document["related"] == ["n:one"]
 
 
 def test_small_scores_keep_their_order():

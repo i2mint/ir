@@ -50,6 +50,7 @@ DFLT_SEEDS = 5
 #: The chance, at each step, that the walk starts over at a hit. Half keeps it near them:
 #: a thing three links away gets an eighth of the walks, before they are shared out.
 DFLT_RESTART = 0.5
+_LEAST_RESTART = 1e-4  # some 240,000 steps
 
 #: How far from the exact scores the walk may stop, and the significant digits that order
 #: two things: what differs by less is a tie, settled by name.
@@ -77,8 +78,8 @@ def walk_scores(
     >>> sorted(scores, key=scores.get, reverse=True)
     ['a', 'b', 'c']
     """
-    if not 0 < restart <= 1:
-        raise ValueError(f"restart is a chance above 0 and up to 1, not {restart}")
+    if not _LEAST_RESTART <= restart <= 1:
+        raise ValueError(f"restart is from {_LEAST_RESTART} to 1, not {restart}")
     if not starts:
         return {}
     if min(starts.values()) < 0 or not 0 < sum(starts.values()) < math.inf:
@@ -129,8 +130,9 @@ def related(
     ``unlinked`` are the hits the graph does not know.
 
     One file indexed in two corpora is one thing here, under the id that was found, else
-    the first by name; the records one corpus keeps in one file stay apart. A target nothing answers to is walked through and never given, and
-    so is a package no corpus holds; a name several things answer to is not walked at all.
+    the first by name; the records one corpus keeps in one file stay apart. A target
+    nothing answers to is walked through and never given, and so is a package no corpus
+    holds; a name several things answer to is not walked at all.
 
     ``types`` keeps only those link types. ``find(query, k=)`` is the search, so
     ``functools.partial(ir.find.find, scope="research", verb="related")`` narrows the
@@ -229,7 +231,8 @@ def _one_id_each(graph: LinkGraph, *, first: Iterable[str]) -> dict[str, str]:
 
     Two indexed nodes are one thing when they are one file in two corpora. When a corpus
     has several nodes on a file (its records, or its sections), which of them another
-    corpus means is not known, and every node of that file stays itself.
+    corpus means is not known, and every node of that file stays itself. (Two corpora that
+    each hold one record, and not the same one, of a file they share cannot be told apart.)
     """
     by_file: dict[str, list[str]] = defaultdict(list)
     for id_ in dict.fromkeys([*first, *sorted(graph.nodes)]):
@@ -244,9 +247,13 @@ def _one_id_each(graph: LinkGraph, *, first: Iterable[str]) -> dict[str, str]:
 
 
 def _file_of(node: Mapping[str, Any]) -> str:
-    """The real file of a node; a package's is the README of its folder, even one that is a
-    link: two packages can share a README and are still two."""
-    path = os.path.realpath(node["path"]) if node["path"] else ""
+    """The real file of a node, ``""`` when its path does not say which (none, or a relative one).
+
+    A package's is the README of its folder, even one that is a link: two packages can
+    share a README and are still two.
+    """
+    path = node["path"] or ""
+    path = os.path.realpath(path) if os.path.isabs(path) else ""
     is_package = path and node["kind"] == "package"
     return os.path.join(path, "README.md") if is_package else path
 

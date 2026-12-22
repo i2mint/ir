@@ -596,8 +596,8 @@ def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=F
     lookup use ``ir find``, whose results this does not change. ``--scope`` is where the
     search looks (as in ``ir find``; the links go anywhere); ``--types supersedes,amends``
     follows those links only. The links go to every built corpus, whoever it is for
-    (`ir visibility`): do not relay the result to other people unread. ``--json`` prints a nodes-and-links document. The search is
-    logged like any other. Exits 1 when it fails.
+    (`ir visibility`): do not relay the result to other people unread. ``--json`` prints a
+    nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
     """
     import json as _json
     from functools import partial
