@@ -25,6 +25,7 @@ from .secret_scan import (
     mask_random_strings,
     redact_location,
     secret_kinds,
+    NOT_IN_LOCATIONS,
     suspect_kinds,
 )
 from .sources import _is_under_excluded, _projects_root
@@ -44,9 +45,9 @@ class AuditReport:
     """One corpus: artifact counts by folder, and the artifacts to look at.
 
     ``excluded``, ``secrets`` and ``suspects`` name an artifact by a label fit to print:
-    its id, with what looks like a secret masked, and a number when two labels are the
+    its id, with what looks like a secret masked, and a hash when two labels are the
     same. ``ids`` gives the id behind each label. It may hold a secret, so neither
-    ``str`` nor ``repr`` shows it.
+    ``str`` nor ``repr`` shows it; ``dataclasses.asdict`` does.
     """
 
     name: str
@@ -84,6 +85,11 @@ class AuditReport:
                     f"    ... and {len(self.suspects) - len(shown)} more "
                     f"(ir.audit.audit_corpus({self.name!r}).suspects holds them all)"
                 )
+        if any(shown != id_ for shown, id_ in self.ids.items()):
+            lines.append(
+                f"  some ids above are masked: ir.audit.audit_corpus({self.name!r}).ids "
+                f"gives the real ones"
+            )
         return "\n".join(lines)
 
 
@@ -107,13 +113,16 @@ def _label(
 ) -> str:
     """An id or a folder ready to print: a title or a path can hold a secret itself.
 
-    It is hidden whole when masking does not take out all that ``scan`` finds in it.
+    It is hidden whole when ``scan`` finds something that redacting does not take out.
     """
-    redacted = redact_location(text)
-    if _suspects_in_id(text, suspect=suspect) or scan(redacted):
-        digest = hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:8]
-        return f"(not shown: it may hold a secret; sha1 {digest})"
-    return mask_random_strings(redacted)
+    redactable = set(secret_kinds(text)) - NOT_IN_LOCATIONS
+    if _suspects_in_id(text, suspect=suspect) or set(scan(text)) - redactable:
+        return f"(not shown: it may hold a secret; sha1 {_digest(text)})"
+    return mask_random_strings(redact_location(text))
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:12]
 
 
 def _suspects_in_id(id_: str, *, suspect) -> list[str]:
@@ -124,22 +133,17 @@ def _suspects_in_id(id_: str, *, suspect) -> list[str]:
 def _unique_labels(
     ids: Iterable[str], *, label: Callable[[str], str]
 ) -> dict[str, str]:
-    """``{id: label}``, numbering the labels that several ids share.
+    """``{id: label}``; ids that share a label get a hash each, the same on every run.
 
     >>> _unique_labels(["a1", "a2", "b1"], label=lambda id_: id_[0])
-    {'a1': 'a', 'a2': 'a (2)', 'b1': 'b'}
+    {'a1': 'a (sha1 f29bc91bbdab)', 'a2': 'a (sha1 b9f85daa6f83)', 'b1': 'b'}
     """
-    labels: dict[str, str] = {}
-    taken: set[str] = set()
-    for id_ in sorted(ids):
-        base = shown = label(id_)
-        n = 1
-        while shown in taken:
-            n += 1
-            shown = f"{base} ({n})"
-        taken.add(shown)
-        labels[id_] = shown
-    return labels
+    labels = {id_: label(id_) for id_ in sorted(ids)}
+    shared = Counter(labels.values())
+    return {
+        id_: f"{shown} (sha1 {_digest(id_)})" if shared[shown] > 1 else shown
+        for id_, shown in labels.items()
+    }
 
 
 def _shown(
@@ -164,7 +168,8 @@ def audit_corpus(
     ``scan`` names the secrets of known formats; ``suspect`` the broader finds for a
     person to look at (``None`` skips them). ``suspect`` is not given the paths and
     links of a record's metadata, whose slugs and ids look random. In the ids and folders
-    of the report, what a rule takes for a secret is masked; ``AuditReport.ids`` leads
+    of the report (``scan`` is given each of those too), what a rule takes for a secret is
+    masked; ``AuditReport.ids`` leads
     from a masked id back to the real one.
     """
     corpus = open_corpus(name)

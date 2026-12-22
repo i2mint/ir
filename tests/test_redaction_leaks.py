@@ -194,8 +194,8 @@ def test_audit_counts_ids_that_redact_alike_apart(world):
         scan=lambda t: next((k for c, k in kinds.items() if GH[:-1] + c in t), []),
     )
     # each id keeps its own line and kinds: the second does not overwrite the first
-    label = "[redacted github-token]"
-    assert report.secrets == {label: ["aws-access-key"], f"{label} (2)": ["jwt"]}
+    assert sorted(report.secrets.values()) == [["aws-access-key"], ["jwt"]]
+    assert GH[:-1] not in str(report)
 
 
 def test_scans_are_linear_on_adversarial_runs():

@@ -588,15 +588,46 @@ def test_an_id_only_a_custom_scan_flags_is_not_shown():
     assert "badge-77" not in str(report) and "badge-77" not in repr(report)
 
 
+def test_what_redacting_breaks_up_is_not_shown():
+    """A scan sees the id as it is: a redacted part must not hide the rest from it."""
+    import re
+
+    def scan(text):
+        return ["acme"] if re.search(r"acme:\w+:pin\d+", text) else []
+
+    open_corpus = _corpus_of(f"acme:{KEY}:pin998877")
+    report = audit_corpus("any", patterns=[], open_corpus=open_corpus, scan=scan)
+    assert "pin998877" not in str(report) and "(not shown" in str(report)
+
+
 def test_ids_that_mask_alike_are_counted_apart_and_can_be_found_again():
-    other = KEY[:-1] + "R"
-    ids = [f"note {KEY}", f"note {other}"]
+    ids = [f"note {KEY[:-1]}{c}" for c in "RST"]
     report = audit_corpus("any", patterns=[], open_corpus=_corpus_of(*ids))
-    label = "note [redacted aws-access-key]"
-    assert list(report.secrets) == [label, f"{label} (2)"]
-    assert "2 with a secret-shaped string" in str(report)
-    assert sorted(report.ids[shown] for shown in report.secrets) == sorted(ids)
-    assert KEY not in str(report) and KEY not in repr(report)
+    assert len(report.secrets) == 3 and "3 with a secret-shaped string" in str(report)
+    assert all(i.startswith("note [redacted aws-access-key] (") for i in report.secrets)
+    assert sorted(report.ids[shown] for shown in report.secrets) == ids
+    assert KEY[:-1] not in str(report) and KEY[:-1] not in repr(report)
+    assert "audit_corpus('any').ids" in str(report)
+    # the label of an id does not move when another id appears
+    more = audit_corpus("any", patterns=[], open_corpus=_corpus_of("a " + ids[0], *ids))
+    assert set(report.secrets) < set(more.secrets)
+
+
+def test_most_tokens_joined_to_a_word_are_masked():
+    import random
+    import string
+
+    from ir.secret_scan import mask_random_strings
+
+    rnd = random.Random(3)
+    for alphabet in (
+        string.ascii_letters + string.digits,
+        string.ascii_lowercase + string.digits,
+        string.ascii_uppercase + "234567",
+    ):
+        tokens = ["".join(rnd.choices(alphabet, k=32)) for _ in range(500)]
+        shown = sum(t in mask_random_strings(f"invite-{t}") for t in tokens)
+        assert shown <= 15, (alphabet, shown)  # one without a digit is not seen
 
 
 def test_a_report_leads_from_every_label_to_its_id():
@@ -623,6 +654,9 @@ def test_a_date_or_a_time_that_ends_a_sentence_is_not_a_password(measure):
         f"passwords:\n  - {VALUE}",
         f"credentials:\n  bob: {VALUE}",
         f"see notes/{RANDOM}.md",
+        f"session={RANDOM}",
+        f"tokens: {VALUE}",
+        f"token:\n  - {VALUE}",
     ],
 )
 def test_the_gaps_the_docstring_states(text):

@@ -138,6 +138,9 @@ def redact_secrets(
 #: Shannon entropy, in bits per character, from which a run of characters reads as random:
 #: 32 random letters and digits have about 4.5, a long identifier about 4.
 _MIN_ENTROPY = 4.2
+#: The same for masking an id, where a name masked for nothing costs little: 32 random
+#: characters of base32, or of lower case and digits, have 3.7 or more.
+_MIN_ENTROPY_TO_MASK = 3.7
 
 _SECRET_NAME = (
     r"(?P<name>(?i:password|passwd|passphrase|pwd|(?<![a-z])pass|secret|token|credential"
@@ -232,6 +235,16 @@ def _is_random(run: str) -> bool:
     )
 
 
+def _may_be_token(piece: str) -> bool:
+    """Whether letters and digits without a separator may be a token: wider than :func:`_is_random`, to mask by."""
+    return (
+        bool(_RANDOM_PIECE.fullmatch(piece))
+        and bool(re.search("[0-9]", piece) and re.search("[A-Za-z]", piece))
+        and not _HASH.fullmatch(piece.lower())
+        and _entropy(piece) >= _MIN_ENTROPY_TO_MASK
+    )
+
+
 def suspect_kinds(text: str) -> list[str]:
     """What in ``text`` may be a secret that :data:`SECRET_PATTERNS` does not name.
 
@@ -246,11 +259,12 @@ def suspect_kinds(text: str) -> list[str]:
     given to a ``pass`` in the shape of a decimal, a date or a time. Nor is any after a
     ``pass`` joined to a word (``DBPASS``), which could be ``bypass`` or ``compass``.
 
-    Nor are these seen: a value under 6 characters; what follows ``secrets:`` (often a
-    list of names); a list or a mapping under ``secrets:``, ``credentials:`` or
-    ``passwords:``, unless a line of it has a password-like name of its own; and a random
-    string joined to a word by ``/``, ``-`` or ``_`` (``notes/<token>.md``), which is how
-    links and file names are made (:func:`mask_random_strings` does mask it).
+    Nor are these seen: a value under 6 characters; what follows ``secrets:``,
+    ``tokens:`` or ``api_keys:`` (often names or counts); a list under any name, or a
+    mapping whose keys are not password-like names (``credentials:`` then ``bob: <x>``);
+    and a random string joined by ``/``, ``-``, ``_``, ``+`` or ``=`` to a lower-case word
+    of three letters or more (``notes/<token>.md``, ``session=<token>``), which is how
+    links and file names are made. :func:`mask_random_strings` does mask most of those.
 
     >>> suspect_kinds("db password: " + "hunter" + "2x")
     ['named-value']
@@ -276,9 +290,10 @@ def suspect_kinds(text: str) -> list[str]:
 def mask_random_strings(text: str) -> str:
     """``text`` with each long random string replaced by the start of its hash.
 
-    A string joined to a word is masked too, when it is 32 letters and digits or more
-    without a separator of its own. So is a harmless one: a file id of 44 characters, or
-    a long name with a digit and no separator.
+    A string joined to a word is masked too, when 32 letters and digits or more of it
+    stand without a separator. Not masked: such a token with a ``-``, ``_``, ``+`` or
+    ``/`` every few characters (half of the base64 ones), which reads as a path. Masked
+    without need: a file id of 44 characters, or a long name with a digit and no separator.
 
     >>> mask_random_strings("a plain title")
     'a plain title'
@@ -288,7 +303,7 @@ def mask_random_strings(text: str) -> str:
 
     def mask(match: re.Match) -> str:
         run = match.group()
-        if _is_random(run):
+        if _is_random(run) or _may_be_token(run):
             digest = hashlib.sha1(run.encode()).hexdigest()[:8]
             return f"[random string, sha1 {digest}]"
         # The word a token is joined to clears the whole run: look at each piece.
@@ -307,7 +322,7 @@ redact_secrets.redact_id = DEFAULT_REDACT_ID + "4"
 
 #: Kinds a *location* (a path or a link) cannot hold: a docs path segment can look like
 #: a PEM body, and redacting it breaks the link, the folder counts and filters.
-_NOT_IN_LOCATIONS = frozenset({"pem-body", "private-key"})
+NOT_IN_LOCATIONS = frozenset({"pem-body", "private-key"})
 
 #: Metadata keys whose value is a filesystem path or a link.
 LOCATION_KEYS = (
@@ -337,7 +352,7 @@ def redact_location(text: str) -> str:
     text = redact_secrets(
         text,
         patterns={
-            k: v for k, v in SECRET_PATTERNS.items() if k not in _NOT_IN_LOCATIONS
+            k: v for k, v in SECRET_PATTERNS.items() if k not in NOT_IN_LOCATIONS
         },
     )
     cut = re.search(r"[?#]", text)
