@@ -40,6 +40,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+## [0.1.138] - 2026-12-22
+
+- ir audit: mask tokens joined to words, tell apart ids that mask alike ([#245](https://github.com/i2mint/ir/issues/245)) ([#255](https://github.com/i2mint/ir/pull/255))
+
 ## [0.1.137] - 2026-12-22
 
 - ir audit: see a pass made of digits ([#245](https://github.com/i2mint/ir/issues/245), row 3) ([#253](https://github.com/i2mint/ir/pull/253))
