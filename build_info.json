@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T01:52:21Z",
+  "built_at": "2026-12-22T02:14:00Z",
   "package": {
     "name": "ir",
-    "version": "0.1.133",
+    "version": "0.1.134",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "cc432b7a33e79b7c9b9534869fa3792664d985bc",
-    "short_commit": "cc432b7",
+    "commit": "76e57a3cf7f6cdbc1c8bf0d3d24634593085174e",
+    "short_commit": "76e57a3",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/cc432b7a33e79b7c9b9534869fa3792664d985bc",
+    "commit_url": "https://github.com/i2mint/ir/commit/76e57a3cf7f6cdbc1c8bf0d3d24634593085174e",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "cc432b7a33e79b7c9b9534869fa3792664d985bc",
+    "sha": "76e57a3cf7f6cdbc1c8bf0d3d24634593085174e",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "50948159478",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/50948159478",
+    "run_id": "50951553371",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/50951553371",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.133",
+    "latest": "0.1.134",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout cc432b7a33e79b7c9b9534869fa3792664d985bc\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 76e57a3cf7f6cdbc1c8bf0d3d24634593085174e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
