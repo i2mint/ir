@@ -292,6 +292,88 @@ def test_ordinary_text_is_no_suspect(text):
     assert suspect_kinds(text) == []
 
 
+VALUE = "hunter" + "2xYq"
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "password: {}",
+        "**Password:** {}",
+        "**Password**: {}",
+        "| password | {} |",
+        "API key: {}",
+        "secret key: {}",
+        "DB_PASS={}",
+        "pass: {}",
+        "ENCRYPTION_KEY={}",
+        'password := "{}"',
+        "psql --password {} -h db",
+        "<password>{}</password>",
+        "Password:\n  {}",
+        "`token`: `{}`",
+        "password: ${}",
+    ],
+)
+def test_the_forms_a_note_gives_a_password_in(form):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(form.format(VALUE)) == ["named-value"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "tokenizer = cl100k_base",
+        "password_hash = pbkdf2_sha256",
+        "token_path = data/tokens_v2.json",
+        '"integrity": "sha512-' + "aB3/xY9+" * 11 + '"',
+        "the password x1y2z3w4 is never quoted here",  # no separator: prose
+        "misc/docs/Reports2026/SomeLongFolder/Another_One7/file",
+        "compass: north25 west",
+        "row " + "ABCabc123" * 5,  # mixed, but far from random
+        "id 3f2b8c1e-9a4d-4c7b-8e21-0d5f6a7b8c9d",
+    ],
+)
+def test_names_and_values_that_are_about_a_secret_are_no_suspects(text):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(text) == []
+
+
+def test_random_strings_are_told_from_identifiers():
+    import random
+    import string
+
+    from ir.secret_scan import suspect_kinds
+
+    rnd = random.Random(7)
+    alphabets = {
+        "mixed": string.ascii_letters + string.digits,
+        "base64": string.ascii_letters + string.digits + "+/",
+        "lower": string.ascii_lowercase + string.digits,
+    }
+    for name, alphabet in alphabets.items():
+        tokens = ["".join(rnd.choices(alphabet, k=40)) for _ in range(300)]
+        found = sum("random-string" in suspect_kinds(f"see {t} ok") for t in tokens)
+        assert found >= 270, (name, found)
+    words = "load Config Parser from Json File Version2 with Default Settings".split()
+    names = ["_".join(rnd.sample(words, 8)) for _ in range(100)]
+    assert not any(suspect_kinds(n) for n in names)
+
+
+def test_the_audit_never_prints_an_id_that_holds_a_secret(world):
+    ir.registry.register("t_title", "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name="t_title",
+        fetcher=lambda: [{"id": f"db password: {VALUE}", "text": "a note"}],
+    )
+    ir.build(source, embedder="light")
+    report = audit_corpus("t_title", patterns=[])
+    assert list(report.suspects.values()) == [["named-value"]]
+    assert VALUE not in str(report) and "id not shown" in str(report)
+
+
 def test_a_redacted_secret_is_no_suspect():
     from ir.secret_scan import suspect_kinds
 

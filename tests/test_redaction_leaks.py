@@ -320,11 +320,54 @@ def test_an_untouched_build_leaves_the_fts5_file_alone(world):
 
 
 def test_an_unreadable_fts5_file_is_dropped_not_kept(tmp_path):
-    from ir.lexical_fts5 import INDEX_FILENAME, forget_records
+    from ir.lexical_fts5 import INDEX_FILENAME, apply_changes
 
     (tmp_path / INDEX_FILENAME).write_bytes(b"not a database, holds a password" * 50)
-    forget_records(tmp_path, ["a"])
+    apply_changes(tmp_path, {"a": None})
     assert not (tmp_path / INDEX_FILENAME).exists()
+
+
+def test_a_locked_fts5_file_is_left_to_the_next_search(tmp_path, monkeypatch):
+    import sqlite3
+
+    from ir import lexical_fts5 as fts
+
+    db = fts._connect(str(tmp_path / fts.INDEX_FILENAME))
+    fts.sync(db, ["a"], [{"text": "alpha"}])
+    connect = sqlite3.connect
+    monkeypatch.setattr(
+        sqlite3, "connect", lambda *a, **kw: connect(*a, **{**kw, "timeout": 0.05})
+    )
+    db.execute("BEGIN IMMEDIATE")  # another process is writing
+    fts.apply_changes(tmp_path, {"a": None})
+    db.execute("COMMIT")
+    assert (tmp_path / fts.INDEX_FILENAME).exists()
+    assert db.execute("SELECT count(*) FROM rec").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("change", ["metadata", "text"])
+def test_a_corpus_opened_before_a_build_keeps_finding_what_is_still_there(
+    world, change
+):
+    def records(n):
+        text = f" version {n}" if change == "text" else ""
+        return [
+            {"id": f"d{i}", "text": f"deploy with care{text}", "owner": f"o{n}"}
+            for i in range(6)
+        ]
+
+    def found(corpus):
+        hits = ir.search(corpus, "deploy", mode="lexical", lexical="fts5")
+        return {h.artifact_id for h in hits}
+
+    _build("t_held", records(1), keys=["owner"])
+    held = ir.open_corpus("t_held")
+    ir.search(held, "deploy", mode="dense")  # it holds its records from here on
+    everything = {f"d{i}" for i in range(6)}
+    assert found(held) == everything  # its index connection is open from here on
+    rebuilt = _build("t_held", records(2), keys=["owner"])
+    assert found(held) == everything
+    assert found(rebuilt) == everything
 
 
 @pytest.mark.parametrize(
@@ -337,7 +380,8 @@ def test_an_unreadable_fts5_file_is_dropped_not_kept(tmp_path):
     ids=["default", "none", "custom"],
 )
 def test_find_shows_a_file_description_as_the_build_redacted_it(world, redact, shown):
-    from ir.find import find_by_id
+    from ir.find import find, find_by_id
+    from ir.scopes import Scope
 
     md = world / "SKILL.md"
     md.write_text(f"---\ndescription: use {GH} to deploy\n---\nbody\n")
@@ -351,3 +395,23 @@ def test_find_shows_a_file_description_as_the_build_redacted_it(world, redact, s
     for c in (corpus, reopened):
         (hit,) = find_by_id("s", {"t_desc": c}, kinds={})
         assert hit.description == shown
+    # ... and through the facade, where the hit comes from the search
+    result = find(
+        "client" if shown == "for [client]" else "Acme",
+        scopes={"notes": Scope("notes", ("t_desc",))},
+        scope="notes",
+        log=None,
+        lookup=None,
+        mode="lexical",
+    )
+    assert [h.description for h in result.hits] == [shown]
+
+
+def test_an_index_redacted_earlier_is_not_shown_unredacted(world):
+    from ir.find import live_redactor
+
+    records = [{"id": "s", "text": f"deploy with {GH}"}]
+    _build("t_mix", records)
+    corpus = _build("t_mix", records, redact=None)  # unchanged: stays redacted
+    assert GH not in _stored_text(corpus)
+    assert GH not in live_redactor(corpus)(f"use {GH}")

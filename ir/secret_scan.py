@@ -130,27 +130,42 @@ def redact_secrets(
 # The broad detector: what may be a secret the known formats do not name
 # --------------------------------------------------------------------------- #
 
-#: A run of token characters this long, mixing cases and digits, is looked at.
-_MIN_RANDOM_RUN = 32
-#: Shannon entropy, in bits per character, from which a run reads as random. 32 random
-#: letters and digits have about 4.5; a long identifier has about 4.
+#: Shannon entropy, in bits per character, from which a run of characters reads as random:
+#: 32 random letters and digits have about 4.5, a long identifier about 4.
 _MIN_ENTROPY = 4.2
 
-_NAMED_VALUE = re.compile(
-    r"(?i:password|passwd|passphrase|pwd|secret|token|credential"
-    r"|(?:api|access|private|auth)[_-]?key)[A-Za-z0-9_-]{0,32}"
-    r"[\"'`]?[ \t]{0,3}(?:=>|[:=])[ \t]{0,3}[\"'`]?"
-    r"([^\s\"'`,;(){}\[\]<>]{6,256})"
+_SECRET_NAME = (
+    r"(?P<name>(?i:password|passwd|passphrase|pwd|(?<![a-z])pass|secret|token|credential"
+    r"|(?:api|access|private|auth|account|encryption|signing)[ _-]?key))"
+    r"(?P<suffix>[A-Za-z0-9_-]{0,32}|(?i:[ ]key))"
 )
-_RANDOM_RUN = re.compile(rf"(?<![A-Za-z0-9_+=/-])[A-Za-z0-9_+=-]{{{_MIN_RANDOM_RUN},}}")
-_KEY_LINE = re.compile(r"(?m)^[ \t>#]{0,16}([A-Za-z0-9+/]{60,76}={0,2})[ \t]{0,16}\r?$")
+_VALUE = r"(?P<value>[^\s\"'`,;(){}\[\]<>|*]{6,256})"
+_NAMED_VALUES = (
+    # ``password: x``, ``**API key**: x``, ``| token | x |``, ``DB_PASS="x"``,
+    # ``<secret>x</secret>``, or the value on the next line. Every repetition is bounded,
+    # so the scan stays linear.
+    re.compile(
+        _SECRET_NAME + r"[*_`\"' \t|]{0,6}(?:=>|:=|[:=|>])[*_`\"' \t|]{0,6}"
+        r"(?:\r?\n[ \t]{0,8})?" + _VALUE
+    ),
+    # ``--password x``
+    re.compile(r"(?<![^\s\"'`])--?[a-z-]{0,24}" + _SECRET_NAME + r"[ ][\"']?" + _VALUE),
+)
+#: What a name ends with when it holds something about a secret and not the secret.
+_ABOUT_A_SECRET = re.compile(
+    r"(?i)(?:i[sz]e|i[sz]er|i[sz]ation|s|[_-]?(?:path|file|dir|url|uri|hash|id|type|name"
+    r"|len|length|count|limit|model))$"
+)
+_ENV_REFERENCE = re.compile(r"\$[a-z_][a-z0-9_]*")
 _PLACEHOLDER = re.compile(_PLACEHOLDER_PASSWORD)
 _DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 
-
-def _is_mixed(run: str) -> bool:
-    """Whether ``run`` holds an upper-case letter, a lower-case one and a digit."""
-    return all(re.search(c, run) for c in ("[A-Z]", "[a-z]", "[0-9]"))
+_RANDOM_RUN = re.compile(r"(?<![A-Za-z0-9_+=/-])[A-Za-z0-9_+=/-]{32,}")
+_HASH = re.compile(r"[0-9a-f-]+|sha(?:1|256|384|512)-.*", re.DOTALL)
+_WORD_PART = re.compile(r"(?<![A-Za-z0-9+])[A-Za-z]?[a-z]{3,}(?![A-Za-z0-9+])")
+_KEY_LINE = re.compile(
+    r"(?m)^[ \t>#*-]{0,16}([A-Za-z0-9+/]{60,76}={0,2})[ \t]{0,16}\r?$"
+)
 
 
 def _entropy(run: str) -> float:
@@ -159,15 +174,33 @@ def _entropy(run: str) -> float:
     return -sum(c / n * math.log2(c / n) for c in counts)
 
 
-def _may_be_a_value(value: str) -> bool:
-    """Whether what follows ``password =`` could be one: not a word, a link or a name."""
+def _is_named_value(match: re.Match) -> bool:
+    """Whether what a password-like name is given could be one: not a word or a link."""
+    name, suffix, value = match.group("name", "suffix", "value")
+    if _ABOUT_A_SECRET.search(suffix):
+        return False
+    has_letter = re.search(r"[A-Za-z]", value) or name.lower().startswith("p")
     return bool(
-        re.search(r"[A-Za-z]", value)
+        has_letter
         and re.search(r"[0-9]", value)
         and "://" not in value
-        and value[0] not in "$/~"
+        and value[0] not in "/~"
         and not _PLACEHOLDER.fullmatch(value)
+        and not _ENV_REFERENCE.fullmatch(value)
         and not _DOTTED_NAME.fullmatch(value)
+    )
+
+
+def _is_random(run: str) -> bool:
+    """Whether ``run`` reads as a random token, and not a hash, a path or an identifier."""
+    if _HASH.fullmatch(run) or not re.search("[0-9]", run):
+        return False
+    if not re.search("[A-Z]", run):  # lower case and digits: only without separators
+        return run.isalnum() and _entropy(run) >= _MIN_ENTROPY
+    return (
+        bool(re.search("[a-z]", run))
+        and _entropy(run) >= _MIN_ENTROPY
+        and not _WORD_PART.search(run)
     )
 
 
@@ -176,10 +209,10 @@ def suspect_kinds(text: str) -> list[str]:
 
     Broad on purpose, so it reports things that are no secret; for an audit a person
     reads (:func:`ir.audit.audit_corpus`), never for redacting. What a known pattern
-    finds is left out. The kinds: ``named-value`` (a value given to something called a
-    password, token, secret or key), ``random-string`` (a long run of mixed case and
-    digits with high entropy; a hex hash is not one) and ``key-line`` (a full base64
-    line on its own).
+    finds is left out. The kinds: ``named-value`` (a value with a digit, given to
+    something called a password, token, secret or key), ``random-string`` (a long run of
+    high entropy; a hash is not one) and ``key-line`` (a full base64 line on its own).
+    A password made of letters only is not seen: it reads as any other word.
 
     >>> suspect_kinds("db password: " + "hunter" + "2x")
     ['named-value']
@@ -187,22 +220,26 @@ def suspect_kinds(text: str) -> list[str]:
     []
     """
     text = redact_secrets(text)
-    kinds = []
-    if any(_may_be_a_value(v) for v in _NAMED_VALUE.findall(text)):
-        kinds.append("named-value")
-    if any(
-        _is_mixed(run) and _entropy(run) >= _MIN_ENTROPY
-        for run in _RANDOM_RUN.findall(text)
-    ):
-        kinds.append("random-string")
-    if any(_is_mixed(line) for line in _KEY_LINE.findall(text)):
-        kinds.append("key-line")
-    return kinds
+    found = {
+        "named-value": any(
+            _is_named_value(m) for p in _NAMED_VALUES for m in p.finditer(text)
+        ),
+        "random-string": any(map(_is_random, _RANDOM_RUN.findall(text))),
+        "key-line": any(
+            re.search("[A-Z]", line)
+            and re.search("[a-z]", line)
+            and re.search("[0-9]", line)
+            for line in _KEY_LINE.findall(text)
+        ),
+    }
+    return [kind for kind, is_found in found.items() if is_found]
 
 
+#: How the identity of every version of the default redaction starts.
+DEFAULT_REDACT_ID = "secrets-"
 #: Identity of the default redaction: bump it when the patterns change, so that
 #: the next build looks again at what is already indexed.
-redact_secrets.redact_id = "secrets-3"
+redact_secrets.redact_id = DEFAULT_REDACT_ID + "3"
 
 #: Kinds a *location* (a path or a link) cannot hold: a docs path segment can look like
 #: a PEM body, and redacting it breaks the link, the folder counts and filters.

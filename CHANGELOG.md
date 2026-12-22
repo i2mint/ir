@@ -24,7 +24,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Changed
 
-- The words of a document that was pruned or edited leave the FTS5 file during the build (and no longer linger after a sync); `ir find` applies to a description read from a file the redaction its corpus was built with ([#234](https://github.com/i2mint/ir/issues/234))
+- The old words of a document that was pruned or edited leave the FTS5 file during the build, and no longer linger in it after a sync (a process that still holds the earlier corpus open can write them back until it reopens it); `ir find` applies to a description read from a file the redaction its corpus was built with ([#234](https://github.com/i2mint/ir/issues/234))
 - `ir find` expands each query from the synonym ledger by default (identity while the ledger is empty or names none of its words; `formulate=None` turns it off). `ir eval find` does not, unless given `formulate=`, so its numbers stay reproducible ([#218](https://github.com/i2mint/ir/issues/218))
 - `ir find` shows a Markdown hit's frontmatter `description` (agents, skills) instead of the line its matched chunk starts with ([#218](https://github.com/i2mint/ir/issues/218))
 

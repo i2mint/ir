@@ -27,9 +27,14 @@ import numpy as np
 
 from .base import Record, ledger_key
 from .embed import make_embedder, make_embedder_for_id
+from .lexical_fts5 import apply_changes as apply_lexical_changes
 from .lexical_fts5 import drop_index as drop_lexical_index
-from .lexical_fts5 import forget_records as forget_lexical_records
-from .secret_scan import LOCATION_REDACTORS, redact_secrets, redact_values
+from .secret_scan import (
+    DEFAULT_REDACT_ID,
+    LOCATION_REDACTORS,
+    redact_secrets,
+    redact_values,
+)
 from .sources import CorpusSource
 from .store import CorpusStore
 from .strategy import is_simple_param, strategy_normalizer
@@ -77,6 +82,20 @@ def _embed_batched(emb, texts, input_type, batch_size):
     for i in range(0, len(texts), batch_size):
         out.append(_embed(emb, texts[i : i + batch_size], input_type))
     return np.vstack(out) if out else np.zeros((0, 0), dtype=np.float32)
+
+
+def _redaction_of(store: CorpusStore) -> str | None:
+    """What the records of ``store`` went through: ``"default"``, ``"custom"`` or ``None``.
+
+    A reader of the source files applies the same before showing a file's text. Read from
+    the ledger, not from the last build: ``redact=None`` leaves what an earlier build
+    redacted as it is.
+    """
+    ids = {entry.get("redact_id") for _key, entry in store.ledger_items()} - {None}
+    if not ids:
+        return None
+    default = all(str(i).startswith(DEFAULT_REDACT_ID) for i in ids)
+    return "default" if default else "custom"
 
 
 class _LazyEmbedder:
@@ -275,6 +294,8 @@ def build(
     for item, text, vec in zip(flat, texts, vectors, strict=True):  # one per surface
         new_rows[item[0]].append((item, text, vec))
 
+    # {id of a record that was there: its new text, or None when it is gone}
+    lexical_changes: dict[str, str | None] = {}
     for artifact_id, (key, version, prev, _plan, fields) in changed.items():
         record_ids: list[str] = []
         for (_aid, i, surface), text, vec in new_rows.get(artifact_id, []):
@@ -295,8 +316,15 @@ def build(
                 )
             )
             record_ids.append(rid)
-        if prev:
-            for rid in set(prev.get("record_ids", [])) - set(record_ids):
+        texts_now = {
+            rid: text
+            for rid, (_, text, _v) in zip(
+                record_ids, new_rows.get(artifact_id, []), strict=True
+            )
+        }
+        for rid in (prev or {}).get("record_ids", []):
+            lexical_changes[rid] = texts_now.get(rid)
+            if rid not in texts_now:
                 store.delete_record(rid)
         store.set_ledger_entry(
             key,
@@ -316,29 +344,22 @@ def build(
         # rebuilds it.
         drop_lexical_index(store.index_dir)
 
-    # Records rewritten or removed: their old words leave the lexical index too.
-    stale = {
-        rid
-        for _k, _v, prev, _p, _f in changed.values()
-        for rid in (prev or {}).get("record_ids", [])
-    }
     if full:
         for key, entry in store.ledger_items():
             if entry.get("artifact_id") not in seen:
-                stale.update(entry.get("record_ids", []))
                 for rid in entry.get("record_ids", []):
+                    lexical_changes[rid] = None
                     store.delete_record(rid)
                 store.delete_ledger_entry(key)
                 store.delete_links(entry.get("artifact_id", ""))
-    forget_lexical_records(store.index_dir, stale)
+    apply_lexical_changes(store.index_dir, lexical_changes)
 
     normalize = strategy_normalizer(source.indexing_strategy)
     config = {
         "name": source.name,
         "embedder_spec": spec if isinstance(spec, str) else "custom",
         "embedder_id": emb_id,
-        # What a reader of the source files must apply to show what the index may.
-        "redact": "default" if redact is redact_secrets else redact and "custom",
+        "redact": _redaction_of(store) if len(store.ledger) else "default",
     }
     if normalize is not None:
         # A reference reopens as itself; a callable can only be named, so a
