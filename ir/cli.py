@@ -553,6 +553,40 @@ def find(
     return out
 
 
+def neighbors(
+    name, *, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False
+):
+    """Show what NAME links to and what links to it, with the line each link is on.
+
+    NAME is an id (``reports:my_repo/docs/x.md``, or without the corpus), a file path, an
+    issue (``owner/repo#12`` or its URL) or a title. Read from what the indexed things
+    say: Markdown and wiki links, GitHub issues, Supersedes / Amends lines, skill
+    mentions, package dependencies. ``--types supersedes,mentions`` keeps those types;
+    ``--depth 2`` adds the neighbours' neighbours; ``--limit`` is how many to show.
+    ``--corpora reports,skills`` reads only those (default: every built one). The first
+    call after a build takes a few seconds; ``--refresh`` reads the files again.
+    ``--json`` prints a nodes-and-links document.
+    """
+    import json as _json
+
+    from .links import describe, link_graph
+    from .scopes import split_names
+
+    try:
+        graph = link_graph(split_names(corpora) or None, refresh=refresh)
+        around = graph.ego(
+            name,
+            depth=int(depth),
+            types=split_names(types) or None,
+            limit=int(limit),
+        )
+    except LookupError as error:
+        raise SystemExit(f"ir neighbors: {error.args[0]}") from None
+    if json:
+        return _json.dumps(around, indent=2, ensure_ascii=False)
+    return describe(around)
+
+
 def feedback(query_id, *, wanted=None, wrong=None, found_elsewhere=None, caller=None):
     """Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.
 
@@ -1166,6 +1200,7 @@ COMMANDS = [
     synonyms_add,
     synonyms_replay,
     find,
+    neighbors,
     feedback,
     misses,
     improve,

@@ -228,10 +228,13 @@ def test_redaction_stays_linear_on_hostile_text():
     import time
 
     def seconds(text):
-        started = time.perf_counter()
-        redact_secrets(text)
-        redact_location(text)
-        return time.perf_counter() - started
+        times = []
+        for _ in range(3):  # the best of three: the machine may be busy
+            started = time.perf_counter()
+            redact_secrets(text)
+            redact_location(text)
+            times.append(time.perf_counter() - started)
+        return min(times)
 
     for unit in ("://a:{", "sk-", "://a:<", "://a:${", "sk-a-b-c-", "sk-1abc-"):
         small, large = seconds(unit * 5000), seconds(unit * 20000)
@@ -456,7 +459,10 @@ def test_the_suspect_scan_stays_linear_on_hostile_text():
     for unit in ("password", "password=", "secret_key", "aB3" * 20 + "\n", "a=", "# "):
         times = []
         for n in (4000, 16000):
-            started = time.perf_counter()
-            suspect_kinds(unit * n)
-            times.append(time.perf_counter() - started)
+            runs = []
+            for _ in range(3):  # the best of three: the machine may be busy
+                started = time.perf_counter()
+                suspect_kinds(unit * n)
+                runs.append(time.perf_counter() - started)
+            times.append(min(runs))
         assert times[1] < 5 and times[1] < 12 * max(times[0], 0.01), unit
