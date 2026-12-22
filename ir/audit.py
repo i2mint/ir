@@ -41,7 +41,13 @@ NO_PATH = "(no local path)"
 
 @dataclass(frozen=True)
 class AuditReport:
-    """One corpus: artifact counts by folder, and the artifacts to look at."""
+    """One corpus: artifact counts by folder, and the artifacts to look at.
+
+    ``excluded``, ``secrets`` and ``suspects`` name an artifact by a label fit to print:
+    its id, with what looks like a secret masked, and a number when two labels are the
+    same. ``ids`` gives the id behind each label. It may hold a secret, so neither
+    ``str`` nor ``repr`` shows it.
+    """
 
     name: str
     built: bool = True
@@ -50,6 +56,7 @@ class AuditReport:
     excluded: list[str] = field(default_factory=list)
     secrets: dict[str, list[str]] = field(default_factory=dict)
     suspects: dict[str, list[str]] = field(default_factory=dict)
+    ids: dict[str, str] = field(default_factory=dict, repr=False)
 
     def __str__(self) -> str:
         if not self.built:
@@ -92,12 +99,21 @@ def _folder_of(path: str | None, *, root: Path | None, depth: int) -> str:
     return folder.as_posix()
 
 
-def _label(text: str, *, suspect: Callable[[str], list[str]] | None) -> str:
-    """An id or a folder ready to print: a title or a path can hold a secret itself."""
-    if _suspects_in_id(text, suspect=suspect):
+def _label(
+    text: str,
+    *,
+    scan: Callable[[str], list[str]],
+    suspect: Callable[[str], list[str]] | None,
+) -> str:
+    """An id or a folder ready to print: a title or a path can hold a secret itself.
+
+    It is hidden whole when masking does not take out all that ``scan`` finds in it.
+    """
+    redacted = redact_location(text)
+    if _suspects_in_id(text, suspect=suspect) or scan(redacted):
         digest = hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:8]
         return f"(not shown: it may hold a secret; sha1 {digest})"
-    return mask_random_strings(redact_location(text))
+    return mask_random_strings(redacted)
 
 
 def _suspects_in_id(id_: str, *, suspect) -> list[str]:
@@ -105,12 +121,32 @@ def _suspects_in_id(id_: str, *, suspect) -> list[str]:
     return [k for k in (suspect(id_) if suspect else []) if k != "random-string"]
 
 
-def _shown(found: Mapping[str, set[str]], *, label) -> dict[str, list[str]]:
-    """``{label: kinds}`` ready to print; two ids can have the same label."""
-    shown: dict[str, set[str]] = {}
-    for id_, kinds in found.items():
-        shown.setdefault(label(id_), set()).update(kinds)
-    return {id_: sorted(kinds) for id_, kinds in sorted(shown.items())}
+def _unique_labels(
+    ids: Iterable[str], *, label: Callable[[str], str]
+) -> dict[str, str]:
+    """``{id: label}``, numbering the labels that several ids share.
+
+    >>> _unique_labels(["a1", "a2", "b1"], label=lambda id_: id_[0])
+    {'a1': 'a', 'a2': 'a (2)', 'b1': 'b'}
+    """
+    labels: dict[str, str] = {}
+    taken: set[str] = set()
+    for id_ in sorted(ids):
+        base = shown = label(id_)
+        n = 1
+        while shown in taken:
+            n += 1
+            shown = f"{base} ({n})"
+        taken.add(shown)
+        labels[id_] = shown
+    return labels
+
+
+def _shown(
+    found: Mapping[str, set[str]], *, labels: Mapping[str, str]
+) -> dict[str, list[str]]:
+    """``{label: kinds}`` ready to print."""
+    return dict(sorted((labels[id_], sorted(kinds)) for id_, kinds in found.items()))
 
 
 def audit_corpus(
@@ -128,7 +164,8 @@ def audit_corpus(
     ``scan`` names the secrets of known formats; ``suspect`` the broader finds for a
     person to look at (``None`` skips them). ``suspect`` is not given the paths and
     links of a record's metadata, whose slugs and ids look random. In the ids and folders
-    of the report, what a rule takes for a secret is masked.
+    of the report, what a rule takes for a secret is masked; ``AuditReport.ids`` leads
+    from a masked id back to the real one.
     """
     corpus = open_corpus(name)
     if corpus is None:
@@ -156,20 +193,23 @@ def audit_corpus(
             found = suspect("\n".join([meta.get("text", ""), *values]))
             if found := [*found, *_suspects_in_id(id_, suspect=suspect)]:
                 suspects.setdefault(id_, set()).update(found)
-    label = partial(_label, suspect=suspect)
+    label = partial(_label, scan=scan, suspect=suspect)
     folders = Counter(_folder_of(p, root=root, depth=depth) for p in paths.values())
     shown_folders: Counter = Counter()  # two folders can redact to the same label
     for folder, n in folders.items():
         shown_folders[label(folder)] += n
+    excluded = {
+        id_
+        for id_, path in paths.items()
+        if path and _is_under_excluded(Path(path), patterns, root=root)
+    }
+    labels = _unique_labels({*excluded, *secrets, *suspects}, label=label)
     return AuditReport(
         name,
         artifacts=len(paths),
         folders=dict(sorted(shown_folders.items(), key=lambda kv: (-kv[1], kv[0]))),
-        excluded=sorted(
-            label(id_)
-            for id_, path in paths.items()
-            if path and _is_under_excluded(Path(path), patterns, root=root)
-        ),
-        secrets=_shown(secrets, label=label),
-        suspects=_shown(suspects, label=label),
+        excluded=sorted(labels[id_] for id_ in excluded),
+        secrets=_shown(secrets, labels=labels),
+        suspects=_shown(suspects, labels=labels),
+        ids={shown: id_ for id_, shown in labels.items()},
     )
