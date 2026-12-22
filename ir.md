@@ -1,4 +1,4 @@
-> built 2026-12-22 01:16 UTC from 0c3569e (master) · ir 0.1.130. Details: build_info.json
+> built 2026-12-22 01:31 UTC from b784ea1 (master) · ir 0.1.131. Details: build_info.json
 
 # index.html.md
 
@@ -1660,7 +1660,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
   * **store** ([`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
-  * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
+    next one (all at the end when the embedder or the normalizer changed, which
+    keeps the old index searchable until then).
   * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
     strings are replaced, see [`ir.secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
     they are. An artifact indexed under other redaction is looked at once and
@@ -3565,7 +3567,8 @@ file mapping:
   pass your own to use another converter. No LLM is involved.
 - **Extracted text is cached outside the indexed folder** (under `ir`’s cache
   directory by default), keyed by path, size and modification time, so a rebuild
-  re-extracts only the files that changed.
+  re-extracts only the files that changed. A full pass drops the entries of files that
+  are gone or were changed since.
 - **A file that cannot be read does not fail the build, nor drop what was indexed.** A
   scanned PDF with no text, a password-protected file or a corrupt one is skipped and
   listed in `DocumentTexts.failures` with the reason; its earlier index records
@@ -6689,7 +6692,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
   * **store** ([`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
-  * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
+    next one (all at the end when the embedder or the normalizer changed, which
+    keeps the old index searchable until then).
   * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
     strings are replaced, see [`ir.secret_scan`](_autosummary/ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
     they are. An artifact indexed under other redaction is looked at once and
@@ -6786,12 +6791,12 @@ last query word also matches longer words), `match` (`"any"`, default, or
 
 ### Functions
 
-| [`apply_changes`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.apply_changes)(index_dir, changes)                 | Bring the index file in `index_dir`, if there is one, up to a build's `changes`.                                                        |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| [`drop_index`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.drop_index)(index_dir)                             | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
-| [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...) | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
-| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])      | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
-| [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                              | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
+| [`apply_changes`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.apply_changes)(index_dir, record_ids, \*, text_of)   | Bring the index file in `index_dir`, if there is one, up to a build's changes.                                                          |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| [`drop_index`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.drop_index)(index_dir)                               | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
+| [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
+| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
+| [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
 
 ### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
 
@@ -6808,16 +6813,17 @@ Unicode word characters, folded, stemmed.
 * **Type:**
   The FTS5 tokenizer
 
-### ir.lexical_fts5.apply_changes(index_dir, changes)
+### ir.lexical_fts5.apply_changes(index_dir, record_ids, `*`, text_of)
 
-Bring the index file in `index_dir`, if there is one, up to a build’s `changes`.
+Bring the index file in `index_dir`, if there is one, up to a build’s changes.
 
-`changes` is `{record id: its new text, or None when it is gone}`. Only records
-the file holds are touched: the words of a pruned or edited document leave it now and
-not at the next `lexical="fts5"` search, which adds the new records. A record whose
-text is the same is left alone, so a corpus already open keeps finding it. A file that
-another process holds locked is left to that next search, as is one whose build was
-killed before this call; one that cannot be read is dropped, since it is derived.
+`record_ids` were removed or rewritten; `text_of(record_id)` is the text one has
+now (a `KeyError` when it is gone). Only records the file holds are touched: the
+words of a pruned or edited document leave it now and not at the next
+`lexical="fts5"` search, which adds the new records. A record whose text is the same
+is left alone, so a corpus already open keeps finding it. A file that another process
+holds locked is left to that next search; one that cannot be read is dropped, since it
+is derived.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -9891,6 +9897,7 @@ custom strategies need only match the [`IndexingStrategy`](_autosummary/ir.strat
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
 | [`fold_text`](_autosummary/ir.strategy.html.md#ir.strategy.fold_text)(text)                               | Case-fold *text* and strip accents from Latin and Greek letters only.                                                        |
 | [`is_simple_param`](_autosummary/ir.strategy.html.md#ir.strategy.is_simple_param)(value)                        | Whether a constructor parameter is JSON-simple (scalar, or a tuple/list of scalars).                                         |
+| [`normalizing_strategy`](_autosummary/ir.strategy.html.md#ir.strategy.normalizing_strategy)(strategy)                | The strategy that normalizes in *strategy*: itself, or one it wraps (else `None`).                                           |
 | [`strategy_from_spec`](_autosummary/ir.strategy.html.md#ir.strategy.strategy_from_spec)(spec)                      | Reconstruct a shipped strategy from a `{"name", "params"}` spec.                                                             |
 | [`strategy_normalizer`](_autosummary/ir.strategy.html.md#ir.strategy.strategy_normalizer)(strategy)                 | The `normalize` an indexing *strategy* applies to its text, as given.                                                        |
 | [`strategy_to_spec`](_autosummary/ir.strategy.html.md#ir.strategy.strategy_to_spec)(strategy)                    | A `{"name", "params"}` spec for a shipped, scalar-param strategy.                                                            |
@@ -10131,6 +10138,13 @@ re-decomposes a corpus when it changes.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.strategy.normalizing_strategy(strategy)
+
+The strategy that normalizes in *strategy*: itself, or one it wraps (else `None`).
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 ### ir.strategy.strategy_from_spec(spec)
 
@@ -11000,7 +11014,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 01:16 UTC** from commit 0c3569e on branch master, for **ir 0.1.130** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:31 UTC** from commit b784ea1 on branch master, for **ir 0.1.131** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11009,7 +11023,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0c3569ec8d6cba3d487efae9b387eda015ae8134 |
+| Commit              | b784ea13e3b462c57493312a0bd8130f7a7f8af0 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11020,9 +11034,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50942627602                                                                   |
+| Run          | 50944882872                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 0c3569ec8d6cba3d487efae9b387eda015ae8134 (in the history of the built commit) |
+| Event commit | b784ea13e3b462c57493312a0bd8130f7a7f8af0 (in the history of the built commit) |
 
 ## Tools
 
@@ -11047,13 +11061,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.130, the same as the documented version.
+Latest release: 0.1.131, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 0c3569ec8d6cba3d487efae9b387eda015ae8134
+git checkout b784ea13e3b462c57493312a0bd8130f7a7f8af0
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

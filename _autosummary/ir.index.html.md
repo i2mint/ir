@@ -64,7 +64,9 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
   * **store** ([`CorpusStore`](ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
   * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
-  * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
+  * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
+    next one (all at the end when the embedder or the normalizer changed, which
+    keeps the old index searchable until then).
   * **redact** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – artifact before they are embedded and stored (default: credential-shaped
     strings are replaced, see [`ir.secret_scan`](ir.secret_scan.html.md#module-ir.secret_scan)); `None` stores them as
     they are. An artifact indexed under other redaction is looked at once and

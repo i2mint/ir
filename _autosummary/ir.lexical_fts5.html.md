@@ -35,12 +35,12 @@ last query word also matches longer words), `match` (`"any"`, default, or
 
 ### Functions
 
-| [`apply_changes`](#ir.lexical_fts5.apply_changes)(index_dir, changes)                 | Bring the index file in `index_dir`, if there is one, up to a build's `changes`.                                                        |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| [`drop_index`](#ir.lexical_fts5.drop_index)(index_dir)                             | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
-| [`fts5_backend`](#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...) | A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
-| [`match_expression`](#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])      | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
-| [`sync`](#ir.lexical_fts5.sync)(db, ids, metas)                              | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
+| [`apply_changes`](#ir.lexical_fts5.apply_changes)(index_dir, record_ids, \*, text_of)   | Bring the index file in `index_dir`, if there is one, up to a build's changes.                                                          |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| [`drop_index`](#ir.lexical_fts5.drop_index)(index_dir)                               | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
+| [`fts5_backend`](#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
+| [`match_expression`](#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
+| [`sync`](#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
 
 ### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
 
@@ -57,16 +57,17 @@ Unicode word characters, folded, stemmed.
 * **Type:**
   The FTS5 tokenizer
 
-### ir.lexical_fts5.apply_changes(index_dir, changes)
+### ir.lexical_fts5.apply_changes(index_dir, record_ids, `*`, text_of)
 
-Bring the index file in `index_dir`, if there is one, up to a build’s `changes`.
+Bring the index file in `index_dir`, if there is one, up to a build’s changes.
 
-`changes` is `{record id: its new text, or None when it is gone}`. Only records
-the file holds are touched: the words of a pruned or edited document leave it now and
-not at the next `lexical="fts5"` search, which adds the new records. A record whose
-text is the same is left alone, so a corpus already open keeps finding it. A file that
-another process holds locked is left to that next search, as is one whose build was
-killed before this call; one that cannot be read is dropped, since it is derived.
+`record_ids` were removed or rewritten; `text_of(record_id)` is the text one has
+now (a `KeyError` when it is gone). Only records the file holds are touched: the
+words of a pruned or edited document leave it now and not at the next
+`lexical="fts5"` search, which adds the new records. A record whose text is the same
+is left alone, so a corpus already open keeps finding it. A file that another process
+holds locked is left to that next search; one that cannot be read is dropped, since it
+is derived.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

@@ -211,327 +211,368 @@
 </span><span id="line-9"><span class="sd">  pass your own to use another converter. No LLM is involved.</span>
 </span><span id="line-10"><span class="sd">- **Extracted text is cached outside the indexed folder** (under ``ir``'s cache</span>
 </span><span id="line-11"><span class="sd">  directory by default), keyed by path, size and modification time, so a rebuild</span>
-</span><span id="line-12"><span class="sd">  re-extracts only the files that changed.</span>
-</span><span id="line-13"><span class="sd">- **A file that cannot be read does not fail the build, nor drop what was indexed.** A</span>
-</span><span id="line-14"><span class="sd">  scanned PDF with no text, a password-protected file or a corrupt one is skipped and</span>
-</span><span id="line-15"><span class="sd">  listed in :attr:`DocumentTexts.failures` with the reason; its earlier index records</span>
-</span><span id="line-16"><span class="sd">  stay (:attr:`DocumentTexts.held`) until the file is gone from the folder. A missing</span>
-</span><span id="line-17"><span class="sd">  converter (``ImportError``), or every file failing, stops the build instead.</span>
-</span><span id="line-18">
-</span><span id="line-19"><span class="sd">``exclude`` is applied to folders (their relative path with a trailing ``/``) and to</span>
-</span><span id="line-20"><span class="sd">files (their relative path), before anything inside is opened, so an excluded folder is</span>
-</span><span id="line-21"><span class="sd">never read. A predicate meant for files only should return ``False`` for a path ending</span>
-</span><span id="line-22"><span class="sd">in ``/``. Symbolic links are not followed.</span>
-</span><span id="line-23">
-</span><span id="line-24"><span class="sd">&gt;&gt;&gt; import tempfile, pathlib</span>
-</span><span id="line-25"><span class="sd">&gt;&gt;&gt; root = pathlib.Path(tempfile.mkdtemp())</span>
-</span><span id="line-26"><span class="sd">&gt;&gt;&gt; (root / "a.pdf").write_bytes(b"x")</span>
-</span><span id="line-27"><span class="sd">1</span>
-</span><span id="line-28"><span class="sd">&gt;&gt;&gt; docs = DocumentTexts(root, extract=lambda p: "hello " + p.name, cache=False)</span>
-</span><span id="line-29"><span class="sd">&gt;&gt;&gt; dict(docs)</span>
-</span><span id="line-30"><span class="sd">{'a.pdf': 'hello a.pdf'}</span>
-</span><span id="line-31"><span class="sd">"""</span>
-</span><span id="line-32">
-</span><span id="line-33"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="line-34">
-</span><span id="line-35"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-</span><span id="line-36"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span id="line-37"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span id="line-38"><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
-</span><span id="line-39"><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-</span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span id="line-41"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="line-42">
-</span><span id="line-43"><span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_dir</span><span class="p">,</span> <span class="n">safe_name</span>
-</span><span id="line-44">
-</span><span id="line-45"><span class="c1">#: What the in-process converters read. E-books, ODT and RTF go through ``pandoc`` or</span>
-</span><span id="line-46"><span class="c1">#: ``calibre`` with no time limit: ask for them with ``extensions=`` and an ``extract=``.</span>
-</span><span id="line-47"><span class="n">DFLT_EXTENSIONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">".pdf"</span><span class="p">,</span> <span class="s2">".docx"</span><span class="p">,</span> <span class="s2">".pptx"</span><span class="p">,</span> <span class="s2">".xlsx"</span><span class="p">)</span>
-</span><span id="line-48">
-</span><span id="line-49"><span class="c1">#: Bump when the cached text's shape changes, so old entries are not reused.</span>
-</span><span id="line-50"><span class="n">CACHE_VERSION</span> <span class="o">=</span> <span class="s2">"1"</span>
-</span><span id="line-51">
+</span><span id="line-12"><span class="sd">  re-extracts only the files that changed. A full pass drops the entries of files that</span>
+</span><span id="line-13"><span class="sd">  are gone or were changed since.</span>
+</span><span id="line-14"><span class="sd">- **A file that cannot be read does not fail the build, nor drop what was indexed.** A</span>
+</span><span id="line-15"><span class="sd">  scanned PDF with no text, a password-protected file or a corrupt one is skipped and</span>
+</span><span id="line-16"><span class="sd">  listed in :attr:`DocumentTexts.failures` with the reason; its earlier index records</span>
+</span><span id="line-17"><span class="sd">  stay (:attr:`DocumentTexts.held`) until the file is gone from the folder. A missing</span>
+</span><span id="line-18"><span class="sd">  converter (``ImportError``), or every file failing, stops the build instead.</span>
+</span><span id="line-19">
+</span><span id="line-20"><span class="sd">``exclude`` is applied to folders (their relative path with a trailing ``/``) and to</span>
+</span><span id="line-21"><span class="sd">files (their relative path), before anything inside is opened, so an excluded folder is</span>
+</span><span id="line-22"><span class="sd">never read. A predicate meant for files only should return ``False`` for a path ending</span>
+</span><span id="line-23"><span class="sd">in ``/``. Symbolic links are not followed.</span>
+</span><span id="line-24">
+</span><span id="line-25"><span class="sd">&gt;&gt;&gt; import tempfile, pathlib</span>
+</span><span id="line-26"><span class="sd">&gt;&gt;&gt; root = pathlib.Path(tempfile.mkdtemp())</span>
+</span><span id="line-27"><span class="sd">&gt;&gt;&gt; (root / "a.pdf").write_bytes(b"x")</span>
+</span><span id="line-28"><span class="sd">1</span>
+</span><span id="line-29"><span class="sd">&gt;&gt;&gt; docs = DocumentTexts(root, extract=lambda p: "hello " + p.name, cache=False)</span>
+</span><span id="line-30"><span class="sd">&gt;&gt;&gt; dict(docs)</span>
+</span><span id="line-31"><span class="sd">{'a.pdf': 'hello a.pdf'}</span>
+</span><span id="line-32"><span class="sd">"""</span>
+</span><span id="line-33">
+</span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span id="line-35">
+</span><span id="line-36"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+</span><span id="line-37"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span id="line-38"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span id="line-39"><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+</span><span id="line-40"><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+</span><span id="line-41"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span id="line-42"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-43">
+</span><span id="line-44"><span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_dir</span><span class="p">,</span> <span class="n">safe_name</span>
+</span><span id="line-45">
+</span><span id="line-46"><span class="c1">#: What the in-process converters read. E-books, ODT and RTF go through ``pandoc`` or</span>
+</span><span id="line-47"><span class="c1">#: ``calibre`` with no time limit: ask for them with ``extensions=`` and an ``extract=``.</span>
+</span><span id="line-48"><span class="n">DFLT_EXTENSIONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">".pdf"</span><span class="p">,</span> <span class="s2">".docx"</span><span class="p">,</span> <span class="s2">".pptx"</span><span class="p">,</span> <span class="s2">".xlsx"</span><span class="p">)</span>
+</span><span id="line-49">
+</span><span id="line-50"><span class="c1">#: Bump when the cached text's shape changes, so old entries are not reused.</span>
+</span><span id="line-51"><span class="n">CACHE_VERSION</span> <span class="o">=</span> <span class="s2">"1"</span>
 </span><span id="line-52">
+</span><span id="line-53">
 <div class="viewcode-block" id="DocumentExtractionError">
 <a class="viewcode-back" href="../../_autosummary/ir.documents.html#ir.documents.DocumentExtractionError">[docs]</a>
-</span><span id="line-53"><span class="k">class</span><span class="w"> </span><span class="nc">DocumentExtractionError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
-</span><span id="line-54"><span class="w">    </span><span class="sd">"""Every document in the folder failed, so the cause is shared (a missing converter,</span>
-</span><span id="line-55"><span class="sd">    an unreadable folder): the build stops rather than index nothing."""</span></div>
+</span><span id="line-54"><span class="k">class</span><span class="w"> </span><span class="nc">DocumentExtractionError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+</span><span id="line-55"><span class="w">    </span><span class="sd">"""Every document in the folder failed, so the cause is shared (a missing converter,</span>
+</span><span id="line-56"><span class="sd">    an unreadable folder): the build stops rather than index nothing."""</span></div>
 
-</span><span id="line-56">
 </span><span id="line-57">
-</span><span id="line-58"><span class="k">def</span><span class="w"> </span><span class="nf">_in_process_converters</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-59"><span class="w">    </span><span class="sd">"""``{suffix: bytes -&gt; str}`` for the converters that run in this process, PDF OCR off.</span>
-</span><span id="line-60">
-</span><span id="line-61"><span class="sd">    Over a whole folder, OCR on every scanned page (and ``pandoc``/``calibre`` with no time</span>
-</span><span id="line-62"><span class="sd">    limit) is not something to do unasked.</span>
-</span><span id="line-63"><span class="sd">    """</span>
-</span><span id="line-64">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-65">        <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
-</span><span id="line-66">
-</span><span id="line-67">        <span class="kn">from</span><span class="w"> </span><span class="nn">dn</span><span class="w"> </span><span class="kn">import</span> <span class="n">src</span>
-</span><span id="line-68">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-</span><span id="line-69">        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-</span><span id="line-70">            <span class="s2">"extracting PDF and Office documents needs `contaix`: "</span>
-</span><span id="line-71">            <span class="s2">"pip install ir[documents]  (or pass extract=)"</span>
-</span><span id="line-72">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
-</span><span id="line-73">    <span class="n">converters</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">src</span><span class="o">.</span><span class="n">dflt_converters</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_SUFFIXES</span><span class="p">}</span>
-</span><span id="line-74">    <span class="k">if</span> <span class="s2">"pdf"</span> <span class="ow">in</span> <span class="n">converters</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"pdf_to_markdown"</span><span class="p">):</span>
-</span><span id="line-75">        <span class="n">converters</span><span class="p">[</span><span class="s2">"pdf"</span><span class="p">]</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">src</span><span class="o">.</span><span class="n">pdf_to_markdown</span><span class="p">,</span> <span class="n">ocr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span id="line-76">    <span class="k">return</span> <span class="n">converters</span>
-</span><span id="line-77">
+</span><span id="line-58">
+</span><span id="line-59"><span class="k">def</span><span class="w"> </span><span class="nf">_in_process_converters</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-60"><span class="w">    </span><span class="sd">"""``{suffix: bytes -&gt; str}`` for the converters that run in this process, PDF OCR off.</span>
+</span><span id="line-61">
+</span><span id="line-62"><span class="sd">    Over a whole folder, OCR on every scanned page (and ``pandoc``/``calibre`` with no time</span>
+</span><span id="line-63"><span class="sd">    limit) is not something to do unasked.</span>
+</span><span id="line-64"><span class="sd">    """</span>
+</span><span id="line-65">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-66">        <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+</span><span id="line-67">
+</span><span id="line-68">        <span class="kn">from</span><span class="w"> </span><span class="nn">dn</span><span class="w"> </span><span class="kn">import</span> <span class="n">src</span>
+</span><span id="line-69">    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-70">        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+</span><span id="line-71">            <span class="s2">"extracting PDF and Office documents needs `contaix`: "</span>
+</span><span id="line-72">            <span class="s2">"pip install ir[documents]  (or pass extract=)"</span>
+</span><span id="line-73">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+</span><span id="line-74">    <span class="n">converters</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">src</span><span class="o">.</span><span class="n">dflt_converters</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_SUFFIXES</span><span class="p">}</span>
+</span><span id="line-75">    <span class="k">if</span> <span class="s2">"pdf"</span> <span class="ow">in</span> <span class="n">converters</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"pdf_to_markdown"</span><span class="p">):</span>
+</span><span id="line-76">        <span class="n">converters</span><span class="p">[</span><span class="s2">"pdf"</span><span class="p">]</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">src</span><span class="o">.</span><span class="n">pdf_to_markdown</span><span class="p">,</span> <span class="n">ocr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span id="line-77">    <span class="k">return</span> <span class="n">converters</span>
 </span><span id="line-78">
-</span><span id="line-79"><span class="n">_SUFFIXES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"pdf"</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">,</span> <span class="s2">"docx"</span><span class="p">,</span> <span class="s2">"xls"</span><span class="p">,</span> <span class="s2">"xlsx"</span><span class="p">,</span> <span class="s2">"ppt"</span><span class="p">,</span> <span class="s2">"pptx"</span><span class="p">})</span>
-</span><span id="line-80">
+</span><span id="line-79">
+</span><span id="line-80"><span class="n">_SUFFIXES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"pdf"</span><span class="p">,</span> <span class="s2">"doc"</span><span class="p">,</span> <span class="s2">"docx"</span><span class="p">,</span> <span class="s2">"xls"</span><span class="p">,</span> <span class="s2">"xlsx"</span><span class="p">,</span> <span class="s2">"ppt"</span><span class="p">,</span> <span class="s2">"pptx"</span><span class="p">})</span>
 </span><span id="line-81">
+</span><span id="line-82">
 <div class="viewcode-block" id="default_extract">
 <a class="viewcode-back" href="../../_autosummary/ir.documents.html#ir.documents.default_extract">[docs]</a>
-</span><span id="line-82"><span class="k">def</span><span class="w"> </span><span class="nf">default_extract</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-83"><span class="w">    </span><span class="sd">"""The text of the document at ``path``, as markdown, by an in-process converter.</span>
-</span><span id="line-84">
-</span><span id="line-85"><span class="sd">    ``dn`` (``contaix``'s converters) for PDF (no OCR), Word, Excel and PowerPoint; a converter that</span>
-</span><span id="line-86"><span class="sd">    fails raises (its bytes are never read as text). Another suffix raises ``ValueError``:</span>
-</span><span id="line-87"><span class="sd">    pass your own ``extract=``. Raises ``ImportError`` with the install hint when</span>
-</span><span id="line-88"><span class="sd">    ``contaix`` is missing.</span>
-</span><span id="line-89"><span class="sd">    """</span>
-</span><span id="line-90">    <span class="n">converters</span> <span class="o">=</span> <span class="n">_in_process_converters</span><span class="p">()</span>
-</span><span id="line-91">    <span class="n">converter</span> <span class="o">=</span> <span class="n">converters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">))</span>
-</span><span id="line-92">    <span class="k">if</span> <span class="n">converter</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-93">        <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-</span><span id="line-94">        <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">_SUFFIXES</span><span class="p">:</span>  <span class="c1"># dn dropped it: its library is not installed</span>
-</span><span id="line-95">            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-</span><span id="line-96">                <span class="sa">f</span><span class="s2">"no converter for </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2"> files: their library is missing; "</span>
-</span><span id="line-97">                <span class="s2">"pip install ir[documents]  (or pass extract=)"</span>
-</span><span id="line-98">            <span class="p">)</span>
-</span><span id="line-99">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no in-process converter for </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">: pass extract="</span><span class="p">)</span>
-</span><span id="line-100">    <span class="k">return</span> <span class="n">converter</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span></div>
+</span><span id="line-83"><span class="k">def</span><span class="w"> </span><span class="nf">default_extract</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-84"><span class="w">    </span><span class="sd">"""The text of the document at ``path``, as markdown, by an in-process converter.</span>
+</span><span id="line-85">
+</span><span id="line-86"><span class="sd">    ``dn`` (``contaix``'s converters) for PDF (no OCR), Word, Excel and PowerPoint; a converter that</span>
+</span><span id="line-87"><span class="sd">    fails raises (its bytes are never read as text). Another suffix raises ``ValueError``:</span>
+</span><span id="line-88"><span class="sd">    pass your own ``extract=``. Raises ``ImportError`` with the install hint when</span>
+</span><span id="line-89"><span class="sd">    ``contaix`` is missing.</span>
+</span><span id="line-90"><span class="sd">    """</span>
+</span><span id="line-91">    <span class="n">converters</span> <span class="o">=</span> <span class="n">_in_process_converters</span><span class="p">()</span>
+</span><span id="line-92">    <span class="n">converter</span> <span class="o">=</span> <span class="n">converters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">))</span>
+</span><span id="line-93">    <span class="k">if</span> <span class="n">converter</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-94">        <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+</span><span id="line-95">        <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">_SUFFIXES</span><span class="p">:</span>  <span class="c1"># dn dropped it: its library is not installed</span>
+</span><span id="line-96">            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+</span><span id="line-97">                <span class="sa">f</span><span class="s2">"no converter for </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2"> files: their library is missing; "</span>
+</span><span id="line-98">                <span class="s2">"pip install ir[documents]  (or pass extract=)"</span>
+</span><span id="line-99">            <span class="p">)</span>
+</span><span id="line-100">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no in-process converter for </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">: pass extract="</span><span class="p">)</span>
+</span><span id="line-101">    <span class="k">return</span> <span class="n">converter</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span></div>
 
-</span><span id="line-101">
 </span><span id="line-102">
+</span><span id="line-103">
 <div class="viewcode-block" id="DocumentTexts">
 <a class="viewcode-back" href="../../_autosummary/ir.documents.html#ir.documents.DocumentTexts">[docs]</a>
-</span><span id="line-103"><span class="k">class</span><span class="w"> </span><span class="nc">DocumentTexts</span><span class="p">(</span><span class="n">Mapping</span><span class="p">):</span>
-</span><span id="line-104"><span class="w">    </span><span class="sd">"""``{relative path: extracted text}`` over a folder tree; text is extracted lazily.</span>
-</span><span id="line-105">
-</span><span id="line-106"><span class="sd">    Args:</span>
-</span><span id="line-107"><span class="sd">        root: the folder to read.</span>
-</span><span id="line-108"><span class="sd">        extensions: file suffixes to take (case-insensitive).</span>
-</span><span id="line-109"><span class="sd">        exclude: ``relative_path -&gt; bool``; true for a folder (path with a trailing</span>
-</span><span id="line-110"><span class="sd">            ``/``) or a file to skip. A folder is tested before it is entered.</span>
-</span><span id="line-111"><span class="sd">        extract: ``Path -&gt; str``; see :func:`default_extract`.</span>
-</span><span id="line-112"><span class="sd">        cache: ``True`` for the default cache folder, a path for another one, ``False``</span>
-</span><span id="line-113"><span class="sd">            for none.</span>
-</span><span id="line-114"><span class="sd">        on_progress: ``(done, total, relative_path)`` called after each file; an error</span>
-</span><span id="line-115"><span class="sd">            it raises is reported as a warning and does not stop the build.</span>
-</span><span id="line-116">
-</span><span id="line-117"><span class="sd">    ``failures`` maps the relative path of each file that could not be extracted (or</span>
-</span><span id="line-118"><span class="sd">    that held no text) to the reason; it is reset by each pass over the folder.</span>
-</span><span id="line-119"><span class="sd">    ``held`` is the same set of paths, for the build to keep their earlier records.</span>
-</span><span id="line-120"><span class="sd">    """</span>
-</span><span id="line-121">
-</span><span id="line-122">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-</span><span id="line-123">        <span class="bp">self</span><span class="p">,</span>
-</span><span id="line-124">        <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span id="line-125">        <span class="o">*</span><span class="p">,</span>
-</span><span id="line-126">        <span class="n">extensions</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_EXTENSIONS</span><span class="p">,</span>
-</span><span id="line-127">        <span class="n">exclude</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-128">        <span class="n">extract</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_extract</span><span class="p">,</span>
-</span><span id="line-129">        <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-130">        <span class="n">on_progress</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-131">    <span class="p">):</span>
-</span><span id="line-132">        <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
-</span><span id="line-133">        <span class="bp">self</span><span class="o">.</span><span class="n">extensions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">extensions</span><span class="p">)</span>
-</span><span id="line-134">        <span class="bp">self</span><span class="o">.</span><span class="n">exclude</span> <span class="o">=</span> <span class="n">exclude</span>
-</span><span id="line-135">        <span class="bp">self</span><span class="o">.</span><span class="n">extract</span> <span class="o">=</span> <span class="n">extract</span>
-</span><span id="line-136">        <span class="bp">self</span><span class="o">.</span><span class="n">on_progress</span> <span class="o">=</span> <span class="n">on_progress</span>
-</span><span id="line-137">        <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-138">        <span class="bp">self</span><span class="o">.</span><span class="n">extracted</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># files the extractor ran on (not served from the cache)</span>
-</span><span id="line-139">        <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
-</span><span id="line-140">            <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">fsencode</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
-</span><span id="line-141">            <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-142">                <span class="n">cache_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"documents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">safe_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-143">            <span class="p">)</span>
-</span><span id="line-144">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-145">            <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">cache</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-146">
-</span><span id="line-147">    <span class="nd">@property</span>
-</span><span id="line-148">    <span class="k">def</span><span class="w"> </span><span class="nf">held</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-149"><span class="w">        </span><span class="sd">"""Paths that failed this pass: their earlier index records are kept."""</span>
-</span><span id="line-150">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">)</span>
-</span><span id="line-151">
-</span><span id="line-152">    <span class="c1"># ----- the folder walk ------------------------------------------------ #</span>
-</span><span id="line-153">
-</span><span id="line-154">    <span class="k">def</span><span class="w"> </span><span class="nf">_excluded</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-155">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">exclude</span><span class="p">(</span><span class="n">rel</span><span class="p">))</span>
+</span><span id="line-104"><span class="k">class</span><span class="w"> </span><span class="nc">DocumentTexts</span><span class="p">(</span><span class="n">Mapping</span><span class="p">):</span>
+</span><span id="line-105"><span class="w">    </span><span class="sd">"""``{relative path: extracted text}`` over a folder tree; text is extracted lazily.</span>
+</span><span id="line-106">
+</span><span id="line-107"><span class="sd">    Args:</span>
+</span><span id="line-108"><span class="sd">        root: the folder to read.</span>
+</span><span id="line-109"><span class="sd">        extensions: file suffixes to take (case-insensitive).</span>
+</span><span id="line-110"><span class="sd">        exclude: ``relative_path -&gt; bool``; true for a folder (path with a trailing</span>
+</span><span id="line-111"><span class="sd">            ``/``) or a file to skip. A folder is tested before it is entered.</span>
+</span><span id="line-112"><span class="sd">        extract: ``Path -&gt; str``; see :func:`default_extract`.</span>
+</span><span id="line-113"><span class="sd">        cache: ``True`` for the default cache folder, a path for another one, ``False``</span>
+</span><span id="line-114"><span class="sd">            for none.</span>
+</span><span id="line-115"><span class="sd">        on_progress: ``(done, total, relative_path)`` called after each file; an error</span>
+</span><span id="line-116"><span class="sd">            it raises is reported as a warning and does not stop the build.</span>
+</span><span id="line-117">
+</span><span id="line-118"><span class="sd">    ``failures`` maps the relative path of each file that could not be extracted (or</span>
+</span><span id="line-119"><span class="sd">    that held no text) to the reason; it is reset by each pass over the folder.</span>
+</span><span id="line-120"><span class="sd">    ``held`` is the same set of paths, for the build to keep their earlier records.</span>
+</span><span id="line-121"><span class="sd">    """</span>
+</span><span id="line-122">
+</span><span id="line-123">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+</span><span id="line-124">        <span class="bp">self</span><span class="p">,</span>
+</span><span id="line-125">        <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span id="line-126">        <span class="o">*</span><span class="p">,</span>
+</span><span id="line-127">        <span class="n">extensions</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_EXTENSIONS</span><span class="p">,</span>
+</span><span id="line-128">        <span class="n">exclude</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-129">        <span class="n">extract</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_extract</span><span class="p">,</span>
+</span><span id="line-130">        <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-131">        <span class="n">on_progress</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-132">    <span class="p">):</span>
+</span><span id="line-133">        <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">absolute</span><span class="p">()</span>
+</span><span id="line-134">        <span class="bp">self</span><span class="o">.</span><span class="n">extensions</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">extensions</span><span class="p">)</span>
+</span><span id="line-135">        <span class="bp">self</span><span class="o">.</span><span class="n">exclude</span> <span class="o">=</span> <span class="n">exclude</span>
+</span><span id="line-136">        <span class="bp">self</span><span class="o">.</span><span class="n">extract</span> <span class="o">=</span> <span class="n">extract</span>
+</span><span id="line-137">        <span class="bp">self</span><span class="o">.</span><span class="n">on_progress</span> <span class="o">=</span> <span class="n">on_progress</span>
+</span><span id="line-138">        <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-139">        <span class="bp">self</span><span class="o">.</span><span class="n">extracted</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># files the extractor ran on (not served from the cache)</span>
+</span><span id="line-140">        <span class="bp">self</span><span class="o">.</span><span class="n">_own_cache</span> <span class="o">=</span> <span class="n">cache</span> <span class="ow">is</span> <span class="kc">True</span>  <span class="c1"># a cache folder no other root shares</span>
+</span><span id="line-141">        <span class="bp">self</span><span class="o">.</span><span class="n">_used</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># names of the cache entries this pass used</span>
+</span><span id="line-142">        <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+</span><span id="line-143">            <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">fsencode</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+</span><span id="line-144">            <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-145">                <span class="n">cache_dir</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"documents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">safe_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-146">            <span class="p">)</span>
+</span><span id="line-147">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-148">            <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cache</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">cache</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-149">
+</span><span id="line-150">    <span class="nd">@property</span>
+</span><span id="line-151">    <span class="k">def</span><span class="w"> </span><span class="nf">held</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-152"><span class="w">        </span><span class="sd">"""Paths that failed this pass: their earlier index records are kept."""</span>
+</span><span id="line-153">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">)</span>
+</span><span id="line-154">
+</span><span id="line-155">    <span class="c1"># ----- the folder walk ------------------------------------------------ #</span>
 </span><span id="line-156">
-</span><span id="line-157">    <span class="k">def</span><span class="w"> </span><span class="nf">_paths</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-158"><span class="w">        </span><span class="sd">"""Relative paths of the documents to read, sorted, ``exclude`` applied first."""</span>
-</span><span id="line-159">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span id="line-160">            <span class="k">raise</span> <span class="n">DocumentExtractionError</span><span class="p">(</span>
-</span><span id="line-161">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="si">}</span><span class="s2"> is not a folder this process can read"</span>
-</span><span id="line-162">            <span class="p">)</span>
-</span><span id="line-163">
-</span><span id="line-164">        <span class="k">def</span><span class="w"> </span><span class="nf">unreadable</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">OSError</span><span class="p">):</span>
-</span><span id="line-165">            <span class="k">raise</span> <span class="n">DocumentExtractionError</span><span class="p">(</span>
-</span><span id="line-166">                <span class="sa">f</span><span class="s2">"cannot read </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">filename</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-167">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
-</span><span id="line-168">
-</span><span id="line-169">        <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-170">        <span class="c1"># Symlinked folders are not entered. A folder that cannot be listed stops the</span>
-</span><span id="line-171">        <span class="c1"># build: skipping it would drop its documents from the index.</span>
-</span><span id="line-172">        <span class="k">for</span> <span class="n">base</span><span class="p">,</span> <span class="n">dirs</span><span class="p">,</span> <span class="n">files</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">walk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="n">onerror</span><span class="o">=</span><span class="n">unreadable</span><span class="p">):</span>
-</span><span id="line-173">            <span class="n">rel_base</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
-</span><span id="line-174">            <span class="n">prefix</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">rel_base</span> <span class="o">==</span> <span class="s2">"."</span> <span class="k">else</span> <span class="n">rel_base</span> <span class="o">+</span> <span class="s2">"/"</span>
-</span><span id="line-175">            <span class="n">dirs</span><span class="p">[:]</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-</span><span id="line-176">                <span class="n">d</span>
-</span><span id="line-177">                <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span>
-</span><span id="line-178">                <span class="k">if</span> <span class="ow">not</span> <span class="n">d</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">d</span><span class="si">}</span><span class="s2">/"</span><span class="p">)</span>
-</span><span id="line-179">            <span class="p">)</span>
-</span><span id="line-180">            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">files</span><span class="p">):</span>
-</span><span id="line-181">                <span class="n">rel</span> <span class="o">=</span> <span class="n">prefix</span> <span class="o">+</span> <span class="n">name</span>
-</span><span id="line-182">                <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-183">                    <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extensions</span><span class="p">)</span>
-</span><span id="line-184">                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-</span><span id="line-185">                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">islink</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
-</span><span id="line-186">                    <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-187">                <span class="p">):</span>
-</span><span id="line-188">                    <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-189">        <span class="k">return</span> <span class="n">found</span>
-</span><span id="line-190">
-</span><span id="line-191">    <span class="k">def</span><span class="w"> </span><span class="nf">_listed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-192"><span class="w">        </span><span class="sd">"""Whether ``rel`` is a document the walk would list (without walking)."""</span>
-</span><span id="line-193">        <span class="n">parts</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">parts</span>
-</span><span id="line-194">        <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-195">            <span class="ow">not</span> <span class="n">parts</span>
-</span><span id="line-196">            <span class="ow">or</span> <span class="n">Path</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span>
-</span><span id="line-197">            <span class="ow">or</span> <span class="s2">".."</span> <span class="ow">in</span> <span class="n">parts</span>
-</span><span id="line-198">            <span class="ow">or</span> <span class="s2">"."</span> <span class="ow">in</span> <span class="n">parts</span>
-</span><span id="line-199">            <span class="ow">or</span> <span class="n">rel</span> <span class="o">!=</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>  <span class="c1"># one spelling per file: no ``a//b`` or ``a\\b``</span>
-</span><span id="line-200">        <span class="p">):</span>
-</span><span id="line-201">            <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-202">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">rel</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span>
-</span><span id="line-203">            <span class="bp">self</span><span class="o">.</span><span class="n">extensions</span>
-</span><span id="line-204">        <span class="p">):</span>
-</span><span id="line-205">            <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-206">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
-</span><span id="line-207">            <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">[:</span><span class="n">i</span><span class="p">])</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span>
-</span><span id="line-208">        <span class="p">):</span>
-</span><span id="line-209">            <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-210">        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">rel</span>
-</span><span id="line-211">        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
-</span><span id="line-212">            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">joinpath</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">[:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]))</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span>
-</span><span id="line-213">            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span>
-</span><span id="line-214">        <span class="p">)</span>
-</span><span id="line-215">
-</span><span id="line-216">    <span class="c1"># ----- the cache ------------------------------------------------------ #</span>
-</span><span id="line-217">
-</span><span id="line-218">    <span class="k">def</span><span class="w"> </span><span class="nf">_cache_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">stat</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">stat_result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-219">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-220">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-221">        <span class="n">key</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fsencode</span><span class="p">(</span>
-</span><span id="line-222">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CACHE_VERSION</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">rel</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">stat</span><span class="o">.</span><span class="n">st_size</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">stat</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-223">        <span class="p">)</span>
-</span><span id="line-224">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span><span class="si">}</span><span class="s2">.json"</span>
-</span><span id="line-225">
-</span><span id="line-226">    <span class="k">def</span><span class="w"> </span><span class="nf">_read_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cached</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-227"><span class="w">        </span><span class="sd">"""The entry at ``cached``, or ``None`` (a miss) when absent or unreadable."""</span>
-</span><span id="line-228">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-229">            <span class="n">entry</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">cached</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span id="line-230">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span id="line-231">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-232">        <span class="k">return</span> <span class="n">entry</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"text"</span> <span class="ow">in</span> <span class="n">entry</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-233">
-</span><span id="line-234">    <span class="k">def</span><span class="w"> </span><span class="nf">_write_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cached</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-235"><span class="w">        </span><span class="sd">"""Atomically, under a name no concurrent build shares."""</span>
-</span><span id="line-236">        <span class="n">cached</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-237">        <span class="n">fd</span><span class="p">,</span> <span class="n">tmp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">cached</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="s2">".tmp"</span><span class="p">)</span>
-</span><span id="line-238">        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span id="line-239">            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">({</span><span class="s2">"path"</span><span class="p">:</span> <span class="n">rel</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">},</span> <span class="n">f</span><span class="p">)</span>
-</span><span id="line-240">        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">cached</span><span class="p">)</span>  <span class="c1"># a killed run never leaves a half-written entry</span>
-</span><span id="line-241">
-</span><span id="line-242">    <span class="k">def</span><span class="w"> </span><span class="nf">_text_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-243"><span class="w">        </span><span class="sd">"""The text of ``rel`` (cached or extracted); ``None`` and a failure on error.</span>
+</span><span id="line-157">    <span class="k">def</span><span class="w"> </span><span class="nf">_excluded</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-158">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">exclude</span><span class="p">(</span><span class="n">rel</span><span class="p">))</span>
+</span><span id="line-159">
+</span><span id="line-160">    <span class="k">def</span><span class="w"> </span><span class="nf">_paths</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-161"><span class="w">        </span><span class="sd">"""Relative paths of the documents to read, sorted, ``exclude`` applied first."""</span>
+</span><span id="line-162">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span id="line-163">            <span class="k">raise</span> <span class="n">DocumentExtractionError</span><span class="p">(</span>
+</span><span id="line-164">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="si">}</span><span class="s2"> is not a folder this process can read"</span>
+</span><span id="line-165">            <span class="p">)</span>
+</span><span id="line-166">
+</span><span id="line-167">        <span class="k">def</span><span class="w"> </span><span class="nf">unreadable</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">OSError</span><span class="p">):</span>
+</span><span id="line-168">            <span class="k">raise</span> <span class="n">DocumentExtractionError</span><span class="p">(</span>
+</span><span id="line-169">                <span class="sa">f</span><span class="s2">"cannot read </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">filename</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-170">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+</span><span id="line-171">
+</span><span id="line-172">        <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-173">        <span class="c1"># Symlinked folders are not entered. A folder that cannot be listed stops the</span>
+</span><span id="line-174">        <span class="c1"># build: skipping it would drop its documents from the index.</span>
+</span><span id="line-175">        <span class="k">for</span> <span class="n">base</span><span class="p">,</span> <span class="n">dirs</span><span class="p">,</span> <span class="n">files</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">walk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="n">onerror</span><span class="o">=</span><span class="n">unreadable</span><span class="p">):</span>
+</span><span id="line-176">            <span class="n">rel_base</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+</span><span id="line-177">            <span class="n">prefix</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">rel_base</span> <span class="o">==</span> <span class="s2">"."</span> <span class="k">else</span> <span class="n">rel_base</span> <span class="o">+</span> <span class="s2">"/"</span>
+</span><span id="line-178">            <span class="n">dirs</span><span class="p">[:]</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span id="line-179">                <span class="n">d</span>
+</span><span id="line-180">                <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dirs</span>
+</span><span id="line-181">                <span class="k">if</span> <span class="ow">not</span> <span class="n">d</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">d</span><span class="si">}</span><span class="s2">/"</span><span class="p">)</span>
+</span><span id="line-182">            <span class="p">)</span>
+</span><span id="line-183">            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">files</span><span class="p">):</span>
+</span><span id="line-184">                <span class="n">rel</span> <span class="o">=</span> <span class="n">prefix</span> <span class="o">+</span> <span class="n">name</span>
+</span><span id="line-185">                <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-186">                    <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extensions</span><span class="p">)</span>
+</span><span id="line-187">                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+</span><span id="line-188">                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">islink</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+</span><span id="line-189">                    <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-190">                <span class="p">):</span>
+</span><span id="line-191">                    <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-192">        <span class="k">return</span> <span class="n">found</span>
+</span><span id="line-193">
+</span><span id="line-194">    <span class="k">def</span><span class="w"> </span><span class="nf">_listed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-195"><span class="w">        </span><span class="sd">"""Whether ``rel`` is a document the walk would list (without walking)."""</span>
+</span><span id="line-196">        <span class="n">parts</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">parts</span>
+</span><span id="line-197">        <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-198">            <span class="ow">not</span> <span class="n">parts</span>
+</span><span id="line-199">            <span class="ow">or</span> <span class="n">Path</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">is_absolute</span><span class="p">()</span>
+</span><span id="line-200">            <span class="ow">or</span> <span class="s2">".."</span> <span class="ow">in</span> <span class="n">parts</span>
+</span><span id="line-201">            <span class="ow">or</span> <span class="s2">"."</span> <span class="ow">in</span> <span class="n">parts</span>
+</span><span id="line-202">            <span class="ow">or</span> <span class="n">rel</span> <span class="o">!=</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>  <span class="c1"># one spelling per file: no ``a//b`` or ``a\\b``</span>
+</span><span id="line-203">        <span class="p">):</span>
+</span><span id="line-204">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-205">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">rel</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span>
+</span><span id="line-206">            <span class="bp">self</span><span class="o">.</span><span class="n">extensions</span>
+</span><span id="line-207">        <span class="p">):</span>
+</span><span id="line-208">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-209">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+</span><span id="line-210">            <span class="bp">self</span><span class="o">.</span><span class="n">_excluded</span><span class="p">(</span><span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">[:</span><span class="n">i</span><span class="p">])</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span>
+</span><span id="line-211">        <span class="p">):</span>
+</span><span id="line-212">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-213">        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">rel</span>
+</span><span id="line-214">        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
+</span><span id="line-215">            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">joinpath</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">[:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]))</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span>
+</span><span id="line-216">            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span>
+</span><span id="line-217">        <span class="p">)</span>
+</span><span id="line-218">
+</span><span id="line-219">    <span class="c1"># ----- the cache ------------------------------------------------------ #</span>
+</span><span id="line-220">
+</span><span id="line-221">    <span class="k">def</span><span class="w"> </span><span class="nf">_cache_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">stat</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">stat_result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-222">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-223">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-224">        <span class="n">key</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fsencode</span><span class="p">(</span>
+</span><span id="line-225">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CACHE_VERSION</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">rel</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">stat</span><span class="o">.</span><span class="n">st_size</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">stat</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-226">        <span class="p">)</span>
+</span><span id="line-227">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span><span class="si">}</span><span class="s2">.json"</span>
+</span><span id="line-228">
+</span><span id="line-229">    <span class="k">def</span><span class="w"> </span><span class="nf">_read_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cached</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-230"><span class="w">        </span><span class="sd">"""The entry at ``cached``, or ``None`` (a miss) when absent or unreadable."""</span>
+</span><span id="line-231">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-232">            <span class="n">entry</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">cached</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span id="line-233">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-234">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-235">        <span class="k">return</span> <span class="n">entry</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"text"</span> <span class="ow">in</span> <span class="n">entry</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-236">
+</span><span id="line-237">    <span class="k">def</span><span class="w"> </span><span class="nf">_write_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cached</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-238"><span class="w">        </span><span class="sd">"""Atomically, under a name no concurrent build shares."""</span>
+</span><span id="line-239">        <span class="n">cached</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-240">        <span class="n">fd</span><span class="p">,</span> <span class="n">tmp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="nb">dir</span><span class="o">=</span><span class="n">cached</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">suffix</span><span class="o">=</span><span class="s2">".tmp"</span><span class="p">)</span>
+</span><span id="line-241">        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span id="line-242">            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">({</span><span class="s2">"root"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">),</span> <span class="s2">"path"</span><span class="p">:</span> <span class="n">rel</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">},</span> <span class="n">f</span><span class="p">)</span>
+</span><span id="line-243">        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">cached</span><span class="p">)</span>  <span class="c1"># a killed run never leaves a half-written entry</span>
 </span><span id="line-244">
-</span><span id="line-245"><span class="sd">        A missing converter (``ImportError``) is not a file's failure and propagates. A</span>
-</span><span id="line-246"><span class="sd">        document with no text is remembered, so a scanned PDF is not read again; an</span>
-</span><span id="line-247"><span class="sd">        error is not (it may be transient).</span>
-</span><span id="line-248"><span class="sd">        """</span>
-</span><span id="line-249">        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">rel</span>
-</span><span id="line-250">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-251">            <span class="n">stat</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span>
-</span><span id="line-252">            <span class="n">cached</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cache_file</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span> <span class="n">stat</span><span class="p">)</span>
-</span><span id="line-253">            <span class="n">entry</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-254">                <span class="bp">self</span><span class="o">.</span><span class="n">_read_cache</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span>
-</span><span id="line-255">                <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cached</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
-</span><span id="line-256">                <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-257">            <span class="p">)</span>
-</span><span id="line-258">            <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-259">                <span class="n">text</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
-</span><span id="line-260">            <span class="k">else</span><span class="p">:</span>
-</span><span id="line-261">                <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-262">                <span class="bp">self</span><span class="o">.</span><span class="n">extracted</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-263">                <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-264">                    <span class="bp">self</span><span class="o">.</span><span class="n">_write_cache</span><span class="p">(</span>
-</span><span id="line-265">                        <span class="n">cached</span><span class="p">,</span> <span class="n">rel</span><span class="p">,</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">and</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-266">                    <span class="p">)</span>
-</span><span id="line-267">            <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span id="line-268">                <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">[</span><span class="n">rel</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no text (a scanned or empty document)"</span>
-</span><span id="line-269">                <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-270">            <span class="k">return</span> <span class="n">text</span>
-</span><span id="line-271">        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span id="line-272">            <span class="k">raise</span>
-</span><span id="line-273">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># one bad file must not fail the build</span>
-</span><span id="line-274">            <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">[</span><span class="n">rel</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">[:</span><span class="mi">300</span><span class="p">]</span>
-</span><span id="line-275">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-276">
-</span><span id="line-277">    <span class="c1"># ----- the Mapping ---------------------------------------------------- #</span>
-</span><span id="line-278">
-</span><span id="line-279">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-280">        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">())</span>
-</span><span id="line-281">
-</span><span id="line-282">    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-283">        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">())</span>
-</span><span id="line-284">
-</span><span id="line-285">    <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-286">        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_listed</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-287">
-</span><span id="line-288">    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-289">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_listed</span><span class="p">(</span><span class="n">rel</span><span class="p">):</span>
-</span><span id="line-290">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-291">        <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_text_of</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-292">        <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-293">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rel</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span><span class="w"> </span><span class="s1">'unreadable'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-294">        <span class="k">return</span> <span class="n">text</span>
-</span><span id="line-295">
+</span><span id="line-245">    <span class="k">def</span><span class="w"> </span><span class="nf">_prune_cache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">current</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-246"><span class="w">        </span><span class="sd">"""Drop the entries of this folder's files that are gone or changed since.</span>
+</span><span id="line-247">
+</span><span id="line-248"><span class="sd">        ``current`` names the entries the pass used, which are not read again. An entry</span>
+</span><span id="line-249"><span class="sd">        of an excluded file that is still there stays (another corpus may read it), and</span>
+</span><span id="line-250"><span class="sd">        so does one of another folder sharing the cache.</span>
+</span><span id="line-251"><span class="sd">        """</span>
+</span><span id="line-252">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span id="line-253">            <span class="k">return</span>
+</span><span id="line-254">        <span class="k">for</span> <span class="n">cached</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">):</span>
+</span><span id="line-255">            <span class="k">if</span> <span class="n">cached</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">current</span><span class="p">:</span>
+</span><span id="line-256">                <span class="k">continue</span>
+</span><span id="line-257">            <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_cache</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-258">            <span class="n">rel</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">)</span>
+</span><span id="line-259">            <span class="c1"># An entry written before the root was recorded: the default cache folder</span>
+</span><span id="line-260">            <span class="c1"># holds one root, another one cannot be told.</span>
+</span><span id="line-261">            <span class="n">root</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"root"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_own_cache</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-262">            <span class="k">if</span> <span class="ow">not</span> <span class="n">rel</span> <span class="ow">or</span> <span class="n">root</span> <span class="o">!=</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">):</span>
+</span><span id="line-263">                <span class="k">continue</span>
+</span><span id="line-264">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-265">                <span class="n">latest</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cache_file</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">rel</span><span class="p">)</span><span class="o">.</span><span class="n">stat</span><span class="p">())</span>
+</span><span id="line-266">            <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">NotADirectoryError</span><span class="p">):</span>
+</span><span id="line-267">                <span class="k">if</span> <span class="n">rel</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>  <span class="c1"># listed, then gone: a volume unmounted?</span>
+</span><span id="line-268">                    <span class="k">continue</span>
+</span><span id="line-269">                <span class="n">latest</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-270">            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># cannot tell</span>
+</span><span id="line-271">                <span class="k">continue</span>
+</span><span id="line-272">            <span class="k">if</span> <span class="n">latest</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">latest</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">cached</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+</span><span id="line-273">                <span class="k">try</span><span class="p">:</span>
+</span><span id="line-274">                    <span class="n">cached</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+</span><span id="line-275">                <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># gone already, or open elsewhere on Windows</span>
+</span><span id="line-276">                    <span class="k">pass</span>
+</span><span id="line-277">
+</span><span id="line-278">    <span class="k">def</span><span class="w"> </span><span class="nf">_text_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-279"><span class="w">        </span><span class="sd">"""The text of ``rel`` (cached or extracted); ``None`` and a failure on error.</span>
+</span><span id="line-280">
+</span><span id="line-281"><span class="sd">        A missing converter (``ImportError``) is not a file's failure and propagates. A</span>
+</span><span id="line-282"><span class="sd">        document with no text is remembered, so a scanned PDF is not read again; an</span>
+</span><span id="line-283"><span class="sd">        error is not (it may be transient).</span>
+</span><span id="line-284"><span class="sd">        """</span>
+</span><span id="line-285">        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">root</span> <span class="o">/</span> <span class="n">rel</span>
+</span><span id="line-286">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-287">            <span class="n">stat</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span>
+</span><span id="line-288">            <span class="n">cached</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cache_file</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span> <span class="n">stat</span><span class="p">)</span>
+</span><span id="line-289">            <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-290">                <span class="bp">self</span><span class="o">.</span><span class="n">_used</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">cached</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-291">            <span class="n">entry</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-292">                <span class="bp">self</span><span class="o">.</span><span class="n">_read_cache</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span>
+</span><span id="line-293">                <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cached</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+</span><span id="line-294">                <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-295">            <span class="p">)</span>
+</span><span id="line-296">            <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-297">                <span class="n">text</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
+</span><span id="line-298">            <span class="k">else</span><span class="p">:</span>
+</span><span id="line-299">                <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-300">                <span class="bp">self</span><span class="o">.</span><span class="n">extracted</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-301">                <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-302">                    <span class="bp">self</span><span class="o">.</span><span class="n">_write_cache</span><span class="p">(</span>
+</span><span id="line-303">                        <span class="n">cached</span><span class="p">,</span> <span class="n">rel</span><span class="p">,</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">and</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-304">                    <span class="p">)</span>
+</span><span id="line-305">            <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span id="line-306">                <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">[</span><span class="n">rel</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no text (a scanned or empty document)"</span>
+</span><span id="line-307">                <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-308">            <span class="k">return</span> <span class="n">text</span>
+</span><span id="line-309">        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span id="line-310">            <span class="k">raise</span>
+</span><span id="line-311">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># one bad file must not fail the build</span>
+</span><span id="line-312">            <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">[</span><span class="n">rel</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">[:</span><span class="mi">300</span><span class="p">]</span>
+</span><span id="line-313">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-314">
+</span><span id="line-315">    <span class="c1"># ----- the Mapping ---------------------------------------------------- #</span>
+</span><span id="line-316">
+</span><span id="line-317">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-318">        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">())</span>
+</span><span id="line-319">
+</span><span id="line-320">    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-321">        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">())</span>
+</span><span id="line-322">
+</span><span id="line-323">    <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-324">        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_listed</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-325">
+</span><span id="line-326">    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-327">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_listed</span><span class="p">(</span><span class="n">rel</span><span class="p">):</span>
+</span><span id="line-328">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-329">        <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_text_of</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-330">        <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-331">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rel</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rel</span><span class="p">,</span><span class="w"> </span><span class="s1">'unreadable'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-332">        <span class="k">return</span> <span class="n">text</span>
+</span><span id="line-333">
 <div class="viewcode-block" id="DocumentTexts.items">
 <a class="viewcode-back" href="../../_autosummary/ir.documents.html#ir.documents.DocumentTexts.items">[docs]</a>
-</span><span id="line-296">    <span class="k">def</span><span class="w"> </span><span class="nf">items</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
-</span><span id="line-297"><span class="w">        </span><span class="sd">"""``(relative path, text)`` for every readable document, with progress.</span>
-</span><span id="line-298">
-</span><span id="line-299"><span class="sd">        Raises :class:`DocumentExtractionError` after the last file when there were</span>
-</span><span id="line-300"><span class="sd">        documents and none could be read: a build must not prune an index over that.</span>
-</span><span id="line-301"><span class="sd">        """</span>
-</span><span id="line-302">        <span class="bp">self</span><span class="o">.</span><span class="n">failures</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-303">        <span class="n">paths</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">()</span>
-</span><span id="line-304">        <span class="n">yielded</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="line-305">        <span class="k">for</span> <span class="n">done</span><span class="p">,</span> <span class="n">rel</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">paths</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
-</span><span id="line-306">            <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_text_of</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
-</span><span id="line-307">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_progress</span><span class="p">:</span>
-</span><span id="line-308">                <span class="k">try</span><span class="p">:</span>
-</span><span id="line-309">                    <span class="bp">self</span><span class="o">.</span><span class="n">on_progress</span><span class="p">(</span><span class="n">done</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">),</span> <span class="n">rel</span><span class="p">)</span>
-</span><span id="line-310">                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-</span><span id="line-311">                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-312">                        <span class="sa">f</span><span class="s2">"on_progress raised </span><span class="si">{</span><span class="n">error</span><span class="si">!r}</span><span class="s2">; ignored"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
-</span><span id="line-313">                    <span class="p">)</span>
-</span><span id="line-314">            <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-315">                <span class="n">yielded</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-316">                <span class="k">yield</span> <span class="n">rel</span><span class="p">,</span> <span class="n">text</span>
-</span><span id="line-317">        <span class="k">if</span> <span class="n">paths</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">yielded</span><span class="p">:</span>
-</span><span id="line-318">            <span class="n">reasons</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">r</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">values</span><span class="p">()})[:</span><span class="mi">3</span><span class="p">]</span>
-</span><span id="line-319">            <span class="k">raise</span> <span class="n">DocumentExtractionError</span><span class="p">(</span>
-</span><span id="line-320">                <span class="sa">f</span><span class="s2">"none of the </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span><span class="si">}</span><span class="s2"> documents under </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="si">}</span><span class="s2"> could be read "</span>
-</span><span id="line-321">                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span><span class="si">}</span><span class="s2">): see DocumentTexts.failures"</span>
-</span><span id="line-322">            <span class="p">)</span></div>
+</span><span id="line-334">    <span class="k">def</span><span class="w"> </span><span class="nf">items</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+</span><span id="line-335"><span class="w">        </span><span class="sd">"""``(relative path, text)`` for every readable document, with progress.</span>
+</span><span id="line-336">
+</span><span id="line-337"><span class="sd">        Raises :class:`DocumentExtractionError` after the last file when there were</span>
+</span><span id="line-338"><span class="sd">        documents and none could be read: a build must not prune an index over that.</span>
+</span><span id="line-339"><span class="sd">        """</span>
+</span><span id="line-340">        <span class="bp">self</span><span class="o">.</span><span class="n">failures</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-341">        <span class="bp">self</span><span class="o">.</span><span class="n">_used</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span id="line-342">        <span class="n">paths</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_paths</span><span class="p">()</span>
+</span><span id="line-343">        <span class="n">yielded</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-344">        <span class="k">for</span> <span class="n">done</span><span class="p">,</span> <span class="n">rel</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">paths</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+</span><span id="line-345">            <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_text_of</span><span class="p">(</span><span class="n">rel</span><span class="p">)</span>
+</span><span id="line-346">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_progress</span><span class="p">:</span>
+</span><span id="line-347">                <span class="k">try</span><span class="p">:</span>
+</span><span id="line-348">                    <span class="bp">self</span><span class="o">.</span><span class="n">on_progress</span><span class="p">(</span><span class="n">done</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">),</span> <span class="n">rel</span><span class="p">)</span>
+</span><span id="line-349">                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-350">                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-351">                        <span class="sa">f</span><span class="s2">"on_progress raised </span><span class="si">{</span><span class="n">error</span><span class="si">!r}</span><span class="s2">; ignored"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
+</span><span id="line-352">                    <span class="p">)</span>
+</span><span id="line-353">            <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-354">                <span class="n">yielded</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-355">                <span class="k">yield</span> <span class="n">rel</span><span class="p">,</span> <span class="n">text</span>
+</span><span id="line-356">        <span class="k">if</span> <span class="n">paths</span><span class="p">:</span>  <span class="c1"># an empty folder may be a volume that is not mounted</span>
+</span><span id="line-357">            <span class="bp">self</span><span class="o">.</span><span class="n">_prune_cache</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_used</span><span class="p">)</span>
+</span><span id="line-358">        <span class="k">if</span> <span class="n">paths</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">yielded</span><span class="p">:</span>
+</span><span id="line-359">            <span class="n">reasons</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">r</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">values</span><span class="p">()})[:</span><span class="mi">3</span><span class="p">]</span>
+</span><span id="line-360">            <span class="k">raise</span> <span class="n">DocumentExtractionError</span><span class="p">(</span>
+</span><span id="line-361">                <span class="sa">f</span><span class="s2">"none of the </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span><span class="si">}</span><span class="s2"> documents under </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="si">}</span><span class="s2"> could be read "</span>
+</span><span id="line-362">                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span><span class="si">}</span><span class="s2">): see DocumentTexts.failures"</span>
+</span><span id="line-363">            <span class="p">)</span></div>
 </div>
 
 </span></code></pre></div>
@@ -547,7 +588,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=f00df2e3"></script>
+    <script src="../../_static/documentation_options.js?v=547576fa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

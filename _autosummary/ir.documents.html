@@ -161,7 +161,8 @@ file mapping:</p>
 pass your own to use another converter. No LLM is involved.</p></li>
 <li><p><strong>Extracted text is cached outside the indexed folder</strong> (under <code class="docutils literal notranslate"><span class="pre">ir</span></code>’s cache
 directory by default), keyed by path, size and modification time, so a rebuild
-re-extracts only the files that changed.</p></li>
+re-extracts only the files that changed. A full pass drops the entries of files that
+are gone or were changed since.</p></li>
 <li><p><strong>A file that cannot be read does not fail the build, nor drop what was indexed.</strong> A
 scanned PDF with no text, a password-protected file or a corrupt one is skipped and
 listed in <code class="xref py py-attr docutils literal notranslate"><span class="pre">DocumentTexts.failures</span></code> with the reason; its earlier index records
@@ -320,7 +321,7 @@ pass your own <code class="docutils literal notranslate"><span class="pre">extra
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f00df2e3"></script>
+<script src="../_static/documentation_options.js?v=547576fa"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

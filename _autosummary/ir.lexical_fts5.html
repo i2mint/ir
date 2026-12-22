@@ -189,8 +189,8 @@ last query word also matches longer words), <code class="docutils literal notran
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.lexical_fts5.apply_changes" title="ir.lexical_fts5.apply_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_changes</span></code></a>(index_dir, changes)</p></td>
-<td><p>Bring the index file in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>, if there is one, up to a build's <code class="docutils literal notranslate"><span class="pre">changes</span></code>.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.lexical_fts5.apply_changes" title="ir.lexical_fts5.apply_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_changes</span></code></a>(index_dir, record_ids, *, text_of)</p></td>
+<td><p>Bring the index file in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>, if there is one, up to a build's changes.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.lexical_fts5.drop_index" title="ir.lexical_fts5.drop_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drop_index</span></code></a>(index_dir)</p></td>
 <td><p>Delete the index file (and its journal files) in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>; it is derived.</p></td>
@@ -228,14 +228,15 @@ last query word also matches longer words), <code class="docutils literal notran
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.lexical_fts5.apply_changes">
-<span class="sig-prename descclassname"><span class="pre">ir.lexical_fts5.</span></span><span class="sig-name descname"><span class="pre">apply_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/lexical_fts5.html#apply_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.lexical_fts5.apply_changes" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.lexical_fts5.apply_changes'">¶</a></dt>
-<dd><p>Bring the index file in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>, if there is one, up to a build’s <code class="docutils literal notranslate"><span class="pre">changes</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">changes</span></code> is <code class="docutils literal notranslate"><span class="pre">{record</span> <span class="pre">id:</span> <span class="pre">its</span> <span class="pre">new</span> <span class="pre">text,</span> <span class="pre">or</span> <span class="pre">None</span> <span class="pre">when</span> <span class="pre">it</span> <span class="pre">is</span> <span class="pre">gone}</span></code>. Only records
-the file holds are touched: the words of a pruned or edited document leave it now and
-not at the next <code class="docutils literal notranslate"><span class="pre">lexical="fts5"</span></code> search, which adds the new records. A record whose
-text is the same is left alone, so a corpus already open keeps finding it. A file that
-another process holds locked is left to that next search, as is one whose build was
-killed before this call; one that cannot be read is dropped, since it is derived.</p>
+<span class="sig-prename descclassname"><span class="pre">ir.lexical_fts5.</span></span><span class="sig-name descname"><span class="pre">apply_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record_ids</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">text_of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/lexical_fts5.html#apply_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.lexical_fts5.apply_changes" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.lexical_fts5.apply_changes'">¶</a></dt>
+<dd><p>Bring the index file in <code class="docutils literal notranslate"><span class="pre">index_dir</span></code>, if there is one, up to a build’s changes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">record_ids</span></code> were removed or rewritten; <code class="docutils literal notranslate"><span class="pre">text_of(record_id)</span></code> is the text one has
+now (a <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> when it is gone). Only records the file holds are touched: the
+words of a pruned or edited document leave it now and not at the next
+<code class="docutils literal notranslate"><span class="pre">lexical="fts5"</span></code> search, which adds the new records. A record whose text is the same
+is left alone, so a corpus already open keeps finding it. A file that another process
+holds locked is left to that next search; one that cannot be read is dropped, since it
+is derived.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
@@ -314,7 +315,7 @@ and a killed sync leaves the previous index intact.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f00df2e3"></script>
+<script src="../_static/documentation_options.js?v=547576fa"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

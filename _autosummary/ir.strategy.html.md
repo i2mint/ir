@@ -37,6 +37,7 @@ custom strategies need only match the [`IndexingStrategy`](#ir.strategy.Indexing
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
 | [`fold_text`](#ir.strategy.fold_text)(text)                               | Case-fold *text* and strip accents from Latin and Greek letters only.                                                        |
 | [`is_simple_param`](#ir.strategy.is_simple_param)(value)                        | Whether a constructor parameter is JSON-simple (scalar, or a tuple/list of scalars).                                         |
+| [`normalizing_strategy`](#ir.strategy.normalizing_strategy)(strategy)                | The strategy that normalizes in *strategy*: itself, or one it wraps (else `None`).                                           |
 | [`strategy_from_spec`](#ir.strategy.strategy_from_spec)(spec)                      | Reconstruct a shipped strategy from a `{"name", "params"}` spec.                                                             |
 | [`strategy_normalizer`](#ir.strategy.strategy_normalizer)(strategy)                 | The `normalize` an indexing *strategy* applies to its text, as given.                                                        |
 | [`strategy_to_spec`](#ir.strategy.strategy_to_spec)(strategy)                    | A `{"name", "params"}` spec for a shipped, scalar-param strategy.                                                            |
@@ -277,6 +278,13 @@ re-decomposes a corpus when it changes.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.strategy.normalizing_strategy(strategy)
+
+The strategy that normalizes in *strategy*: itself, or one it wraps (else `None`).
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 ### ir.strategy.strategy_from_spec(spec)
 

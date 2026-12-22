@@ -18,6 +18,7 @@ ir.strategy
       balanced_windows
       fold_text
       is_simple_param
+      normalizing_strategy
       strategy_from_spec
       strategy_normalizer
       strategy_to_spec

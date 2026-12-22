@@ -11,7 +11,8 @@ file mapping:
   pass your own to use another converter. No LLM is involved.
 - **Extracted text is cached outside the indexed folder** (under `ir`’s cache
   directory by default), keyed by path, size and modification time, so a rebuild
-  re-extracts only the files that changed.
+  re-extracts only the files that changed. A full pass drops the entries of files that
+  are gone or were changed since.
 - **A file that cannot be read does not fail the build, nor drop what was indexed.** A
   scanned PDF with no text, a password-protected file or a corrupt one is skipped and
   listed in `DocumentTexts.failures` with the reason; its earlier index records
