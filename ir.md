@@ -1,4 +1,4 @@
-> built 2026-12-22 01:44 UTC from 1dcc6b1 (master) · ir 0.1.132. Details: build_info.json
+> built 2026-12-22 01:52 UTC from cc432b7 (master) · ir 0.1.133. Details: build_info.json
 
 # index.html.md
 
@@ -224,6 +224,18 @@ payloads = ir.disclose(sel, level="body")  # "metadata" (no I/O) | "body" | "bun
 ```
 
 Disclosure is a *pure* read that follows the pointer already stored on each hit (`skill_path` / `path`); it never mutates the ranked hits and tolerates a stale pointer. Keeping the agent’s context append-only (to protect the prompt cache) is then the caller’s discipline — `ir` hands back additive payloads.
+
+### What is around this: `ir neighbors`
+
+Once one thing is found, ask what it links to and what links to it:
+
+```bash
+ir neighbors my_repo/docs/adr/0012-storage.md            # an id, a path, a title, owner/repo#12
+ir neighbors dol --types depends_on --limit 10           # one type of link
+ir neighbors my_repo/docs/adr/0012-storage.md --json     # nodes and links, for tools
+```
+
+The links are read from the indexed things themselves, with no model: Markdown and `[[wiki links]]`, GitHub issues, `Supersedes` / `Amends` lines, skill mentions, package dependencies. Each keeps the file and the line it is on, and `how` it was read: `recorded` (written as a link), `observed` (named in the text) or `inferred` (a bare `#12`, read in the document’s own repository). A target that nothing answers to, or several things do, is shown as such. In Python, `from ir.links import ego` and `ego(name)` give the same document; `link_graph()` there is the whole graph, and `make_graph(docs, extractors=...)` takes your own extractors. The graph is kept in the cache folder until a build changes a corpus; `--refresh` reads the files again. It does not change what a search returns.
 
 ### Graph & traverse (opt-in)
 
@@ -2757,6 +2769,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`improve`](_autosummary/ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |
 | [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                           |
 | [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                          |
+| [`links`](_autosummary/ir.links.html.md#module-ir.links)                     | Typed links between indexed things, read from what they already say (issue #241).                                            |
 | [`maintenance`](_autosummary/ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                               |
 | [`miss`](_autosummary/ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                                 |
 | [`policy`](_autosummary/ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                       |
@@ -3099,6 +3112,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`ls`](_autosummary/ir.cli.html.md#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
 | [`maintain`](_autosummary/ir.cli.html.md#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
 | [`misses`](_autosummary/ir.cli.html.md#ir.cli.misses)(\*[, since, window, json])                  | Report the searches that missed: failed, reformulated, or flagged with feedback.      |
+| [`neighbors`](_autosummary/ir.cli.html.md#ir.cli.neighbors)(name, \*[, types, depth, limit, ...])    | Show what NAME links to and what links to it, with the line each link is on.          |
 | [`register`](_autosummary/ir.cli.html.md#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
 | [`rm`](_autosummary/ir.cli.html.md#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
 | [`schedule`](_autosummary/ir.cli.html.md#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
@@ -3268,6 +3282,19 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 `--since 7d` (s, m, h, d, w) bounds the report; `--window 5m` is how close two
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
+
+### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False)
+
+Show what NAME links to and what links to it, with the line each link is on.
+
+NAME is an id (`reports:my_repo/docs/x.md`, or without the corpus), a file path, an
+issue (`owner/repo#12` or its URL) or a title. Read from what the indexed things
+say: Markdown and wiki links, GitHub issues, Supersedes / Amends lines, skill
+mentions, package dependencies. `--types supersedes,mentions` keeps those types;
+`--depth 2` adds the neighbours’ neighbours; `--limit` is how many to show.
+`--corpora reports,skills` reads only those (default: every built one). The first
+call after a build takes a few seconds; `--refresh` reads the files again.
+`--json` prints a nodes-and-links document.
 
 ### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 
@@ -6894,6 +6921,319 @@ and a killed sync leaves the previous index intact.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/ir.links.html.md
+
+# ir.links
+
+Typed links between indexed things, read from what they already say (issue #241).
+
+A document names others: a Markdown link, a `[[wiki link]]`, a GitHub issue, the
+decision it supersedes, a skill it relies on. This module reads those links, with no
+model, so that whoever found one thing can ask what is around it:
+
+```default
+from ir.links import ego
+
+ego("reports:my_repo/docs/adr/0012-storage.md")
+```
+
+Three steps, each usable alone:
+
+- a [`LinkExtractor`](_autosummary/ir.links.html.md#ir.links.LinkExtractor) turns one [`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument) into [`Link`](_autosummary/ir.links.html.md#ir.links.Link) records that
+  keep the file and the line they were read from;
+- [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph) runs the extractors over the built corpora and matches what they name
+  with what is indexed. A target nothing answers to stays in the graph, marked
+  `dangling`, and so does a name several things answer to, marked `ambiguous`: a
+  broken link is worth seeing;
+- [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) cuts out one node with its neighbours, as a nodes-and-links document any
+  graph renderer or agent can read.
+
+Nothing here changes what a search returns. The graph is derived: it is kept in the cache
+folder until a build changes one of its corpora, so it can be older than the files
+(`refresh=True` reads them again).
+
+Link types are documented, not enforced. This module writes `mentions`, `supersedes`,
+`amends`, `depends_on` and `part_of`; an extractor of your own can add others, for
+which these names map to existing vocabularies (PROV-O, Dublin Core, OSLC, GitHub):
+`blocked_by`, `closes`, `implements`, `verifies`, `duplicate_of`,
+`derived_from`, `generated_by`, `attributed_to`, `replies_to`, `answers`,
+`discusses`, `uses`. A link is stored once, at the end made later: “superseded by X”
+is read as X `supersedes` this.
+
+`how` says how much to trust a link: `recorded` (written as a link or a field),
+`observed` (named in the text), `inferred` (completed by a guess, such as the
+repository of a bare `#12`).
+
+### Module Attributes
+
+| [`HOW`](_autosummary/ir.links.html.md#ir.links.HOW)           | Values of `Link.how`, most to least certain.                                                               |
+|----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| [`DFLT_LIMIT`](_autosummary/ir.links.html.md#ir.links.DFLT_LIMIT)    | Neighbours an [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document holds unless told otherwise. |
+| [`LinkExtractor`](_autosummary/ir.links.html.md#ir.links.LinkExtractor) | `(document) -> links`.                                                                                     |
+
+### Functions
+
+| [`decision_links`](_autosummary/ir.links.html.md#ir.links.decision_links)(doc)                            | `Supersedes` / `Amends` lines, in either direction, with whatever they name.                                                                                          |
+|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`describe`](_autosummary/ir.links.html.md#ir.links.describe)(around)                               | An [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document as text: one line per link, with where it was read.                                                |
+| [`documents`](_autosummary/ir.links.html.md#ir.links.documents)(corpora, \*[, exclude])              | `(document, node)` for each artifact of `corpora` (`{name: corpus}`).                                                                                                 |
+| [`ego`](_autosummary/ir.links.html.md#ir.links.ego)(node_id, \*[, depth, types, limit, graph]) | [`LinkGraph.ego()`](_autosummary/ir.links.html.md#ir.links.LinkGraph.ego) in `graph` (default: [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph) of every corpus). |
+| [`field_links`](_autosummary/ir.links.html.md#ir.links.field_links)(doc)                               | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
+| [`github_links`](_autosummary/ir.links.html.md#ir.links.github_links)(doc)                              | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
+| [`link_graph`](_autosummary/ir.links.html.md#ir.links.link_graph)([corpora, refresh, open_corpus])    | The links of the built `corpora` (default: every registered one).                                                                                                     |
+| [`links_of`](_autosummary/ir.links.html.md#ir.links.links_of)(doc, \*[, extractors])                | The links of one document: each target once per type, at its first line.                                                                                              |
+| [`make_graph`](_autosummary/ir.links.html.md#ir.links.make_graph)(docs, \*[, extractors, exclude])    | The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
+| [`markdown_links`](_autosummary/ir.links.html.md#ir.links.markdown_links)(doc)                            | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
+| [`skill_mentions`](_autosummary/ir.links.html.md#ir.links.skill_mentions)(doc)                            | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
+| [`wiki_links`](_autosummary/ir.links.html.md#ir.links.wiki_links)(doc)                                | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
+
+### Classes
+
+| [`Link`](_autosummary/ir.links.html.md#ir.links.Link)(src, dst[, type, source_file, ...])     | One typed link.                                                                                          |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument)(id, text[, path, repo, fields]) | What an extractor reads: one artifact's text, and where it comes from.                                   |
+| [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)(nodes, links[, unread])            | Nodes (`{id: node}`) and the [`Link`](_autosummary/ir.links.html.md#ir.links.Link) records between them. |
+
+### ir.links.DFLT_LIMIT *= 50*
+
+Neighbours an [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document holds unless told otherwise.
+
+### ir.links.HOW *= ('recorded', 'observed', 'inferred')*
+
+Values of `Link.how`, most to least certain.
+
+### *class* ir.links.Link(src, dst, type='mentions', source_file=None, source_line=None, how='recorded', label='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One typed link. `dst` is a node id, or what the text names (see `_NAMED`).
+
+#### label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What the text calls the target, if anything.
+
+### *class* ir.links.LinkDocument(id, text, path=None, repo=None, fields=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What an extractor reads: one artifact’s text, and where it comes from.
+
+#### link(dst, `*`, line=None, \*\*kw)
+
+A [`Link`](_autosummary/ir.links.html.md#ir.links.Link) from this document, with its provenance.
+
+* **Return type:**
+  [`Link`](_autosummary/ir.links.html.md#ir.links.Link)
+
+#### path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+The file `text` was read from; `None` when it comes from the index.
+
+#### *property* prose *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+`(line number, line)` outside fenced code, whose links are examples.
+
+#### repo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+`owner/name` of the GitHub repository the file is in, which a bare `#12` needs.
+
+### ir.links.LinkExtractor
+
+`(document) -> links`. A target is written as a node id or in a `_NAMED` form.
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument)], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]]
+
+### *class* ir.links.LinkGraph(nodes, links, unread=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Nodes (`{id: node}`) and the [`Link`](_autosummary/ir.links.html.md#ir.links.Link) records between them.
+
+It has the methods of a [`GraphStore`](_autosummary/ir.graph.html.md#ir.graph.GraphStore). `unread` maps each corpus
+that could not be opened to the reason.
+
+#### ego(node_id, `*`, depth=1, types=None, limit=50)
+
+`node_id` and what is at most `depth` links away, in either direction.
+
+Returns `{"focus", "nodes", "links", "omitted", "unread"}`: a JSON-ready
+nodes-and-links document. Only links of `types` are followed and given (default: all). At most
+`limit` neighbours are kept, the nearest first, then typed links before
+`mentions` and the more certain before the less; `omitted` counts the others
+that were reached.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### neighbors(node_id, `*`, edge_type=None)
+
+The ids `node_id` links to, by links of `edge_type` if given.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### resolve(name)
+
+The id of the node `name` stands for.
+
+`name` is a node id, an artifact id, a file path, an issue (its URL or
+`owner/repo#12`) or a title. Raises `LookupError` when nothing answers to it,
+or when several things do; the message then names them.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.links.decision_links(doc)
+
+`Supersedes` / `Amends` lines, in either direction, with whatever they name.
+
+The targets are on the same line, or in the list under it: a Markdown or wiki link, a
+GitHub issue, or `ADR 12` (the decision with that number in the same folder).
+`recorded` when the line starts with the word. In running text, `observed`, and
+only when the sentence is about this document (“this amends ADR 2”, “Status: accepted,
+superseded by #4”): one about anything else (“ADR 5 supersedes ADR 2”, “none of this
+supersedes it”) is left out. A sentence with no subject (“Amends ADR 2.”) is read as
+about this document, except inside a table; a question or a condition is not told
+from a statement.
+
+```pycon
+>>> d = LinkDocument("r:a", "- **Status**: superseded by ADR-0012", path="/d/3-a.md")
+>>> [(link.src, link.type, link.dst) for link in decision_links(d)]
+[('adr:/d#12', 'supersedes', 'r:a')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.describe(around)
+
+An [`ego()`](_autosummary/ir.links.html.md#ir.links.ego) document as text: one line per link, with where it was read.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.links.documents(corpora, `*`, exclude=())
+
+`(document, node)` for each artifact of `corpora` (`{name: corpus}`).
+
+The text is the file’s, so that a link has a line; the indexed text when there is no
+readable file, or when the corpus was built with a redaction that cannot be repeated
+here. A file’s text is as it is on disk; what [`make_graph()`](_autosummary/ir.links.html.md#ir.links.make_graph) keeps of it is
+redacted. Artifacts under an `exclude` pattern are left out.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`LinkDocument`](_autosummary/ir.links.html.md#ir.links.LinkDocument), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
+
+### ir.links.ego(node_id, `*`, depth=1, types=None, limit=50, graph=None)
+
+[`LinkGraph.ego()`](_autosummary/ir.links.html.md#ir.links.LinkGraph.ego) in `graph` (default: [`link_graph()`](_autosummary/ir.links.html.md#ir.links.link_graph) of every corpus).
+
+```pycon
+>>> docs = [LinkDocument("n:a", "see [[b]]"), LinkDocument("n:b", "# The other")]
+>>> node = lambda d: _node_of(d, "n", d.id[2:], path=None)
+>>> around = ego("n:b", graph=make_graph([(d, node(d)) for d in docs]))
+>>> [n["title"] for n in around["nodes"]]
+['The other', 'a']
+>>> [(x["source"], x["type"], x["target"]) for x in around["links"]]
+[('n:a', 'mentions', 'n:b')]
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.links.field_links(doc)
+
+What the index records as a field: a package’s `deps`, a skill’s `parent`.
+
+No line of a file says it, so these links have no `source_file`.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.github_links(doc)
+
+Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.
+
+A bare `#12` is read in the document’s own repository, and left out when that is
+not known: nothing then says which issue it is.
+
+```pycon
+>>> d = LinkDocument("r:a", "after acme/tool#7 and #12", repo="acme/app")
+>>> [(link.dst, link.how) for link in github_links(d)]
+[('github:acme/tool#7', 'recorded'), ('github:acme/app#12', 'inferred')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.link_graph(corpora=None, \*, refresh=False, open_corpus=<function open_built_corpus>)
+
+The links of the built `corpora` (default: every registered one).
+
+Kept in the cache folder, and read again from the sources when a build changed a
+corpus or the exclude file was edited since, or with `refresh=True`. A corpus that
+cannot be opened is left out and named in `unread`. `LookupError` when one of
+`corpora` is not built.
+
+* **Return type:**
+  [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)
+
+### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
+
+The links of one document: each target once per type, at its first line.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=())
+
+The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).
+
+Links to files under an `exclude` pattern are left out, and secrets redacted from
+what the graph keeps of a text: the names of its targets and their labels.
+
+* **Return type:**
+  [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph)
+
+### ir.links.markdown_links(doc)
+
+`[text](other.md)` and `[text]: other.md`, for targets that are local files.
+
+```pycon
+>>> d = LinkDocument("r:a", "see [the plan](../plan.md#why)", path="/d/x/a.md")
+>>> [(link.dst, link.source_line, link.label) for link in markdown_links(d)]
+[('file:/d/plan.md', 1, 'the plan')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.skill_mentions(doc)
+
+A skill named as one: “the `x` skill”, “skill `x`”, `skills/x/SKILL.md`.
+
+```pycon
+>>> [link.dst for link in skill_mentions(LinkDocument("s:a", "use the `tidy-up` skill"))]
+['skill:tidy-up']
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
+### ir.links.wiki_links(doc)
+
+`[[name]]`, `[[name|text]]` and `[[name#section]]`.
+
+```pycon
+>>> d = LinkDocument("r:a", "as in [[storage-choice|that note]], not `[[form]]`")
+>>> [(link.dst, link.label) for link in wiki_links(d)]
+[('wiki:storage-choice', 'that note')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
 
 
 # _autosummary/ir.maintenance.html.md
@@ -11161,18 +11501,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 01:44 UTC** from commit 1dcc6b1 on branch master, for **ir 0.1.132** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:52 UTC** from commit cc432b7 on branch master, for **ir 0.1.133** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.132) is behind the latest release on PyPI (0.1.133): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399 |
+| Commit              | cc432b7a33e79b7c9b9534869fa3792664d985bc |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11183,9 +11521,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 50947058772                                                                   |
+| Run          | 50948159478                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399 (in the history of the built commit) |
+| Event commit | cc432b7a33e79b7c9b9534869fa3792664d985bc (in the history of the built commit) |
 
 ## Tools
 
@@ -11210,13 +11548,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.133, newer than the documented version (0.1.132).
+Latest release: 0.1.133, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399
+git checkout cc432b7a33e79b7c9b9534869fa3792664d985bc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

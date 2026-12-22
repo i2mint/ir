@@ -99,6 +99,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.improve.html">ir.improve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.index.html">ir.index</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.lexical_fts5.html">ir.lexical_fts5</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.links.html">ir.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/ir.policy.html">ir.policy</a></li>
@@ -372,6 +373,16 @@
 </div>
 <p>Disclosure is a <em>pure</em> read that follows the pointer already stored on each hit (<code class="docutils literal notranslate"><span class="pre">skill_path</span></code> / <code class="docutils literal notranslate"><span class="pre">path</span></code>); it never mutates the ranked hits and tolerates a stale pointer. Keeping the agent’s context append-only (to protect the prompt cache) is then the caller’s discipline — <code class="docutils literal notranslate"><span class="pre">ir</span></code> hands back additive payloads.</p>
 </section>
+<section id="what-is-around-this-ir-neighbors">
+<h3>What is around this: <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">neighbors</span></code><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#what-is-around-this-ir-neighbors" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#what-is-around-this-ir-neighbors'">¶</a></h3>
+<p>Once one thing is found, ask what it links to and what links to it:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">ir<span class="w"> </span>neighbors<span class="w"> </span>my_repo/docs/adr/0012-storage.md<span class="w">            </span><span class="c1"># an id, a path, a title, owner/repo#12</span>
+</span><span id="line-2">ir<span class="w"> </span>neighbors<span class="w"> </span>dol<span class="w"> </span>--types<span class="w"> </span>depends_on<span class="w"> </span>--limit<span class="w"> </span><span class="m">10</span><span class="w">           </span><span class="c1"># one type of link</span>
+</span><span id="line-3">ir<span class="w"> </span>neighbors<span class="w"> </span>my_repo/docs/adr/0012-storage.md<span class="w"> </span>--json<span class="w">     </span><span class="c1"># nodes and links, for tools</span>
+</span></code></pre></div>
+</div>
+<p>The links are read from the indexed things themselves, with no model: Markdown and <code class="docutils literal notranslate"><span class="pre">[[wiki</span> <span class="pre">links]]</span></code>, GitHub issues, <code class="docutils literal notranslate"><span class="pre">Supersedes</span></code> / <code class="docutils literal notranslate"><span class="pre">Amends</span></code> lines, skill mentions, package dependencies. Each keeps the file and the line it is on, and <code class="docutils literal notranslate"><span class="pre">how</span></code> it was read: <code class="docutils literal notranslate"><span class="pre">recorded</span></code> (written as a link), <code class="docutils literal notranslate"><span class="pre">observed</span></code> (named in the text) or <code class="docutils literal notranslate"><span class="pre">inferred</span></code> (a bare <code class="docutils literal notranslate"><span class="pre">#12</span></code>, read in the document’s own repository). A target that nothing answers to, or several things do, is shown as such. In Python, <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">ir.links</span> <span class="pre">import</span> <span class="pre">ego</span></code> and <code class="docutils literal notranslate"><span class="pre">ego(name)</span></code> give the same document; <code class="docutils literal notranslate"><span class="pre">link_graph()</span></code> there is the whole graph, and <code class="docutils literal notranslate"><span class="pre">make_graph(docs,</span> <span class="pre">extractors=...)</span></code> takes your own extractors. The graph is kept in the cache folder until a build changes a corpus; <code class="docutils literal notranslate"><span class="pre">--refresh</span></code> reads the files again. It does not change what a search returns.</p>
+</section>
 <section id="graph-traverse-opt-in">
 <span id="graph--traverse-opt-in"></span><h3>Graph &amp; traverse (opt-in)<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#graph-traverse-opt-in" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#graph-traverse-opt-in'">¶</a></h3>
 <p>Artifacts refer to each other — a package depends on packages, a skill has a parent. <code class="docutils literal notranslate"><span class="pre">ir</span></code> models those as a <strong>semantic link graph</strong>: a typed-edge <code class="docutils literal notranslate"><span class="pre">links</span></code> view on the store, populated at build time by an <code class="docutils literal notranslate"><span class="pre">EdgeExtractor</span></code>.</p>
@@ -526,7 +537,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:44 UTC from <a href="https://github.com/i2mint/ir/commit/1dcc6b13cf1bbfcb78efe67d2ddae89c092b1399">1dcc6b1</a> (master) · ir 0.1.132 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:52 UTC from <a href="https://github.com/i2mint/ir/commit/cc432b7a33e79b7c9b9534869fa3792664d985bc">cc432b7</a> (master) · ir 0.1.133 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -542,6 +553,7 @@
 <li><a :data-current="activeSection === '#expand'" class="reference internal" href="#expand">Expand</a></li>
 <li><a :data-current="activeSection === '#select'" class="reference internal" href="#select">Select</a></li>
 <li><a :data-current="activeSection === '#disclose'" class="reference internal" href="#disclose">Disclose</a></li>
+<li><a :data-current="activeSection === '#what-is-around-this-ir-neighbors'" class="reference internal" href="#what-is-around-this-ir-neighbors">What is around this: <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">neighbors</span></code></a></li>
 <li><a :data-current="activeSection === '#graph-traverse-opt-in'" class="reference internal" href="#graph-traverse-opt-in">Graph &amp; traverse (opt-in)</a></li>
 </ul>
 </li>
@@ -563,7 +575,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=638dfc90"></script>
+<script src="_static/documentation_options.js?v=c7f57889"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

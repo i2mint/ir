@@ -23,6 +23,7 @@ ir.cli
       ls
       maintain
       misses
+      neighbors
       register
       rm
       schedule

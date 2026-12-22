@@ -52,6 +52,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`ls`](#ir.cli.ls)()                                               | List registered corpora with their kind, embedder, and record count.                  |
 | [`maintain`](#ir.cli.maintain)([name, all, dry_run])                     | Run due background work: incremental reindex, synopsis in its downtime window.        |
 | [`misses`](#ir.cli.misses)(\*[, since, window, json])                  | Report the searches that missed: failed, reformulated, or flagged with feedback.      |
+| [`neighbors`](#ir.cli.neighbors)(name, \*[, types, depth, limit, ...])    | Show what NAME links to and what links to it, with the line each link is on.          |
 | [`register`](#ir.cli.register)(name, kind, \*[, root, pattern, ...])     | Register a named corpus.                                                              |
 | [`rm`](#ir.cli.rm)(name)                                           | Unregister a corpus (does not delete its built data).                                 |
 | [`schedule`](#ir.cli.schedule)(\*[, every, status, restart, ...])        | Install, inspect, and operate the job that runs `ir maintain`.                        |
@@ -221,6 +222,19 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 `--since 7d` (s, m, h, d, w) bounds the report; `--window 5m` is how close two
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
+
+### ir.cli.neighbors(name, `*`, types=None, depth=1, limit=50, corpora=None, refresh=False, json=False)
+
+Show what NAME links to and what links to it, with the line each link is on.
+
+NAME is an id (`reports:my_repo/docs/x.md`, or without the corpus), a file path, an
+issue (`owner/repo#12` or its URL) or a title. Read from what the indexed things
+say: Markdown and wiki links, GitHub issues, Supersedes / Amends lines, skill
+mentions, package dependencies. `--types supersedes,mentions` keeps those types;
+`--depth 2` adds the neighbours’ neighbours; `--limit` is how many to show.
+`--corpora reports,skills` reads only those (default: every built one). The first
+call after a build takes a few seconds; `--refresh` reads the files again.
+`--json` prints a nodes-and-links document.
 
 ### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
 

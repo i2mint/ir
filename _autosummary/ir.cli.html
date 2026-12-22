@@ -100,6 +100,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.improve.html">ir.improve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.index.html">ir.index</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.lexical_fts5.html">ir.lexical_fts5</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.links.html">ir.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.maintenance.html">ir.maintenance</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.miss.html">ir.miss</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.policy.html">ir.policy</a></li>
@@ -231,31 +232,34 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.misses" title="ir.cli.misses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">misses</span></code></a>(*[, since, window, json])</p></td>
 <td><p>Report the searches that missed: failed, reformulated, or flagged with feedback.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.neighbors" title="ir.cli.neighbors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">neighbors</span></code></a>(name, *[, types, depth, limit, ...])</p></td>
+<td><p>Show what NAME links to and what links to it, with the line each link is on.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.register" title="ir.cli.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, root, pattern, ...])</p></td>
 <td><p>Register a named corpus.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.rm" title="ir.cli.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name)</p></td>
 <td><p>Unregister a corpus (does not delete its built data).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.schedule" title="ir.cli.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a>(*[, every, status, restart, ...])</p></td>
 <td><p>Install, inspect, and operate the job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.search" title="ir.cli.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>(name, query, *[, k, mode, fusion, ...])</p></td>
 <td><p>Search a built corpus and print the top-k hits.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.sweep_select" title="ir.cli.sweep_select"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_select</span></code></a>(name, cases, *[, strategy, ...])</p></td>
 <td><p>Sweep selector knobs (max_k × rel) against a case file; print the grid + best.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms" title="ir.cli.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a>([term, corpus])</p></td>
 <td><p>Show what the synonym ledger knows: a term's aliases and grep regex, or all entries.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_add" title="ir.cli.synonyms_add"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_add</span></code></a>(terms, *[, note, oneway, ...])</p></td>
 <td><p>Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.synonyms_replay" title="ir.cli.synonyms_replay"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_replay</span></code></a>(name, *[, apply, mode])</p></td>
 <td><p>Replay the synonym ledger's entries against corpus NAME and say which still help.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.visibility" title="ir.cli.visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility</span></code></a>([name, level])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.visibility" title="ir.cli.visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility</span></code></a>([name, level])</p></td>
 <td><p>Show who each corpus is for, or label corpus NAME: owner | relay | public.</p></td>
 </tr>
 </tbody>
@@ -423,6 +427,19 @@ searches by one caller must be to count as a reformulation chain. Reads the quer
 log that <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code> (and <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">discover</span> <span class="pre">--log</span></code>) write; <code class="docutils literal notranslate"><span class="pre">--json</span></code> for tools.</p>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.neighbors">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">neighbors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">50</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corpora</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refresh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">json</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#neighbors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.neighbors" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.neighbors'">¶</a></dt>
+<dd><p>Show what NAME links to and what links to it, with the line each link is on.</p>
+<p>NAME is an id (<code class="docutils literal notranslate"><span class="pre">reports:my_repo/docs/x.md</span></code>, or without the corpus), a file path, an
+issue (<code class="docutils literal notranslate"><span class="pre">owner/repo#12</span></code> or its URL) or a title. Read from what the indexed things
+say: Markdown and wiki links, GitHub issues, Supersedes / Amends lines, skill
+mentions, package dependencies. <code class="docutils literal notranslate"><span class="pre">--types</span> <span class="pre">supersedes,mentions</span></code> keeps those types;
+<code class="docutils literal notranslate"><span class="pre">--depth</span> <span class="pre">2</span></code> adds the neighbours’ neighbours; <code class="docutils literal notranslate"><span class="pre">--limit</span></code> is how many to show.
+<code class="docutils literal notranslate"><span class="pre">--corpora</span> <span class="pre">reports,skills</span></code> reads only those (default: every built one). The first
+call after a build takes a few seconds; <code class="docutils literal notranslate"><span class="pre">--refresh</span></code> reads the files again.
+<code class="docutils literal notranslate"><span class="pre">--json</span></code> prints a nodes-and-links document.</p>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.register">
 <span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">register</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">records</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reindex_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">synopsis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_roots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">visibility</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#register"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.register" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.register'">¶</a></dt>
 <dd><p>Register a named corpus. kind: skills | packages | reports | files | records.</p>
@@ -557,6 +574,7 @@ registered with another definition becomes its owner’s: build it, then label i
 <li><a :data-current="activeSection === '#ir.cli.ls'" class="reference internal" href="#ir.cli.ls"><code class="docutils literal notranslate"><span class="pre">ls()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.maintain'" class="reference internal" href="#ir.cli.maintain"><code class="docutils literal notranslate"><span class="pre">maintain()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.misses'" class="reference internal" href="#ir.cli.misses"><code class="docutils literal notranslate"><span class="pre">misses()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.cli.neighbors'" class="reference internal" href="#ir.cli.neighbors"><code class="docutils literal notranslate"><span class="pre">neighbors()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.register'" class="reference internal" href="#ir.cli.register"><code class="docutils literal notranslate"><span class="pre">register()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.rm'" class="reference internal" href="#ir.cli.rm"><code class="docutils literal notranslate"><span class="pre">rm()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.schedule'" class="reference internal" href="#ir.cli.schedule"><code class="docutils literal notranslate"><span class="pre">schedule()</span></code></a></li>
@@ -579,7 +597,7 @@ registered with another definition becomes its owner’s: build it, then label i
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=638dfc90"></script>
+<script src="../_static/documentation_options.js?v=c7f57889"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

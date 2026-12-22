@@ -221,6 +221,18 @@ payloads = ir.disclose(sel, level="body")  # "metadata" (no I/O) | "body" | "bun
 
 Disclosure is a *pure* read that follows the pointer already stored on each hit (`skill_path` / `path`); it never mutates the ranked hits and tolerates a stale pointer. Keeping the agent’s context append-only (to protect the prompt cache) is then the caller’s discipline — `ir` hands back additive payloads.
 
+### What is around this: `ir neighbors`
+
+Once one thing is found, ask what it links to and what links to it:
+
+```bash
+ir neighbors my_repo/docs/adr/0012-storage.md            # an id, a path, a title, owner/repo#12
+ir neighbors dol --types depends_on --limit 10           # one type of link
+ir neighbors my_repo/docs/adr/0012-storage.md --json     # nodes and links, for tools
+```
+
+The links are read from the indexed things themselves, with no model: Markdown and `[[wiki links]]`, GitHub issues, `Supersedes` / `Amends` lines, skill mentions, package dependencies. Each keeps the file and the line it is on, and `how` it was read: `recorded` (written as a link), `observed` (named in the text) or `inferred` (a bare `#12`, read in the document’s own repository). A target that nothing answers to, or several things do, is shown as such. In Python, `from ir.links import ego` and `ego(name)` give the same document; `link_graph()` there is the whole graph, and `make_graph(docs, extractors=...)` takes your own extractors. The graph is kept in the cache folder until a build changes a corpus; `--refresh` reads the files again. It does not change what a search returns.
+
 ### Graph & traverse (opt-in)
 
 Artifacts refer to each other — a package depends on packages, a skill has a parent. `ir` models those as a **semantic link graph**: a typed-edge `links` view on the store, populated at build time by an `EdgeExtractor`.

@@ -2349,6 +2349,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`improve`](ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |
 | [`index`](ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                           |
 | [`lexical_fts5`](ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                          |
+| [`links`](ir.links.html.md#module-ir.links)                     | Typed links between indexed things, read from what they already say (issue #241).                                            |
 | [`maintenance`](ir.maintenance.html.md#module-ir.maintenance)         | Idempotent background-work runner — `ir maintain` (issue #58).                                                               |
 | [`miss`](ir.miss.html.md#module-ir.miss)                       | Lexical miss signals: did a keyword search actually find what was asked for?                                                 |
 | [`policy`](ir.policy.html.md#module-ir.policy)                   | Per-corpus policy — how a corpus is segmented/stored and what background work it gets.                                       |

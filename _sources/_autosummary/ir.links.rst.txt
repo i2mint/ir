@@ -1,0 +1,39 @@
+ir.links
+========
+
+.. automodule:: ir.links
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HOW
+      DFLT_LIMIT
+      LinkExtractor
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      decision_links
+      describe
+      documents
+      ego
+      field_links
+      github_links
+      link_graph
+      links_of
+      make_graph
+      markdown_links
+      skill_mentions
+      wiki_links
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Link
+      LinkDocument
+      LinkGraph
+   

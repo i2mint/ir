@@ -23,6 +23,7 @@
 - [ir.improve](_autosummary/ir.improve.html.md): improve: turn the query log’s misses into fixes, measured before and after.
 - [ir.index](_autosummary/ir.index.html.md): The indexing pipeline and incremental maintenance.
 - [ir.lexical_fts5](_autosummary/ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (search(lexical="fts5")).
+- [ir.links](_autosummary/ir.links.html.md): Typed links between indexed things, read from what they already say (issue #241).
 - [ir.maintenance](_autosummary/ir.maintenance.html.md): Idempotent background-work runner — ir maintain (issue #58).
 - [ir.miss](_autosummary/ir.miss.html.md): Lexical miss signals: did a keyword search actually find what was asked for?
 - [ir.policy](_autosummary/ir.policy.html.md): Per-corpus policy — how a corpus is segmented/stored and what background work it gets.
@@ -45,7 +46,7 @@
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 - [ir.visibility](_autosummary/ir.visibility.html.md): Who may see a corpus, and which corpora an audience may search (issue #215).
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:44 UTC from commit 1dcc6b1 on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:52 UTC from commit cc432b7 on branch master, for ir 0....
 
 ## Optional
 
