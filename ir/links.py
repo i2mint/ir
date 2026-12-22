@@ -52,6 +52,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+import numpy as np
+
+from .base import Record
 from .config import cache_dir, excluded_patterns
 from .find import LOCAL_PATH_KEYS, git_origin, live_redactor, open_built_corpus
 from .graph import normalize_dist_name
@@ -68,7 +71,7 @@ PART_OF = "part_of"
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 2
+_GRAPH_VERSION = 3
 
 #: Graphs kept in the cache folder beside the default one, for calls with ``corpora=``.
 _MAX_KEPT = 4
@@ -107,6 +110,9 @@ class LinkDocument:
     text: str
     #: The file ``text`` was read from; ``None`` when it comes from the index.
     path: str | None = None
+    #: Where its relative links start from when ``text`` comes from the index and nothing
+    #: may be looked up on the disk: what they name is then told by the path alone.
+    place: str | None = None
     #: ``owner/name`` of the GitHub repository the file is in, which a bare ``#12`` needs.
     repo: str | None = None
     fields: Mapping[str, Any] = field(default_factory=dict)
@@ -216,9 +222,10 @@ def _without_code(line: str) -> str:
 def _file_target(target: str, doc: LinkDocument) -> str | None:
     """``file:<absolute path>`` for the target of a Markdown link, if it is a file."""
     target = target.strip("<>")
-    if doc.path is None or target.startswith("#"):
+    from_path = doc.path or doc.place
+    if from_path is None or target.startswith("#"):
         return None
-    if target.startswith("/") and not os.path.exists(unquote(target)):
+    if target.startswith("/") and doc.path and not os.path.exists(unquote(target)):
         return None  # a path of the web site the text came from
     if target.startswith("file://"):
         target = urlsplit(target).path
@@ -231,8 +238,10 @@ def _file_target(target: str, doc: LinkDocument) -> str | None:
     def seen_from(path: str) -> str:
         return os.path.normpath(os.path.join(os.path.dirname(path), target))
 
-    path = seen_from(doc.path)
-    if not os.path.exists(path):  # a document reached through a symbolic link
+    path = seen_from(from_path)
+    if doc.path and not os.path.exists(
+        path
+    ):  # a document reached through a symbolic link
         real = seen_from(os.path.realpath(doc.path))
         path = real if os.path.exists(real) else path
     return f"file:{Path(path).as_posix()}"
@@ -361,7 +370,8 @@ def _is_own(before: str, doc: LinkDocument, *, goes_on: bool) -> bool:
 
     ``goes_on``: the sentence has already said one ("supersedes ADR 1, amended by ADR 2").
     """
-    if doc.path and (number := _decision_number(Path(doc.path).stem)) is not None:
+    here = doc.path or doc.place
+    if here and (number := _decision_number(Path(here).stem)) is not None:
         before = re.sub(rf"(?i)\bADR[-_ ]{{0,2}}0{{0,4}}{number}\b", "this", before)
     if _OWN_WORDS.fullmatch(before):
         return True
@@ -417,11 +427,11 @@ def _decision_number(stem: str) -> int | None:
 
 def _targets(text: str, doc: LinkDocument) -> Iterator[Link]:
     """Whatever ``text``, a piece of ``doc``, names."""
-    piece = LinkDocument(doc.id, text, path=doc.path, repo=doc.repo)
+    piece = replace(doc, text=text)
     for extract in (markdown_links, wiki_links, github_links):
         yield from extract(piece)
-    if doc.path:
-        folder = Path(doc.path).parent.as_posix()
+    if here := doc.path or doc.place:
+        folder = Path(here).parent.as_posix()
         for m in _ADR.finditer(_MD_LINK.sub(" ", text)):
             yield doc.link(f"adr:{folder}#{int(m.group(1))}")
 
@@ -511,7 +521,10 @@ def _repo_of(folder: Path, *, known: dict[Path, str | None]) -> str | None:
 
 
 def documents(
-    corpora: Mapping[str, Any], *, exclude: Sequence[str] = ()
+    corpora: Mapping[str, Any],
+    *,
+    exclude: Sequence[str] = (),
+    read_files: bool = True,
 ) -> Iterator[tuple[LinkDocument, dict]]:
     """``(document, node)`` for each artifact of ``corpora`` (``{name: corpus}``).
 
@@ -519,18 +532,21 @@ def documents(
     readable file, or when the corpus was built with a redaction that cannot be repeated
     here. A file's text is as it is on disk; what :func:`make_graph` keeps of it is
     redacted. Artifacts under an ``exclude`` pattern are left out.
+
+    ``read_files=False`` gives the indexed text of them all, and looks nothing up on the
+    disk: a file can hold more than was indexed, or be a link to another corpus's.
     """
     is_excluded = _exclusion(exclude)
     repos: dict[Path, str | None] = {}
     for corpus_name, corpus in corpora.items():
-        may_quote_files = bool(live_redactor(corpus)("x"))
-        artifacts: dict[str, tuple[dict, list[str]]] = {}
+        may_quote_files = read_files and bool(live_redactor(corpus)("x"))
+        artifacts: dict[str, tuple[dict, list[Record]]] = {}
         _ids, metas = corpus.store.metas()
         for meta in metas:
             extra = meta.get("metadata") or {}
-            _, texts = artifacts.setdefault(meta["artifact_id"], (extra, []))
-            texts.append(meta.get("text", ""))
-        for artifact_id, (fields, texts) in artifacts.items():
+            _, records = artifacts.setdefault(meta["artifact_id"], (extra, []))
+            records.append(_record_of(meta))
+        for artifact_id, (fields, records) in artifacts.items():
             path = next(
                 (str(fields[k]) for k in LOCAL_PATH_KEYS if fields.get(k)), None
             )
@@ -546,12 +562,43 @@ def documents(
                     file = None
             doc = LinkDocument(
                 f"{corpus_name}:{artifact_id}",
-                "\n".join(texts) if text is None else text,
+                _indexed_text(records) if text is None else text,
                 path=str(file) if file else None,
+                place=None if read_files else _place_of(path),
                 repo=_repo_of(file.parent, known=repos) if file else None,
                 fields=fields,
             )
             yield doc, _node_of(doc, corpus_name, artifact_id, path=path)
+
+
+def _record_of(meta: Mapping[str, Any]) -> Record:
+    """A stored record without its vector."""
+    return Record(
+        id="",
+        artifact_id=meta["artifact_id"],
+        surface_kind=meta.get("surface_kind", ""),
+        surface_index=meta.get("surface_index") or 0,
+        text=meta.get("text", ""),
+        vector=np.empty(0, dtype=np.float32),
+    )
+
+
+def _indexed_text(records: Sequence[Record]) -> str:
+    """The text of an artifact, from its records: in their order, what two chunks share once.
+
+    In the order they are stored in, a chunk that begins in a block of code would turn the
+    rest of the text into code, or code into text.
+    """
+    from .expand import stitch
+
+    return stitch(sorted(records, key=lambda record: record.surface_index))
+
+
+def _place_of(path: str | None) -> str | None:
+    """The file an item's text is of, by its path alone: a folder's is its README."""
+    if path and Path(path).suffix.lower() not in _TEXT_SUFFIXES:
+        return os.path.join(path, "README.md")
+    return path
 
 
 def _node_of(doc: LinkDocument, corpus: str, artifact_id: str, *, path) -> dict:
@@ -589,9 +636,13 @@ def _slug(name: str) -> str:
 
 
 class _Index:
-    """What the indexed nodes can be named by, to match a :data:`_NAMED` target."""
+    """What the indexed nodes can be named by, to match a :data:`_NAMED` target.
 
-    def __init__(self, nodes: Mapping[str, dict]):
+    ``follow``: a file is also known by where its symbolic links lead.
+    """
+
+    def __init__(self, nodes: Mapping[str, dict], *, follow: bool = True):
+        self._follow = follow
         self._by: dict[str, dict[str, list[str]]] = defaultdict(
             lambda: defaultdict(list)
         )
@@ -609,7 +660,7 @@ class _Index:
                     same_name.append(id_)
             if path:
                 here = Path(path)
-                files = {here, Path(os.path.realpath(here))}
+                files = {here, Path(os.path.realpath(here))} if follow else {here}
                 if node["kind"] == "package":
                     files |= {f / "README.md" for f in files}
                 for file in files:
@@ -633,7 +684,7 @@ class _Index:
         elif form == "wiki":
             name = _slug(name.removesuffix(".md"))
         found = self._by[form].get(name, ())
-        if not found and form == "file":
+        if not found and form == "file" and self._follow:
             found = self._by[form].get(Path(os.path.realpath(name)).as_posix(), ())
         if len(found) < 2:
             return (found[0] if found else None), False
@@ -882,11 +933,14 @@ def make_graph(
     *,
     extractors: Iterable[LinkExtractor] = DFLT_EXTRACTORS,
     exclude: Sequence[str] = (),
+    follow: bool = True,
 ) -> LinkGraph:
     """The :class:`LinkGraph` of ``docs`` (``(document, node)`` pairs).
 
     Links to files under an ``exclude`` pattern are left out, and secrets redacted from
-    what the graph keeps of a text: the names of its targets and their labels.
+    what the graph keeps of a text: the names of its targets and their labels. With
+    ``follow=False`` a target is matched by its path as written, not by where symbolic
+    links lead.
     """
     is_excluded = _exclusion(exclude)
     extractors = tuple(extractors)
@@ -895,7 +949,7 @@ def make_graph(
     for doc, node in docs:
         nodes[doc.id] = node
         raw += links_of(doc, extractors=extractors)
-    index = _Index(nodes)
+    index = _Index(nodes, follow=follow)
     labels: dict[str, str] = {}
     ambiguous: set[str] = set()
 
@@ -944,6 +998,7 @@ def link_graph(
     *,
     refresh: bool = False,
     open_corpus: Callable[[str], Any | None] = open_built_corpus,
+    audience: str | None = None,
 ) -> LinkGraph:
     """The links of the built ``corpora`` (default: every registered one).
 
@@ -951,19 +1006,35 @@ def link_graph(
     corpus or the exclude file was edited since, or with ``refresh=True``. A corpus that
     cannot be opened is left out and named in ``unread``. ``LookupError`` when one of
     ``corpora`` is not built.
+
+    ``audience`` (``"relay"``, ``"public"``) says who will see it: only the corpora open to
+    them are read, and naming another in ``corpora`` is refused
+    (:class:`ir.visibility.NotOpen`). Only what was indexed is then read, not the files, so
+    a link has no line, and a bare ``#12`` no repository. A link to a file that is in none of
+    the corpora is left out, whether the file is there or not.
     """
     from . import registry
+    from .visibility import is_for_others, opened_to, withheld_from
 
+    to_others = is_for_others(audience)
+    if to_others:
+        withheld_from(audience, ())  # says that the labels cannot be read, and not why
     names = sorted(
         set(registry.registered() if corpora is None else split_names(corpora))
     )
+    if to_others and corpora is not None:
+        opened_to(audience, names)
+    elif to_others:
+        withheld = set(withheld_from(audience, names))
+        names = [name for name in names if name not in withheld]
     opened, stamps, unread = {}, {}, {}
     for name in names:
         try:
             corpus = open_corpus(name)
             stamps[name] = None if corpus is None else corpus.store.write_stamp()
         except Exception as error:  # a damaged store must not hide the others
-            unread[name] = redact_secrets(f"{type(error).__name__}: {error}")
+            why = "" if to_others else f": {error}"  # it can quote what is on the disk
+            unread[name] = redact_secrets(f"{type(error).__name__}{why}")
             continue
         if corpus is not None:
             opened[name] = corpus
@@ -974,8 +1045,10 @@ def link_graph(
     exclude = excluded_patterns()
     # what the exclude patterns are relative to is part of what they say
     rules = [_GRAPH_VERSION, exclude, _exclusion_base()]
-    signature = json.loads(json.dumps([*rules, stamps]))
+    signature = json.loads(json.dumps([*rules, stamps, to_others]))
     which = "all" if corpora is None else _digest(names)
+    if to_others:
+        which = f"others-{_digest(names)}"
     file = cache_dir() / "links" / f"{_digest(rules)}-{which}.json"
     can_keep = None not in stamps.values() and not unread
     if can_keep and not refresh:
@@ -984,11 +1057,25 @@ def link_graph(
         if (graph := _read_graph(file, signature)) is not None:
             _LOADED[str(file)] = (signature, graph)
             return graph
-    graph = make_graph(documents(opened, exclude=exclude), exclude=exclude)
+    read = documents(opened, exclude=exclude, read_files=not to_others)
+    graph = make_graph(read, exclude=exclude, follow=not to_others)
+    if to_others:
+        graph = _without_other_files(graph)
     if can_keep:
         _write_graph(file, signature, graph)
         _LOADED[str(file)] = (signature, graph)
     return replace(graph, unread=unread) if unread else graph
+
+
+def _without_other_files(graph: LinkGraph) -> LinkGraph:
+    """``graph`` without the files that no indexed thing answers to, and their links."""
+    nodes = {
+        id_: node
+        for id_, node in graph.nodes.items()
+        if node["indexed"] or not id_.startswith("file:")
+    }
+    links = [x for x in graph.links if x.src in nodes and x.dst in nodes]
+    return replace(graph, nodes=nodes, links=links)
 
 
 def _exclusion_base() -> str | None:

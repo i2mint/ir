@@ -16,10 +16,23 @@ A label speaks of what is in the index. A corpus with a label of its own that is
 defined otherwise goes back to its owner: build it again before labelling it, since until
 then the index holds what the old definition read.
 
-Who is asking is for the caller to say: ``ir.find.find(query, audience="relay")`` leaves
-out every corpus not open to that audience, before opening it. Without ``audience``
-nothing is left out, whatever the labels. A label is per corpus: it does not tell the
-private items of a mixed corpus from the others, and only ``find`` reads it.
+Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"``:
+
+- ``find``, ``related`` and ``link_graph``, which search what there is, leave out every
+  corpus not open to that audience, before opening it;
+- ``search`` and ``discover``, which are told their corpora, refuse one that is not
+  (:class:`NotOpen`), in the words they use for one that does not exist.
+
+Only what was indexed is then read, not the files as they are now: one can hold more than
+was indexed, or be a link to a file of another corpus. So ``mode="grep"`` is refused, and
+``find`` searches a scope that has it in its own default mode. The links are those between things
+in open corpora, or to what is not a file (an issue, a package): whether another file is
+there is not told.
+
+Without ``audience`` nothing is left out, whatever the labels. A label is per corpus: it
+does not tell the private items of a mixed corpus from the others. ``ir info``, ``ir ls``,
+``ir audit`` and the other commands that look after the corpora are for their owner and
+read no label.
 """
 
 from __future__ import annotations
@@ -34,6 +47,10 @@ AUDIENCES = ("owner", "relay", "public")
 
 #: What a corpus nobody labelled is.
 DFLT_VISIBILITY = "owner"
+
+
+class NotOpen(LookupError):
+    """A corpus that was named is not open to the audience, or does not exist."""
 
 
 def validate_audience(value: str, *, what: str = "audience") -> str:
@@ -102,3 +119,90 @@ def visibility_of(
     if not labels or any(label not in AUDIENCES for label in labels):
         return DFLT_VISIBILITY
     return min(labels, key=AUDIENCES.index)
+
+
+def is_for_others(audience: str | None) -> bool:
+    """Whether ``audience`` is someone else than the owner; ``ValueError`` if there is no such.
+
+    >>> [is_for_others(audience) for audience in (None, *AUDIENCES)]
+    [False, False, True, True]
+    """
+    return audience is not None and validate_audience(audience) != "owner"
+
+
+def withheld_from(
+    audience: str | None,
+    corpora: Iterable[str],
+    *,
+    scopes: Iterable[Any] = (),
+) -> list[str]:
+    """Those of ``corpora`` that ``audience`` may not see; none for the owner or ``None``.
+
+    ``scopes`` are read besides the configured ones, whose labels hold in any case.
+    ``ValueError`` when the labels cannot be read, in words that quote nothing: the reason
+    can name a scope or a path.
+    """
+    if not is_for_others(audience):
+        return []
+    from .registry import registered
+    from .scopes import load_scopes, scopes_path
+
+    try:
+        config = scopes_path()
+        if (config.is_symlink() or config.exists()) and not config.is_file():
+            raise ValueError("the scopes config is not a file")
+        labelled = [*scopes, *load_scopes().values()]
+        entries = registered()
+    except (ValueError, RuntimeError, OSError, TypeError, AttributeError):
+        raise ValueError("who may see a corpus cannot be read here") from None
+    return [
+        name
+        for name in corpora
+        if not is_open_to(
+            visibility_of(name, scopes=labelled, registered=entries), audience
+        )
+    ]
+
+
+#: Ranking modes that read the files as they are now, and not what was indexed.
+LIVE_MODES = ("grep",)
+
+
+def check_mode(audience: str | None, mode: str | None) -> None:
+    """``ValueError`` when ``mode`` reads files and ``audience`` is someone else than the owner.
+
+    >>> check_mode("owner", "grep"), check_mode("relay", "lexical")
+    (None, None)
+    """
+    if is_for_others(audience) and mode in LIVE_MODES:
+        raise ValueError(
+            f"mode={mode!r} reads the files as they are now, which may hold more than was "
+            "indexed: it is for the owner only"
+        )
+
+
+def opened_to(audience: str | None, corpora: Any, *, mode: str | None = None) -> Any:
+    """``corpora`` as ``audience`` may search them, or :class:`NotOpen` if one is not open to it.
+
+    ``corpora`` is a corpus or several, each by its name or opened. For someone else than
+    the owner an opened one is given back by its name, to be opened again: it goes by the
+    label of its name, and it may still hold what was read before that label was given. So
+    one that was never registered is its owner's. ``mode`` is checked too
+    (:func:`check_mode`).
+    """
+    check_mode(audience, mode)
+    if not is_for_others(audience):
+        return corpora
+    is_one = not isinstance(corpora, (list, tuple))
+    names = [
+        c if isinstance(c, str) else str(getattr(c, "name", ""))
+        for c in ([corpora] if is_one else corpora)
+    ]
+    try:
+        withheld = withheld_from(audience, names)
+    except ValueError as error:
+        raise NotOpen(str(error)) from None
+    if withheld:
+        named = ", ".join(map(repr, withheld))
+        raise NotOpen(f"no corpus open to this audience is named {named}")
+    return names[0] if is_one else names

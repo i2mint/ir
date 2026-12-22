@@ -25,6 +25,7 @@ indexes is measured before and after. ``ir eval find CASES`` runs it.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import threading
@@ -38,7 +39,6 @@ from typing import Any
 from .base import ledger_key
 from .config import excluded_patterns
 from .secret_scan import redact_secrets
-from .registry import registered
 from .scopes import (
     Scope,
     corpus_kinds,
@@ -46,9 +46,8 @@ from .scopes import (
     expand_scope_names,
     load_scopes,
     split_names,
-    scopes_path,
 )
-from .visibility import is_open_to, validate_audience, visibility_of
+from .visibility import LIVE_MODES, check_mode, is_for_others, withheld_from
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -485,11 +484,13 @@ def to_find_hit(
     *,
     kinds: Mapping[str, str],
     redact: Callable[[str], str] = redact_secrets,
+    read_files: bool = True,
 ) -> FindHit:
     """A :class:`~ir.select.Disclosure` as a :class:`FindHit` (kind from its corpus).
 
     ``redact`` is applied to a description read from the file itself, which never went
-    through the build's redaction (see :func:`live_redactor`).
+    through the build's redaction (see :func:`live_redactor`). ``read_files=False`` reads
+    none: the description is then what was indexed.
     """
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
@@ -499,7 +500,7 @@ def to_find_hit(
     # is only where the query's words were.
     description = (
         meta.get("description")
-        or redact(_file_description(local))
+        or (redact(_file_description(local)) if read_files else "")
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )
     return FindHit(
@@ -522,7 +523,11 @@ def to_find_hit(
 
 
 def find_by_id(
-    query: str, corpora: Mapping[str, Any], *, kinds: Mapping[str, str]
+    query: str,
+    corpora: Mapping[str, Any],
+    *,
+    kinds: Mapping[str, str],
+    read_files: bool = True,
 ) -> list[FindHit]:
     """The things of ``corpora`` whose full id was typed.
 
@@ -559,7 +564,14 @@ def find_by_id(
                 source=source,
                 score=0.0,
             )
-            hits.append(to_find_hit(found, kinds=kinds, redact=live_redactor(corpus)))
+            hits.append(
+                to_find_hit(
+                    found,
+                    kinds=kinds,
+                    redact=live_redactor(corpus),
+                    read_files=read_files,
+                )
+            )
     return hits
 
 
@@ -789,10 +801,12 @@ def find(
     and ``query_id`` is ``None``.
     """
     started = time.perf_counter()
-    to_others = audience is not None and validate_audience(audience) != "owner"
+    to_others = is_for_others(audience)
+    check_mode(audience, mode)
+    if to_others and lookup is find_by_id:
+        lookup = functools.partial(find_by_id, read_files=False)
     withheld: list[str] = []
     try:
-        given_scopes = scopes
         if scopes is None:
             scopes = load_scopes()
             if default_scopes is None and not split_names(scope):
@@ -800,20 +814,7 @@ def find(
         scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
         kinds = corpus_kinds(scopes, scope_names)
         if to_others:
-            config = scopes_path()
-            if (config.is_symlink() or config.exists()) and not config.is_file():
-                raise ValueError("the scopes config cannot be read")  # nor its labels
-            labelled = list(scopes.values())
-            if given_scopes is not None:  # what the owner configured holds as well
-                labelled += load_scopes().values()
-            entries = registered()
-            withheld = [
-                name
-                for name in kinds
-                if not is_open_to(
-                    visibility_of(name, scopes=labelled, registered=entries), audience
-                )
-            ]
+            withheld = withheld_from(audience, kinds, scopes=scopes.values())
             kinds = {name: kind for name, kind in kinds.items() if name not in withheld}
     except (ValueError, RuntimeError, OSError):
         if to_others:  # the message names the scopes there are
@@ -844,6 +845,8 @@ def find(
         if s not in searched_scopes and not set(withheld) & set(scopes[s].corpora)
     ]
     modes = corpus_modes(opened, scopes=scopes, kinds=kinds, mode=mode)
+    if to_others:  # a scope's own mode may read files
+        modes = {c: DFLT_MODE if m in LIVE_MODES else m for c, m in modes.items()}
 
     groups: dict[str, list[str]] = {}
     for name in opened:
@@ -871,7 +874,10 @@ def find(
             redactors = {name: live_redactor(c) for name, c in opened.items()}
             raw = [
                 to_find_hit(
-                    d, kinds=kinds, redact=redactors.get(d.source, redact_secrets)
+                    d,
+                    kinds=kinds,
+                    redact=redactors.get(d.source, redact_secrets),
+                    read_files=not to_others,
                 )
                 for d in _fuse_results(results, k=fetch_k)
             ]

@@ -15,7 +15,7 @@ import pytest
 
 import ir
 from ir.base import Record, SearchHit
-from ir.expand import _stitch
+from ir.expand import stitch
 from ir.store import CorpusStore
 
 # Distinctive sentinel tokens: zero-padded so "para001" never substring-matches
@@ -69,7 +69,7 @@ def _package_corpus(name="xp"):
 def test_stitch_dedupes_adjacent_overlap():
     a = _rec(0, "alpha beta gamma SHARED-OVERLAP-TAIL")
     b = _rec(1, "SHARED-OVERLAP-TAIL delta epsilon")
-    out = _stitch([a, b])
+    out = stitch([a, b])
     assert out == "alpha beta gamma SHARED-OVERLAP-TAIL delta epsilon"
     assert out.count("SHARED-OVERLAP-TAIL") == 1
 
@@ -77,7 +77,7 @@ def test_stitch_dedupes_adjacent_overlap():
 def test_stitch_keeps_text_when_not_sequence_adjacent():
     a = _rec(0, "alpha beta gamma SHARED-OVERLAP-TAIL")
     c = _rec(2, "SHARED-OVERLAP-TAIL delta epsilon")  # gap: index 0 -> 2
-    out = _stitch([a, c])
+    out = stitch([a, c])
     assert out.count("SHARED-OVERLAP-TAIL") == 2  # no dedupe across a gap
     assert "\n\n" in out
 
@@ -85,7 +85,7 @@ def test_stitch_keeps_text_when_not_sequence_adjacent():
 def test_stitch_never_dedupes_across_kinds():
     a = _rec(0, "alpha SHARED-OVERLAP-TAIL", kind="description")
     b = _rec(1, "SHARED-OVERLAP-TAIL beta", kind="chunk")
-    out = _stitch([a, b])
+    out = stitch([a, b])
     assert out.count("SHARED-OVERLAP-TAIL") == 2
 
 
@@ -95,7 +95,7 @@ def test_stitch_ignores_coincidental_short_match():
     # would truncate real text.
     a = _rec(0, "the home")
     b = _rec(1, "me too entirely-different text")
-    out = _stitch([a, b])
+    out = stitch([a, b])
     assert out == "the home\n\nme too entirely-different text"
 
 
@@ -108,7 +108,7 @@ def test_stitch_matches_prev_record_not_accumulated_text():
     a = _rec(0, "AAAA")
     b = _rec(1, "HELLOWORLD")
     c = _rec(2, "A\n\nHELLOWORLDXYZ")
-    out = _stitch([a, b, c])
+    out = stitch([a, b, c])
     assert out.count("HELLOWORLD") == 2
     assert out == "AAAA\n\nHELLOWORLD\n\nA\n\nHELLOWORLDXYZ"
 

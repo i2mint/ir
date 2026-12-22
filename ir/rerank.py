@@ -365,7 +365,7 @@ def passage_texts(
             f"unknown rerank_text {rerank_text!r}; expected one of {RERANK_TEXTS} "
             f"or a callable (corpus, meta) -> str."
         )
-    from .expand import _stitch
+    from .expand import stitch
     from .retrieve import records_for_artifact
 
     whole: dict[str, str] = {}
@@ -380,7 +380,7 @@ def passage_texts(
             ):  # no ledger entry, or a stale one: fall back to the surface
                 records = []
             records = [r for r in records if r.text]
-            stitched = _stitch(records) if records else ""
+            stitched = stitch(records) if records else ""
             whole[artifact_id] = stitched[:max_chars] or meta["text"]
         return whole[artifact_id]
 

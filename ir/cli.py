@@ -268,6 +268,7 @@ def search(
     variant_weight=1.0,
     lexical="bm25",
     prefix=False,
+    audience=None,
 ):
     """Search a built corpus and print the top-k hits.
 
@@ -288,7 +289,10 @@ def search(
     ``--lexical fts5`` ranks the lexical leg (mode lexical / hybrid) with the persisted
     SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
     BM25; ``--prefix`` then also matches the last query word as a prefix.
+    ``--audience relay`` (or ``public``) refuses a corpus not open to those who will see
+    the result (see `ir visibility`), and ``--mode grep``, which reads files as they are now.
     """
+    _check_open("search", audience, name, mode=mode)
     corpus = _open_ready(name)
     if len(corpus) == 0:
         return _empty_corpus_msg(name)
@@ -308,6 +312,16 @@ def search(
         # package name, or a report's relative path).
         lines.append(f"{h.score:+.3f}  {h.artifact_id}  [{h.surface_kind}]")
     return "\n".join(lines) or "(no matches)"
+
+
+def _check_open(verb, audience, corpora, *, mode=None):
+    """End the command if ``audience`` may not see one of ``corpora``, before opening any."""
+    from .visibility import opened_to
+
+    try:
+        opened_to(audience, corpora, mode=mode)
+    except (LookupError, ValueError) as error:
+        raise SystemExit(f"ir {verb}: {error}") from None
 
 
 def _lexical_kw(lexical="bm25", prefix=False):
@@ -395,6 +409,7 @@ def discover(
     lexical="bm25",
     prefix=False,
     log=False,
+    audience=None,
 ):
     """Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -413,13 +428,14 @@ def discover(
     metadata filter (see ``search``). ``--lexical fts5`` / ``--prefix``: see ``search``
     (``--min-score auto`` is refused with it: the floors are calibrated on BM25 scores).
     ``--log`` writes the search to the query log (``ir misses`` reads it), as ``ir find``
-    always does.
+    always does. ``--audience``: see ``search``.
     """
     import time
 
     from .select import discover as _discover
 
     started = time.perf_counter()
+    _check_open("discover", audience, name, mode=mode)
     corpus = _open_ready(name)
     if len(corpus) == 0:
         return _empty_corpus_msg(name)
@@ -444,7 +460,9 @@ def discover(
         **_lexical_kw(lexical, prefix),
     )
     if log:
-        _log_discover(name, query, result, k=k, mode=mode, started=started)
+        _log_discover(
+            name, query, result, k=k, mode=mode, started=started, audience=audience
+        )
     if result.abstained:
         return (
             f"(abstained: {result.reason}; {result.n_retrieved} candidates retrieved)"
@@ -461,7 +479,7 @@ def discover(
     return "\n".join(lines)
 
 
-def _log_discover(name, query, result, *, k, mode, started):
+def _log_discover(name, query, result, *, k, mode, started, audience=None):
     """One query-log record for an opted-in ``ir discover`` (kind ``discover``).
 
     A log that cannot be written warns on stderr; the search result stands.
@@ -487,6 +505,7 @@ def _log_discover(name, query, result, *, k, mode, started):
             k=k,
             mode=mode,
             latency_ms=(time.perf_counter() - started) * 1000,
+            **({"audience": audience} if audience else {}),
         )
     except Exception as error:  # bookkeeping never costs the answer
         print(
@@ -563,6 +582,7 @@ def neighbors(
     refresh=False,
     json=False,
     page=None,
+    audience=None,
 ):
     """Show what NAME links to and what links to it, with the line each link is on.
 
@@ -576,7 +596,8 @@ def neighbors(
     ``--json`` prints a nodes-and-links document. ``--page links.html`` writes a web page
     to look around from NAME instead, over the file if there is one: the 500 nearest items
     at most two links away (``--types``, ``--depth``, ``--limit`` and ``--json`` do not
-    apply to it).
+    apply to it). ``--audience relay`` (or ``public``) reads only the corpora open to those
+    who will see the result (see `ir visibility`).
     """
     import json as _json
     from pathlib import Path
@@ -585,7 +606,9 @@ def neighbors(
     from .scopes import split_names
 
     try:
-        graph = link_graph(split_names(corpora) or None, refresh=refresh)
+        graph = link_graph(
+            split_names(corpora) or None, refresh=refresh, audience=audience
+        )
         if page:
             from .links_page import page as page_of
 
@@ -598,7 +621,9 @@ def neighbors(
             types=split_names(types) or None,
             limit=int(limit),
         )
-    except LookupError as error:
+    except (LookupError, ValueError) as error:
+        if audience is None and not isinstance(error, LookupError):
+            raise
         raise SystemExit(f"ir neighbors: {error.args[0]}") from None
     except OSError as error:
         if not page:
@@ -609,7 +634,17 @@ def neighbors(
     return describe(around)
 
 
-def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=False):
+def related(
+    query,
+    *,
+    k=10,
+    seeds=5,
+    scope=None,
+    types=None,
+    caller=None,
+    json=False,
+    audience=None,
+):
     """What is linked to what QUERY finds: the search picks the start, the links go on.
 
     Runs ``ir find`` for the first ``--seeds`` hits, then ranks what their links reach
@@ -617,8 +652,9 @@ def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=F
     to it. For "what is related", "what replaced this", "what else touches it"; for a plain
     lookup use ``ir find``, whose results this does not change. ``--scope`` is where the
     search looks (as in ``ir find``; the links go anywhere); ``--types supersedes,amends``
-    follows those links only. The links go to every built corpus, whoever it is for
-    (`ir visibility`): do not relay the result to other people unread. ``--json`` prints a
+    follows those links only. ``--audience relay`` (or ``public``) searches, and follows
+    links into, only the corpora open to those who will see the result (see `ir
+    visibility`); without it the links go to every built corpus. ``--json`` prints a
     nodes-and-links document. The search is logged like any other. Exits 1 when it fails.
     """
     import json as _json
@@ -636,6 +672,7 @@ def related(query, *, k=10, seeds=5, scope=None, types=None, caller=None, json=F
             seeds=int(seeds),
             types=split_names(types) or None,
             find=partial(_find, scope=scope, caller=caller, verb="related"),
+            audience=audience,
         )
     except (ValueError, RuntimeError) as error:  # a bad scope or scopes config
         raise SystemExit(f"ir related: {error}") from None

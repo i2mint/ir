@@ -9,7 +9,7 @@ import ir
 from ir.find import find
 from ir.querylog import MemoryLog
 from ir.scopes import Scope, load_scopes
-from ir.visibility import AUDIENCES, is_open_to, visibility_of
+from ir.visibility import AUDIENCES, NotOpen, is_open_to, visibility_of
 
 
 @pytest.fixture
@@ -348,3 +348,496 @@ def test_a_scopes_config_that_leads_nowhere_opens_nothing(world):
 def test_names_that_differ_by_case_need_a_label_each():
     entries = {"Notes": {"visibility": "public"}, "notes": {}}
     assert visibility_of("Notes", scopes=[], registered=entries) == "owner"
+
+
+# ------------------------------------------------- search, discover, and what links to what
+
+
+OPENERS = {
+    "search": lambda corpus, **kw: ir.search(corpus, "tea", mode="lexical", **kw),
+    "discover": lambda corpus, **kw: ir.discover(corpus, "tea", mode="lexical", **kw),
+    "tool": lambda corpus, **kw: ir.tools.search(
+        "tea", corpus=corpus, mode="lexical", **kw
+    ),
+    "bound tool": lambda corpus, **kw: ir.make_search(corpus, mode="lexical", **kw)(
+        "tea"
+    ),
+}
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """The names of the corpora whose store was opened."""
+    from ir.store import CorpusStore
+
+    names, local = [], CorpusStore.local
+    monkeypatch.setattr(
+        CorpusStore,
+        "local",
+        lambda name, *a, **kw: names.append(name) or local(name, *a, **kw),
+    )
+    return names
+
+
+@pytest.mark.parametrize("ask", OPENERS.values(), ids=OPENERS)
+def test_a_named_corpus_is_refused_to_whom_it_is_not_open(world, ask, opened):
+    for audience, corpora in {
+        None: ("mine", "shared", "blog"),
+        "owner": ("mine", "shared", "blog"),
+        "relay": ("shared", "blog"),
+        "public": ("blog",),
+    }.items():
+        for corpus in corpora:
+            assert ask(corpus, audience=audience)
+    opened.clear()
+    said = []
+    for corpus in ("mine", "zzzz"):  # one that is there reads as one that is not
+        with pytest.raises(NotOpen) as refused:
+            ask(corpus, audience="relay")
+        said.append(str(refused.value).replace(corpus, "X"))
+    assert said[0] == said[1] and opened == []
+    with pytest.raises(ValueError, match="audience must be one of"):
+        ask("blog", audience="everybody")
+
+
+def test_an_opened_corpus_goes_by_the_label_of_its_name(world):
+    assert ir.search(ir.open_corpus("shared"), "tea", mode="lexical", audience="relay")
+    mine, shared = ir.open_corpus("mine"), ir.open_corpus("shared")
+    for corpus in (mine, shared, ("blog", mine), [shared, "blog"]):
+        with pytest.raises(NotOpen):
+            ir.discover(corpus, "tea", audience="public")
+    loose = ir.build(
+        ir.CorpusSource.from_records(
+            name="loose", fetcher=lambda: [{"id": "a", "text": "tea"}]
+        ),
+        embedder="light",
+    )
+    with pytest.raises(NotOpen, match="loose"):
+        ir.search(loose, "tea", audience="relay")
+
+
+def test_an_opened_corpus_does_not_give_what_it_held_before_its_label(world):
+    held = ir.open_corpus("mine")
+    tool = ir.make_search(held, audience="public", mode="dense")
+    assert ir.search(held, "tea", mode="dense")[0].artifact_id == "mine-tea"
+    clean = ir.CorpusSource.from_records(
+        name="mine", fetcher=lambda: [{"id": "clean", "text": "tea for all"}]
+    )
+    ir.build(clean, embedder="light", full=True)
+    ir.registry.set_visibility("mine", "public")
+    assert "mine-tea" not in repr(tool("tea")) and "clean" in repr(tool("tea"))
+    for search in (ir.search, ir.discover):
+        found = repr(search(held, "tea", mode="dense", audience="public"))
+        assert "mine-tea" not in found and "clean" in found
+
+
+def test_several_corpora_are_refused_when_one_is_not_open(world, opened):
+    both = ir.discover(["shared", "blog"], "tea", mode="lexical", audience="relay")
+    assert both.results
+    opened.clear()
+    with pytest.raises(NotOpen, match="'mine'") as refused:
+        ir.discover(["blog", "mine"], "tea", mode="lexical", audience="relay")
+    assert "blog" not in str(refused.value) and opened == []
+
+
+def test_a_bound_audience_is_no_parameter_of_the_tool(world):
+    import inspect
+
+    tool = ir.make_search("shared", mode="lexical", audience="relay")
+    assert "audience" not in inspect.signature(tool).parameters and tool("tea")
+    ir.registry.set_visibility(
+        "shared", "owner"
+    )  # closed since: refused at the next call
+    with pytest.raises(NotOpen):
+        tool("tea")
+
+
+def test_labels_that_cannot_be_read_open_nothing(world):
+    (world / "scopes.toml").write_text(
+        '[scopes.secret_plans]\ncorpora = "', encoding="utf-8"
+    )
+    with pytest.raises(NotOpen) as refused:
+        ir.search("blog", "tea", audience="public")
+    assert "secret_plans" not in str(refused.value)
+    assert ir.search("blog", "tea", mode="lexical")
+
+
+@pytest.fixture
+def linked(world):
+    """``open.md`` (relay) and ``closed.md`` (its owner's), each linking to the other."""
+    for name, other, title in (
+        ("open", "closed", "Tea plan"),
+        ("closed", "open", "Secret blend"),
+    ):
+        file = world / name / f"{name}.md"
+        file.parent.mkdir()
+        file.write_text(
+            f"# {title}\n\ntea, see [the other](../{other}/{other}.md)\n",
+            encoding="utf-8",
+        )
+        records = [
+            {
+                "id": file.name,
+                "text": file.read_text(encoding="utf-8"),
+                "path": str(file),
+            }
+        ]
+        ir.registry.register(f"{name}_notes", "records", fetcher="unused:records")
+        source = ir.CorpusSource.from_records(
+            name=f"{name}_notes", fetcher=lambda r=records: r, metadata_keys=["path"]
+        )
+        ir.build(source, embedder="light")
+    ir.registry.set_visibility("open_notes", "relay")
+    return world
+
+
+def test_links_are_read_only_from_what_is_open(linked, opened):
+    from ir.links import link_graph
+
+    whole = link_graph()
+    assert {"open_notes", "closed_notes"} <= set(opened)
+    opened.clear()
+    graph = link_graph(audience="relay")
+    assert not {"closed_notes", "mine"} & set(opened)
+    assert "Secret blend" not in repr(graph) and "Tea plan" in repr(graph)
+    assert link_graph(audience="relay") is graph  # kept, apart from the whole one
+    assert link_graph() is whole and link_graph(audience="owner") is whole
+    # the same corpora for the owner are another graph, whichever was made first
+    assert link_graph(["open_notes", "shared", "blog"]) != graph
+    ir.registry.set_visibility("open_notes", "owner")
+    assert "Tea plan" not in repr(link_graph(audience="relay"))
+    for corpora in ("closed_notes", ["shared", "zzzz"]):
+        with pytest.raises(NotOpen):
+            link_graph(corpora, audience="relay")
+
+
+def test_whether_a_closed_file_is_there_is_not_told(linked):
+    from ir.links import link_graph
+
+    file = linked / "open" / "open.md"
+    text = "# Tea plan\n\n[a](../closed/closed.md) [b](../closed/nothere.md) [c]({}) [d](/no/such.md) o/r#3\n"
+    records = [
+        {
+            "id": "open.md",
+            "text": text.format(linked / "closed" / "closed.md"),
+            "path": str(file),
+        }
+    ]
+    source = ir.CorpusSource.from_records(
+        name="open_notes", fetcher=lambda: records, metadata_keys=["path"]
+    )
+    file.write_text(records[0]["text"], encoding="utf-8")
+    ir.build(source, embedder="light")
+    told = link_graph(audience="relay")
+    assert [x.dst for x in told.links_at("open_notes:open.md")] == ["github:o/r#3"]
+    assert not any("closed" in id_ or "such" in id_ for id_ in told.nodes)
+    assert "nothere.md" in repr(link_graph())
+
+
+@pytest.mark.parametrize("damaged", ["a scope", "a folder", "the registry"])
+def test_labels_that_cannot_be_read_are_not_quoted_by_the_links(linked, damaged):
+    from ir import cli
+    from ir.config import registry_path
+    from ir.links import link_graph
+
+    if damaged == "a scope":
+        text = '[scopes.nightfall]\ncorpora = ["mine"]\nvisibility = "x"\n'
+        (linked / "scopes.toml").write_text(text, encoding="utf-8")
+    elif damaged == "a folder":
+        (linked / "scopes.toml").mkdir()
+    else:
+        registry_path().write_text("{nightfall", encoding="utf-8")
+    for ask in (
+        lambda: link_graph(audience="relay"),
+        lambda: cli.neighbors("open.md", audience="relay"),
+        lambda: cli.related("tea", audience="relay"),
+        lambda: cli.search("blog", "tea", audience="relay"),
+    ):
+        with pytest.raises((SystemExit, ValueError)) as refused:
+            ask()
+        assert "who may see a corpus cannot be read here" in str(refused.value)
+        assert "nightfall" not in str(refused.value) and str(linked) not in str(
+            refused.value
+        )
+
+
+def _build_open(name, records):
+    ir.registry.register(name, "records", fetcher="unused:records")
+    source = ir.CorpusSource.from_records(
+        name=name, fetcher=lambda: records, metadata_keys=["path", "title"]
+    )
+    ir.build(source, embedder="light")
+    ir.registry.set_visibility(name, "public")
+
+
+def test_a_file_is_not_read_for_others(linked):
+    """An open item can point to a file that holds more than was indexed, or another's."""
+    from ir.links import link_graph
+
+    closed = linked / "closed" / "SKILL.md"
+    closed.write_text(
+        "---\nname: x\ndescription: Nightfall layoffs\n---\n# Nightfall\n\n[[nightplan]] acme/night#7\n",
+        encoding="utf-8",
+    )
+    text = "# A summary\n\nAbout zebras, see acme/tool#1.\n"
+    _build_open("sums", [{"id": "sum1", "text": text, "path": str(closed)}])
+    graph = link_graph(audience="public")
+    assert graph["sums:sum1"]["title"] == "A summary"
+    assert [x.dst for x in graph.links_at("sums:sum1")] == ["github:acme/tool#1"]
+    shown = [graph]
+    for ask in ("zebras", "sum1"):  # by its words, and by its id
+        found = _find(
+            ask,
+            audience="public",
+            scopes={"sums": Scope("sums", ("sums",))},
+            scope="sums",
+        )
+        assert [h.id for h in found.hits] == ["sum1"]
+        shown.append(found)
+    for level in ("metadata", "body"):
+        for loader in (None, "package"):
+            done = ir.discover(
+                "sums",
+                "zebras",
+                mode="lexical",
+                disclose_level=level,
+                loader=loader,
+                audience="public",
+            )
+            assert done.results and done.results[0].body is None
+            shown.append(done)
+    said = repr([(x.nodes, x.links) if x is graph else x for x in shown])
+    assert not any(word in said for word in ("Nightfall", "nightplan", "acme/night"))
+    assert done.results[0].metadata["disclosure"] == "file_not_read"
+    mine = ir.discover("sums", "zebras", mode="lexical", disclose_level="body")
+    assert "Nightfall" in mine.results[0].body
+    given = ir.discover(
+        "sums",
+        "zebras",
+        mode="lexical",
+        disclose_level="body",
+        audience="public",
+        loader=lambda m: "mine",
+    )
+    assert given.results[0].body == "mine"
+    assert (
+        "github:acme/night#7" in link_graph().nodes
+    )  # its owner's graph reads the file
+
+
+def test_symbolic_links_do_not_tell_which_files_are_there(linked):
+    from ir.links import link_graph
+
+    real, via, priv = (linked / n for n in ("real", "via", "priv"))
+    for folder in (real, via, priv):
+        folder.mkdir()
+    (real / "b.md").write_text("# B\n", encoding="utf-8")
+    (real / "a.md").write_text("# A\n", encoding="utf-8")
+    (via / "a.md").symlink_to(real / "a.md")
+    a = {
+        "id": "a",
+        "text": "# A\n\n[b](b.md) [alias](../priv/alias.md) [r](../real/b.md)\n",
+        "path": str(via / "a.md"),
+    }
+    b = {
+        "id": "b",
+        "text": "# B\n\nSuperseded by [x](../priv/alias.md)\n",
+        "path": str(real / "b.md"),
+    }
+    _build_open("ab", [a, b])
+
+    def links():
+        found = link_graph(audience="public", refresh=True).links
+        return [
+            (x.src, x.dst)
+            for x in found
+            if x.src.startswith("ab:") or x.dst.startswith("ab:")
+        ]
+
+    before = links()
+    assert before == [("ab:a", "ab:b")]  # by its path as written
+    (priv / "alias.md").symlink_to(real / "b.md")
+    (via / "b.md").write_text("# closed\n", encoding="utf-8")
+    assert links() == before
+
+
+def test_the_kept_graphs_of_two_audiences_stay_on_the_disk(linked):
+    from ir.config import cache_dir
+    from ir.links import link_graph
+
+    def kept():
+        return {f.name for f in (cache_dir() / "links").glob("*.json")}
+
+    link_graph()
+    [mine] = kept()
+    link_graph(audience="relay")
+    both = kept()
+    assert mine in both and len(both) == 2
+    link_graph(refresh=True)
+    assert kept() == both
+
+
+def test_a_bound_tool_does_not_name_its_corpus(world):
+    for corpus in ("mine", ir.open_corpus("mine")):
+        tool = ir.make_search(corpus, name="notes", audience="relay")
+        with pytest.raises(NotOpen) as refused:
+            tool("tea")
+        assert "mine" not in str(refused.value) and "search_notes" in str(refused.value)
+        assert refused.value.__suppress_context__
+
+
+def test_a_corpus_that_cannot_be_opened_is_told_to_others_without_why(linked):
+    from ir.links import link_graph
+
+    def broken(name):
+        raise OSError(f"no access to /somewhere/{name}")
+
+    assert "/somewhere" in str(link_graph(open_corpus=broken).unread)
+    told = link_graph(open_corpus=broken, audience="public").unread
+    assert told == {"blog": "OSError"}
+
+
+def test_what_is_related_stays_with_what_is_open(linked):
+    from functools import partial
+
+    from ir.links import link_graph
+    from ir.related import related
+
+    scopes = {"notes": Scope("notes", ("open_notes", "closed_notes"))}
+    search = partial(
+        find, scopes=scopes, scope="notes", log=None, mode="lexical", formulate=None
+    )
+    assert "Secret blend" in repr(related("tea", find=search))
+    for_others = related("tea", find=search, audience="relay")
+    assert "Tea plan" in repr(for_others) and "closed" not in repr(for_others)
+    with pytest.raises(ValueError, match="not both"):
+        related("tea", find=search, audience="relay", graph=link_graph())
+    with pytest.raises(ValueError, match="audience must be one of"):
+        related(
+            "tea", find=lambda *a, **k: pytest.fail("searched"), audience="everybody"
+        )
+
+
+def test_the_commands_take_an_audience(linked, tmp_path):
+    from ir import cli
+
+    for command in (cli.search, cli.discover):
+        assert "blog-tea" in command("blog", "tea", mode="lexical", audience="public")
+        with pytest.raises(
+            SystemExit, match="no corpus open to this audience is named 'mine'"
+        ):
+            command("mine", "tea", audience="relay")
+        with pytest.raises(SystemExit, match="audience must be one of"):
+            command("blog", "tea", audience="everybody")
+    assert "Secret blend" in cli.neighbors("open.md")
+    assert "Secret blend" not in cli.neighbors("open.md", audience="relay")
+    with pytest.raises(SystemExit, match="nothing indexed"):
+        cli.neighbors("closed_notes:closed.md", audience="public")
+    cli.neighbors("open.md", audience="relay", page=str(tmp_path / "links.html"))
+    assert "Secret blend" not in (tmp_path / "links.html").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="ir related: audience must be one of"):
+        cli.related("tea", audience="everybody")
+
+
+def test_a_logged_discover_says_for_whom(world):
+    from ir import cli
+    from ir.querylog import default_log
+
+    cli.discover("blog", "tea", mode="lexical", audience="public", log=True)
+    cli.discover("blog", "tea", mode="lexical", log=True)
+    assert [r.get("audience") for r in default_log()] == ["public", None]
+
+
+def test_a_preset_is_not_built_for_whom_it_is_not_open(world, monkeypatch):
+    from ir import cli
+
+    monkeypatch.setattr(cli, "build", lambda *a, **k: pytest.fail("built"))
+    with pytest.raises(SystemExit, match="no corpus open"):
+        cli.search("skills", "tea", audience="public")
+
+
+def test_grep_reads_files_and_is_the_owners(linked, capsys):
+    """What was added to a file since, or is behind a symbolic link, is not in the index."""
+    note = linked / "zeb.md"
+    note.write_text("zebras\n", encoding="utf-8")
+    _build_open("zeb", [{"id": "zeb", "text": "zebras", "path": str(note)}])
+    note.write_text("zebras\nNightfall layoffs\n", encoding="utf-8")
+    assert ir.discover("zeb", "Nightfall", mode="grep").results  # the owner's
+    scopes = {"zeb": Scope("zeb", ("zeb",), mode="grep")}
+    asks = [
+        lambda: ir.search("zeb", "Nightfall", mode="grep", audience="public"),
+        lambda: ir.discover("zeb", "Nightfall", mode="grep", audience="public"),
+        lambda: ir.discover(["zeb"], "Nightfall", mode="grep", audience="public"),
+        lambda: ir.tools.search(
+            "Nightfall", corpus="zeb", mode="grep", audience="public"
+        ),
+        lambda: ir.make_search("zeb", mode="grep", audience="public")("Nightfall"),
+        lambda: _find("Nightfall", mode="grep", audience="public", scopes=scopes),
+    ]
+    for ask in asks:
+        with pytest.raises(ValueError, match="for the owner only"):
+            ask()
+    for verb in (ir.cli.search, ir.cli.discover):
+        with pytest.raises(SystemExit, match="for the owner only"):
+            verb("zeb", "Nightfall", mode="grep", audience="public")
+    assert _find("Nightfall", mode=None, scopes=scopes).hits  # by its scope's mode
+    found = _find("Nightfall", mode=None, audience="public", scopes=scopes)
+    assert found.mode == "hybrid" and "Nightfall" not in repr(
+        [h.to_dict() for h in found.hits]
+    )
+
+
+def test_an_unknown_loader_is_refused_for_others_too(linked):
+    with pytest.raises(ValueError, match="unknown loader"):
+        ir.discover(
+            "open_notes", "tea", mode="lexical", audience="relay", loader="nope"
+        )
+
+
+def test_the_indexed_text_of_a_long_file_has_its_links(linked):
+    """Its chunks are put in order: a block of code then ends where it ends."""
+    from ir.links import link_graph
+
+    folder = linked / "long"
+    folder.mkdir()
+    for n in range(4):
+        (folder / f"doc{n}.md").write_text(
+            f"# Title {n}\n\n"
+            + "\n\n".join(
+                "Calm words about brewing tea. " * (j % 7 + 1)
+                + f"See [it](doc{(n + j) % 4}.md) and acme/x#{n * 100 + j}."
+                + (
+                    "\n\n```\n" + "x " * 200 + f"\nacme/code#{j}\n```"
+                    if j % 4 == 0
+                    else ""
+                )
+                for j in range(30)
+            ),
+            encoding="utf-8",
+        )
+    ir.registry.register("long", "files", root=str(folder))
+    ir.build(ir.CorpusSource.from_files(str(folder), name="long"), embedder="light")
+    ir.registry.set_visibility("long", "relay")
+
+    def links(**kw):
+        graph = link_graph("long", **kw)
+        titles = {n["title"] for n in graph.nodes.values() if n["indexed"]}
+        return {(x.src, x.type, x.dst) for x in graph.links}, titles
+
+    assert links(audience="relay") == links()
+    assert links()[1] == {f"Title {n}" for n in range(4)}
+
+
+def test_a_folder_is_placed_at_its_readme(linked):
+    from ir.links import link_graph
+
+    one = linked / "one"
+    text = "# One\n\n[g](docs/g.md)\n"
+    items = [
+        {"id": "acme/one", "text": text, "path": str(one)},
+        {"id": "right", "text": "# G", "path": str(one / "docs" / "g.md")},
+        {"id": "wrong", "text": "# G", "path": str(linked / "docs" / "g.md")},
+    ]
+    _build_open("repos", items)
+    graph = link_graph("repos", audience="public")
+    assert [x.dst for x in graph.links] == ["repos:right"]
