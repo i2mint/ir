@@ -4,6 +4,7 @@ The documents are synthetic: a hand-built PDF and a DOCX written by ``python-doc
 """
 
 import importlib
+import json
 import os
 
 import pytest
@@ -355,3 +356,115 @@ def test_a_folder_that_cannot_be_listed_stops_the_build(world):
             list(DocumentTexts(root, extract=Recorder(), cache=False))
     finally:
         locked.chmod(0o755)
+
+
+# ----- pruning the extraction cache (#240) ----- #
+
+
+def _entries(cache):
+    import json
+
+    return sorted(json.loads(f.read_text())["path"] for f in cache.glob("*.json"))
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["default folder", "given folder"])
+def test_a_full_pass_drops_the_entries_of_changed_and_deleted_files(world, own):
+    root = _folder(world)
+    given = True if own else world / "shared"
+    docs = DocumentTexts(root, extract=Recorder(), cache=given)
+    dict(docs.items())
+    assert _entries(docs.cache_dir) == [
+        "papers/a.pdf",
+        "papers/b.docx",
+        "private/secret.pdf",
+    ]
+    (root / "papers" / "a.pdf").write_bytes(b"%PDF a longer, changed file")
+    (root / "papers" / "b.docx").unlink()
+    again = DocumentTexts(root, extract=Recorder(), cache=given)
+    dict(again.items())
+    assert _entries(again.cache_dir) == ["papers/a.pdf", "private/secret.pdf"]
+    third = DocumentTexts(root, extract=Recorder(), cache=given)
+    assert len(dict(third.items())) == 2 and third.extracted == 0
+
+
+def test_the_cache_keeps_what_another_corpus_may_read(world):
+    root, other = _folder(world), world / "other"
+    other.mkdir()
+    (other / "o.pdf").write_bytes(b"%PDF other")
+    cache = world / "shared"
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    dict(DocumentTexts(other, extract=Recorder(), cache=cache).items())
+    # the same folder without its private part: excluded files are still there
+    part = DocumentTexts(
+        root, extract=Recorder(), cache=cache, exclude=lambda rel: rel == "private/"
+    )
+    dict(part.items())
+    for folder, n in ((root, 3), (other, 1)):
+        docs = DocumentTexts(folder, extract=Recorder(), cache=cache)
+        assert len(dict(docs.items())) == n and docs.extracted == 0
+
+
+def test_an_unfinished_pass_and_a_look_by_key_prune_nothing(world):
+    root, cache = _folder(world), world / "shared"
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    (root / "papers" / "b.docx").unlink()
+    docs = DocumentTexts(root, extract=Recorder(), cache=cache)
+    next(iter(docs.items()))
+    assert docs["papers/a.pdf"]
+    assert "papers/b.docx" in _entries(cache)
+
+
+def test_an_old_or_foreign_file_in_a_given_cache_folder_is_left_alone(world):
+    root, cache = _folder(world), world / "shared"
+    cache.mkdir()
+    (cache / "old.json").write_text('{"path": "papers/gone.pdf", "text": "x"}')
+    (cache / "settings.json").write_text('{"theme": "dark"}')
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    assert (cache / "old.json").exists() and (cache / "settings.json").exists()
+
+
+def test_an_emptied_folder_keeps_its_cache(world):
+    """An empty mount point is an unmounted volume more often than a deleted library."""
+    root, cache = _folder(world), world / "shared"
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    root.rename(world / "away")
+    root.mkdir()
+    assert dict(DocumentTexts(root, extract=Recorder(), cache=cache).items()) == {}
+    assert len(_entries(cache)) == 3
+
+
+def test_a_folder_replaced_by_a_file_leaves_no_entries(world):
+    root, cache = _folder(world), world / "shared"
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    (root / "private").rename(world / "away")
+    (root / "private").write_text("now a file")
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    assert _entries(cache) == ["papers/a.pdf", "papers/b.docx"]
+
+
+def test_a_volume_unmounted_during_a_pass_keeps_its_cache(world):
+    root, cache = _folder(world), world / "shared"
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    docs = DocumentTexts(root, extract=Recorder(), cache=cache)
+    seen = iter(docs.items())
+    next(seen)
+    root.rename(world / "away")
+    root.mkdir()
+    assert list(seen) == [] and len(docs.failures) == 2
+    assert len(_entries(cache)) == 3
+
+
+def test_the_old_text_of_a_file_that_can_no_longer_be_read_goes(world):
+    root, cache = _folder(world), world / "shared"
+    dict(DocumentTexts(root, extract=Recorder(), cache=cache).items())
+    first = sorted(root.glob("*"))[0]
+    first.write_bytes(b"locked with a password now")
+
+    def extract(path):
+        if path == first:
+            raise ValueError("locked")
+        return "text"
+
+    dict(DocumentTexts(root, extract=extract, cache=cache).items())
+    kept = {json.loads(f.read_text())["path"] for f in cache.glob("*.json")}
+    assert kept and first.name not in kept

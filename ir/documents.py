@@ -9,7 +9,8 @@ file mapping:
   pass your own to use another converter. No LLM is involved.
 - **Extracted text is cached outside the indexed folder** (under ``ir``'s cache
   directory by default), keyed by path, size and modification time, so a rebuild
-  re-extracts only the files that changed.
+  re-extracts only the files that changed. A full pass drops the entries of files that
+  are gone or were changed since.
 - **A file that cannot be read does not fail the build, nor drop what was indexed.** A
   scanned PDF with no text, a password-protected file or a corrupt one is skipped and
   listed in :attr:`DocumentTexts.failures` with the reason; its earlier index records
@@ -136,6 +137,8 @@ class DocumentTexts(Mapping):
         self.on_progress = on_progress
         self.failures: dict[str, str] = {}
         self.extracted = 0  # files the extractor ran on (not served from the cache)
+        self._own_cache = cache is True  # a cache folder no other root shares
+        self._used: set[str] = set()  # names of the cache entries this pass used
         if cache is True:
             digest = hashlib.sha256(os.fsencode(self.root)).hexdigest()[:12]
             self.cache_dir: Path | None = (
@@ -236,8 +239,41 @@ class DocumentTexts(Mapping):
         cached.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=cached.parent, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"path": rel, "text": text}, f)
+            json.dump({"root": str(self.root), "path": rel, "text": text}, f)
         os.replace(tmp, cached)  # a killed run never leaves a half-written entry
+
+    def _prune_cache(self, current: set[str]) -> None:
+        """Drop the entries of this folder's files that are gone or changed since.
+
+        ``current`` names the entries the pass used, which are not read again. An entry
+        of an excluded file that is still there stays (another corpus may read it), and
+        so does one of another folder sharing the cache.
+        """
+        if self.cache_dir is None or not self.cache_dir.is_dir():
+            return
+        for cached in self.cache_dir.glob("*.json"):
+            if cached.name in current:
+                continue
+            entry = self._read_cache(cached) or {}
+            rel = entry.get("path")
+            # An entry written before the root was recorded: the default cache folder
+            # holds one root, another one cannot be told.
+            root = entry.get("root", str(self.root) if self._own_cache else None)
+            if not rel or root != str(self.root):
+                continue
+            try:
+                latest = self._cache_file(rel, (self.root / rel).stat())
+            except (FileNotFoundError, NotADirectoryError):
+                if rel in self.failures:  # listed, then gone: a volume unmounted?
+                    continue
+                latest = None
+            except OSError:  # cannot tell
+                continue
+            if latest is None or latest.name != cached.name:
+                try:
+                    cached.unlink()
+                except OSError:  # gone already, or open elsewhere on Windows
+                    pass
 
     def _text_of(self, rel: str) -> str | None:
         """The text of ``rel`` (cached or extracted); ``None`` and a failure on error.
@@ -250,6 +286,8 @@ class DocumentTexts(Mapping):
         try:
             stat = path.stat()
             cached = self._cache_file(rel, stat)
+            if cached is not None:
+                self._used.add(cached.name)
             entry = (
                 self._read_cache(cached)
                 if cached is not None and cached.is_file()
@@ -300,6 +338,7 @@ class DocumentTexts(Mapping):
         documents and none could be read: a build must not prune an index over that.
         """
         self.failures = {}
+        self._used = set()
         paths = self._paths()
         yielded = 0
         for done, rel in enumerate(paths, 1):
@@ -314,6 +353,8 @@ class DocumentTexts(Mapping):
             if text is not None:
                 yielded += 1
                 yield rel, text
+        if paths:  # an empty folder may be a volume that is not mounted
+            self._prune_cache(self._used)
         if paths and not yielded:
             reasons = sorted({r.split(":")[0] for r in self.failures.values()})[:3]
             raise DocumentExtractionError(

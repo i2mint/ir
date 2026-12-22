@@ -544,12 +544,16 @@ def strategy_normalizer(strategy) -> Callable[[str], str] | str | None:
     >>> strategy_normalizer(Fields(fields=["about"])) is None
     True
     """
-    normalize = getattr(strategy, "normalize", None)
-    if normalize is not None:
-        return normalize
+    return getattr(normalizing_strategy(strategy), "normalize", None)
+
+
+def normalizing_strategy(strategy) -> Any:
+    """The strategy that normalizes in *strategy*: itself, or one it wraps (else ``None``)."""
+    if getattr(strategy, "normalize", None) is not None:
+        return strategy
     for value in vars(strategy).values() if hasattr(strategy, "__dict__") else ():
         if value is not strategy and hasattr(value, "decompose"):
-            found = strategy_normalizer(value)
+            found = normalizing_strategy(value)
             if found is not None:
                 return found
     return None
