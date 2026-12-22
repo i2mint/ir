@@ -27,9 +27,9 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from .config import registry_path
+from .config import data_dir, registry_path
 from .sources import CorpusSource
-from .visibility import validate_audience
+from .visibility import DFLT_VISIBILITY, validate_audience
 
 PRESETS = ("skills", "packages", "reports", "sessions")
 
@@ -76,8 +76,9 @@ def register(
       (``fusion``, ``surface_weights``), used when a caller passes none; unknown keys
       are rejected here (see :mod:`ir.search_defaults`).
     - ``visibility`` — the widest audience the corpus is for (``owner``, ``relay`` or
-      ``public``; see :mod:`ir.visibility`). Registering a corpus again without it takes
-      the label off, so a corpus whose content changed is its owner's until labelled.
+      ``public``; see :mod:`ir.visibility`). Registering a corpus again without it keeps
+      the label if nothing else changes; a labelled corpus that is redefined becomes its
+      owner's until it is labelled again.
 
     Entries written by older ``ir`` (none of these keys) keep working unchanged.
     """
@@ -115,6 +116,10 @@ def register(
         entry["visibility"] = validate_audience(visibility, what="visibility")
 
     entries = _load()
+    before = entries.get(name) or {}
+    if visibility is None and "visibility" in before:
+        same = {k: v for k, v in before.items() if k != "visibility"} == entry
+        entry["visibility"] = before["visibility"] if same else DFLT_VISIBILITY
     entries[name] = entry
     _save(entries)
     return entries[name]
@@ -123,17 +128,24 @@ def register(
 def set_visibility(name: str, visibility: str) -> None:
     """Label the corpus ``name`` with the widest audience it is for.
 
-    A preset that is not registered yet is registered with its defaults; any other
-    unknown name is a ``KeyError``.
+    A preset that was built and never registered is registered, as one that is only built
+    by hand: a label must not start background work. Any other unregistered name is a
+    ``KeyError``.
     """
     validate_audience(visibility, what="visibility")
     if get(name) is None:
-        if name not in PRESETS:
-            raise KeyError(f"no corpus is registered as {name!r}")
-        register(name, name)
+        if name not in PRESETS or name not in built_presets():
+            raise KeyError(f"no corpus is registered or built as {name!r}")
+        register(name, name, maintenance={"reindex": {"on": "manual"}})
     entries = _load()
     entries[name]["visibility"] = visibility
     _save(entries)
+
+
+def built_presets() -> list[str]:
+    """The presets with a built corpus on this machine, registered or not."""
+    folder = data_dir() / "corpora"
+    return [name for name in PRESETS if (folder / name).is_dir()]
 
 
 def registered() -> dict[str, Any]:

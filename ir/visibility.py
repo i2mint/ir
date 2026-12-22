@@ -9,8 +9,8 @@ Three audiences, each seeing less than the one before it:
 A corpus is labelled with the widest audience it is for: ``public`` is open to all three,
 ``owner`` to its owner alone. The label is set on the corpus (``ir visibility NAME relay``,
 or ``ir.registry.register(..., visibility=)``) or on a scope that names it (``visibility``
-in ``scopes.toml``). Where several apply the strictest holds, and a corpus that nobody
-labelled is the owner's.
+in ``scopes.toml``). Where several apply the strictest holds. What nobody labelled is the owner's, and so are a
+corpus missing from the registry and a label that cannot be read.
 
 Who is asking is for the caller to say: ``ir.find.find(query, audience="relay")`` leaves
 out every corpus not open to that audience, before opening it. Without ``audience``
@@ -20,8 +20,10 @@ private items of a mixed corpus from the others, and only ``find`` reads it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
+
+from .config import safe_name
 
 #: The audiences, from the one that sees most to the one that sees least.
 AUDIENCES = ("owner", "relay", "public")
@@ -54,36 +56,41 @@ def is_open_to(visibility: str, audience: str) -> bool:
 def visibility_of(
     corpus: str,
     *,
-    scopes: Mapping[str, Any] | None = None,
+    scopes: Iterable[Any] | None = None,
     registered: Mapping[str, Any] | None = None,
 ) -> str:
     """The label of ``corpus``: the strictest of its own and of the scopes naming it.
 
     ``scopes`` (default: the configured ones) and ``registered`` (default: the registry)
-    are what is read.
+    are what is read. Two names that are kept in one folder are one corpus here.
 
     >>> from ir.scopes import Scope
-    >>> scopes = {"s": Scope("s", ("notes", "blog"), visibility="public")}
-    >>> visibility_of("blog", scopes=scopes, registered={})
-    'public'
-    >>> visibility_of("notes", scopes=scopes, registered={"notes": {"visibility": "relay"}})
-    'relay'
-    >>> visibility_of("other", scopes=scopes, registered={})
-    'owner'
+    >>> scopes = [Scope("s", ("notes", "blog", "gone"), visibility="public")]
+    >>> entries = {"notes": {"visibility": "relay"}, "blog": {}}
+    >>> [visibility_of(c, scopes=scopes, registered=entries) for c in ("notes", "blog", "gone")]
+    ['relay', 'public', 'owner']
     """
     if scopes is None:
         from .scopes import load_scopes
 
-        scopes = load_scopes()
+        scopes = load_scopes().values()
     if registered is None:
         from .registry import registered as read_registry
 
         registered = read_registry()
-    labels = [(registered.get(corpus) or {}).get("visibility")]
-    labels += [
-        getattr(s, "visibility", None) for s in scopes.values() if corpus in s.corpora
-    ]
-    labels = [label for label in labels if label is not None]
-    if not labels or not set(labels) <= set(AUDIENCES):
+    if not isinstance(registered, Mapping) or corpus not in registered:
+        return DFLT_VISIBILITY
+    folder = safe_name(corpus)
+    labels = []
+    for name, entry in registered.items():
+        if safe_name(name) == folder:
+            if not isinstance(entry, Mapping):
+                return DFLT_VISIBILITY
+            if "visibility" in entry:
+                labels.append(entry["visibility"])
+    for scope in scopes:
+        if scope.visibility is not None and folder in map(safe_name, scope.corpora):
+            labels.append(scope.visibility)
+    if not labels or any(label not in AUDIENCES for label in labels):
         return DFLT_VISIBILITY
     return min(labels, key=AUDIENCES.index)

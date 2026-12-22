@@ -713,6 +713,9 @@ def drop_excluded(
     return kept, len(hits) - len(kept)
 
 
+_NOT_BUILT = "no requested scope is built on this machine"
+
+
 def find(
     query: str,
     *,
@@ -767,8 +770,9 @@ def find(
     ``audience`` (``"owner"``, ``"relay"`` or ``"public"``) says who will see the
     result, and leaves out every corpus not open to them (:mod:`ir.visibility`: a corpus
     nobody labelled is the owner's). ``None`` leaves out none. For an audience other than
-    the owner the result says how many corpora were left out, not which, and does not
-    name the query variants; the log has both. Local paths are still in the hits.
+    the owner the result says how many corpora were left out, not which, and gives no
+    detail of a failure or of the query variants; the log has them. It still names the
+    scopes it searched and gives the local paths of its hits.
 
     A failed search is returned (``outcome="error"``, ``error``), not raised. One record
     goes to ``log`` (default: the install's query log; ``None``: no record); its id is
@@ -776,29 +780,35 @@ def find(
     and ``query_id`` is ``None``.
     """
     started = time.perf_counter()
-    if scopes is None:
-        scopes = load_scopes()
-        if default_scopes is None and not split_names(scope):
-            default_scopes = default_scope_names(scopes=scopes)
     to_others = audience is not None and validate_audience(audience) != "owner"
-    try:
-        scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
-    except ValueError:
-        if to_others:  # the message lists the scopes there are
-            raise ValueError("an unknown scope was asked for") from None
-        raise
-    kinds = corpus_kinds(scopes, scope_names)
     withheld: list[str] = []
-    if to_others:
-        entries = registered()
-        withheld = [
-            name
-            for name in kinds
-            if not is_open_to(
-                visibility_of(name, scopes=scopes, registered=entries), audience
-            )
-        ]
-        kinds = {name: kind for name, kind in kinds.items() if name not in withheld}
+    try:
+        given_scopes = scopes
+        if scopes is None:
+            scopes = load_scopes()
+            if default_scopes is None and not split_names(scope):
+                default_scopes = default_scope_names(scopes=scopes)
+        scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
+        kinds = corpus_kinds(scopes, scope_names)
+        if to_others:
+            labelled = list(scopes.values())
+            if given_scopes is not None:  # what the owner configured holds as well
+                labelled += load_scopes().values()
+            entries = registered()
+            withheld = [
+                name
+                for name in kinds
+                if not is_open_to(
+                    visibility_of(name, scopes=labelled, registered=entries), audience
+                )
+            ]
+            kinds = {name: kind for name, kind in kinds.items() if name not in withheld}
+    except (ValueError, RuntimeError, OSError):
+        if to_others:  # the message names the scopes there are
+            raise ValueError(
+                "an unknown scope was asked for, or the scopes config has an error"
+            ) from None
+        raise
 
     opened: dict[str, Any] = {}
     skipped_corpora: list[str] = []
@@ -872,17 +882,16 @@ def find(
                 outcome = "abstained"
         except Exception as e:  # the facade reports a failure; it does not raise it
             outcome, error, hits = "error", f"{type(e).__name__}: {e}", []
-    elif not withheld:
-        notes.append("no requested scope is built on this machine")
-    if withheld:
-        notes.append(f"{len(withheld)} corpora not open to this audience were left out")
+    elif kinds or not withheld:
+        notes.append(_NOT_BUILT)
     if broken:
         notes.append(
             "broken (could not open): "
             + "; ".join(f"{n} ({why})" for n, why in broken.items())
         )
 
-    if len(variants) > 1 and not to_others:
+    n_failed = len(notes)
+    if len(variants) > 1:
         notes.append(
             "query variants also searched: " + "; ".join(map(repr, variants[1:]))
         )
@@ -925,6 +934,18 @@ def find(
         audience=audience,
         withheld_corpora=withheld or None,
     )
+    if to_others:  # the log has the details: they may quote what was left out
+        notes = []
+        if broken or (opened and n_failed):
+            notes.append("part of the search failed")
+        elif kinds and not opened:
+            notes.append(_NOT_BUILT)
+        if withheld:
+            notes.append(
+                f"corpora of these scopes not open to this audience: {len(withheld)}"
+            )
+        note = " | ".join(notes)
+        error = error and error.partition(":")[0]
     return FindResult(
         query=query,
         query_id=query_id,

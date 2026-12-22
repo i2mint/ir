@@ -44,6 +44,17 @@ DFLT_CHAIN_WINDOW_S = 300
 MISS_OUTCOMES = ("zero", "abstained", "timeout", "error")
 
 
+def _is_miss(record: Mapping[str, Any]) -> bool:
+    """Whether a search missed by itself.
+
+    One that found nothing because corpora were withheld from its audience did not.
+    """
+    outcome = record.get("outcome")
+    if outcome in ("zero", "abstained") and record.get("withheld_corpora"):
+        return False
+    return outcome in MISS_OUTCOMES
+
+
 class QueryLog(Protocol):
     """What ``ir`` needs from a log: append a record, iterate records oldest first."""
 
@@ -379,7 +390,7 @@ def _asks_again(prev: dict, r: dict, window_s: float, flagged: set[str]) -> bool
     """``r`` reformulates ``prev``: soon after it, and after a miss or on a shared word."""
     if _epoch(r.get("ts")) - _epoch(prev.get("ts")) > window_s:
         return False
-    missed = prev.get("outcome") in MISS_OUTCOMES or prev.get("query_id") in flagged
+    missed = _is_miss(prev) or prev.get("query_id") in flagged
     return missed or bool(_words(prev.get("query")) & _words(r.get("query")))
 
 
@@ -444,7 +455,7 @@ def misses(
         since_s=since_s,
         window_s=window_s,
         n_searches=len(searches),
-        failed=[r for r in searches if r.get("outcome") in MISS_OUTCOMES],
+        failed=[r for r in searches if _is_miss(r)],
         chains=_chains(searches, window_s, flagged),
         feedback=[
             {**f, "search": by_id.get(f.get("query_id"))} for f in feedback_records

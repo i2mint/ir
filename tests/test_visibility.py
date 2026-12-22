@@ -74,12 +74,14 @@ def test_a_withheld_corpus_is_neither_opened_nor_looked_up_nor_named(world):
 
     log = MemoryLog()
     # the id is typed in full, which finds a thing that ranking left out
-    result = _find("mine-tea", audience="relay", open_corpus=spy, log=log)
+    result = _find(
+        "mine-tea", audience="relay", scope="all_notes", open_corpus=spy, log=log
+    )
     assert "mine" not in opened
     shown = result.to_dict()
     assert shown.pop("query") == "mine-tea"
     assert "mine" not in json.dumps(shown) and "private" not in json.dumps(shown)
-    assert "1 corpora not open to this audience" in result.note
+    assert result.note == "corpora of these scopes not open to this audience: 1"
     (record,) = log
     assert record["withheld_corpora"] == ["mine"] and record["audience"] == "relay"
 
@@ -87,8 +89,10 @@ def test_a_withheld_corpus_is_neither_opened_nor_looked_up_nor_named(world):
 def test_a_scope_withheld_whole_is_not_called_unbuilt(world):
     result = _find(audience="public", scope="private")
     assert result.hits == [] and result.outcome == "zero"
-    assert "not built" not in str(result) and "left out" in result.note
-    assert _find(audience="public", scope="ghosts").skipped_scopes == ["ghosts"]
+    assert "not built" not in str(result) and "audience: 1" in result.note
+    ir.registry.register("never_built", "records", fetcher="unused:records")
+    ghosts = _find(audience="public", scope="ghosts")
+    assert ghosts.skipped_scopes == ["ghosts"] and "is built" in ghosts.note
 
 
 def test_an_unknown_scope_does_not_list_the_others(world):
@@ -123,15 +127,27 @@ def test_the_strictest_label_holds(own, scope):
         "b": Scope("b", ("c",)),
         "other": Scope("other", ("d",), visibility="owner"),
     }
-    label = visibility_of("c", scopes=scopes, registered={"c": {"visibility": own}})
+    entry = {"visibility": own} if own else {}
+    label = visibility_of("c", scopes=scopes.values(), registered={"c": entry})
     given = [x for x in (own, scope) if x]
     assert label == (min(given, key=AUDIENCES.index) if given else "owner")
 
 
-def test_a_label_nobody_knows_is_the_owners():
-    entry = {"c": {"visibility": "team"}}
-    scopes = {"a": Scope("a", ("c",), visibility="public")}
-    assert visibility_of("c", scopes=scopes, registered=entry) == "owner"
+@pytest.mark.parametrize(
+    "registry",
+    [
+        {"c": {"visibility": "team"}},
+        {"c": {"visibility": None}},
+        {"c": {"visibility": ["public"]}},
+        {"c": "public"},
+        {},
+        ["c"],
+        {"c": {}, "c!": {"visibility": "owner"}},  # kept in the same folder
+    ],
+)
+def test_what_cannot_be_read_is_the_owners(registry):
+    scopes = [Scope("a", ("c",), visibility="public")]
+    assert visibility_of("c", scopes=scopes, registered=registry) == "owner"
     assert not is_open_to("team", "relay")
 
 
@@ -142,11 +158,63 @@ def test_labels_are_kept_and_validated(world):
         ir.registry.set_visibility("blog", "all")
     with pytest.raises(KeyError):
         ir.registry.set_visibility("nope", "relay")
-    ir.registry.set_visibility("skills", "relay")  # a preset nobody registered yet
-    assert ir.registry.get("skills")["kind"] == "skills"
-    # a new definition is not covered by the old label
     ir.registry.register("blog", "records", fetcher="unused:records")
-    assert visibility_of("blog", scopes={}) == "owner"
+    assert visibility_of("blog") == "public"  # the same definition again
+
+
+def test_a_redefined_corpus_is_closed_even_under_an_open_scope(world):
+    scopes = {"s": Scope("s", ("mine", "blog"), visibility="public")}
+    ir.registry.set_visibility("mine", "owner")
+    for fetcher in ("unused:records", "other:records"):
+        ir.registry.register("mine", "records", fetcher=fetcher)
+        assert _sources(_find(audience="public", scopes=scopes)) == {"blog"}
+    ir.registry.register("blog", "records", fetcher="other:records")
+    assert _sources(_find(audience="public", scopes=scopes)) == set()
+
+
+def test_labelling_a_preset_starts_no_background_work(world):
+    with pytest.raises(KeyError):
+        ir.registry.set_visibility("sessions", "owner")  # never built here
+    assert ir.registry.get("sessions") is None
+    (world / "data" / "corpora" / "sessions").mkdir()
+    ir.registry.set_visibility("sessions", "owner")
+    entry = ir.registry.get("sessions")
+    assert entry["kind"] == "sessions"
+    assert entry["maintenance"]["reindex"]["on"] == "manual"
+
+
+def test_a_configured_label_holds_for_scopes_given_in_the_call(world):
+    (world / "scopes.toml").write_text(
+        '[scopes.notes]\ncorpora = ["blog"]\nvisibility = "owner"\n'
+    )
+    assert _sources(_find(audience="public")) == set()
+
+
+def test_errors_do_not_tell_others_what_they_quote(world):
+    (world / "scopes.toml").write_text(
+        '[scopes.lawsuit]\ncorpora = ["mine"]\nvisibility = "all"\n'
+    )
+    with pytest.raises(ValueError) as error:
+        _find(audience="public", scopes=None)
+    assert "lawsuit" not in str(error.value)
+    (world / "scopes.toml").write_text("")
+
+    def failing(corpora, query, **kw):
+        raise ValueError("cannot parse 'a private nickname'")
+
+    log = MemoryLog()
+    result = _find(audience="public", search=failing, log=log)
+    assert "nickname" not in json.dumps(result.to_dict()) + str(result)
+    assert "nickname" in json.dumps(next(iter(log)))
+
+
+def test_a_search_with_nothing_open_to_it_is_no_miss(world):
+    from ir.querylog import misses
+
+    log = MemoryLog()
+    _find("tea", audience="public", scope="private", log=log)
+    _find("zzzz", scope="private", log=log)
+    assert [r["query"] for r in misses(log).failed] == ["zzzz"]
 
 
 def test_a_scope_is_labelled_in_the_config(world):
@@ -164,6 +232,8 @@ def test_cli(world):
 
     assert cli.visibility().split() == "public blog owner mine relay shared".split()
     assert cli.visibility("mine", "relay").split() == ["relay", "mine"]
+    with pytest.raises(SystemExit, match="no corpus is registered or built"):
+        cli.visibility("nope")
     with pytest.raises(SystemExit, match="must be one of"):
         cli.visibility("mine", "everyone")
     (world / "scopes.toml").write_text('[scopes.notes]\ncorpora = ["mine", "blog"]\n')
