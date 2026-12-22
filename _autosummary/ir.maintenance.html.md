@@ -86,7 +86,7 @@ Where the single-run lock lives (regenerable, so the cache dir).
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### ir.maintenance.maintain(name=None, , all=False, now=None, dry_run=False, progress=None)
+### ir.maintenance.maintain(name=None, `*`, all=False, now=None, dry_run=False, progress=None)
 
 Run due background work for one corpus (*name*) or every registered one (*all*).
 
@@ -105,7 +105,7 @@ and finishes, so a long run leaves a trail in the scheduled job’s log.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`MaintenanceResult`](#ir.maintenance.MaintenanceResult)]
 
-### ir.maintenance.maintain_corpus(name, , now=None, dry_run=False, full=True)
+### ir.maintenance.maintain_corpus(name, `*`, now=None, dry_run=False, full=True)
 
 Do the due background work for one corpus (idempotent).
 
@@ -116,7 +116,7 @@ whether a (synopsis-aware) reindex is due *and* permitted now, and — unless
 * **Return type:**
   [`MaintenanceResult`](#ir.maintenance.MaintenanceResult)
 
-### ir.maintenance.single_run(, path=None, stale_after=None)
+### ir.maintenance.single_run(`*`, path=None, stale_after=None)
 
 Hold the maintenance lock, or raise [`MaintenanceBusy`](#ir.maintenance.MaintenanceBusy).
 
@@ -131,7 +131,7 @@ menu suggests while the agent may be mid-run.
 A lock whose owning process is gone, or which is older than *stale_after*, is
 reclaimed — a killed run must not wedge maintenance forever.
 
-### ir.maintenance.stuck_run_problem(every_minutes, , path=None, now=None, stuck_intervals=3)
+### ir.maintenance.stuck_run_problem(every_minutes, `*`, path=None, now=None, stuck_intervals=3)
 
 A warning if a live maintenance run has outlived *stuck_intervals* intervals.
 

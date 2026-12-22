@@ -83,7 +83,7 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
 * **Return type:**
   [`Corpus`](#ir.index.Corpus)
 
-### ir.index.open_corpus(name, , embedder=None, query_normalize=None)
+### ir.index.open_corpus(name, `*`, embedder=None, query_normalize=None)
 
 Reopen a previously built corpus by name.
 

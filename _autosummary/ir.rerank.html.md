@@ -84,7 +84,7 @@ The cross-encoder `rerank="cross-encoder"` resolves to (ef’s default).
 
 The built-in `rerank_text` choices (a callable is also accepted).
 
-### ir.rerank.calibration_key(mode, tag=None, , fusion=None, weights=None)
+### ir.rerank.calibration_key(mode, tag=None, `*`, fusion=None, weights=None)
 
 The key an abstention floor is stored and loaded under.
 
@@ -117,7 +117,7 @@ Does `tag` rest on an unnamed callable (so its calibration key may collide)?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### ir.rerank.passage_texts(corpus, candidates, rerank_text='surface', , max_chars=2000)
+### ir.rerank.passage_texts(corpus, candidates, rerank_text='surface', `*`, max_chars=2000)
 
 The text the reranker scores for each candidate’s store `meta` row.
 
@@ -131,7 +131,7 @@ meta)`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.rerank.rerank_tag(reranker, rerank_text='surface', , max_chars=2000)
+### ir.rerank.rerank_tag(reranker, rerank_text='surface', `*`, max_chars=2000)
 
 A short, key-safe identity for one reranked configuration (`None` if no rerank).
 
@@ -167,7 +167,7 @@ ValueError: unknown rerank spec 'nope'; expected a callable, 'cross-encoder' or 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.rerank.spec_tag(spec, rerank_text='surface', , max_chars=2000)
+### ir.rerank.spec_tag(spec, rerank_text='surface', `*`, max_chars=2000)
 
 The tag a `rerank` spec *would* get, without loading a model; `None` if the
 spec cannot run here (a `"cross-encoder"` spec whose extra is not installed).

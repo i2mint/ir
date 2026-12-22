@@ -44,7 +44,7 @@ Fraction of should-index files that are actually indexed (1.0 = full).
 
 On-disk files that pass the inclusion rule (indexed + missing).
 
-### ir.coverage.packages_coverage(name='packages', , repo_dirs=None, indexed_paths=None, exclude=None)
+### ir.coverage.packages_coverage(name='packages', `*`, repo_dirs=None, indexed_paths=None, exclude=None)
 
 Diff the repo directories on disk against the built `name` packages corpus.
 
@@ -58,7 +58,7 @@ disk but not searchable: a `discover` that misses it is then a stale index
 * **Return type:**
   [`CoverageReport`](#ir.coverage.CoverageReport)
 
-### ir.coverage.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
+### ir.coverage.reports_coverage(name='reports', `*`, projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
 
 Diff the reports docs tree on disk against the built `name` corpus.
 

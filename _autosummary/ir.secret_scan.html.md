@@ -64,7 +64,7 @@ PEM body; a query string or fragment can carry a real key, and gets every patter
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.secret_scan.redact_values(value, redact, , by_key=None)
+### ir.secret_scan.redact_values(value, redact, `*`, by_key=None)
 
 `redact` applied to every string inside `value` (keys included).
 

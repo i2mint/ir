@@ -100,7 +100,7 @@ Reads `state` and `time` (ISO 8601 text) from hits that have them.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.tiers.query_words(query, , lower=True)
+### ir.tiers.query_words(query, `*`, lower=True)
 
 The words of `query` without surrounding punctuation, lowercased by default.
 

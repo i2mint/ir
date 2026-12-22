@@ -161,7 +161,7 @@ the label every [`regressions()`](#ir.eval.ComparisonReport.regressions) check c
 * **Type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
-#### regressions(, threshold=0, baseline=None)
+#### regressions(`*`, threshold=0, baseline=None)
 
 Named packages that got WORSE than `baseline` — drives a pytest gate.
 
@@ -695,7 +695,7 @@ Inverse of [`to_dict()`](#ir.eval.PackageRelevanceCase.to_dict); rejects any lev
 * **Return type:**
   [`PackageRelevanceCase`](#ir.eval.PackageRelevanceCase)
 
-#### gain(theme, , gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0})
+#### gain(theme, `*`, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0})
 
 The graded gain for `theme` under `gains` (default [`LEVEL_GAINS`](#ir.eval.LEVEL_GAINS)).
 
@@ -886,7 +886,7 @@ case counts (echoed
 from the reports; selection metrics share the `n_gold_retrieved`
 denominator, so it is surfaced here too).
 
-#### best(metric=None, , minimize=None)
+#### best(metric=None, `*`, minimize=None)
 
 The grid point that optimizes `metric` (default [`objective`](#ir.eval.SelectionSweep.objective)).
 
@@ -901,7 +901,7 @@ commits beat more (ir_01 §3). `minimize` is inferred from the metric
 * **Return type:**
   [`SelectionGridPoint`](#ir.eval.SelectionGridPoint)
 
-#### frontier(, x='selection_recall', y='selection_precision')
+#### frontier(`*`, x='selection_recall', y='selection_precision')
 
 The Pareto-optimal points trading `x` off against `y` (both maximized).
 
@@ -912,7 +912,7 @@ as “smaller is better” automatically. Returned sorted by `x` ascending.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SelectionGridPoint`](#ir.eval.SelectionGridPoint)]
 
-#### table(, sort_by=None)
+#### table(`*`, sort_by=None)
 
 A human-readable grid table, one row per setting (best objective first).
 
@@ -929,7 +929,7 @@ JSON-serializable form: the grid, the best point, and the config.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.eval.as_doc_retriever(corpus, , mode='hybrid', surfaces=None, \*\*search_kw)
+### ir.eval.as_doc_retriever(corpus, `*`, mode='hybrid', surfaces=None, \*\*search_kw)
 
 Adapt an `ir` corpus to `ef`’s retriever contract.
 
@@ -948,7 +948,7 @@ string straight to a document id), so the returned callable can be handed to
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### ir.eval.calibrate_min_score(corpus, cases, , mode='hybrid', k=10, surfaces=None, sensitivity_weight=0.5, floor_grid=None, persist=False, \*\*search_kw)
+### ir.eval.calibrate_min_score(corpus, cases, `*`, mode='hybrid', k=10, surfaces=None, sensitivity_weight=0.5, floor_grid=None, persist=False, \*\*search_kw)
 
 Calibrate the absolute abstention `min_score` floor for one `mode`.
 
@@ -983,7 +983,7 @@ class was missing). Generate abstention cases with [`ir.eval_gen`](ir.eval_gen.h
 * **Returns:**
   a [`MinScoreCalibration`](#ir.eval.MinScoreCalibration).
 
-### ir.eval.compare_indexings(corpora, cases, , themes, probes, k=20, named_sets=None, mode='hybrid', rank_depth=1000, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0}, surfaces=None, search_kw_by_label=None, \*\*search_kw)
+### ir.eval.compare_indexings(corpora, cases, `*`, themes, probes, k=20, named_sets=None, mode='hybrid', rank_depth=1000, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0}, surfaces=None, search_kw_by_label=None, \*\*search_kw)
 
 A/B (or N-way) regression gate over indexing / embedder configurations.
 
@@ -1025,7 +1025,7 @@ The set of `artifact_id`s present in a built corpus.
 * **Return type:**
   [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.eval.derive_named_sets(cases, theme, , observed_floor, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0})
+### ir.eval.derive_named_sets(cases, theme, `*`, observed_floor, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0})
 
 Derive the [`NamedSets`](#ir.eval.NamedSets) for `theme` deterministically from labels.
 
@@ -1052,7 +1052,7 @@ unless a `strategy` is passed in `kwargs`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.eval.distractor_robustness_curve(scope, probes, , strategy=None, embedder='light', mode='dense', sizes=(1, 4, 8, 16, 32, 64, 128), trials=20, seed=0, k=1)
+### ir.eval.distractor_robustness_curve(scope, probes, `*`, strategy=None, embedder='light', mode='dense', sizes=(1, 4, 8, 16, 32, 64, 128), trials=20, seed=0, k=1)
 
 Retrieval accuracy as the catalog grows — the needle-in-a-haystack curve.
 
@@ -1091,7 +1091,7 @@ the corpus could supply.
   `{N: accuracy}` for each *achievable* `N` (the requested sizes capped
   at `len(scope)` and de-duplicated).
 
-### ir.eval.evaluate_discovery(corpus, cases, , k_values=(1, 5, 10), primary_k=10, metrics=('ndcg', 'recall', 'precision', 'mrr', 'map'), mode='hybrid', surfaces=None, abstain_threshold=None, \*\*search_kw)
+### ir.eval.evaluate_discovery(corpus, cases, `*`, k_values=(1, 5, 10), primary_k=10, metrics=('ndcg', 'recall', 'precision', 'mrr', 'map'), mode='hybrid', surfaces=None, abstain_threshold=None, \*\*search_kw)
 
 Score a corpus against `cases` — metrics, failure taxonomy, abstention.
 
@@ -1121,7 +1121,7 @@ path) *and* the capability-discovery extras in one pass.
   (unlike [`retrieval_report()`](#ir.eval.retrieval_report), which raises `ValueError` on that
   input).
 
-### ir.eval.evaluate_named_sets(corpus, named_sets, theme=None, , probe, mode='hybrid', k=10, surfaces=None, \*\*search_kw)
+### ir.eval.evaluate_named_sets(corpus, named_sets, theme=None, `*`, probe, mode='hybrid', k=10, surfaces=None, \*\*search_kw)
 
 Score one theme’s named distractor / hard-positive sets with a single probe.
 
@@ -1134,7 +1134,7 @@ a number is always auditable back to specific packages. `theme` defaults to
 * **Return type:**
   [`NamedSetReport`](#ir.eval.NamedSetReport)
 
-### ir.eval.evaluate_selection(corpus, cases, , strategy='conservative', mode='hybrid', k=10, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, \*\*search_kw)
+### ir.eval.evaluate_selection(corpus, cases, `*`, strategy='conservative', mode='hybrid', k=10, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, \*\*search_kw)
 
 Score a selector against `cases` — selection quality, isolated.
 
@@ -1164,7 +1164,7 @@ having surfaced the gold among those `k` — so a low value means the
 * **Returns:**
   a [`SelectionReport`](#ir.eval.SelectionReport).
 
-### ir.eval.fp_rate_on_distractors(ranking, distractor_ids, , k)
+### ir.eval.fp_rate_on_distractors(ranking, distractor_ids, `*`, k)
 
 Fraction of named distractors that appear in the top-`k` of `ranking`.
 
@@ -1182,7 +1182,7 @@ Count of artifacts at each level for `theme` (every level represented).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### ir.eval.load_calibration(corpus, mode, , rerank=None, rerank_text='surface', rerank_max_chars=2000, fusion=None, surface_weights=None)
+### ir.eval.load_calibration(corpus, mode, `*`, rerank=None, rerank_text='surface', rerank_max_chars=2000, fusion=None, surface_weights=None)
 
 Load a persisted [`MinScoreCalibration`](#ir.eval.MinScoreCalibration) for `(corpus, mode)`.
 
@@ -1222,14 +1222,14 @@ needs that is not on a per-artifact case.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.eval.recall_on_hard_positives(ranking, hard_positive_ids, , k)
+### ir.eval.recall_on_hard_positives(ranking, hard_positive_ids, `*`, k)
 
 Fraction of named hard-positives in the top-`k` (duplicate ids counted once).
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### ir.eval.retrieval_report(corpus, cases, , k_values=(1, 5, 10), metrics=('ndcg', 'recall', 'precision', 'mrr', 'map'), mode='hybrid', surfaces=None, limit=None, \*\*search_kw)
+### ir.eval.retrieval_report(corpus, cases, `*`, k_values=(1, 5, 10), metrics=('ndcg', 'recall', 'precision', 'mrr', 'map'), mode='hybrid', surfaces=None, limit=None, \*\*search_kw)
 
 Score a corpus’s retrieval against the cases — the pure-`ef` path.
 
@@ -1249,7 +1249,7 @@ For the richer report (taxonomy + abstention) use [`evaluate_discovery()`](#ir.e
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### ir.eval.save_cases(cases, path, , meta=None)
+### ir.eval.save_cases(cases, path, `*`, meta=None)
 
 Write `cases` to a JSONL file (one case per line).
 
@@ -1260,7 +1260,7 @@ the corpus snapshot they were generated against.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.eval.save_package_cases(cases, path, , meta=None)
+### ir.eval.save_package_cases(cases, path, `*`, meta=None)
 
 Write [`PackageRelevanceCase`](#ir.eval.PackageRelevanceCase)s to JSONL (mirrors [`save_cases()`](#ir.eval.save_cases)).
 
@@ -1271,7 +1271,7 @@ per-theme probe text (`probes`) and the corpus signature
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.eval.score_ranking(ranking, cases, theme, , k, named_sets=None, scores=None, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0})
+### ir.eval.score_ranking(ranking, cases, theme, `*`, k, named_sets=None, scores=None, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0})
 
 One theme ranking’s graded metrics, and where each named id landed.
 
@@ -1295,7 +1295,7 @@ position.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
-### ir.eval.sweep_selector(corpus, cases, , strategy='conservative', mode='hybrid', k=10, surfaces=None, max_k_grid=(1, 2, 3, 5, 8), rel_grid=(0.4, 0.5, 0.6, 0.7, 0.8, 0.9), min_score_grid=(None,), gap_ratio=0.5, objective='selection_f1', \*\*search_kw)
+### ir.eval.sweep_selector(corpus, cases, `*`, strategy='conservative', mode='hybrid', k=10, surfaces=None, max_k_grid=(1, 2, 3, 5, 8), rel_grid=(0.4, 0.5, 0.6, 0.7, 0.8, 0.9), min_score_grid=(None,), gap_ratio=0.5, objective='selection_f1', \*\*search_kw)
 
 Tune the selector: score a grid of commit knobs against the cases.
 
@@ -1329,7 +1329,7 @@ ranking) and the cached candidates are reused across the whole grid, so a
   a [`SelectionSweep`](#ir.eval.SelectionSweep) (`.best()` / `.frontier()` / `.table()` /
   `.to_dict()`).
 
-### ir.eval.to_graded_qrels(cases, theme, , probe=None, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0}, query_id=None)
+### ir.eval.to_graded_qrels(cases, theme, `*`, probe=None, gains={'core': 3.0, 'none': 0.0, 'strong': 2.0, 'tangential': 0.0, 'uses-tools': 1.0}, query_id=None)
 
 Build `ef`’s **graded** `(queries, qrels)` for one `theme`.
 
@@ -1344,7 +1344,7 @@ judged-positive qrels convention.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]]
 
-### ir.eval.to_qrels(cases, , grade=1.0)
+### ir.eval.to_qrels(cases, `*`, grade=1.0)
 
 Build `ef`’s `(queries, qrels)` from the gold-bearing cases.
 

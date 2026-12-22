@@ -19,6 +19,7 @@ ir.retrieve
       LEXICAL_BACKENDS
       ScoreBoost
       Identity
+      Ties
       Retriever
    
    .. rubric:: Functions

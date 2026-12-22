@@ -29,7 +29,7 @@ agent layer.
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`mentions_term`](#ir.miss.mentions_term)(haystack, term)                    | Whole-word, case-insensitive containment (a multi-word term must appear as a phrase). |
 
-### ir.miss.lexical_miss(hits, , required=(), candidates=None)
+### ir.miss.lexical_miss(hits, `*`, required=(), candidates=None)
 
 Miss signals for the committed `hits`; `{"miss": bool, ...}`.
 

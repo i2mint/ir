@@ -98,7 +98,7 @@ e.g. `"lexical"` for a scope served where no embedding model is installed.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.scopes.default_scope_names(, scopes=None, path=Ellipsis)
+### ir.scopes.default_scope_names(`*`, scopes=None, path=Ellipsis)
 
 The scopes a scope-less `find` searches.
 
@@ -108,7 +108,7 @@ defined; else every scope.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.scopes.expand_scope_names(names, , scopes, default=None)
+### ir.scopes.expand_scope_names(names, `*`, scopes, default=None)
 
 Scope names with `all` expanded and an empty request replaced by `default`.
 
@@ -124,14 +124,14 @@ The raw scopes config (`{}` when the file is absent; `path=None` skips it).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.scopes.load_scopes(, path=Ellipsis)
+### ir.scopes.load_scopes(`*`, path=Ellipsis)
 
 Shipped scopes overlaid with the config file’s (`path=None`: shipped only).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Scope`](#ir.scopes.Scope)]
 
-### ir.scopes.resolve_scopes(names, , scopes=None, default=None)
+### ir.scopes.resolve_scopes(names, `*`, scopes=None, default=None)
 
 The corpora of the named scopes, deduplicated, in scope then corpus order.
 

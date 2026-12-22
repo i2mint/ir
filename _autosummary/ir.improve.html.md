@@ -132,7 +132,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What a replay found for one miss, and what was done about it.
 
-### ir.improve.collect_misses(report, , max_misses=50)
+### ir.improve.collect_misses(report, `*`, max_misses=50)
 
 The misses of a [`MissReport`](ir.querylog.html.md#ir.querylog.MissReport), feedback first, each search once.
 
@@ -154,7 +154,7 @@ machine may submit desk Items.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### ir.improve.desk_item(proposal, , raised_by='ir-improve')
+### ir.improve.desk_item(proposal, `*`, raised_by='ir-improve')
 
 A proposal as a desk Item (the `equerry` contract’s fields), not yet validated.
 
@@ -171,7 +171,7 @@ evidence ride in `ext.ir`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.improve.equerry_proposer(, rootdir=None, machine=None)
+### ir.improve.equerry_proposer(`*`, rootdir=None, machine=None)
 
 A proposer that submits each proposal to the `equerry` desk as an Item.
 
@@ -209,7 +209,7 @@ A proposer that appends each proposal as one JSON line to `path`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### ir.improve.log_source(log=None, , window='5m', max_misses=50)
+### ir.improve.log_source(log=None, `*`, window='5m', max_misses=50)
 
 The default miss source: [`ir.querylog.misses()`](ir.querylog.html.md#ir.querylog.misses) over `log` (the install’s).
 

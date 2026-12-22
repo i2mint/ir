@@ -37,7 +37,7 @@ add a key here
 * **Type:**
   The `search` keywords a corpus may default. Kept short on purpose
 
-### ir.search_defaults.apply_search_defaults(corpus, given, , mode=None)
+### ir.search_defaults.apply_search_defaults(corpus, given, `*`, mode=None)
 
 Fill, in place, each key of `corpus`’s defaults that `given` leaves out.
 

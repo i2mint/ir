@@ -86,7 +86,7 @@ The edge types present on *node_id* (`[]` if none).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### fan_in(node_id, , edge_type='REF')
+#### fan_in(node_id, `*`, edge_type='REF')
 
 How many artifacts point at *node_id* by *edge_type* (its in-degree).
 
@@ -97,14 +97,14 @@ to the corpus.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-#### max_fan_in(, edge_type='REF')
+#### max_fan_in(`*`, edge_type='REF')
 
 The largest [`fan_in()`](#ir.graph.CorpusGraph.fan_in) over all targets (`0` without edges).
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-#### neighbors(node_id, , edge_type=None)
+#### neighbors(node_id, `*`, edge_type=None)
 
 Outgoing neighbor ids of *node_id*, optionally of one *edge_type*.
 
@@ -122,7 +122,7 @@ edges *in this corpus*).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-#### resolve(node_id, , edge_type='REF')
+#### resolve(node_id, `*`, edge_type='REF')
 
 The node id *node_id* names here, as [`reverse_neighbors()`](#ir.graph.CorpusGraph.reverse_neighbors) keys it.
 
@@ -147,7 +147,7 @@ resolves as foreign (itself); name the corpus to resolve its own pairs.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-#### reverse_neighbors(node_id, , edge_type='REF')
+#### reverse_neighbors(node_id, `*`, edge_type='REF')
 
 The artifact ids whose *edge_type* edges point **at** *node_id*.
 
@@ -225,7 +225,7 @@ Previous sibling surface in sequence (derivable from the ledger — not stored).
 
 A generic reference / dependency / citation (e.g. a package → its deps).
 
-### ir.graph.canonical_node_id(target, , source)
+### ir.graph.canonical_node_id(target, `*`, source)
 
 Canonicalize a neighbor *target* to a `(source, artifact_id)` node id.
 

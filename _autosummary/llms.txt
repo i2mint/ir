@@ -2,46 +2,45 @@
 
 > An information-retrieval substrate for agentic systems
 
-
 ## Pages in this subsection
 
-- [ir](ir.html.md): &#96;ir&#96; — an information-retrieval substrate for agentic systems.
+- [ir](ir.html.md): ir — an information-retrieval substrate for agentic systems.
 - [ir.audit](ir.audit.html.md): What each corpus holds: which folders, and what should not be in it.
-- [ir.base](ir.base.html.md): Core data model for &#96;ir&#96;.
-- [ir.cli](ir.cli.html.md): Command-line surface for &#96;ir&#96; (dispatched by cw).
-- [ir.config](ir.config.html.md): Filesystem locations and process-wide defaults for &#96;ir&#96;.
+- [ir.base](ir.base.html.md): Core data model for ir.
+- [ir.cli](ir.cli.html.md): Command-line surface for ir (dispatched by cw).
+- [ir.config](ir.config.html.md): Filesystem locations and process-wide defaults for ir.
 - [ir.coverage](ir.coverage.html.md): Corpus-coverage diagnostic — what’s on disk vs. what’s actually indexed.
-- [ir.documents](ir.documents.html.md): A folder of PDF and Office documents as a mapping of &#96;relative path -&gt; text&#96;.
-- [ir.embed](ir.embed.html.md): Embedder resolution for &#96;ir&#96; — a decent local default, a light fallback.
-- [ir.eval](ir.eval.html.md): Capability-discovery evaluation — measuring how well a corpus is &#42;found&#42;.
-- [ir.eval_gen](ir.eval_gen.html.md): LLM-backed generation of evaluation cases for &#96;ir.eval&#96;.
-- [ir.find](ir.find.html.md): &#96;find&#96;: scoped, federated search for people and assistants, with a query log.
+- [ir.documents](ir.documents.html.md): A folder of PDF and Office documents as a mapping of relative path -&gt; text.
+- [ir.embed](ir.embed.html.md): Embedder resolution for ir — a decent local default, a light fallback.
+- [ir.eval](ir.eval.html.md): Capability-discovery evaluation — measuring how well a corpus is found.
+- [ir.eval_gen](ir.eval_gen.html.md): LLM-backed generation of evaluation cases for ir.eval.
+- [ir.find](ir.find.html.md): find: scoped, federated search for people and assistants, with a query log.
 - [ir.formulate](ir.formulate.html.md): Query formulation — the Formulator seam (ir_09 §3).
 - [ir.graph](ir.graph.html.md): The semantic link graph — typed edges between artifacts (report 12).
 - [ir.grep](ir.grep.html.md): The grep Retriever leaf: an index-free first stage over a corpus’s raw files.
-- [ir.improve](ir.improve.html.md): &#96;improve&#96;: turn the query log’s misses into fixes, measured before and after.
+- [ir.improve](ir.improve.html.md): improve: turn the query log’s misses into fixes, measured before and after.
 - [ir.index](ir.index.html.md): The indexing pipeline and incremental maintenance.
-- [ir.lexical_fts5](ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (&#96;search(lexical="fts5")&#96;).
-- [ir.maintenance](ir.maintenance.html.md): Idempotent background-work runner — &#96;ir maintain&#96; (issue #58).
+- [ir.lexical_fts5](ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (search(lexical="fts5")).
+- [ir.maintenance](ir.maintenance.html.md): Idempotent background-work runner — ir maintain (issue #58).
 - [ir.miss](ir.miss.html.md): Lexical miss signals: did a keyword search actually find what was asked for?
 - [ir.policy](ir.policy.html.md): Per-corpus policy — how a corpus is segmented/stored and what background work it gets.
 - [ir.querylog](ir.querylog.html.md): The query log: one record per search, the explicit feedback on it, and the miss report.
 - [ir.registry](ir.registry.html.md): Named-corpus registry — persistent, reusable corpus definitions.
-- [ir.requirements](ir.requirements.html.md): Dependency check for &#96;ir&#96;: name what is missing and how to install it.
+- [ir.requirements](ir.requirements.html.md): Dependency check for ir: name what is missing and how to install it.
 - [ir.rerank](ir.rerank.html.md): The precision stage: a cross-encoder rerank over the first-stage candidates.
 - [ir.retrieve](ir.retrieve.html.md): Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.
-- [ir.schedule](ir.schedule.html.md): Install and operate the OS job that runs &#96;ir maintain&#96; — &#96;ir schedule&#96; (issue #75).
+- [ir.schedule](ir.schedule.html.md): Install and operate the OS job that runs ir maintain — ir schedule (issue #75).
 - [ir.scopes](ir.scopes.html.md): Named search scopes: the words a person or an assistant uses instead of corpus names.
-- [ir.search_defaults](ir.search_defaults.html.md): Per-corpus search defaults: what &#96;search&#96; / &#96;discover&#96; use when the caller says nothing.
+- [ir.search_defaults](ir.search_defaults.html.md): Per-corpus search defaults: what search / discover use when the caller says nothing.
 - [ir.secret_scan](ir.secret_scan.html.md): Find and redact credential-shaped strings in text that is about to be indexed.
 - [ir.sources](ir.sources.html.md): Defining a corpus source — an abstract strategy plus parameters.
-- [ir.store](ir.store.html.md): Persistence for &#96;ir&#96; — the repository layer over &#96;dol&#96; key-value views.
+- [ir.store](ir.store.html.md): Persistence for ir — the repository layer over dol key-value views.
 - [ir.strategy](ir.strategy.html.md): Indexing strategies — the “what do we index?” seam.
 - [ir.synonyms](ir.synonyms.html.md): The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.
-- [ir.synonyms_eval](ir.synonyms_eval.html.md): Replay the synonym ledger through &#96;ir.eval&#96;: keep the entries that earn their place.
+- [ir.synonyms_eval](ir.synonyms_eval.html.md): Replay the synonym ledger through ir.eval: keep the entries that earn their place.
 - [ir.synopsis](ir.synopsis.html.md): Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).
-- [ir.tiers](ir.tiers.html.md): Ordered tiers in front of the fused ranking of &#96;ir.find.find()&#96;.
-- [ir.tools](ir.tools.html.md): Agent-callable tool surface over &#96;ir&#96; — plain functions returning JSON-ready
+- [ir.tiers](ir.tiers.html.md): Ordered tiers in front of the fused ranking of ir.find.find().
+- [ir.tools](ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 
 ## Optional
 

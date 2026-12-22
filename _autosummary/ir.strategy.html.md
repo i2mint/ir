@@ -54,7 +54,7 @@ custom strategies need only match the [`IndexingStrategy`](#ir.strategy.Indexing
 | [`Skill`](#ir.strategy.Skill)()                                             | Capability strategy: embed `name + description` only.                         |
 | [`WholeText`](#ir.strategy.WholeText)(\*[, text_key, kind])                     | One surface = the entire text.                                                |
 
-### *class* ir.strategy.Chunked(, chunk_size=1200, overlap=200, text_key=None, kind='chunk', max_tokens=None, token_model=None, split=None, split_id=None)
+### *class* ir.strategy.Chunked(`*`, chunk_size=1200, overlap=200, text_key=None, kind='chunk', max_tokens=None, token_model=None, split=None, split_id=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -75,7 +75,7 @@ list[str]` callable or `"module:attr"` reference, e.g.
 exclusive with `max_tokens`. `split_id` names a lambda/closure for
 re-indexing, as for [`Fields`](#ir.strategy.Fields).
 
-### *class* ir.strategy.ClaudeTurn(, include_full=False)
+### *class* ir.strategy.ClaudeTurn(`*`, include_full=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -103,7 +103,7 @@ it. We target 250 (not 254) to leave headroom for the two special tokens
 substring is re-tokenized on its own — so an embedded chunk stays within
 budget and its tail is never silently truncated (see `_chunk_text()`).
 
-### *class* ir.strategy.Fields(fields, , head=(), layout='record', normalize=None, normalize_id=None, max_chars=1200, overlap=200, kind='record', split=None, split_id=None)
+### *class* ir.strategy.Fields(fields, `*`, head=(), layout='record', normalize=None, normalize_id=None, max_chars=1200, overlap=200, kind='record', split=None, split_id=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -157,7 +157,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Decompose one artifact into filter fields + embeddable surfaces.
 
-### *class* ir.strategy.Package(, chunk_size=1500, overlap=200, embed_deps=False, deps_template=None, max_tokens=None, token_model=None)
+### *class* ir.strategy.Package(`*`, chunk_size=1500, overlap=200, embed_deps=False, deps_template=None, max_tokens=None, token_model=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -210,13 +210,13 @@ Capability strategy: embed `name + description` only.
 The body (SKILL.md) is loaded post-selection and is *not* indexed; name and
 parent are filter fields.
 
-### *class* ir.strategy.WholeText(, text_key=None, kind='document')
+### *class* ir.strategy.WholeText(`*`, text_key=None, kind='document')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One surface = the entire text. Sensible default for a naive corpus.
 
-### ir.strategy.balanced_windows(text, , size, overlap=0)
+### ir.strategy.balanced_windows(text, `*`, size, overlap=0)
 
 Split *text* into the fewest windows of at most *size* chars, **near-equal in length**.
 
@@ -335,7 +335,7 @@ so an injected-free synopsis summarizes the same text a strategy would index.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.strategy.word_windows(text, , size, overlap=0)
+### ir.strategy.word_windows(text, `*`, size, overlap=0)
 
 Like [`balanced_windows()`](#ir.strategy.balanced_windows), but each cut moves back to the nearest whitespace.
 

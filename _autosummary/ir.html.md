@@ -128,7 +128,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A logical corpus item before decomposition into surfaces.
 
-### *class* ir.Chunked(, chunk_size=1200, overlap=200, text_key=None, kind='chunk', max_tokens=None, token_model=None, split=None, split_id=None)
+### *class* ir.Chunked(`*`, chunk_size=1200, overlap=200, text_key=None, kind='chunk', max_tokens=None, token_model=None, split=None, split_id=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -149,7 +149,7 @@ list[str]` callable or `"module:attr"` reference, e.g.
 exclusive with `max_tokens`. `split_id` names a lambda/closure for
 re-indexing, as for [`Fields`](#ir.Fields).
 
-### *class* ir.ClaudeTurn(, include_full=False)
+### *class* ir.ClaudeTurn(`*`, include_full=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -206,7 +206,7 @@ The edge types present on *node_id* (`[]` if none).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### fan_in(node_id, , edge_type='REF')
+#### fan_in(node_id, `*`, edge_type='REF')
 
 How many artifacts point at *node_id* by *edge_type* (its in-degree).
 
@@ -217,14 +217,14 @@ to the corpus.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-#### max_fan_in(, edge_type='REF')
+#### max_fan_in(`*`, edge_type='REF')
 
 The largest [`fan_in()`](#ir.CorpusGraph.fan_in) over all targets (`0` without edges).
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-#### neighbors(node_id, , edge_type=None)
+#### neighbors(node_id, `*`, edge_type=None)
 
 Outgoing neighbor ids of *node_id*, optionally of one *edge_type*.
 
@@ -242,7 +242,7 @@ edges *in this corpus*).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-#### resolve(node_id, , edge_type='REF')
+#### resolve(node_id, `*`, edge_type='REF')
 
 The node id *node_id* names here, as [`reverse_neighbors()`](#ir.CorpusGraph.reverse_neighbors) keys it.
 
@@ -267,7 +267,7 @@ resolves as foreign (itself); name the corpus to resolve its own pairs.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-#### reverse_neighbors(node_id, , edge_type='REF')
+#### reverse_neighbors(node_id, `*`, edge_type='REF')
 
 The artifact ids whose *edge_type* edges point **at** *node_id*.
 
@@ -302,7 +302,7 @@ Default change signal: a content hash of the raw payload.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### *classmethod* from_claude_sessions(, name='sessions', since=90, projects=None, include_full=False, include_session_title=True, max_sessions=None, root=None, fetcher=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_claude_sessions(`*`, name='sessions', since=90, projects=None, include_full=False, include_session_title=True, max_sessions=None, root=None, fetcher=None, strategy=None, \*\*kwargs)
 
 The user’s Claude Code session transcripts as a corpus (turn pairs).
 
@@ -327,7 +327,7 @@ records come from `priv.claude_transcripts.turn_pair_records()`.
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_documents(root, , name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_documents(root, `*`, name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
 
 A folder of PDF and Office documents as a corpus (text extracted, cached).
 
@@ -342,21 +342,21 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, , name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_mapping(mapping, , name, strategy=None, \*\*kwargs)
+#### *classmethod* from_mapping(mapping, `*`, name, strategy=None, \*\*kwargs)
 
 Any mapping `{id -> raw}` (dict, `dol` store) as a corpus.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_mcp_tools(tools, , name='tools', strategy=None, \*\*kwargs)
+#### *classmethod* from_mcp_tools(tools, `*`, name='tools', strategy=None, \*\*kwargs)
 
 A catalogue of MCP tools as a corpus, for tool search.
 
@@ -391,7 +391,7 @@ Check the server is up
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
+#### *classmethod* from_md_reports(`*`, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
 
 Markdown reports under projects’ `docs/` and `misc/docs/` trees.
 
@@ -421,7 +421,7 @@ is the root’s folder name.
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_packages(, name='packages', manifest=None, repos=None, exclude=None, readme_chars=20000, strategy=None, \*\*kwargs)
+#### *classmethod* from_packages(`*`, name='packages', manifest=None, repos=None, exclude=None, readme_chars=20000, strategy=None, \*\*kwargs)
 
 The local repos: the `.pth` manifest plus every fleet repo on disk.
 
@@ -439,7 +439,7 @@ patterns, applied to every directory whatever `repos` yields.
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_records(, name, fetcher, strategy=None, metadata_keys=None, id_key='id', text_key='text', \*\*kwargs)
+#### *classmethod* from_records(`*`, name, fetcher, strategy=None, metadata_keys=None, id_key='id', text_key='text', \*\*kwargs)
 
 Records produced by a **named callable** as a corpus.
 
@@ -469,7 +469,7 @@ registry entry could carry. The default strategy chunks `text_key`.
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
+#### *classmethod* from_skills(`*`, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
 
 The agent-skills corpus, via `priv.skills_index`.
 
@@ -490,7 +490,7 @@ to avoid the `priv` dependency) or a `"module:attr"` reference
 
 Iterate `(artifact_id, raw)` pairs over the corpus scope.
 
-### *class* ir.CorpusStore(meta, vectors, ledger, config, calibration=None, links=None, , packed_dir=None)
+### *class* ir.CorpusStore(meta, vectors, ledger, config, calibration=None, links=None, `*`, packed_dir=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -873,7 +873,7 @@ JSON-serializable result for the qh / HTTP surface.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* ir.Fields(fields, , head=(), layout='record', normalize=None, normalize_id=None, max_chars=1200, overlap=200, kind='record', split=None, split_id=None)
+### *class* ir.Fields(fields, `*`, head=(), layout='record', normalize=None, normalize_id=None, max_chars=1200, overlap=200, kind='record', split=None, split_id=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -969,7 +969,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](#ir.maintain_corpus) did (or would do) for one corpus.
 
-### *class* ir.Package(, chunk_size=1500, overlap=200, embed_deps=False, deps_template=None, max_tokens=None, token_model=None)
+### *class* ir.Package(`*`, chunk_size=1500, overlap=200, embed_deps=False, deps_template=None, max_tokens=None, token_model=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1220,7 +1220,7 @@ emitted hits; `cache` is scratch space a policy may use (e.g. to embed the
 query once). A policy reads this but the *operator* enforces the bounds —
 a policy cannot opt out of termination.
 
-### *class* ir.WholeText(, text_key=None, kind='document')
+### *class* ir.WholeText(`*`, text_key=None, kind='document')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1280,7 +1280,7 @@ Build (or update) a registered/preset corpus by *name*; returns a [`Corpus`](ir.
 `embedder` (e.g. `"light"` for the numpy-only hashing embedder),
 `full` (prune artifacts no longer in the source), and `batch_size`.
 
-### ir.calibration_key(mode, tag=None, , fusion=None, weights=None)
+### ir.calibration_key(mode, tag=None, `*`, fusion=None, weights=None)
 
 The key an abstention floor is stored and loaded under.
 
@@ -1306,7 +1306,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.canonical_node_id(target, , source)
+### ir.canonical_node_id(target, `*`, source)
 
 Canonicalize a neighbor *target* to a `(source, artifact_id)` node id.
 
@@ -1327,7 +1327,7 @@ canonical tuple.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.collapsed_tree_policy(, summary_kinds=('description', 'synopsis', 'capability', 'document'), leaf_kinds=('chunk', 'readme_chunk'), seed_k=10)
+### ir.collapsed_tree_policy(`*`, summary_kinds=('description', 'synopsis', 'capability', 'document'), leaf_kinds=('chunk', 'readme_chunk'), seed_k=10)
 
 The pure-vector summary-routing / collapsed-tree [`WalkPolicy`](#ir.WalkPolicy).
 
@@ -1398,7 +1398,7 @@ The smart-default [`MaintenancePolicy`](#ir.MaintenancePolicy) for a corpus `kin
 * **Return type:**
   [`MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### ir.dependency_evidence_boost(relevant_libs, , weight, saturate=1, deps_field='deps')
+### ir.dependency_evidence_boost(relevant_libs, `*`, weight, saturate=1, deps_field='deps')
 
 A `dep_boost` for [`search()`](#ir.search): reward dependencies on *relevant_libs*.
 
@@ -1429,7 +1429,7 @@ tune it per configuration.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.disclose(selection, , level='body', loader=None, store=None, expand=None, corpus=None)
+### ir.disclose(selection, `*`, level='body', loader=None, store=None, expand=None, corpus=None)
 
 Reveal the payload of each selected hit at `level` — append-only, pure.
 
@@ -1465,7 +1465,7 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
   read: the [`Selection`](#ir.Selection) and its hits are never mutated, so a caller
   can disclose append-only without disturbing a cached ranked prefix.
 
-### ir.discover(corpus, query, , k=10, mode='hybrid', strategy='conservative', disclose_level='metadata', filter=None, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, merge='rrf', merge_weights=None, merge_rrf_k=None, loader=None, store=None, expand=None, dedup_by='auto', required_terms=(), \*\*search_kw)
+### ir.discover(corpus, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose_level='metadata', filter=None, surfaces=None, max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, merge='rrf', merge_weights=None, merge_rrf_k=None, loader=None, store=None, expand=None, dedup_by='auto', required_terms=(), \*\*search_kw)
 
 Find and commit to the capabilities for `query` — the one search tool.
 
@@ -1583,7 +1583,7 @@ list the model must then filter under context rot.
   `top_score` / `floor` / `abstained`) and each disclosure carries
   its `source`.
 
-### ir.expand(hit, corpus, , policy=None)
+### ir.expand(hit, corpus, `*`, policy=None)
 
 Expand *hit* into a [`Passage`](#ir.Passage) of its neighborhood in *corpus*.
 
@@ -1616,7 +1616,7 @@ policy is a ±:data:`DFLT_WINDOW` sentence window; pass
 * **Return type:**
   [`Passage`](#ir.Passage)
 
-### ir.fuse_hits(hits_by_source, , rrf_k=60, weights=None, identity=None, k=None)
+### ir.fuse_hits(hits_by_source, `*`, rrf_k=60, weights=None, identity=None, ties='ordinal', k=None)
 
 Merge per-source ranked hit lists into one ranking — by rank, not score.
 
@@ -1648,6 +1648,17 @@ interact, via weighted Reciprocal Rank Fusion: each hit contributes
   * **identity** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – how cross-source duplicates merge — see `Identity`.
     Default `None`: never; each `(source, artifact_id)` stays a
     distinct result.
+  * **ties** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ordinal'`, `'min'`]) – how a source’s equal raw scores rank. `"ordinal"` (default):
+    1, 2, 3 in list order, which keeps sources that share no item
+    interleaved one by one, but lets the input order (often time or id)
+    decide who leads once `identity` merges the sources. `"min"`:
+    equal scores share their best rank (1, 1, 3), so a source that
+    cannot tell its items apart has no say between them, nor has the
+    order in which tied artifacts are listed. Use it with an
+    `identity`, when sources score the same items and one ties often
+    (a word-overlap score that is 0.0 for most). Between sources that
+    share few items it lets a mostly tied one fill the top `k` with
+    its tied hits.
   * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – truncate the fused ranking to this many hits.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]
@@ -1657,7 +1668,8 @@ interact, via weighted Reciprocal Rank Fusion: each hit contributes
   `"source_rank"`), so downstream consumers (abstention gates, LLM
   judges) never lose the per-source signal. When an `identity` merge
   combined several sources’ hits, `metadata["fused_sources"]` lists
-  them and the representative hit is the one with the best rank.
+  them and the representative hit is the one with the best rank (for
+  `ties="min"`, see the end of this section).
   **Single-source input passes through with raw scores** (RRF of one
   list is that list’s order — same convention as the hybrid fusion’s
   single-channel fallback), so the fused-score rescaling only happens
@@ -1666,7 +1678,24 @@ interact, via weighted Reciprocal Rank Fusion: each hit contributes
   absolute floors — apply calibrated `min_score` floors per source,
   *before* fusing (see ir_07/ir_08 and `ir.discover`’s federated form).
 
-### ir.grep_hits(pattern, , roots=None, paths=None, glob='\*', k=10, ignore_case=True, fixed=False, filter=None, metadata_of=None, weight_of=None, score_line=None, recency_half_life_days=None, id_of=None, use_rg=None, rg_batch=500, exclude_dirs=('.git', 'node_modules', '_\_pycache_\_', '.venv'), absolute_paths=False, snippet_chars=200, source=None, now=None)
+  Equal fused scores are ordered by best per-source rank, then the order
+  of `hits_by_source`, then `artifact_id`. Under `ties="min"` a tied
+  hit counts here as the last of its group (of two such, the one in the
+  smaller group is better), for the representative of an `identity` merge
+  too: a source that ranked the item stands for it before one that did not.
+
+```pycon
+>>> def hits(*scores):
+...     return [SearchHit(i, "text", s, "") for i, s in zip("abc", scores)]
+>>> sources = {"overlap": hits(0.0, 0.0, 0.0), "dense": hits(0.7, 0.8, 0.9)}
+>>> same_id = lambda h: h.artifact_id
+>>> [h.artifact_id for h in fuse_hits(sources, identity=same_id)]  # list order wins
+['a', 'c', 'b']
+>>> [h.artifact_id for h in fuse_hits(sources, identity=same_id, ties="min")]
+['c', 'b', 'a']
+```
+
+### ir.grep_hits(pattern, `*`, roots=None, paths=None, glob='\*', k=10, ignore_case=True, fixed=False, filter=None, metadata_of=None, weight_of=None, score_line=None, recency_half_life_days=None, id_of=None, use_rg=None, rg_batch=500, exclude_dirs=('.git', 'node_modules', '_\_pycache_\_', '.venv'), absolute_paths=False, snippet_chars=200, source=None, now=None)
 
 The top-`k` files under `roots` whose lines match `pattern`, as hits.
 
@@ -1690,7 +1719,7 @@ the count); see [`markdown_heading_score()`](#ir.markdown_heading_score) and [`j
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]
 
-### ir.json_field_score(weights, , default=1.0, other_lines=1.0)
+### ir.json_field_score(weights, `*`, default=1.0, other_lines=1.0)
 
 A `score_line` seam for JSONL records: field weights, for title-over-body.
 
@@ -1711,7 +1740,7 @@ value, scores 0. A line that is not a JSON object scores `other_lines`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.lexical_miss(hits, , required=(), candidates=None)
+### ir.lexical_miss(hits, `*`, required=(), candidates=None)
 
 Miss signals for the committed `hits`; `{"miss": bool, ...}`.
 
@@ -1730,7 +1759,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.maintain(name=None, , all=False, now=None, dry_run=False, progress=None)
+### ir.maintain(name=None, `*`, all=False, now=None, dry_run=False, progress=None)
 
 Run due background work for one corpus (*name*) or every registered one (*all*).
 
@@ -1749,7 +1778,7 @@ and finishes, so a long run leaves a trail in the scheduled job’s log.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`MaintenanceResult`](ir.maintenance.html.md#ir.maintenance.MaintenanceResult)]
 
-### ir.maintain_corpus(name, , now=None, dry_run=False, full=True)
+### ir.maintain_corpus(name, `*`, now=None, dry_run=False, full=True)
 
 Do the due background work for one corpus (idempotent).
 
@@ -1773,7 +1802,7 @@ corpora. Overrides are the keywords of [`grep_hits()`](#ir.grep_hits); an unknow
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]]
 
-### ir.make_keyword_formulator(, rewriter=None, n=4, include_original=True, \*\*kwargs)
+### ir.make_keyword_formulator(`*`, rewriter=None, n=4, include_original=True, \*\*kwargs)
 
 An LLM `Formulator` that writes **keyword** queries for BM25 / grep.
 
@@ -1794,7 +1823,7 @@ noise but never drop the literal request; pair it with
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### ir.make_llm_formulator(, rewriter=None, prompt='Rewrite the search query into {n} short, diverse alternative search queries that would retrieve the same target documents: fix typos, expand jargon, and add synonyms, but keep each a terse search phrase. One query per line, no numbering.\\n\\nQuery: {query}', n=3, fallback=None, \*\*prompt_function_kwargs)
+### ir.make_llm_formulator(`*`, rewriter=None, prompt='Rewrite the search query into {n} short, diverse alternative search queries that would retrieve the same target documents: fix typos, expand jargon, and add synonyms, but keep each a terse search phrase. One query per line, no numbering.\\n\\nQuery: {query}', n=3, fallback=None, \*\*prompt_function_kwargs)
 
 An LLM-backed `Formulator` (rewrite / expand / multi-query).
 
@@ -1807,7 +1836,7 @@ multi-query fan-out width. Any error or empty reply falls back to `fallback`
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### ir.make_llm_synthesizer(, summarize=None, prompt='Write a concise synopsis (2-4 sentences) of the document below: what it is about and what questions it answers, so that a search over synopses can route to it. Output only the synopsis, no preamble.\\n\\nDocument:\\n{text}', model=None, synthesizer_id=None, text_key=None, text_fields=None, \*\*prompt_function_kwargs)
+### ir.make_llm_synthesizer(`*`, summarize=None, prompt='Write a concise synopsis (2-4 sentences) of the document below: what it is about and what questions it answers, so that a search over synopses can route to it. Output only the synopsis, no preamble.\\n\\nDocument:\\n{text}', model=None, synthesizer_id=None, text_key=None, text_fields=None, \*\*prompt_function_kwargs)
 
 An LLM-backed `Synthesizer` ([`Artifact`](ir.base.html.md#ir.base.Artifact) → synopsis).
 
@@ -1838,7 +1867,7 @@ corpus’s `strategy_id` for staleness — a prompt or model change re-synthesiz
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.make_search(corpus, , name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
+### ir.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
 
 Return a **corpus-bound** `search(query, k=...) -> dict` tool.
 
@@ -1855,7 +1884,7 @@ shared corpus). With `expose_filter=True` the tool also takes a per-call
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### ir.make_thin_description_predicate(, min_chars=40, field='description')
+### ir.make_thin_description_predicate(`*`, min_chars=40, field='description')
 
 A `Predicate` true when the artifact’s `field` is empty or thin.
 
@@ -1875,7 +1904,7 @@ False
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### ir.markdown_heading_score(heading=3.0, , body=1.0)
+### ir.markdown_heading_score(heading=3.0, `*`, body=1.0)
 
 A `score_line` seam: a match on a markdown heading line counts `heading`.
 
@@ -1892,7 +1921,7 @@ pattern outranks one that only mentions it in passing.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.open_corpus(name, , embedder=None, query_normalize=None)
+### ir.open_corpus(name, `*`, embedder=None, query_normalize=None)
 
 Reopen a previously built corpus by name.
 
@@ -1915,7 +1944,7 @@ reopened from its stored `"module:attr"` reference; pass
 * **Return type:**
   [`Corpus`](ir.index.html.md#ir.index.Corpus)
 
-### ir.package_body_loader(, parts=('description', 'dependencies', 'readme'), max_chars=20000)
+### ir.package_body_loader(`*`, parts=('description', 'dependencies', 'readme'), max_chars=20000)
 
 A `BodyLoader` for a package hit: description, dependencies and README.
 
@@ -1953,7 +1982,7 @@ Resolves the registered entry’s `maintenance` over its kind’s smart default
 over the global default (see [`ir.policy.resolve_policy()`](ir.policy.html.md#ir.policy.resolve_policy)). An unregistered
 name resolves to the global default policy.
 
-### ir.recency_weight(half_life_days, , now=None)
+### ir.recency_weight(half_life_days, `*`, now=None)
 
 A composable `weight_of` seam: a file’s weight halves per `half_life_days` of age.
 
@@ -1974,7 +2003,7 @@ A composable `weight_of` seam: a file’s weight halves per `half_life_days` of 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.records_for_artifact(store_or_corpus, artifact_id, , surface_kind=None)
+### ir.records_for_artifact(store_or_corpus, artifact_id, `*`, surface_kind=None)
 
 All stored records of *artifact_id*, ordered by `surface_index`.
 
@@ -2010,7 +2039,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](ir.base.html.md#ir.base.Record)]
 
-### ir.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
+### ir.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 
@@ -2033,7 +2062,7 @@ Entries written by older `ir` (none of these keys) keep working unchanged.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.reports_coverage(name='reports', , projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
+### ir.reports_coverage(name='reports', `*`, projects_root=None, indexed_ids=None, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}), extra_roots=None)
 
 Diff the reports docs tree on disk against the built `name` corpus.
 
@@ -2106,7 +2135,7 @@ set. `search_defaults` apply to every source.
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.reverse_dependency_policy(, seeds, edge_type='REF', fan_in_weight=0.0, proximity_weight=0.0)
+### ir.reverse_dependency_policy(`*`, seeds, edge_type='REF', fan_in_weight=0.0, proximity_weight=0.0)
 
 A [`WalkPolicy`](#ir.WalkPolicy) that walks dependency edges backwards from *seeds*.
 
@@ -2161,7 +2190,7 @@ filter), `surfaces` (restrict to surface kinds), and `per_artifact`
 (collapse to the best surface per artifact). See [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search)
 for the full signature and defaults.
 
-### ir.search_tool(query, , corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
+### ir.search_tool(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
 
 Search a named `ir` corpus and return a JSON-serializable result dict.
 
@@ -2182,7 +2211,7 @@ single function serves any corpus.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.select(hits, , strategy='conservative', max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, required_terms=())
+### ir.select(hits, `*`, strategy='conservative', max_k=3, rel=0.9, gap_ratio=0.5, min_score=None, required_terms=())
 
 Commit to a subset of ranked `hits` — the selection stage.
 
@@ -2234,7 +2263,7 @@ untagged pseudo-source — hits pass through unattributed.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]
 
-### ir.traverse(query, store, , policy, max_depth=2, node_budget=64, k=10)
+### ir.traverse(query, store, `*`, policy, max_depth=2, node_budget=64, k=10)
 
 Walk *store* from *query* under *policy*, returning the top-*k* hits.
 
@@ -2260,7 +2289,7 @@ still terminates.
   the committed hits, best-first, top-*k* — each a
   [`SearchHit`](ir.base.html.md#ir.base.SearchHit) with `metadata["walk_depth"]` / `["seed"]`.
 
-### ir.with_synopsis(strategy, , synthesize=None, synthesizer_id=None, synopsis_kind='synopsis', when='always', when_id=None)
+### ir.with_synopsis(strategy, `*`, synthesize=None, synthesizer_id=None, synopsis_kind='synopsis', when='always', when_id=None)
 
 Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 

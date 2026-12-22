@@ -120,7 +120,7 @@ alias of `Callable`[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`str`](ht
 A topical / classification-oriented alternative to [`SYNOPSIS_PROMPT`](#ir.synopsis.SYNOPSIS_PROMPT),
 suited to thin-description packages (opt-in: `make_llm_synthesizer(prompt=...)`).
 
-### ir.synopsis.make_llm_synthesizer(, summarize=None, prompt='Write a concise synopsis (2-4 sentences) of the document below: what it is about and what questions it answers, so that a search over synopses can route to it. Output only the synopsis, no preamble.\\n\\nDocument:\\n{text}', model=None, synthesizer_id=None, text_key=None, text_fields=None, \*\*prompt_function_kwargs)
+### ir.synopsis.make_llm_synthesizer(`*`, summarize=None, prompt='Write a concise synopsis (2-4 sentences) of the document below: what it is about and what questions it answers, so that a search over synopses can route to it. Output only the synopsis, no preamble.\\n\\nDocument:\\n{text}', model=None, synthesizer_id=None, text_key=None, text_fields=None, \*\*prompt_function_kwargs)
 
 An LLM-backed [`Synthesizer`](#ir.synopsis.Synthesizer) ([`Artifact`](ir.base.html.md#ir.base.Artifact) → synopsis).
 
@@ -151,7 +151,7 @@ corpus’s `strategy_id` for staleness — a prompt or model change re-synthesiz
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.synopsis.make_thin_description_predicate(, min_chars=40, field='description')
+### ir.synopsis.make_thin_description_predicate(`*`, min_chars=40, field='description')
 
 A [`Predicate`](#ir.synopsis.Predicate) true when the artifact’s `field` is empty or thin.
 
@@ -178,7 +178,7 @@ Ready-made gate: synthesize only for packages with an empty / short description.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### ir.synopsis.with_synopsis(strategy, , synthesize=None, synthesizer_id=None, synopsis_kind='synopsis', when='always', when_id=None)
+### ir.synopsis.with_synopsis(strategy, `*`, synthesize=None, synthesizer_id=None, synopsis_kind='synopsis', when='always', when_id=None)
 
 Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 

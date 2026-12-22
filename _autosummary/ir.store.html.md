@@ -32,7 +32,7 @@ Brute-force search reads vectors into a single normalized matrix
 | [`CorpusStore`](#ir.store.CorpusStore)(meta, vectors, ledger, config[, ...])   | Repository bundling the meta/vectors/ledger/config views of one corpus.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
 
-### *class* ir.store.CorpusStore(meta, vectors, ledger, config, calibration=None, links=None, , packed_dir=None)
+### *class* ir.store.CorpusStore(meta, vectors, ledger, config, calibration=None, links=None, `*`, packed_dir=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

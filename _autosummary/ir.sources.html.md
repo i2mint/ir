@@ -68,7 +68,7 @@ Default change signal: a content hash of the raw payload.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### *classmethod* from_claude_sessions(, name='sessions', since=90, projects=None, include_full=False, include_session_title=True, max_sessions=None, root=None, fetcher=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_claude_sessions(`*`, name='sessions', since=90, projects=None, include_full=False, include_session_title=True, max_sessions=None, root=None, fetcher=None, strategy=None, \*\*kwargs)
 
 The user’s Claude Code session transcripts as a corpus (turn pairs).
 
@@ -93,7 +93,7 @@ records come from `priv.claude_transcripts.turn_pair_records()`.
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_documents(root, , name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_documents(root, `*`, name=None, extensions=None, exclude=None, extract=None, cache=True, on_progress=None, strategy=None, \*\*kwargs)
 
 A folder of PDF and Office documents as a corpus (text extracted, cached).
 
@@ -108,21 +108,21 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, , name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_mapping(mapping, , name, strategy=None, \*\*kwargs)
+#### *classmethod* from_mapping(mapping, `*`, name, strategy=None, \*\*kwargs)
 
 Any mapping `{id -> raw}` (dict, `dol` store) as a corpus.
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_mcp_tools(tools, , name='tools', strategy=None, \*\*kwargs)
+#### *classmethod* from_mcp_tools(tools, `*`, name='tools', strategy=None, \*\*kwargs)
 
 A catalogue of MCP tools as a corpus, for tool search.
 
@@ -157,7 +157,7 @@ Check the server is up
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_md_reports(, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
+#### *classmethod* from_md_reports(`*`, name='reports', projects_root=None, strategy=None, recursive=True, exclude_dirs=None, extra_roots=None, \*\*kwargs)
 
 Markdown reports under projects’ `docs/` and `misc/docs/` trees.
 
@@ -187,7 +187,7 @@ is the root’s folder name.
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_packages(, name='packages', manifest=None, repos=None, exclude=None, readme_chars=20000, strategy=None, \*\*kwargs)
+#### *classmethod* from_packages(`*`, name='packages', manifest=None, repos=None, exclude=None, readme_chars=20000, strategy=None, \*\*kwargs)
 
 The local repos: the `.pth` manifest plus every fleet repo on disk.
 
@@ -205,7 +205,7 @@ patterns, applied to every directory whatever `repos` yields.
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_records(, name, fetcher, strategy=None, metadata_keys=None, id_key='id', text_key='text', \*\*kwargs)
+#### *classmethod* from_records(`*`, name, fetcher, strategy=None, metadata_keys=None, id_key='id', text_key='text', \*\*kwargs)
 
 Records produced by a **named callable** as a corpus.
 
@@ -235,7 +235,7 @@ registry entry could carry. The default strategy chunks `text_key`.
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_skills(, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
+#### *classmethod* from_skills(`*`, name='skills', filter=None, fetcher=None, strategy=None, refresh=True, \*\*kwargs)
 
 The agent-skills corpus, via `priv.skills_index`.
 
@@ -304,7 +304,7 @@ documents. Only a folder whose `.git` is a **directory** counts, so working
 folders like `_agent_work` or `_tmp` (no repo) and worktrees (a `.git` file,
 docs duplicated elsewhere) stay out, as for [`iter_pocket_repos()`](#ir.sources.iter_pocket_repos).
 
-### ir.sources.iter_extra_report_files(extra_roots, , recursive=True, missing_ok=False)
+### ir.sources.iter_extra_report_files(extra_roots, `*`, recursive=True, missing_ok=False)
 
 Yield `(path, folder)` for the report files of the extra roots.
 
@@ -377,7 +377,7 @@ Manifest package directories, then fleet repos the manifest does not name.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### ir.sources.records_change_signal(, text_key='text', metadata_keys=(), read_keys=())
+### ir.sources.records_change_signal(`*`, text_key='text', metadata_keys=(), read_keys=())
 
 Change signal for record dicts: covers the text **and** the stored metadata.
 
@@ -405,7 +405,7 @@ False
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.sources.report_exclude_reason(path, folder, , exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
+### ir.sources.report_exclude_reason(path, folder, `*`, exclude_dirs=frozenset({'.git', '.hg', '.ipynb_checkpoints', '.obsidian', '.svn', '.tox', '.venv', '_\_pycache_\_', 'build', 'dist', 'node_modules', 'site-packages', 'venv'}))
 
 Why a `*.md` under *folder* is excluded from the reports corpus.
 

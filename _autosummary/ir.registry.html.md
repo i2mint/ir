@@ -59,7 +59,7 @@ Resolves the registered entry’s `maintenance` over its kind’s smart default
 over the global default (see [`ir.policy.resolve_policy()`](ir.policy.html.md#ir.policy.resolve_policy)). An unregistered
 name resolves to the global default policy.
 
-### ir.registry.register(name, kind, , embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
+### ir.registry.register(name, kind, `*`, embedder='default', strategy=None, maintenance=None, storage=None, search_defaults=None, \*\*params)
 
 Register (or overwrite) a named corpus definition.
 

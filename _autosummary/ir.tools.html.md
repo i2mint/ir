@@ -20,7 +20,7 @@ front door.
 |------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
 | [`make_search`](#ir.tools.make_search)(corpus, \*[, name, description, ...])   | Return a **corpus-bound** `search(query, k=...) -> dict` tool.           |
 
-### ir.tools.make_search(corpus, , name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
+### ir.tools.make_search(corpus, `*`, name=None, description=None, k=8, mode='hybrid', filter=None, expose_filter=False, rerank=None, rerank_text='surface')
 
 Return a **corpus-bound** `search(query, k=...) -> dict` tool.
 
@@ -37,7 +37,7 @@ shared corpus). With `expose_filter=True` the tool also takes a per-call
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### ir.tools.search(query, , corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
+### ir.tools.search(query, `*`, corpus, k=8, mode='hybrid', filter=None, rerank=None, rerank_text='surface')
 
 Search a named `ir` corpus and return a JSON-serializable result dict.
 

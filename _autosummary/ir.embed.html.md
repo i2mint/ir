@@ -67,7 +67,7 @@ The embedder a corpus was built with cannot be loaded here.
 
 Local models kept loaded in a process; loading one takes seconds.
 
-### ir.embed.make_embedder(spec='default', , cache=True, strict=False)
+### ir.embed.make_embedder(spec='default', `*`, cache=True, strict=False)
 
 Resolve *spec* to `(embedder, embedder_id)`.
 
@@ -81,7 +81,7 @@ With `strict=True` a local model that cannot be loaded raises
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.embed.make_embedder_for_id(embedder_id, , cache=True)
+### ir.embed.make_embedder_for_id(embedder_id, `*`, cache=True)
 
 Re-create the embedder a corpus was built with, from its stored id.
 

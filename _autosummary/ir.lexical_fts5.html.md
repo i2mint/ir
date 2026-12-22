@@ -66,14 +66,14 @@ secret redacted by a later build) does not stay in the file’s pages.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.lexical_fts5.fts5_backend(corpus, ids, metas, candidates, query, , fetch, cache_key=None, options=None)
+### ir.lexical_fts5.fts5_backend(corpus, ids, metas, candidates, query, `*`, fetch, cache_key=None, options=None)
 
 A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]
 
-### ir.lexical_fts5.match_expression(query, , prefix=False, match='any')
+### ir.lexical_fts5.match_expression(query, `*`, prefix=False, match='any')
 
 The FTS5 `MATCH` text for *query*, or `None` when it has no words.
 

@@ -258,7 +258,7 @@ Nothing else in the file is read, moved, or rewritten.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.schedule.ensure(, every=None, backend=None, label='com.i2mint.ir.maintain', source=None, quote=None)
+### ir.schedule.ensure(`*`, every=None, backend=None, label='com.i2mint.ir.maintain', source=None, quote=None)
 
 Make sure a schedule exists — the idempotent front door.
 
@@ -276,7 +276,7 @@ Human rendering of an interval (`90` -> `'1h30m'`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.schedule.install(, every=None, backend=None, label='com.i2mint.ir.maintain', python=None, inherit=True, dry_run=False, source=None, quote=None)
+### ir.schedule.install(`*`, every=None, backend=None, label='com.i2mint.ir.maintain', python=None, inherit=True, dry_run=False, source=None, quote=None)
 
 Install (or overwrite) the schedule, and return the resulting status.
 
@@ -323,7 +323,7 @@ embedding-heavy work that throttling would stretch past its own interval.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### ir.schedule.remove(, backend=None, label='com.i2mint.ir.maintain')
+### ir.schedule.remove(`*`, backend=None, label='com.i2mint.ir.maintain')
 
 Stop the schedule and delete its definition.
 
@@ -337,7 +337,7 @@ A human report of *state*, including how to operate what was found.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.schedule.resolve_backend(backend=None, , require_available=True)
+### ir.schedule.resolve_backend(backend=None, `*`, require_available=True)
 
 The backend named *backend*, or the first available one.
 
@@ -351,7 +351,7 @@ render its definition format.
 'cron'
 ```
 
-### ir.schedule.restart(, backend=None, label='com.i2mint.ir.maintain', source=None, quote=None)
+### ir.schedule.restart(`*`, backend=None, label='com.i2mint.ir.maintain', source=None, quote=None)
 
 Reload the existing definition, re-pinning it to the current interpreter.
 
@@ -363,7 +363,7 @@ different (or empty) set of corpora.
 * **Return type:**
   [`ScheduleStatus`](#ir.schedule.ScheduleStatus)
 
-### ir.schedule.status(, backend=None, label='com.i2mint.ir.maintain')
+### ir.schedule.status(`*`, backend=None, label='com.i2mint.ir.maintain')
 
 Report the current schedule without changing anything.
 

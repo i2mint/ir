@@ -61,6 +61,7 @@ the ledger, never by re-deriving record ids. The expansion operator itself
 | [`LEXICAL_BACKENDS`](#ir.retrieve.LEXICAL_BACKENDS)   | The backends `search(lexical=...)` accepts by name.                                                                                                                                                                                                                                                                                                                                          |
 | [`ScoreBoost`](#ir.retrieve.ScoreBoost)         | `hit -> float`, added to each candidate's score after fusion and the reranker, before the per-artifact collapse.                                                                                                                                                                                                                                                                             |
 | [`Identity`](#ir.retrieve.Identity)           | `None` (default — hits from different sources never merge; same id, different corpus = different artifact), the string `"pointer"` (merge hits whose [`pointer`](ir.base.html.md#ir.base.SearchHit.pointer) match — opt-in, for corpora that genuinely index the same files), or any `hit -> hashable` callable (a falsy key falls back to per-source identity). |
+| [`Ties`](#ir.retrieve.Ties)               | How [`fuse_hits()`](#ir.retrieve.fuse_hits) ranks one source's equal raw scores (the names are `scipy.stats.rankdata`'s): `"ordinal"` numbers them 1, 2, 3 in list order; `"min"` gives them the best rank they share, 1, 1, 3 (competition ranking).                                                                                                                   |
 | [`Retriever`](#ir.retrieve.Retriever)          | `(query, **overrides) -> list[SearchHit]` — ir_09's Retriever leaf (one query, one corpus) as a swappable callable.                                                                                                                                                                                                                                                                          |
 
 ### Functions
@@ -185,6 +186,14 @@ after fusion and the reranker, before the per-artifact collapse. See
 
 alias of `Callable`[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
+### ir.retrieve.Ties
+
+How [`fuse_hits()`](#ir.retrieve.fuse_hits) ranks one source’s equal raw scores (the names are
+`scipy.stats.rankdata`’s): `"ordinal"` numbers them 1, 2, 3 in list order;
+`"min"` gives them the best rank they share, 1, 1, 3 (competition ranking).
+
+alias of [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[‘ordinal’, ‘min’]
+
 ### ir.retrieve.as_retriever(corpus_or_name, \*\*search_defaults)
 
 Bind ONE corpus to the uniform [`Retriever`](#ir.retrieve.Retriever) contract.
@@ -204,7 +213,7 @@ the bound corpus on `.corpus` for introspection.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]]
 
-### ir.retrieve.dependency_evidence_boost(relevant_libs, , weight, saturate=1, deps_field='deps')
+### ir.retrieve.dependency_evidence_boost(relevant_libs, `*`, weight, saturate=1, deps_field='deps')
 
 A `dep_boost` for [`search()`](#ir.retrieve.search): reward dependencies on *relevant_libs*.
 
@@ -235,7 +244,7 @@ tune it per configuration.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.retrieve.fuse_hits(hits_by_source, , rrf_k=60, weights=None, identity=None, k=None)
+### ir.retrieve.fuse_hits(hits_by_source, `*`, rrf_k=60, weights=None, identity=None, ties='ordinal', k=None)
 
 Merge per-source ranked hit lists into one ranking — by rank, not score.
 
@@ -267,6 +276,17 @@ interact, via weighted Reciprocal Rank Fusion: each hit contributes
   * **identity** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – how cross-source duplicates merge — see [`Identity`](#ir.retrieve.Identity).
     Default `None`: never; each `(source, artifact_id)` stays a
     distinct result.
+  * **ties** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ordinal'`, `'min'`]) – how a source’s equal raw scores rank. `"ordinal"` (default):
+    1, 2, 3 in list order, which keeps sources that share no item
+    interleaved one by one, but lets the input order (often time or id)
+    decide who leads once `identity` merges the sources. `"min"`:
+    equal scores share their best rank (1, 1, 3), so a source that
+    cannot tell its items apart has no say between them, nor has the
+    order in which tied artifacts are listed. Use it with an
+    `identity`, when sources score the same items and one ties often
+    (a word-overlap score that is 0.0 for most). Between sources that
+    share few items it lets a mostly tied one fill the top `k` with
+    its tied hits.
   * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – truncate the fused ranking to this many hits.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]
@@ -276,7 +296,8 @@ interact, via weighted Reciprocal Rank Fusion: each hit contributes
   `"source_rank"`), so downstream consumers (abstention gates, LLM
   judges) never lose the per-source signal. When an `identity` merge
   combined several sources’ hits, `metadata["fused_sources"]` lists
-  them and the representative hit is the one with the best rank.
+  them and the representative hit is the one with the best rank (for
+  `ties="min"`, see the end of this section).
   **Single-source input passes through with raw scores** (RRF of one
   list is that list’s order — same convention as the hybrid fusion’s
   single-channel fallback), so the fused-score rescaling only happens
@@ -285,7 +306,24 @@ interact, via weighted Reciprocal Rank Fusion: each hit contributes
   absolute floors — apply calibrated `min_score` floors per source,
   *before* fusing (see ir_07/ir_08 and `ir.discover`’s federated form).
 
-### ir.retrieve.records_for_artifact(store_or_corpus, artifact_id, , surface_kind=None)
+  Equal fused scores are ordered by best per-source rank, then the order
+  of `hits_by_source`, then `artifact_id`. Under `ties="min"` a tied
+  hit counts here as the last of its group (of two such, the one in the
+  smaller group is better), for the representative of an `identity` merge
+  too: a source that ranked the item stands for it before one that did not.
+
+```pycon
+>>> def hits(*scores):
+...     return [SearchHit(i, "text", s, "") for i, s in zip("abc", scores)]
+>>> sources = {"overlap": hits(0.0, 0.0, 0.0), "dense": hits(0.7, 0.8, 0.9)}
+>>> same_id = lambda h: h.artifact_id
+>>> [h.artifact_id for h in fuse_hits(sources, identity=same_id)]  # list order wins
+['a', 'c', 'b']
+>>> [h.artifact_id for h in fuse_hits(sources, identity=same_id, ties="min")]
+['c', 'b', 'a']
+```
+
+### ir.retrieve.records_for_artifact(store_or_corpus, artifact_id, `*`, surface_kind=None)
 
 All stored records of *artifact_id*, ordered by `surface_index`.
 
@@ -321,7 +359,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, , k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion=None, rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
+### ir.retrieve.search(corpus, query, `*`, k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion=None, rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
 
 Return the top-*k* [`SearchHit`](ir.base.html.md#ir.base.SearchHit) for *query*.
 

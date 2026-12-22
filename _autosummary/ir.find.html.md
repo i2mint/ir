@@ -154,7 +154,7 @@ public examples only.
 * **Type:**
   The case file shipped with ir
 
-### ir.find.add_find_case(path, query, gold, , scope=None, note='')
+### ir.find.add_find_case(path, query, gold, `*`, scope=None, note='')
 
 Append a case (one target: `gold`’s aliases) unless `query` is one already.
 
@@ -171,7 +171,7 @@ The file holds people’s queries, so it is written private (see
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### ir.find.corpus_modes(corpora, , scopes, kinds, mode=None)
+### ir.find.corpus_modes(corpora, `*`, scopes, kinds, mode=None)
 
 `{corpus: mode}`: `mode` when given, else its scope’s `mode`, else hybrid.
 
@@ -203,7 +203,7 @@ scope is listed as unscored, not raised.
 * **Return type:**
   [`FindEvalReport`](#ir.find.FindEvalReport)
 
-### ir.find.federated_discover(corpora, query, , k, mode, \*\*kw)
+### ir.find.federated_discover(corpora, query, `*`, k, mode, \*\*kw)
 
 The default engine: federated `ir.select.discover()`, a ranked top-k commit.
 
@@ -246,7 +246,7 @@ and `query_id` is `None`.
 * **Return type:**
   [`FindResult`](#ir.find.FindResult)
 
-### ir.find.find_by_id(query, corpora, , kinds)
+### ir.find.find_by_id(query, corpora, `*`, kinds)
 
 The things of `corpora` whose full id was typed.
 
@@ -293,7 +293,7 @@ else’s repository.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.find.has_find_case(path, query, , scope=None)
+### ir.find.has_find_case(path, query, `*`, scope=None)
 
 Whether the case file at `path` already holds `query` (in `scope`).
 
@@ -360,7 +360,7 @@ The 1-based rank of the first result holding any alias of each target (or None).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
-### ir.find.to_find_hit(disclosure, , kinds)
+### ir.find.to_find_hit(disclosure, `*`, kinds)
 
 A [`Disclosure`](ir.html.md#ir.Disclosure) as a [`FindHit`](#ir.find.FindHit) (kind from its corpus).
 

@@ -89,7 +89,7 @@ The [`DiscoveryCase`](ir.eval.html.md#ir.eval.DiscoveryCase) an entry’s proven
 * **Return type:**
   [`DiscoveryCase`](ir.eval.html.md#ir.eval.DiscoveryCase) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.synonyms_eval.replay_entry(corpus, entry, , mode='lexical', k=10, epsilon=1e-09, \*\*search_kw)
+### ir.synonyms_eval.replay_entry(corpus, entry, `*`, mode='lexical', k=10, epsilon=1e-09, \*\*search_kw)
 
 Replay one entry: NDCG@k of its miss case without, then with, its expansion.
 
@@ -100,7 +100,7 @@ expansion is the thing under test.
 * **Return type:**
   [`EntryVerdict`](#ir.synonyms_eval.EntryVerdict)
 
-### ir.synonyms_eval.replay_ledger(corpus, , entries=None, path=None, apply=False, mode='lexical', k=10, \*\*search_kw)
+### ir.synonyms_eval.replay_ledger(corpus, `*`, entries=None, path=None, apply=False, mode='lexical', k=10, \*\*search_kw)
 
 Replay the ledger’s entries for `corpus` (demoted ones too, so a win re-activates).
 

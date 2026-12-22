@@ -126,7 +126,7 @@ The search record with `query_id` (`None` if absent).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.querylog.log_feedback(log, query_id, , wanted=(), wrong=(), found_elsewhere=None, caller=None, now=None, require_known=True)
+### ir.querylog.log_feedback(log, query_id, `*`, wanted=(), wrong=(), found_elsewhere=None, caller=None, now=None, require_known=True)
 
 Append the explicit signal that search `query_id` missed; return the record.
 
@@ -137,7 +137,7 @@ not it; `found_elsewhere`: where the thing was finally found (free text). Raises
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.querylog.log_find(log, , query, hits, outcome, caller=None, session=None, scopes=(), corpora=(), k=None, mode=None, skipped_scopes=(), skipped_corpora=(), latency_ms=None, query_id=None, now=None, kind='find', \*\*extra)
+### ir.querylog.log_find(log, `*`, query, hits, outcome, caller=None, session=None, scopes=(), corpora=(), k=None, mode=None, skipped_scopes=(), skipped_corpora=(), latency_ms=None, query_id=None, now=None, kind='find', \*\*extra)
 
 Append one search record to `log` and return it.
 
@@ -146,7 +146,7 @@ Append one search record to `log` and return it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.querylog.misses(log=None, , since='7d', window=300, now=None)
+### ir.querylog.misses(log=None, `*`, since='7d', window=300, now=None)
 
 The searches that missed in the last `since`: failed, chained, or flagged.
 
@@ -173,7 +173,7 @@ A short, unique, copyable id (`q-` + 10 hex digits).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.querylog.parse_duration(text, , unit='d')
+### ir.querylog.parse_duration(text, `*`, unit='d')
 
 Seconds in `"90s"`, `"5m"`, `"2h"`, `"7d"`, `"1w"`; a bare number is in `unit`.
 

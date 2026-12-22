@@ -104,7 +104,7 @@ One ledger line: equivalent `terms` (or `oneway` from the first).
 the ledger line this entry was read from (`""` if built in code); lets
 [`update_entries()`](#ir.synonyms.update_entries) patch exactly that line and leave the rest verbatim.
 
-### ir.synonyms.add_synonyms(terms, , note='', oneway=False, corpus=None, provenance=None, path=None, verified=0)
+### ir.synonyms.add_synonyms(terms, `*`, note='', oneway=False, corpus=None, provenance=None, path=None, verified=0)
 
 Append one entry to the ledger (creating it) and return it.
 
@@ -127,7 +127,7 @@ possible; general-language synonyms are the searcher’s job, not the ledger’s
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### ir.synonyms.expand_query(query, entries, , max_variants=6)
+### ir.synonyms.expand_query(query, entries, `*`, max_variants=6)
 
 `query` first, then variants with one known term swapped for an alias.
 
@@ -143,7 +143,7 @@ Where the ledger lives: `$IR_SYNONYMS`, else `<config_dir>/synonyms.jsonl`.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### ir.synonyms.load_synonyms(path=None, , corpus=None, include_demoted=False)
+### ir.synonyms.load_synonyms(path=None, `*`, corpus=None, include_demoted=False)
 
 The ledger’s entries (those for all corpora, plus `corpus`’s own).
 
@@ -155,7 +155,7 @@ gone wrong never breaks search.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SynonymEntry`](#ir.synonyms.SynonymEntry)]
 
-### ir.synonyms.make_synonym_formulator(entries=None, , path=None, corpus=None, max_variants=6)
+### ir.synonyms.make_synonym_formulator(entries=None, `*`, path=None, corpus=None, max_variants=6)
 
 A deterministic [`ir.formulate.Formulator`](ir.formulate.html.md#ir.formulate.Formulator) that expands from the ledger.
 

@@ -56,7 +56,7 @@ Bases: [`ImportError`](https://docs.python.org/3/builtins/exceptions.html#Import
 
 A dependency is installed in a version outside the bounds `ir` declares.
 
-### ir.requirements.check_requirements(required={'cw': 'cw', 'dol': 'dol', 'ef': 'ef', 'numpy': 'numpy', 'vd': 'vd'}, , bounds=None)
+### ir.requirements.check_requirements(required={'cw': 'cw', 'dol': 'dol', 'ef': 'ef', 'numpy': 'numpy', 'vd': 'vd'}, `*`, bounds=None)
 
 Raise [`MissingRequirements`](#ir.requirements.MissingRequirements) unless every dependency is importable, then
 [`UnsatisfiedRequirements`](#ir.requirements.UnsatisfiedRequirements) unless each is within the bounds `ir` declares
@@ -95,7 +95,7 @@ The actionable message for *unsatisfied* `(dist, installed, specifier)`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### ir.requirements.unsatisfied_requirements(required={'cw': 'cw', 'dol': 'dol', 'ef': 'ef', 'numpy': 'numpy', 'vd': 'vd'}, , bounds=None)
+### ir.requirements.unsatisfied_requirements(required={'cw': 'cw', 'dol': 'dol', 'ef': 'ef', 'numpy': 'numpy', 'vd': 'vd'}, `*`, bounds=None)
 
 `(distribution, installed version, specifier)` of each dependency in
 *required* that is installed outside its declared bounds.

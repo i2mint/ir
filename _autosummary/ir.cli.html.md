@@ -61,7 +61,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms_add`](#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
 
-### ir.cli.audit(name=None, , depth=2)
+### ir.cli.audit(name=None, `*`, depth=2)
 
 Show what a corpus holds (every registered one without a name).
 
@@ -69,11 +69,11 @@ Artifacts by folder, those under a folder the exclude file names, and those
 whose indexed text holds a secret-shaped string (the secret is not printed).
 –depth is the number of folder levels shown.
 
-### ir.cli.build(name, , embedder=None, full=True)
+### ir.cli.build(name, `*`, embedder=None, full=True)
 
 Build or incrementally update a registered (or preset) corpus.
 
-### ir.cli.calibrate_min_score(name, cases, , mode='hybrid', k=10, sensitivity_weight=0.5, persist=False, fusion=None, rerank=None, rerank_text='surface')
+### ir.cli.calibrate_min_score(name, cases, `*`, mode='hybrid', k=10, sensitivity_weight=0.5, persist=False, fusion=None, rerank=None, rerank_text='surface')
 
 Calibrate the absolute abstention min_score floor for a corpus + mode.
 
@@ -100,7 +100,7 @@ file that is on disk but missing from the index (rebuild with `ir build` to
 fix). Catches the ingestion gaps that back-translation evals structurally
 cannot — a doc that was never indexed can never be an eval gold id.
 
-### ir.cli.discover(name, query, , k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
+### ir.cli.discover(name, query, `*`, k=10, mode='hybrid', strategy='conservative', disclose=False, min_score=None, fusion=None, rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False, log=False)
 
 Search a corpus, commit to a distractor-robust subset, and show it.
 
@@ -121,7 +121,7 @@ metadata filter (see `search`). `--lexical fts5` / `--prefix`: see `search`
 `--log` writes the search to the query log (`ir misses` reads it), as `ir find`
 always does.
 
-### ir.cli.eval(name, cases, , mode='hybrid', k=10)
+### ir.cli.eval(name, cases, `*`, mode='hybrid', k=10)
 
 Score a built corpus’s retrieval against a DiscoveryCase JSONL file.
 
@@ -135,7 +135,7 @@ NAME `find` scores the `ir find` pipeline instead: each case line is
 `shipped` (ir’s public examples) or `local` (`<data dir>/find_cases.jsonl`).
 Prints MRR, recall@1 and recall@k, and each case’s first gold rank.
 
-### ir.cli.eval_gen(name, out, , k=5, abstention_frac=0.15, max_artifacts=None)
+### ir.cli.eval_gen(name, out, `*`, k=5, abstention_frac=0.15, max_artifacts=None)
 
 Generate an eval-case file for a corpus by back-translation (needs aix/LLM).
 
@@ -144,7 +144,7 @@ registered corpus *name* to *out*, stamping a corpus-signature into the
 header so the frozen file can be checked against the live corpus later. This
 command calls an LLM via aix; scoring it afterwards (`ir eval`) is offline.
 
-### ir.cli.eval_select(name, cases, , strategy='conservative', mode='hybrid', k=10, max_k=3, rel=0.9, min_score=None)
+### ir.cli.eval_select(name, cases, `*`, strategy='conservative', mode='hybrid', k=10, max_k=3, rel=0.9, min_score=None)
 
 Score a selector against a DiscoveryCase JSONL file (selection quality).
 
@@ -154,7 +154,7 @@ strategy: conservative | top_k | rel_threshold | score_gap. mode: dense |
 lexical | hybrid. max_k / rel / min_score tune the commit (see `ir.select`);
 `ir sweep-select` sweeps them to find good values.
 
-### ir.cli.feedback(query_id, , wanted=None, wrong=None, found_elsewhere=None, caller=None)
+### ir.cli.feedback(query_id, `*`, wanted=None, wrong=None, found_elsewhere=None, caller=None)
 
 Record that search QUERY_ID missed: what was wanted, what was wrong, where it was.
 
@@ -162,7 +162,7 @@ Record that search QUERY_ID missed: what was wanted, what was wrong, where it wa
 `--wrong ID[,ID]`: what came back and is not it; `--found-elsewhere TEXT`: where
 it was found in the end. `ir misses` reports these with their searches.
 
-### ir.cli.find(query, , scope=None, k=8, caller=None, session=None, mode=None, budget=None, json=False)
+### ir.cli.find(query, `*`, scope=None, k=8, caller=None, session=None, mode=None, budget=None, json=False)
 
 Find QUERY among your things: scoped, federated search, logged for improvement.
 
@@ -180,7 +180,7 @@ for each scope (default: the scope’s, else 30; 0: no limit); a scope over budg
 named, not waited on. Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
 A failed search exits 1, after printing its result (with `--json`, as JSON).
 
-### ir.cli.improve(, since='7d', apply=False, mode=None, desk=False, json=False)
+### ir.cli.improve(`*`, since='7d', apply=False, mode=None, desk=False, json=False)
 
 Turn logged search misses into fixes: ledger entries, find cases, proposals.
 
@@ -204,7 +204,7 @@ Show a corpus’s stored config, stats, policy, and any abstention floors.
 
 List registered corpora with their kind, embedder, and record count.
 
-### ir.cli.maintain(name=None, , all=False, dry_run=False)
+### ir.cli.maintain(name=None, `*`, all=False, dry_run=False)
 
 Run due background work: incremental reindex, synopsis in its downtime window.
 
@@ -212,7 +212,7 @@ With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
 due. –dry-run reports what would run without doing it.
 
-### ir.cli.misses(, since='7d', window='5m', json=False)
+### ir.cli.misses(`*`, since='7d', window='5m', json=False)
 
 Report the searches that missed: failed, reformulated, or flagged with feedback.
 
@@ -220,7 +220,7 @@ Report the searches that missed: failed, reformulated, or flagged with feedback.
 searches by one caller must be to count as a reformulation chain. Reads the query
 log that `ir find` (and `ir discover --log`) write; `--json` for tools.
 
-### ir.cli.register(name, kind, , root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None)
 
 Register a named corpus. kind: skills | packages | reports | files | records.
 
@@ -242,7 +242,7 @@ window by `ir maintain`).
 
 Unregister a corpus (does not delete its built data).
 
-### ir.cli.schedule(, every=None, status=False, restart=False, remove=False, dry_run=False, backend=None, asked_by=None, quote=None)
+### ir.cli.schedule(`*`, every=None, status=False, restart=False, remove=False, dry_run=False, backend=None, asked_by=None, quote=None)
 
 Install, inspect, and operate the job that runs `ir maintain`.
 
@@ -264,7 +264,7 @@ backend: whenthen | launchd | cron (default: whenthen when it is installed, else
 asked_by: whenthen: who asked (a session or tool name).
 quote: whenthen: the request, in the words it was made.
 
-### ir.cli.search(name, query, , k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
+### ir.cli.search(name, query, `*`, k=10, mode='dense', fusion='rrf', rerank=None, rerank_text='surface', expand=False, filter=None, variant_weight=1.0, lexical='bm25', prefix=False)
 
 Search a built corpus and print the top-k hits.
 
@@ -286,7 +286,7 @@ operators: $eq $ne $in $nin $gt $gte $lt $lte $exists, plus $and/$or/$not.
 SQLite FTS5 index (Porter-stemmed; scores on its own scale) instead of in-memory
 BM25; `--prefix` then also matches the last query word as a prefix.
 
-### ir.cli.sweep_select(name, cases, , strategy='conservative', mode='hybrid', k=10, objective='selection_f1')
+### ir.cli.sweep_select(name, cases, `*`, strategy='conservative', mode='hybrid', k=10, objective='selection_f1')
 
 Sweep selector knobs (max_k × rel) against a case file; print the grid + best.
 
@@ -296,7 +296,7 @@ and the winning max_k / rel. Use it to pick `ir.select` defaults empirically.
 objective: selection_f1 | selection_precision | selection_recall |
 conditional_commit_rate | mean_selected_size. mode: dense | lexical | hybrid.
 
-### ir.cli.synonyms(term=None, , corpus=None)
+### ir.cli.synonyms(term=None, `*`, corpus=None)
 
 Show what the synonym ledger knows: a term’s aliases and grep regex, or all entries.
 
@@ -305,7 +305,7 @@ private vocabulary (nicknames, renamed packages, jargon) learned from misses. Us
 the printed regex in `rg` / `astern grep`; `ir search --expand` uses the
 same entries. Add with `ir synonyms-add`.
 
-### ir.cli.synonyms_add(terms, , note='', oneway=False, corpus=None, miss_query=None, found=None)
+### ir.cli.synonyms_add(terms, `*`, note='', oneway=False, corpus=None, miss_query=None, found=None)
 
 Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.
 
@@ -316,7 +316,7 @@ term expand to the others but not back; `--corpus` scopes the entry.
 what the word found, so the entry can later be replayed through `ir.eval`
 (`ir.synonyms_eval.replay_ledger`) and demoted if it does not help.
 
-### ir.cli.synonyms_replay(name, , apply=False, mode='lexical')
+### ir.cli.synonyms_replay(name, `*`, apply=False, mode='lexical')
 
 Replay the synonym ledger’s entries against corpus NAME and say which still help.
 

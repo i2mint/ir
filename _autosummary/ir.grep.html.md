@@ -107,7 +107,7 @@ are left out.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### ir.grep.grep_hits(pattern, , roots=None, paths=None, glob='\*', k=10, ignore_case=True, fixed=False, filter=None, metadata_of=None, weight_of=None, score_line=None, recency_half_life_days=None, id_of=None, use_rg=None, rg_batch=500, exclude_dirs=('.git', 'node_modules', '_\_pycache_\_', '.venv'), absolute_paths=False, snippet_chars=200, source=None, now=None)
+### ir.grep.grep_hits(pattern, `*`, roots=None, paths=None, glob='\*', k=10, ignore_case=True, fixed=False, filter=None, metadata_of=None, weight_of=None, score_line=None, recency_half_life_days=None, id_of=None, use_rg=None, rg_batch=500, exclude_dirs=('.git', 'node_modules', '_\_pycache_\_', '.venv'), absolute_paths=False, snippet_chars=200, source=None, now=None)
 
 The top-`k` files under `roots` whose lines match `pattern`, as hits.
 
@@ -131,7 +131,7 @@ the count); see [`markdown_heading_score()`](#ir.grep.markdown_heading_score) an
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]
 
-### ir.grep.json_field_score(weights, , default=1.0, other_lines=1.0)
+### ir.grep.json_field_score(weights, `*`, default=1.0, other_lines=1.0)
 
 A `score_line` seam for JSONL records: field weights, for title-over-body.
 
@@ -165,7 +165,7 @@ corpora. Overrides are the keywords of [`grep_hits()`](#ir.grep.grep_hits); an u
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)]]
 
-### ir.grep.markdown_heading_score(heading=3.0, , body=1.0)
+### ir.grep.markdown_heading_score(heading=3.0, `*`, body=1.0)
 
 A `score_line` seam: a match on a markdown heading line counts `heading`.
 
@@ -182,7 +182,7 @@ pattern outranks one that only mentions it in passing.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.grep.recency_weight(half_life_days, , now=None)
+### ir.grep.recency_weight(half_life_days, `*`, now=None)
 
 A composable `weight_of` seam: a file’s weight halves per `half_life_days` of age.
 
@@ -203,7 +203,7 @@ A composable `weight_of` seam: a file’s weight halves per `half_life_days` of 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.grep.rg_can_prefilter(pattern, , ignore_case=False, fixed=False)
+### ir.grep.rg_can_prefilter(pattern, `*`, ignore_case=False, fixed=False)
 
 Whether `rg` is guaranteed to select a superset of the files Python matches.
 
@@ -221,7 +221,7 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### ir.grep.rg_prefilter(files, pattern, , ignore_case=False, fixed=False, batch=500)
+### ir.grep.rg_prefilter(files, pattern, `*`, ignore_case=False, fixed=False, batch=500)
 
 The files `rg` says may match, or `None` if `rg` is missing or cannot be
 used for this pattern/batch (the caller then reads every file in Python).
