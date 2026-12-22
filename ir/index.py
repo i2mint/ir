@@ -101,11 +101,11 @@ def redaction_of(store: CorpusStore) -> str | None:
     return next((kind for kind in ("custom", "default") if kind in used), None)
 
 
-def _metadata_by_kind(rows) -> dict[str, list]:
-    """The metadata of ``(kind, index, metadata)`` rows: by kind, in the order of their index."""
+def _by_kind(rows) -> dict[str, list]:
+    """``(kind, index, text, metadata)`` rows as ``{kind: [(text, metadata)]}``, in their order."""
     out: dict[str, list] = {}
-    for kind, _index, metadata in sorted(rows, key=lambda row: row[1]):
-        out.setdefault(kind, []).append(metadata)
+    for kind, _index, text, metadata in sorted(rows, key=lambda row: row[1]):
+        out.setdefault(kind, []).append((text, metadata))
     return _as_stored(out)
 
 
@@ -255,6 +255,7 @@ def _one_at_a_time(store: CorpusStore):
         return contextlib.nullcontext(True)
     from dol import file_lock
 
+    store.index_dir.mkdir(parents=True, exist_ok=True)
     return file_lock(store.index_dir / "build")
 
 
@@ -307,7 +308,8 @@ def _build(
     )
     # Whether, once a full build ends, the index holds what the definition says and no more.
     # From nothing, any build does that.
-    is_whole = is_alone and (full or not is_redefined or not len(store.ledger))
+    was_empty = not stored_ids and not len(store.ledger)
+    is_whole = is_alone and (full or not is_redefined or was_empty)
 
     def mark_unfinished() -> None:
         """Say in the stored config, before the first change, that a build is under way.
@@ -362,10 +364,11 @@ def _build(
         ) != stored
 
     def says_the_same(entry, artifact_id, raw) -> bool:
-        """Whether the records of ``entry`` carry the metadata that ``source`` gives now.
+        """Whether the records of ``entry`` hold what ``source`` gives now.
 
-        The same words under the same name can be of another file, or have been indexed with
-        metadata that the definition no longer keeps.
+        The change signal does not tell: the same words under the same name can be of
+        another file, have been indexed with metadata that the definition no longer keeps,
+        or come with a field that is indexed and that the signal does not cover.
         """
         # (without the synopsis, which would be written again to be compared)
         strategy = getattr(
@@ -378,15 +381,17 @@ def _build(
         fields = dict(plan.filter_fields)
         if redact:
             fields = redact_values(fields, redact, by_key=by_key)
-        given = _metadata_by_kind(
-            (kind, i, metadata)
-            for kind, i, _text, metadata in surfaces_to_store(plan, fields)
-        )
+        given = _by_kind(surfaces_to_store(plan, fields))
         metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
-        stored = _metadata_by_kind(
-            (m["surface_kind"], m["surface_index"], m["metadata"]) for m in metas
+        stored = _by_kind(
+            (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
+            for m in metas
         )
-        synopses = [m for kind in stored.keys() - given.keys() for m in stored[kind]]
+        synopses = [
+            metadata
+            for kind in stored.keys() - given.keys()
+            for _text, metadata in stored[kind]
+        ]
         return all(stored.get(kind) == given[kind] for kind in given) and all(
             {k: v for k, v in m.items() if k != "synthesizer_id"} == _as_stored(fields)
             for m in synopses
@@ -561,6 +566,15 @@ def _build(
                 rewritten.update(entry.get("record_ids", []))
                 store.delete_links(entry.get("artifact_id", ""))
                 store.delete_ledger_entry(key)
+    if full and is_redefined:
+        # Records that no ledger entry names: two builds of an older ir at once left them.
+        named = {
+            rid for _k, e in store.ledger_items() for rid in e.get("record_ids", [])
+        }
+        for rid in set(store.record_ids()) - named:
+            mark_unfinished()
+            store.delete_record(rid)
+            rewritten.add(rid)
     apply_lexical_changes(
         store.index_dir, rewritten, text_of=lambda rid: store.meta[rid]["text"]
     )

@@ -1344,3 +1344,77 @@ def test_what_find_is_told_to_exclude_takes_no_place_in_the_ranking(world):
     _find(search=engine, audience="relay", exclude=["*/hushed/*"])
     assert not given["doc_filter"]({"path": "/x/hushed/a.md"})
     assert given["doc_filter"]({"path": "/x/other/a.md"})
+
+
+def test_a_text_that_the_change_signal_does_not_cover_is_not_kept(monkeypatch):
+    module = types.ModuleType("some_records")
+    module.private = lambda: [{"id": "1", "text": "same", "body": "tea, a secret"}]
+    module.public = lambda: [{"id": "1", "text": "same", "body": "tea, open"}]
+    monkeypatch.setitem(sys.modules, "some_records", module)
+    for which in ("private", "public"):
+        strategy = ir.strategy.WholeText(text_key="body")
+        fetcher = f"some_records:{which}"
+        ir.registry.register("crm", "records", fetcher=fetcher, strategy=strategy)
+        _rebuild("crm", embedder="light")
+    ir.registry.set_visibility("crm", "relay")
+    [hit] = ir.search("crm", "tea", mode="lexical", audience="relay")
+    assert "open" in hit.text and "secret" not in hit.text
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_records_that_nothing_names_are_not_vouched_for(tmp_path, full):
+    _register_files("notes", _folder(tmp_path / "private", p="tea secret"))
+    store = _rebuild("notes").store
+    for key, _entry in list(store.ledger_items()):
+        store.delete_ledger_entry(key)
+    _register_files("notes", _folder(tmp_path / "public", a="tea"))
+    _rebuild("notes", full=full)
+    if not full:
+        assert ir.registry.awaits_build("notes", ir.registry.get("notes"))
+        return
+    ir.registry.set_visibility("notes", "relay")
+    assert _seen_by_relay("notes") == {"a.md"}
+
+
+def test_a_folder_through_a_link_is_not_taken_for_another(tmp_path, monkeypatch):
+    _folder(tmp_path / "far" / "docs", secret="tea")
+    _folder(tmp_path / "far" / "inner")
+    _folder(tmp_path / "docs", a="tea")
+    try:
+        (tmp_path / "link").symlink_to(tmp_path / "far" / "inner")
+    except OSError:
+        pytest.skip("no links here")
+    monkeypatch.chdir(tmp_path)
+    _register_files("notes", os.path.join("link", "..", "docs"))
+    if len(_rebuild("notes")) and os.name != "nt":
+        assert {h.artifact_id for h in ir.search("notes", "tea", mode="lexical")} == {
+            "secret.md"
+        }
+    _register_files("notes", str(tmp_path / "docs"))
+    assert ir.registry.awaits_build("notes", ir.registry.get("notes"))
+
+
+def test_locations_are_kept_when_they_say_nothing_or_name_a_variable():
+    params = {
+        "projects_root": "",
+        "manifest": None,
+        "extra_roots": ["", "$NOTES/a", "~/b"],
+    }
+    assert ir.registry._located(params) == params
+    relative = ir.registry._located({"extra_roots": [{"path": "c", "name": "n"}]})
+    [root] = relative["extra_roots"]
+    assert os.path.isabs(root["path"]) and root["name"] == "n"
+
+
+def test_a_store_in_a_folder_that_is_not_there_yet_is_built(tmp_path):
+    from ir.store import CorpusStore
+
+    store = CorpusStore(
+        meta={},
+        vectors={},
+        ledger={},
+        config={},
+        packed_dir=tmp_path / "new" / "x" / "matrix",
+    )
+    source = ir.CorpusSource.from_mapping({"a": "tea"}, name="own")
+    assert len(ir.build(source, store=store, embedder="light")) == 1

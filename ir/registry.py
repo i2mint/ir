@@ -190,31 +190,30 @@ def _is_built(name: str) -> bool:
 _LOCATIONS = ("root", "projects_root", "manifest")
 
 
-def _located(params: Mapping[str, Any], *, resolve: bool = False) -> dict[str, Any]:
+def _located(params: Mapping[str, Any]) -> dict[str, Any]:
     """``params`` with absolute paths: a scheduled build runs from another folder.
 
-    A leading ``~`` or ``$VAR`` is kept as written, unless ``resolve``.
+    A leading ``~`` is kept as written, as is a variable in ``extra_roots``.
 
     >>> _located({"root": "~/notes", "pattern": "a.md"})
     {'root': '~/notes', 'pattern': 'a.md'}
     """
 
-    def locate(path: Any, *, may_be_variable: bool = False) -> Any:
-        if not isinstance(path, (str, os.PathLike)):
+    def locate(path: Any, *, as_written: tuple[str, ...] = ("~",)) -> Any:
+        if not path or not isinstance(path, (str, os.PathLike)):
             return path
         path = os.fspath(path)
-        if resolve:
-            path = os.path.expandvars(path) if may_be_variable else path
-            return os.path.abspath(os.path.expanduser(path))
-        is_as_written = path.startswith("~") or (
-            may_be_variable and path.startswith("$")
-        )
-        return path if is_as_written or Path(path).anchor else os.path.abspath(path)
+        if path.startswith(as_written) or Path(path).anchor:
+            return path
+        return str(
+            Path(path).absolute()
+        )  # (abspath would take ``link/..`` for nothing)
 
     def locate_extra(root: Any) -> Any:
+        as_written = ("~", "$", "%")
         if isinstance(root, Mapping) and "path" in root:
-            return {**root, "path": locate(root["path"], may_be_variable=True)}
-        return locate(root, may_be_variable=True)
+            return {**root, "path": locate(root["path"], as_written=as_written)}
+        return locate(root, as_written=as_written)
 
     out = {k: locate(v) if k in _LOCATIONS else v for k, v in params.items()}
     if isinstance(out.get("extra_roots"), (list, tuple)):
@@ -240,7 +239,7 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     """
     read = {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
     if isinstance(read.get("params"), Mapping):
-        read["params"] = _located(read["params"], resolve=True)
+        read["params"] = _located(read["params"])
     return hashlib.sha256(
         json.dumps(read, sort_keys=True, default=repr).encode("utf-8")
     ).hexdigest()[:16]
