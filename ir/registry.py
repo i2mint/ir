@@ -24,7 +24,10 @@ auto-registered with defaults on first use, so ``ir build skills`` just works.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from .config import data_dir, registry_path, safe_name
@@ -47,7 +50,11 @@ def _load() -> dict[str, Any]:
 def _save(entries: dict[str, Any]) -> None:
     from .store import _write_atomically
 
-    _write_atomically(registry_path(), json.dumps(entries, indent=2).encode("utf-8"))
+    path = Path(os.path.realpath(registry_path()))  # a symbolic link stays one
+    mode = path.stat().st_mode if path.exists() else None
+    _write_atomically(path, json.dumps(entries, indent=2).encode("utf-8"))
+    if mode is not None:
+        path.chmod(stat.S_IMODE(mode))
 
 
 def register(
@@ -80,8 +87,8 @@ def register(
     - ``visibility`` — the widest audience the corpus is for (``owner``, ``relay`` or
       ``public``; see :mod:`ir.visibility`). Registering a corpus again without it keeps
       the label if nothing else changes; a labelled corpus that is redefined becomes its
-      owner's until it is labelled again. Refused while the index holds what another
-      definition read: build first, then label (:func:`set_visibility`).
+      owner's until it is labelled again. A corpus that has an index already is opened
+      by :func:`set_visibility` only: build, then label.
 
     Entries written by older ``ir`` (none of these keys) keep working unchanged.
     """
@@ -120,14 +127,17 @@ def register(
     as_saved = json.loads(json.dumps(entry))  # (a tuple is read back as a list)
 
     entries = _load()
-    before = dict(entries.get(name) or {})
+    saved = entries.get(name)
+    before = dict(saved) if isinstance(saved, Mapping) else {}
     label = before.pop("visibility", None)
     same = before == as_saved
     if visibility is not None:
-        if visibility != DFLT_VISIBILITY and not same and _is_built(name):
+        opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
+        if opens and _is_built(name):
             raise ValueError(
-                f"{name!r} is built from another definition: register it without a "
-                f"visibility, build it, then label it (ir visibility {name} {visibility})"
+                f"{name!r} has an index already, which may hold what another definition "
+                f"read: register it without a visibility, build it, then label it "
+                f"(ir visibility {name} {visibility})"
             )
         entry["visibility"] = visibility
     elif label is not None:

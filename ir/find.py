@@ -46,6 +46,7 @@ from .scopes import (
     expand_scope_names,
     load_scopes,
     split_names,
+    scopes_path,
 )
 from .visibility import is_open_to, validate_audience, visibility_of
 from .tiers import (
@@ -791,6 +792,9 @@ def find(
         scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
         kinds = corpus_kinds(scopes, scope_names)
         if to_others:
+            config = scopes_path()
+            if (config.is_symlink() or config.exists()) and not config.is_file():
+                raise ValueError("the scopes config cannot be read")  # nor its labels
             labelled = list(scopes.values())
             if given_scopes is not None:  # what the owner configured holds as well
                 labelled += load_scopes().values()
@@ -937,7 +941,7 @@ def find(
     if to_others:  # the log has the details: they may quote what was left out
         notes = []
         if broken or (opened and n_failed):
-            notes.append("part of the search did not run as usual (the log says why)")
+            notes.append("part of the search did not run as usual")
         elif not opened:
             notes.append("no scope open to this audience is built on this machine")
         if withheld:

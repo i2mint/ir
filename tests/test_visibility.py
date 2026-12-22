@@ -1,6 +1,7 @@
 """Who may see a corpus, and ``find`` for an audience (#215)."""
 
 import json
+import os
 
 import pytest
 
@@ -184,10 +185,13 @@ def test_a_scope_label_holds_for_every_name_of_its_folder():
 
 def test_an_index_filled_by_another_definition_is_not_opened(world):
     again = {"fetcher": "unused:records", "metadata_keys": ("a", "b")}
-    with pytest.raises(ValueError, match="another definition"):
+    with pytest.raises(ValueError, match="has an index already"):
+        ir.registry.register("mine", "records", visibility="public", **again)
+    ir.registry.register("mine", "records", **again)  # saved now, not built
+    with pytest.raises(ValueError, match="has an index already"):
         ir.registry.register("mine", "records", visibility="public", **again)
     ir.registry.unregister("mine")  # its data stay
-    with pytest.raises(ValueError, match="another definition"):
+    with pytest.raises(ValueError, match="has an index already"):
         ir.registry.register("mine", "records", visibility="public", **again)
     ir.registry.register("new", "records", visibility="public", **again)
     for _ in range(2):  # at each refresh, with a tuple that the file keeps as a list
@@ -271,9 +275,12 @@ def test_a_search_with_nothing_open_to_it_is_no_miss(world):
     _find("tea", audience="public", scope="private", log=log)
     _find("zzzz", scope="private", log=log)
     _find("yyyy", audience="public", scope="all_notes", log=log)  # searched one
+    ir.registry.register("ghost", "records", fetcher="u:r", visibility="public")
+    some = {"s": Scope("s", ("mine", "ghost"))}
+    _find("xxxx", audience="public", scopes=some, log=log)  # one open, not built
     report = misses(log)
-    assert [r["query"] for r in report.failed] == ["zzzz", "yyyy"]
-    assert [len(chain) for chain in report.chains] == [2]
+    assert [r["query"] for r in report.failed] == ["zzzz", "yyyy", "xxxx"]
+    assert [len(chain) for chain in report.chains] == [3]
 
 
 def test_a_scope_is_labelled_in_the_config(world):
@@ -301,3 +308,43 @@ def test_cli(world):
         cli.find("tea", scope="notes", mode="lexical", audience="relay", json=True)
     )
     assert [h["source"] for h in shown["hits"]] == ["blog"]
+
+
+@pytest.mark.parametrize("damaged", ["text", ["a"], 3, None])
+def test_a_damaged_entry_is_registered_again(world, damaged):
+    path = ir.config.registry_path()
+    path.write_text(json.dumps({"x": damaged}))
+    ir.registry.register("x", "records", fetcher="unused:records")
+    assert ir.registry.get("x")["kind"] == "records"
+
+
+def test_a_damaged_registry_ends_the_command_cleanly(world):
+    from ir import cli
+
+    ir.config.registry_path().write_text('{"x": ')
+    with pytest.raises(SystemExit, match="ir visibility: "):
+        cli.visibility()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links and file modes")
+def test_the_registry_file_keeps_its_link_and_its_mode(world):
+    path, real = ir.config.registry_path(), world / "real.json"
+    path.rename(real)
+    real.chmod(0o600)
+    path.symlink_to(real)
+    ir.registry.register("x", "records", fetcher="unused:records")
+    assert path.is_symlink() and "x" in json.loads(real.read_text())
+    assert real.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_a_scopes_config_that_leads_nowhere_opens_nothing(world):
+    (world / "scopes.toml").symlink_to(world / "gone.toml")
+    with pytest.raises(ValueError, match="scopes config"):
+        _find(audience="public")
+    assert _sources(_find(scope="all_notes")) == {"mine", "shared", "blog"}
+
+
+def test_names_that_differ_by_case_need_a_label_each():
+    entries = {"Notes": {"visibility": "public"}, "notes": {}}
+    assert visibility_of("Notes", scopes=[], registered=entries) == "owner"

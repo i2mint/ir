@@ -85,15 +85,19 @@ def visibility_of(
         registered = read_registry()
     if not isinstance(registered, Mapping) or corpus not in registered:
         return DFLT_VISIBILITY
-    folder = safe_name(corpus)
-    entries = [e for name, e in registered.items() if safe_name(name) == folder]
+
+    def folder_of(name: str) -> str:
+        return safe_name(name).casefold()  # some disks ignore case
+
+    folder = folder_of(corpus)
+    entries = [e for name, e in registered.items() if folder_of(name) == folder]
     if not all(isinstance(entry, Mapping) for entry in entries):
         return DFLT_VISIBILITY
     labels = [entry["visibility"] for entry in entries if "visibility" in entry]
     if len(entries) > 1 and len(labels) < len(entries):
         return DFLT_VISIBILITY
     for scope in scopes:
-        if scope.visibility is not None and folder in map(safe_name, scope.corpora):
+        if scope.visibility is not None and folder in map(folder_of, scope.corpora):
             labels.append(scope.visibility)
     if not labels or any(label not in AUDIENCES for label in labels):
         return DFLT_VISIBILITY

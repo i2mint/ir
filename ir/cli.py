@@ -237,9 +237,9 @@ def visibility(name=None, level=None):
         scopes = load_scopes().values()  # an error there, before a label is written
         if level is not None:
             registry.set_visibility(name, level)
+        known = {*registry.registered(), *registry.built_presets()}
     except (KeyError, ValueError, RuntimeError) as error:
         raise SystemExit(f"ir visibility: {error.args[0]}") from None
-    known = {*registry.registered(), *registry.built_presets()}
     if name and name not in known:
         raise SystemExit(f"ir visibility: no corpus is registered or built as {name!r}")
     names = [name] if name else sorted(known)

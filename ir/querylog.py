@@ -49,7 +49,8 @@ def _is_miss(record: Mapping[str, Any]) -> bool:
 
     One whose corpora were all withheld from its audience did not: nothing was searched.
     """
-    if record.get("withheld_corpora") and not record.get("corpora"):
+    others = ("corpora", "skipped_corpora", "broken_corpora")
+    if record.get("withheld_corpora") and not any(record.get(key) for key in others):
         return record.get("outcome") == "error"
     return record.get("outcome") in MISS_OUTCOMES
 
