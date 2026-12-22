@@ -114,6 +114,7 @@ from .synopsis import (
 )
 from .tools import make_search
 from .tools import search as search_tool
+from .visibility import check_open
 from .traverse import (
     WalkPolicy,
     WalkState,
@@ -220,7 +221,7 @@ def build_corpus(name, **kwargs):
     return build(registry.source_for(name), **kwargs)
 
 
-def search(corpus, query, **kwargs):
+def search(corpus, query, *, audience=None, **kwargs):
     """Search a :class:`~ir.index.Corpus` (or a corpus *name*, reopened lazily).
 
     Thin facade over :func:`ir.retrieve.search`; ``**kwargs`` are forwarded to
@@ -229,7 +230,11 @@ def search(corpus, query, **kwargs):
     filter), ``surfaces`` (restrict to surface kinds), and ``per_artifact``
     (collapse to the best surface per artifact). See :func:`ir.retrieve.search`
     for the full signature and defaults.
+
+    ``audience`` (``"relay"``, ``"public"``) says who will see the hits: a corpus not open
+    to them is refused, with :class:`ir.visibility.NotOpen`.
     """
+    check_open(audience, corpus)
     if isinstance(corpus, str):
         corpus = open_corpus_reused(corpus)
     return _search(corpus, query, **kwargs)

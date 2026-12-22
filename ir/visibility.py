@@ -16,10 +16,17 @@ A label speaks of what is in the index. A corpus with a label of its own that is
 defined otherwise goes back to its owner: build it again before labelling it, since until
 then the index holds what the old definition read.
 
-Who is asking is for the caller to say: ``ir.find.find(query, audience="relay")`` leaves
-out every corpus not open to that audience, before opening it. Without ``audience``
-nothing is left out, whatever the labels. A label is per corpus: it does not tell the
-private items of a mixed corpus from the others, and only ``find`` reads it.
+Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"``:
+
+- ``find``, ``related`` and ``link_graph``, which search what there is, leave out every
+  corpus not open to that audience, before opening it;
+- ``search`` and ``discover``, which are told their corpora, refuse one that is not
+  (:class:`NotOpen`), in the words they use for one that does not exist.
+
+Without ``audience`` nothing is left out, whatever the labels. A label is per corpus: it
+does not tell the private items of a mixed corpus from the others. ``ir info``, ``ir ls``,
+``ir audit`` and the other commands that look after the corpora are for their owner and
+read no label.
 """
 
 from __future__ import annotations
@@ -34,6 +41,10 @@ AUDIENCES = ("owner", "relay", "public")
 
 #: What a corpus nobody labelled is.
 DFLT_VISIBILITY = "owner"
+
+
+class NotOpen(LookupError):
+    """A corpus that was named is not open to the audience, or does not exist."""
 
 
 def validate_audience(value: str, *, what: str = "audience") -> str:
@@ -102,3 +113,49 @@ def visibility_of(
     if not labels or any(label not in AUDIENCES for label in labels):
         return DFLT_VISIBILITY
     return min(labels, key=AUDIENCES.index)
+
+
+def withheld_from(
+    audience: str | None, corpora: Iterable[str], *, scopes: Iterable[Any] | None = None
+) -> list[str]:
+    """Those of ``corpora`` that ``audience`` may not see; none for the owner or ``None``.
+
+    ``scopes`` are read besides the configured ones, whose labels hold in any case.
+    ``ValueError`` when the scopes config is there and cannot be read, nor its labels.
+    """
+    if audience is None or validate_audience(audience) == "owner":
+        return []
+    from .registry import registered
+    from .scopes import load_scopes, scopes_path
+
+    config = scopes_path()
+    if (config.is_symlink() or config.exists()) and not config.is_file():
+        raise ValueError("the scopes config cannot be read")
+    labelled = [*(scopes or ()), *load_scopes().values()]
+    entries = registered()
+    return [
+        name
+        for name in corpora
+        if not is_open_to(
+            visibility_of(name, scopes=labelled, registered=entries), audience
+        )
+    ]
+
+
+def check_open(audience: str | None, corpora: Any) -> None:
+    """:class:`NotOpen` unless ``audience`` may see each of ``corpora``.
+
+    ``corpora`` is a corpus or several, each by its name or opened. An opened one goes by
+    the label of its name, so one that was never registered is its owner's.
+    """
+    if audience is None or validate_audience(audience) == "owner":
+        return
+    several = corpora if isinstance(corpora, (list, tuple)) else [corpora]
+    names = [c if isinstance(c, str) else str(getattr(c, "name", "")) for c in several]
+    try:
+        withheld = withheld_from(audience, names)
+    except (ValueError, RuntimeError, OSError):  # the message can name other scopes
+        raise NotOpen("who may see a corpus cannot be read here") from None
+    if withheld:
+        named = ", ".join(map(repr, withheld))
+        raise NotOpen(f"no corpus open to this audience is named {named}")

@@ -9,7 +9,7 @@ import ir
 from ir.find import find
 from ir.querylog import MemoryLog
 from ir.scopes import Scope, load_scopes
-from ir.visibility import AUDIENCES, is_open_to, visibility_of
+from ir.visibility import AUDIENCES, NotOpen, is_open_to, visibility_of
 
 
 @pytest.fixture
@@ -348,3 +348,207 @@ def test_a_scopes_config_that_leads_nowhere_opens_nothing(world):
 def test_names_that_differ_by_case_need_a_label_each():
     entries = {"Notes": {"visibility": "public"}, "notes": {}}
     assert visibility_of("Notes", scopes=[], registered=entries) == "owner"
+
+
+# ------------------------------------------------- search, discover, and what links to what
+
+
+OPENERS = {
+    "search": lambda corpus, **kw: ir.search(corpus, "tea", mode="lexical", **kw),
+    "discover": lambda corpus, **kw: ir.discover(corpus, "tea", mode="lexical", **kw),
+    "tool": lambda corpus, **kw: ir.tools.search(
+        "tea", corpus=corpus, mode="lexical", **kw
+    ),
+    "bound tool": lambda corpus, **kw: ir.make_search(corpus, mode="lexical", **kw)(
+        "tea"
+    ),
+}
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """The names of the corpora whose store was opened."""
+    from ir.store import CorpusStore
+
+    names, local = [], CorpusStore.local
+    monkeypatch.setattr(
+        CorpusStore,
+        "local",
+        lambda name, *a, **kw: names.append(name) or local(name, *a, **kw),
+    )
+    return names
+
+
+@pytest.mark.parametrize("ask", OPENERS.values(), ids=OPENERS)
+def test_a_named_corpus_is_refused_to_whom_it_is_not_open(world, ask, opened):
+    for audience, corpora in {
+        None: ("mine", "shared", "blog"),
+        "owner": ("mine", "shared", "blog"),
+        "relay": ("shared", "blog"),
+        "public": ("blog",),
+    }.items():
+        for corpus in corpora:
+            assert ask(corpus, audience=audience)
+    opened.clear()
+    said = []
+    for corpus in ("mine", "zzzz"):  # one that is there reads as one that is not
+        with pytest.raises(NotOpen) as refused:
+            ask(corpus, audience="relay")
+        said.append(str(refused.value).replace(corpus, "X"))
+    assert said[0] == said[1] and opened == []
+    with pytest.raises(ValueError, match="audience must be one of"):
+        ask("blog", audience="everybody")
+
+
+def test_an_opened_corpus_goes_by_the_label_of_its_name(world):
+    assert ir.search(ir.open_corpus("shared"), "tea", mode="lexical", audience="relay")
+    for corpus in (ir.open_corpus("mine"), ir.open_corpus("shared")):
+        with pytest.raises(NotOpen):
+            ir.discover(corpus, "tea", audience="public")
+    loose = ir.build(
+        ir.CorpusSource.from_records(
+            name="loose", fetcher=lambda: [{"id": "a", "text": "tea"}]
+        ),
+        embedder="light",
+    )
+    with pytest.raises(NotOpen, match="loose"):
+        ir.search(loose, "tea", audience="relay")
+
+
+def test_several_corpora_are_refused_when_one_is_not_open(world, opened):
+    both = ir.discover(["shared", "blog"], "tea", mode="lexical", audience="relay")
+    assert both.results
+    opened.clear()
+    with pytest.raises(NotOpen, match="'mine'") as refused:
+        ir.discover(["blog", "mine"], "tea", mode="lexical", audience="relay")
+    assert "blog" not in str(refused.value) and opened == []
+
+
+def test_a_bound_audience_is_no_parameter_of_the_tool(world):
+    import inspect
+
+    tool = ir.make_search("shared", mode="lexical", audience="relay")
+    assert "audience" not in inspect.signature(tool).parameters and tool("tea")
+    ir.registry.set_visibility(
+        "shared", "owner"
+    )  # closed since: refused at the next call
+    with pytest.raises(NotOpen):
+        tool("tea")
+
+
+def test_labels_that_cannot_be_read_open_nothing(world):
+    (world / "scopes.toml").write_text(
+        '[scopes.secret_plans]\ncorpora = "', encoding="utf-8"
+    )
+    with pytest.raises(NotOpen) as refused:
+        ir.search("blog", "tea", audience="public")
+    assert "secret_plans" not in str(refused.value)
+    assert ir.search("blog", "tea", mode="lexical")
+
+
+@pytest.fixture
+def linked(world):
+    """``open.md`` (relay) and ``closed.md`` (its owner's), each linking to the other."""
+    for name, other, title in (
+        ("open", "closed", "Tea plan"),
+        ("closed", "open", "Secret blend"),
+    ):
+        file = world / name / f"{name}.md"
+        file.parent.mkdir()
+        file.write_text(
+            f"# {title}\n\ntea, see [the other](../{other}/{other}.md)\n",
+            encoding="utf-8",
+        )
+        records = [
+            {
+                "id": file.name,
+                "text": file.read_text(encoding="utf-8"),
+                "path": str(file),
+            }
+        ]
+        ir.registry.register(f"{name}_notes", "records", fetcher="unused:records")
+        source = ir.CorpusSource.from_records(
+            name=f"{name}_notes", fetcher=lambda r=records: r, metadata_keys=["path"]
+        )
+        ir.build(source, embedder="light")
+    ir.registry.set_visibility("open_notes", "relay")
+    return world
+
+
+def test_links_are_read_only_from_what_is_open(linked, opened):
+    from ir.links import link_graph
+
+    whole = link_graph()
+    assert {"open_notes", "closed_notes"} <= set(opened)
+    opened.clear()
+    graph = link_graph(audience="relay")
+    assert not {"closed_notes", "mine"} & set(opened)
+    assert "Secret blend" not in repr(graph) and "Tea plan" in repr(graph)
+    assert link_graph(audience="relay") is graph  # kept, apart from the whole one
+    assert link_graph() is whole and link_graph(audience="owner") is whole
+    ir.registry.set_visibility("open_notes", "owner")
+    assert "Tea plan" not in repr(link_graph(audience="relay"))
+    for corpora in ("closed_notes", ["shared", "zzzz"]):
+        with pytest.raises(NotOpen):
+            link_graph(corpora, audience="relay")
+
+
+def test_a_corpus_that_cannot_be_opened_is_told_to_others_without_why(linked):
+    from ir.links import link_graph
+
+    def broken(name):
+        raise OSError(f"no access to /somewhere/{name}")
+
+    assert "/somewhere" in str(link_graph(open_corpus=broken).unread)
+    told = link_graph(open_corpus=broken, audience="public").unread
+    assert told == {"blog": "OSError"}
+
+
+def test_what_is_related_stays_with_what_is_open(linked):
+    from functools import partial
+
+    from ir.links import link_graph
+    from ir.related import related
+
+    scopes = {"notes": Scope("notes", ("open_notes", "closed_notes"))}
+    search = partial(
+        find, scopes=scopes, scope="notes", log=None, mode="lexical", formulate=None
+    )
+    assert "Secret blend" in repr(related("tea", find=search))
+    for_others = related("tea", find=search, audience="relay")
+    assert "Tea plan" in repr(for_others) and "Secret blend" not in repr(for_others)
+    with pytest.raises(ValueError, match="not both"):
+        related("tea", find=search, audience="relay", graph=link_graph())
+    with pytest.raises(ValueError, match="audience must be one of"):
+        related(
+            "tea", find=lambda *a, **k: pytest.fail("searched"), audience="everybody"
+        )
+
+
+def test_the_commands_take_an_audience(linked, tmp_path):
+    from ir import cli
+
+    for command in (cli.search, cli.discover):
+        assert "blog-tea" in command("blog", "tea", mode="lexical", audience="public")
+        with pytest.raises(
+            SystemExit, match="no corpus open to this audience is named 'mine'"
+        ):
+            command("mine", "tea", audience="relay")
+        with pytest.raises(SystemExit, match="audience must be one of"):
+            command("blog", "tea", audience="everybody")
+    assert "Secret blend" in cli.neighbors("open.md")
+    assert "Secret blend" not in cli.neighbors("open.md", audience="relay")
+    with pytest.raises(SystemExit, match="nothing indexed"):
+        cli.neighbors("closed_notes:closed.md", audience="public")
+    cli.neighbors("open.md", audience="relay", page=str(tmp_path / "links.html"))
+    assert "Secret blend" not in (tmp_path / "links.html").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="ir related: audience must be one of"):
+        cli.related("tea", audience="everybody")
+
+
+def test_a_preset_is_not_built_for_whom_it_is_not_open(world, monkeypatch):
+    from ir import cli
+
+    monkeypatch.setattr(cli, "build", lambda *a, **k: pytest.fail("built"))
+    with pytest.raises(SystemExit, match="no corpus open"):
+        cli.search("skills", "tea", audience="public")

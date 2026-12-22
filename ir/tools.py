@@ -36,6 +36,7 @@ def search(
     filter: dict | None = None,
     rerank: Any = None,
     rerank_text: Any = "surface",
+    audience: str | None = None,
 ) -> dict:
     """Search a named ``ir`` corpus and return a JSON-serializable result dict.
 
@@ -53,9 +54,18 @@ def search(
         filter: optional ``vd`` Mongo-style metadata filter (hard pre-filter).
         rerank: optional second-stage reranker (e.g. ``"cross-encoder"``); off by
             default. ``rerank_text`` picks the text it reads.
+        audience: who will see the result, ``"relay"`` or ``"public"``: a corpus not open
+            to them is refused (:mod:`ir.visibility`). The caller of a tool can leave it
+            out: to hold a connector to one audience, bind it with :func:`make_search`.
     """
     return discover(
-        corpus, query, k=k, mode=mode, filter=filter, **_rerank_kw(rerank, rerank_text)
+        corpus,
+        query,
+        k=k,
+        mode=mode,
+        filter=filter,
+        audience=audience,
+        **_rerank_kw(rerank, rerank_text),
     ).to_dict()
 
 
@@ -78,6 +88,7 @@ def make_search(
     expose_filter: bool = False,
     rerank: Any = None,
     rerank_text: Any = "surface",
+    audience: str | None = None,
 ) -> Callable[..., dict]:
     """Return a **corpus-bound** ``search(query, k=...) -> dict`` tool.
 
@@ -90,6 +101,9 @@ def make_search(
     ``filter`` is a metadata filter bound into the tool (e.g. one project of a
     shared corpus). With ``expose_filter=True`` the tool also takes a per-call
     ``filter``, ANDed with the bound one.
+
+    ``audience`` is bound into the tool too, and is not one of its parameters: each call is
+    refused while the corpus is not open to it.
     """
     label = name or (corpus if isinstance(corpus, str) else "corpus")
     safe = "".join(c if c.isalnum() else "_" for c in str(label)).strip("_") or "corpus"
@@ -101,6 +115,7 @@ def make_search(
             k=k,
             mode=mode,
             filter=_and_filters(filter, call_filter),
+            audience=audience,
             **_rerank_kw(rerank, rerank_text),
         ).to_dict()
 

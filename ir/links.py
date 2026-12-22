@@ -944,6 +944,7 @@ def link_graph(
     *,
     refresh: bool = False,
     open_corpus: Callable[[str], Any | None] = open_built_corpus,
+    audience: str | None = None,
 ) -> LinkGraph:
     """The links of the built ``corpora`` (default: every registered one).
 
@@ -951,19 +952,32 @@ def link_graph(
     corpus or the exclude file was edited since, or with ``refresh=True``. A corpus that
     cannot be opened is left out and named in ``unread``. ``LookupError`` when one of
     ``corpora`` is not built.
+
+    ``audience`` (``"relay"``, ``"public"``) says who will see it: only the corpora open to
+    them are read, and naming another in ``corpora`` is refused
+    (:class:`ir.visibility.NotOpen`). What an open document says of a closed one, its
+    path or its title in a link, is in the open document, and stays.
     """
     from . import registry
+    from .visibility import check_open, validate_audience, withheld_from
 
     names = sorted(
         set(registry.registered() if corpora is None else split_names(corpora))
     )
+    to_others = audience is not None and validate_audience(audience) != "owner"
+    if to_others and corpora is not None:
+        check_open(audience, names)
+    elif to_others:
+        withheld = set(withheld_from(audience, names))
+        names = [name for name in names if name not in withheld]
     opened, stamps, unread = {}, {}, {}
     for name in names:
         try:
             corpus = open_corpus(name)
             stamps[name] = None if corpus is None else corpus.store.write_stamp()
         except Exception as error:  # a damaged store must not hide the others
-            unread[name] = redact_secrets(f"{type(error).__name__}: {error}")
+            why = "" if to_others else f": {error}"  # it can quote what is on the disk
+            unread[name] = redact_secrets(f"{type(error).__name__}{why}")
             continue
         if corpus is not None:
             opened[name] = corpus
@@ -975,7 +989,7 @@ def link_graph(
     # what the exclude patterns are relative to is part of what they say
     rules = [_GRAPH_VERSION, exclude, _exclusion_base()]
     signature = json.loads(json.dumps([*rules, stamps]))
-    which = "all" if corpora is None else _digest(names)
+    which = "all" if corpora is None and not to_others else _digest(names)
     file = cache_dir() / "links" / f"{_digest(rules)}-{which}.json"
     can_keep = None not in stamps.values() and not unread
     if can_keep and not refresh:

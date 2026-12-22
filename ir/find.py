@@ -38,7 +38,6 @@ from typing import Any
 from .base import ledger_key
 from .config import excluded_patterns
 from .secret_scan import redact_secrets
-from .registry import registered
 from .scopes import (
     Scope,
     corpus_kinds,
@@ -46,9 +45,8 @@ from .scopes import (
     expand_scope_names,
     load_scopes,
     split_names,
-    scopes_path,
 )
-from .visibility import is_open_to, validate_audience, visibility_of
+from .visibility import validate_audience, withheld_from
 from .tiers import (
     is_identifier_shaped,
     lookup_words,
@@ -792,7 +790,6 @@ def find(
     to_others = audience is not None and validate_audience(audience) != "owner"
     withheld: list[str] = []
     try:
-        given_scopes = scopes
         if scopes is None:
             scopes = load_scopes()
             if default_scopes is None and not split_names(scope):
@@ -800,20 +797,7 @@ def find(
         scope_names = expand_scope_names(scope, scopes=scopes, default=default_scopes)
         kinds = corpus_kinds(scopes, scope_names)
         if to_others:
-            config = scopes_path()
-            if (config.is_symlink() or config.exists()) and not config.is_file():
-                raise ValueError("the scopes config cannot be read")  # nor its labels
-            labelled = list(scopes.values())
-            if given_scopes is not None:  # what the owner configured holds as well
-                labelled += load_scopes().values()
-            entries = registered()
-            withheld = [
-                name
-                for name in kinds
-                if not is_open_to(
-                    visibility_of(name, scopes=labelled, registered=entries), audience
-                )
-            ]
+            withheld = withheld_from(audience, kinds, scopes=scopes.values())
             kinds = {name: kind for name, kind in kinds.items() if name not in withheld}
     except (ValueError, RuntimeError, OSError):
         if to_others:  # the message names the scopes there are

@@ -36,7 +36,7 @@ one before non-trivial work. GitHub issues are the running journal (epic #38).
 | `expand`, `graph`, `traverse` | Context expansion, the typed link graph (`CorpusGraph`, reverse index), and the walk operator with its policies. |
 | `links` | Typed links read from the documents (Markdown, wiki, GitHub, ADR lines, skills), `link_graph` and `ego` (`ir neighbors`). `related`: a seeded walk over them from the hits of a search (`ir related`). `links_page.page`: the same links as one HTML page (its script, style and vendored Cytoscape.js in `ir/data/links_page/`; the script's logic is tested under node). |
 | `formulate`, `synopsis` | Injectable LLM seams (identity / lazy `aix` defaults). |
-| `visibility` | Who a corpus is for (`owner`, `relay`, `public`) and what an audience may search (`ir visibility`, `find(audience=)`). |
+| `visibility` | Who a corpus is for (`owner`, `relay`, `public`) and what an audience may search (`ir visibility`, and `audience=` on `find`, `related`, `link_graph`, `search`, `discover`). |
 | `find`, `scopes`, `querylog` | The people/assistant facade (`ir find`): named scopes, per-scope budgets, package/repo merge, ledger expansion (`formulate=`); the query log, `feedback`, `misses`; find case-file eval. |
 | `improve` | `ir improve`: the maintenance run over the query log's misses (classify, guarded ledger entries, cases, desk proposals through `equerry` when installed, metrics). A run between searches, not a back-edge. |
 | `eval`, `eval_gen` | Retrieval and selection metrics, calibration, `compare_indexings`; LLM case generation. |

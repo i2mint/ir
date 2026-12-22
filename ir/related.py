@@ -120,6 +120,7 @@ def related(
     graph: LinkGraph | None = None,
     find: Callable[..., Any] = _search,
     rank: Callable[..., Mapping[str, float]] = walk_scores,
+    audience: str | None = None,
 ) -> dict:
     """The ``k`` things most linked to the first ``seeds`` hits of ``query``, and how.
 
@@ -137,12 +138,23 @@ def related(
     ``types`` keeps only those link types. ``find(query, k=)`` is the search, so
     ``functools.partial(ir.find.find, scope="research", verb="related")`` narrows the
     start, and only the start: the links are followed into every corpus of ``graph``
-    (default: every built one), also those an ``audience`` given to ``find`` leaves out.
+    (default: every built one).
+    ``audience`` (``"relay"``, ``"public"``) says who will see the result: it is given to
+    ``find``, and only the links of the corpora open to them are followed. It excludes a
+    ``graph`` of one's own, which may hold more: make that with
+    ``link_graph(audience=...)``, and give ``find`` the audience.
     ``rank(pairs, starts)`` gives the scores (``{id: score}``) from the list of links and
     ``{id: weight}`` of the hits; what it scores that no link leads to is left out, and
     counted in ``note``. For a walk that goes further,
     ``functools.partial(walk_scores, restart=0.2)``.
     """
+    if audience is not None:
+        if graph is not None:
+            raise ValueError("give an audience or a graph, not both")
+        graph = link_graph(
+            audience=audience
+        )  # first: an unknown audience searches nothing
+        find = partial(find, audience=audience)
     result = find(query, k=seeds)
     graph = link_graph() if graph is None else graph
     starts, unlinked = _starts(result.hits, graph)
