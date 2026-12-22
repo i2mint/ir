@@ -1,4 +1,4 @@
-> built 2026-12-22 16:11 UTC from ca893d0 (master) · ir 0.1.141. Details: build_info.json
+> built 2026-12-22 16:30 UTC from 8b17bc1 (master) · ir 0.1.141. Details: build_info.json
 
 # index.html.md
 
@@ -11903,20 +11903,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:11 UTC** from commit ca893d0 on branch master, for **ir 0.1.141** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:30 UTC** from commit 8b17bc1 on branch master, for **ir 0.1.141** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.141) is ahead of the latest release on PyPI (0.1.140): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ca893d0355c2504a576e290e3132407c1b704c2f |
+| Commit              | 8b17bc1d0d283bd9773c5c7484b9a2c8847a805f |
 | Branch              | master                                   |
-| Tags at this commit | 0.1.141                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -11925,9 +11923,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51104824045                                                                   |
+| Run          | 51108426385                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 74d494fea65ba7684ab07a941af30a3178d02ee5 (in the history of the built commit) |
+| Event commit | 8b17bc1d0d283bd9773c5c7484b9a2c8847a805f (in the history of the built commit) |
 
 ## Tools
 
@@ -11952,13 +11950,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.140, older than the documented version (0.1.141).
+Latest release: 0.1.141, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout ca893d0355c2504a576e290e3132407c1b704c2f
+git checkout 8b17bc1d0d283bd9773c5c7484b9a2c8847a805f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

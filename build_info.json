@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T16:11:25Z",
+  "built_at": "2026-12-22T16:30:35Z",
   "package": {
     "name": "ir",
     "version": "0.1.141",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "ca893d0355c2504a576e290e3132407c1b704c2f",
-    "short_commit": "ca893d0",
+    "commit": "8b17bc1d0d283bd9773c5c7484b9a2c8847a805f",
+    "short_commit": "8b17bc1",
     "branch": "master",
-    "tags": [
-      "0.1.141"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/ca893d0355c2504a576e290e3132407c1b704c2f",
+    "commit_url": "https://github.com/i2mint/ir/commit/8b17bc1d0d283bd9773c5c7484b9a2c8847a805f",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "74d494fea65ba7684ab07a941af30a3178d02ee5",
+    "sha": "8b17bc1d0d283bd9773c5c7484b9a2c8847a805f",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "51104824045",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/51104824045",
+    "run_id": "51108426385",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/51108426385",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.140",
-    "relation": "ahead",
+    "latest": "0.1.141",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout ca893d0355c2504a576e290e3132407c1b704c2f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 8b17bc1d0d283bd9773c5c7484b9a2c8847a805f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.141) is ahead of the latest release on PyPI (0.1.140): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

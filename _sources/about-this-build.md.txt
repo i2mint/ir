@@ -5,21 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 16:11 UTC** from commit <a href="https://github.com/i2mint/ir/commit/ca893d0355c2504a576e290e3132407c1b704c2f"><code>ca893d0</code></a> on branch <code>master</code>, for **ir 0.1.141** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 16:30 UTC** from commit <a href="https://github.com/i2mint/ir/commit/8b17bc1d0d283bd9773c5c7484b9a2c8847a805f"><code>8b17bc1</code></a> on branch <code>master</code>, for **ir 0.1.141** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.141) is ahead of the latest release on PyPI (0.1.140): these docs describe unreleased code.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/ir/commit/ca893d0355c2504a576e290e3132407c1b704c2f"><code>ca893d0355c2504a576e290e3132407c1b704c2f</code></a> |
+| Commit | <a href="https://github.com/i2mint/ir/commit/8b17bc1d0d283bd9773c5c7484b9a2c8847a805f"><code>8b17bc1d0d283bd9773c5c7484b9a2c8847a805f</code></a> |
 | Branch | <code>master</code> |
-| Tags at this commit | <code>0.1.141</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/i2mint/ir</code> |
 
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>i2mint/ir</code> |
-| Run | <a href="https://github.com/i2mint/ir/actions/runs/51104824045">51104824045</a> |
+| Run | <a href="https://github.com/i2mint/ir/actions/runs/51108426385">51108426385</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>74d494fea65ba7684ab07a941af30a3178d02ee5</code> (in the history of the built commit) |
+| Event commit | <code>8b17bc1d0d283bd9773c5c7484b9a2c8847a805f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ir/0.1.140/">0.1.140</a>, older than the documented version (0.1.141).
+Latest release: <a href="https://pypi.org/project/ir/0.1.141/">0.1.141</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout ca893d0355c2504a576e290e3132407c1b704c2f
+git checkout 8b17bc1d0d283bd9773c5c7484b9a2c8847a805f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
