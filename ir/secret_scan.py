@@ -164,8 +164,10 @@ _ABOUT_A_SECRET = re.compile(
 )
 #: The plurals that do hold secrets (``tokens`` and ``keys`` are mostly counted).
 _PLURAL = re.compile(r"(?i)(?:password|credential)s")
-#: What can be digits only. A ``pass`` followed by a number is a pass over some data.
-_MAY_BE_DIGITS = re.compile(r"(?i)password|passwd|passphrase|pwd")
+#: What can be digits only.
+_MAY_BE_DIGITS = re.compile(r"(?i)password|passwd|passphrase|pwd|pass")
+#: But not ``second pass: 1000000 rows``: a pass over some data, not a password.
+_PASS_OVER_DATA = re.compile(r"(?i)(?<=[a-z0-9] )pass:")
 _ENV_REFERENCE = re.compile(r"\$[a-z_][a-z0-9_]*")
 _PLACEHOLDER = re.compile(_PLACEHOLDER_PASSWORD)
 _DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
@@ -189,8 +191,11 @@ def _is_named_value(match: re.Match) -> bool:
     name, suffix, value = match.group("name", "suffix", "value")
     if _ABOUT_A_SECRET.search(suffix) and not _PLURAL.fullmatch(name + suffix):
         return False
+    may_be_digits = _MAY_BE_DIGITS.fullmatch(name) and not _PASS_OVER_DATA.match(
+        match.string, match.start("name")
+    )
     return bool(
-        (re.search(r"[A-Za-z]", value) or _MAY_BE_DIGITS.fullmatch(name))
+        (re.search(r"[A-Za-z]", value) or may_be_digits)
         and re.search(r"[0-9]", value)
         and "://" not in value
         and value[0] not in "/~"
@@ -221,7 +226,9 @@ def suspect_kinds(text: str) -> list[str]:
     finds is left out. The kinds: ``named-value`` (a value with a digit, given to
     something called a password, token, secret or key), ``random-string`` (a long run of
     high entropy; a hash is not one) and ``key-line`` (a full base64 line on its own).
-    A password made of letters only is not seen: it reads as any other word.
+    A password made of letters only is not seen: it reads as any other word. Nor is one
+    made of digits only after a word and ``pass:`` (``db pass: <digits>``): it reads as
+    ``second pass: 1000000 rows``.
 
     >>> suspect_kinds("db password: " + "hunter" + "2x")
     ['named-value']

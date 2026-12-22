@@ -466,3 +466,32 @@ def test_the_suspect_scan_stays_linear_on_hostile_text():
                 runs.append(time.perf_counter() - started)
             times.append(min(runs))
         assert times[1] < 5 and times[1] < 12 * max(times[0], 0.01), unit
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "DB_PASS={}",
+        "export DB_PASS={}",
+        "export PASS={}",
+        'db_pass: "{}"',
+        "pass: {}",
+        "db:\n  pass: {}",
+        '{{"user": "bob", "pass": "{}"}}',
+        "dump --pass {} -h db",
+    ],
+)
+def test_a_pass_made_of_digits_is_a_password(form):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(form.format("4815" + "1623")) == ["named-value"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["second pass: 1000000 rows", "Pass 2: 1000000 rows", "pass_count=1000000"],
+)
+def test_a_pass_over_some_data_is_not_a_password(text):
+    from ir.secret_scan import suspect_kinds
+
+    assert suspect_kinds(text) == []
