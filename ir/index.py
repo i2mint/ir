@@ -16,6 +16,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 from __future__ import annotations
 
+import inspect
 import contextlib
 import json
 import threading
@@ -268,16 +269,22 @@ def build_registered(
 
     What a source reads when it is made (the issues of a repository, say) is read once no
     other build of the corpus runs, so the last build to end is also the last that read:
-    an older text, or a repository since closed, does not come back. ``prepare`` changes
-    the source before it is built; ``options`` are those of :func:`build`.
+    an older text, or a repository since closed, does not come back. (But for a first
+    build that read a repository before it was closed: nothing is there yet to say so.)
+    ``prepare`` changes the source before it is built; ``options`` are those of
+    :func:`build`.
     """
     from . import registry
 
-    in_its_folder = store is None or store.index_dir == _folder_of(name)
+    in_its_folder = store is None or (
+        store.index_dir is not None
+        and store.index_dir.resolve() == _folder_of(name).resolve()
+    )
     # A corpus without a folder is read first: a source that fails must not leave one,
     # which would pass for an index.
     first = in_its_folder and not registry.is_built(name)
-    source = registry.source_for(name) if first else None
+    source = prepare(registry.source_for(name)) if first else None
+    inspect.signature(_build).bind(source, store=store, is_alone=True, **options)
     store = CorpusStore.local(name) if store is None else store
     with _one_at_a_time(store) as is_alone:
         if (
@@ -287,8 +294,8 @@ def build_registered(
             taken_back = (
                 (lambda _name: _take_back(store)) if in_its_folder else withdraw
             )
-            source = registry.source_for(name, withdraw=taken_back)
-        return _build(prepare(source), store=store, is_alone=is_alone, **options)
+            source = prepare(registry.source_for(name, withdraw=taken_back))
+        return _build(source, store=store, is_alone=is_alone, **options)
 
 
 def _folder_of(name: str) -> Path:
@@ -583,7 +590,8 @@ def _build(
             # Without an extractor they are not written again. (A build of an older ir
             # that was stopped can have left some for an artifact it did not index.)
             links = store.get_links(artifact_id)
-            if links and (cleaned := redact_values(links, redact)) != links:
+            cleaned = {kind: redact_values(to, redact) for kind, to in links.items()}
+            if cleaned != links:
                 store.set_links(artifact_id, cleaned)
         compare = False  # whether what is stored must be compared with a new plan
         if unchanged and redact and prev.get("redact_id") != redact_id:

@@ -326,9 +326,10 @@ def identity_keys(hit: "FindHit") -> set[str]:
     repo = _github_id(hit.link)
     if repo:
         keys.add(f"repo:{repo}")
-    issue = _ISSUE_URL.match(hit.link or "")
-    if issue:  # the same issue, held by two corpora
-        keys.add(f"issue:{issue[1]}#{issue[2]}".lower())
+    at = _ISSUE_URL.match(hit.link or "")
+    issue = f"{at[1]}#{at[2]}".lower() if at else None
+    if issue and issue == hit.id.lower():  # else it is a note about it
+        keys.add(f"issue:{issue}")
     return keys
 
 
@@ -906,7 +907,8 @@ def find(
                     redact=redactors.get(d.source, redact_secrets),
                     read_files=not to_others,
                 )
-                for d in _fuse_results(results, k=fetch_k)
+                # (all of them: what several scopes hold is merged into one below)
+                for d in _fuse_results(results, k=fetch_k * len(results))
             ]
             if lookup:
                 try:

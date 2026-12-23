@@ -686,10 +686,21 @@ def _slug(name: str) -> str:
 
 
 def other_copies(nodes: Mapping[str, dict]) -> set[str]:
-    """The nodes of an issue that another corpus holds too, where its links are."""
+    """The nodes of an issue that another corpus holds too, where its links are.
+
+    Of an issue that one corpus holds in several records, each is a node of its own.
+    """
     held = _issue_nodes(nodes)
+    corpora: dict[str, list[str]] = {}
+    for node in nodes.values():
+        if node.get("issue"):
+            corpora.setdefault(node["issue"], []).append(node["corpus"])
     return {
-        id_ for id_, x in nodes.items() if x.get("issue") and held[x["issue"]] != id_
+        id_
+        for id_, node in nodes.items()
+        if (issue := node.get("issue"))
+        and held[issue] != id_
+        and len(set(corpora[issue])) == len(corpora[issue])
     }
 
 

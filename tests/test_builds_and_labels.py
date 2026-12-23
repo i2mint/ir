@@ -7,13 +7,14 @@ import threading
 import pytest
 
 import ir
-from ir import cli, index, registry
+from ir import cli, index, links, registry
 from ir.find import find
 from ir.issues import Withheld
 from ir.links import link_graph
 from ir.links_page import page_data
 from ir.scopes import Scope
-from ir.select import DFLT_MAX_BODY_CHARS
+from ir.secret_scan import redact_secrets
+from ir.select import BODY_LOADERS, DFLT_MAX_BODY_CHARS
 from ir.store import CorpusStore
 from test_issues import GitHub, _issue, world  # noqa: F401
 from test_redaction_leaks import GH
@@ -104,6 +105,17 @@ def test_a_first_build_that_cannot_read_leaves_no_index(github):
     assert not registry.is_built("nobody")
 
 
+def test_a_call_that_is_wrong_leaves_no_index(github):
+    def fails(source):
+        raise RuntimeError("no")
+
+    with pytest.raises(TypeError, match="batchsize"):
+        ir.build_corpus("work", batchsize=3)
+    with pytest.raises(RuntimeError):
+        ir.build_registered("work", prepare=fails)
+    assert not registry.is_built("work")
+
+
 def test_a_store_of_ones_own_is_built_and_the_index_taken_back(github):
     ir.build_corpus("work")
     store = CorpusStore.memory()
@@ -130,6 +142,51 @@ def test_an_issue_that_two_corpora_hold_is_one_result(github):
     assert [node[0] for node in page_data(graph)["nodes"]] == ["again:acme/app#1"]
 
 
+def _notes_about(folder, *urls):
+    """A folder of notes on otters, each with the address of what it is about."""
+    folder.mkdir()
+    for i, url in enumerate(urls):
+        (folder / f"{i}.md").write_text(f"---\nurl: {url}\n---\nOtters, note {i}.")
+    registry.register(
+        folder.name,
+        "files",
+        root=str(folder),
+        embedder="light",
+        metadata_keys=["url"],
+    )
+    ir.build_corpus(folder.name)
+
+
+def test_a_note_about_an_issue_is_not_the_issue(github, world):  # noqa: F811
+    at = "https://github.com/acme/app"
+    ir.build_corpus("work")
+    _notes_about(world / "notes", f"{at}/issues/1", f"{at}/issues/1", f"{at}/pull/1")
+    both = {"both": Scope("both", ("work", "notes"))}
+    found = find("otters", scope="both", scopes=both, mode="lexical", log=None).hits
+    assert len(found) == 4
+
+
+def test_as_many_issues_as_asked_for_when_several_scopes_hold_them(github):
+    github.pages["acme/app"] = [[_issue(n, f"Otters {n}", "x") for n in range(1, 21)]]
+    names = ("work", "b", "c", "d")
+    for name in names:
+        registry.register(name, "issues", repos="acme/app", embedder="light")
+        ir.build_corpus(name)
+    each = {name: Scope(name, (name,)) for name in names}
+    found = find("otters", scope=names, scopes=each, k=8, mode="lexical", log=None)
+    assert len(found.hits) == 8
+
+
+def test_the_records_of_one_corpus_on_one_issue_are_all_on_the_page():
+    def node(corpus, issue="acme/app#1"):
+        return {"corpus": corpus, "issue": issue}
+
+    records = {"a:1": node("a"), "a:2": node("a"), "b:1": node("b")}
+    assert links.other_copies(records) == set()
+    del records["a:2"]
+    assert links.other_copies(records) == {"b:1"}
+
+
 # --- registering again ----------------------------------------------------------------------
 
 
@@ -144,6 +201,19 @@ def test_the_label_stays_while_what_is_read_does(github):
     assert again(maintenance={"reindex": {"on": "manual"}}) == "relay"
     assert again("acme/app,acme/tool") == "owner"
     assert again() == "owner"  # and does not come back by itself
+
+
+def test_a_folder_an_older_ir_wrote_as_relative_may_be_another_one(world, monkeypatch):  # noqa: F811
+    for place in ("a", "b"):
+        (world / place / "notes").mkdir(parents=True)
+    monkeypatch.chdir(world / "a")
+    registry.register("n", "files", root="notes", embedder="light")
+    entries = registry._load()
+    entries["n"].update(params={"root": "notes"}, visibility="public")
+    registry._save(entries)
+    monkeypatch.chdir(world / "b")
+    again = registry.register("n", "files", root="notes", embedder="light")
+    assert again["visibility"] == "owner"
 
 
 # --- a key in the file ----------------------------------------------------------------------
@@ -185,6 +255,24 @@ def test_a_body_follows_a_build_without_redaction_or_with_ones_own(notes, corpor
     assert _bodies(corpora) == [(None, "file_not_read")]
 
 
+def test_a_key_past_a_part_that_redaction_shortens_is_redacted_too(world):  # noqa: F811
+    folder = world / "notes"
+    folder.mkdir()
+    keys = " ".join([GH] * 800)
+    (folder / "a.md").write_text(f"zebra {keys}{'x' * (28_000 - len(keys) - 20)} {GH}")
+    registry.register("notes", "files", root=str(folder), embedder="light")
+    ir.build_corpus("notes")
+    assert "ghp_" not in _bodies("notes")[0][0]
+
+
+def test_the_readme_of_a_package_is_redacted_before_it_is_cut(tmp_path):
+    text = "x" * (DFLT_MAX_BODY_CHARS - 10) + f" {GH}"
+    (tmp_path / "README.md").write_text(text)
+    load = BODY_LOADERS["package"]()
+    assert "ghp_" in load({"path": str(tmp_path)})
+    assert "ghp_" not in load({"path": str(tmp_path)}, redact=redact_secrets)
+
+
 # --- a key in a stored link -----------------------------------------------------------------
 
 
@@ -216,6 +304,11 @@ def test_a_build_without_redaction_leaves_the_links_of_what_it_leaves(records):
     assert GH not in _linked(records, redact=None)
     records[0]["text"] = "tea, again"
     assert GH in _linked(records, redact=None)
+
+
+def test_the_kind_of_a_link_is_not_redacted(records):
+    _linked(records, redact=None)
+    assert '"about": ["THE ' in _linked(records, extract=False, redact=str.upper)
 
 
 def test_links_of_ones_own_redaction_stay(records):

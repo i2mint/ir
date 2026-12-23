@@ -89,7 +89,7 @@ def register(
       are rejected here (see :mod:`ir.search_defaults`).
     - ``visibility`` — the widest audience the corpus is for (``owner``, ``relay`` or
       ``public``; see :mod:`ir.visibility`). Registering a corpus again without it keeps
-      the label if what is read stays the same (:func:`definition_id`); a labelled corpus
+      the label if what is read stays the same (``kind``, ``params``, ``strategy``, ``storage``); a labelled corpus
       that is redefined becomes its owner's until it is labelled again. A corpus that has an index already is opened
       by :func:`set_visibility` only: build, then label.
 
@@ -134,7 +134,8 @@ def register(
     saved = entries.get(name)
     before = dict(saved) if isinstance(saved, Mapping) else {}
     label = before.pop("visibility", None)
-    same = bool(before) and definition_id(before) == definition_id(as_saved)
+    # (As written: a relative folder in an older entry may have been another one.)
+    same = bool(before) and _what_is_read(before) == _what_is_read(as_saved)
     if visibility is not None:
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
         if opens and is_built(name):
@@ -227,6 +228,10 @@ def _located(params: Mapping[str, Any]) -> dict[str, Any]:
 _WHAT_IS_READ = ("kind", "params", "strategy", "storage")
 
 
+def _what_is_read(entry: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
+
+
 def definition_id(entry: Mapping[str, Any]) -> str:
     """What ``entry`` says a build is to read, as a digest that a full build leaves in its index.
 
@@ -239,7 +244,7 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     >>> definition_id(notes) == definition_id({**notes, "params": {"root": "blog"}})
     False
     """
-    read = {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
+    read = _what_is_read(entry)
     if isinstance(read.get("params"), Mapping):
         read["params"] = _located(read["params"])
     # An older ir also left its digest in an index with text stored as it is: this one differs.

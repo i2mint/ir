@@ -127,9 +127,6 @@ DISCLOSURE_LEVELS = ("metadata", "body", "bundled")
 #: Truncate a disclosed body to this many characters (a guard, not a feature).
 DFLT_MAX_BODY_CHARS = 20000
 
-#: Characters read past the cut, so that a key across it is seen whole and redacted.
-_LONGEST_SECRET = 8000
-
 # POINTER_KEYS is imported from ir.base (the data-model SSOT) and re-exported
 # here for backward compatibility with ``ir.select.POINTER_KEYS`` callers.
 
@@ -676,7 +673,7 @@ def _default_body_loader(
         with open(path, encoding="utf-8", errors="ignore") as f:
             if redact is None:
                 return f.read(max_chars)
-            return redact(f.read(max_chars + _LONGEST_SECRET))[:max_chars]
+            return redact(f.read())[:max_chars]
 
     pointer = _pointer_of(metadata)
     if not pointer:
@@ -734,20 +731,29 @@ def package_body_loader(
         raise ValueError(f"unknown parts {unknown}; expected from {PACKAGE_BODY_PARTS}")
     parts = tuple(parts)
 
-    def load(metadata: Mapping[str, Any]) -> str | None:
+    def load(
+        metadata: Mapping[str, Any], *, redact: Redact | None = None
+    ) -> str | None:
         import os
         from pathlib import Path
 
+        from .secret_scan import redact_values
         from .sources import _scan_packages
 
         pointer = _pointer_of(metadata)
         if not pointer or not os.path.isdir(pointer):
             return None
         try:
-            scan = _scan_packages([Path(pointer)], readme_chars=max_chars)
+            whole = redact is not None  # (half a key is not recognised as one)
+            scan = _scan_packages(
+                [Path(pointer)], readme_chars=None if whole else max_chars
+            )
         except OSError:
             return None
         info = next(iter(scan.values()))
+        if redact is not None:
+            info = redact_values(info, redact)
+            info["readme"] = info["readme"][:max_chars]
         sections = []
         if "description" in parts and info["description"]:
             sections.append(f"Description: {info['description']}")
@@ -760,7 +766,8 @@ def package_body_loader(
     return load
 
 
-#: Body loaders ``disclose(loader="<name>")`` accepts, built with their defaults.
+#: Body loaders ``disclose(loader="<name>")`` accepts, built with their defaults. Each
+#: takes a ``redact=`` too, which it applies before it cuts.
 BODY_LOADERS: dict[str, Callable[[], BodyLoader]] = {"package": package_body_loader}
 
 
@@ -892,6 +899,7 @@ def disclose(
         )
     if corpus is not None and expand is None:
         raise ValueError("corpus= is only meaningful together with expand=")
+    redacts_itself = loader is None or isinstance(loader, str)
     if store is not None:
         load, redact = _store_body_loader(store), None
     elif isinstance(loader, str):
@@ -917,7 +925,7 @@ def disclose(
             clean = redact.get(hit.source) if isinstance(redact, Mapping) else redact
             # One that gives nothing says that this corpus's files are not to be quoted.
             read = _no_body if clean and not clean("x") else load
-            if clean and read is _default_body_loader:
+            if clean and redacts_itself and read is load:
                 body = read(meta, redact=clean)
             else:
                 body = read(meta)
