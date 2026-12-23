@@ -40,6 +40,10 @@ def _build(root, store, **kwargs):
     return ir.build(source, store=store, embedder=embedder)
 
 
+def _other_embedder(texts, **_kwargs):
+    return [[1.0, float(len(text)), 2.0] for text in texts]
+
+
 # ----- the issue: `ir maintain` over a folder with one file of invalid bytes ------ #
 
 
@@ -202,13 +206,10 @@ def test_its_earlier_records_stay_until_it_is_read_again_or_gone(
 def test_they_go_when_the_embedder_is_another(folder):
     # Vectors of two embedders side by side cannot be searched, and this file cannot be
     # embedded again.
-    def other(texts, **_kwargs):
-        return [[1.0, float(len(text)), 2.0] for text in texts]
-
     store = CorpusStore.memory()
     _build(folder, store)
     (folder / "apples.md").write_bytes(NOT_UTF8)
-    corpus = _build(folder, store, embedder=other)
+    corpus = _build(folder, store, embedder=_other_embedder)
     assert _artifacts(store) == {"bridges.md", "candles.md", "sub/dolphins.md"}
     assert len(ir.search(corpus, "candles", k=3)) == 3
 
@@ -231,19 +232,21 @@ def _killed_at(monkeypatch, method, artifact_id):
     monkeypatch.setattr(CorpusStore, method, killed)
 
 
+@pytest.mark.parametrize(
+    "killed_at, then",
+    [("set_ledger_entry", "light"), ("put_record", _other_embedder)],
+    ids=["its record written, back to the first", "not written, on with the second"],
+)
 def test_they_go_when_a_killed_build_mixed_the_vectors_of_two_embedders(
-    folder, monkeypatch
+    folder, monkeypatch, killed_at, then
 ):
-    def other(texts, **_kwargs):
-        return [[1.0, float(len(text)), 2.0] for text in texts]
-
     store = CorpusStore.memory()
     _build(folder, store)
     with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
-        _killed_at(patch, "set_ledger_entry", "apples.md")
-        _build(folder, store, embedder=other)
+        _killed_at(patch, killed_at, "apples.md")
+        _build(folder, store, embedder=_other_embedder)
     (folder / "apples.md").write_bytes(NOT_UTF8)
-    corpus = _build(folder, store)
+    corpus = _build(folder, store, embedder=then)
     assert _artifacts(store) == {"bridges.md", "candles.md", "sub/dolphins.md"}
     assert len(ir.search(corpus, "candles", mode="dense", k=3)) == 3
 
