@@ -224,325 +224,405 @@
 </span><span id="line-18">
 </span><span id="line-19"><span class="sd">Scores are SQLite's ``bm25()`` negated (higher is better); they are on a different</span>
 </span><span id="line-20"><span class="sd">scale from the ``vd`` Okapi scores, so a floor calibrated for ``lexical="bm25"`` does</span>
-</span><span id="line-21"><span class="sd">not apply to ``lexical="fts5"``.</span>
-</span><span id="line-22">
-</span><span id="line-23"><span class="sd">Options (``search(..., lexical_options={...})``): ``prefix`` (bool, default False: the</span>
-</span><span id="line-24"><span class="sd">last query word also matches longer words), ``match`` (``"any"``, default, or</span>
-</span><span id="line-25"><span class="sd">``"all"``: whether a document needs one or every query word).</span>
-</span><span id="line-26"><span class="sd">"""</span>
-</span><span id="line-27">
-</span><span id="line-28"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="line-29">
-</span><span id="line-30"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-</span><span id="line-31"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span id="line-32"><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
-</span><span id="line-33"><span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
-</span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-</span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-</span><span id="line-37">
-</span><span id="line-38"><span class="c1">#: The index file's name inside a corpus directory.</span>
-</span><span id="line-39"><span class="n">INDEX_FILENAME</span> <span class="o">=</span> <span class="s2">"lexical_fts5.sqlite"</span>
-</span><span id="line-40">
-</span><span id="line-41"><span class="c1">#: The FTS5 tokenizer: Unicode word characters, folded, stemmed.</span>
-</span><span id="line-42"><span class="n">TOKENIZER</span> <span class="o">=</span> <span class="s2">"porter unicode61 remove_diacritics 2"</span>
-</span><span id="line-43">
-</span><span id="line-44"><span class="n">_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w+"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">UNICODE</span><span class="p">)</span>
-</span><span id="line-45"><span class="n">_SYNC_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
-</span><span id="line-46"><span class="n">_MATCH_MODES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"any"</span><span class="p">:</span> <span class="s2">" OR "</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">:</span> <span class="s2">" AND "</span><span class="p">}</span>
+</span><span id="line-21"><span class="sd">not apply to ``lexical="fts5"``. A search restricted to some records (a ``filter``, a</span>
+</span><span id="line-22"><span class="sd">``doc_filter``, ``surfaces``) scores them as an index of those records alone would:</span>
+</span><span id="line-23"><span class="sd">``bm25()`` counts every row of the file, so its statistics are taken again over the</span>
+</span><span id="line-24"><span class="sd">candidates (:func:`_ranked_among`).</span>
+</span><span id="line-25">
+</span><span id="line-26"><span class="sd">Options (``search(..., lexical_options={...})``): ``prefix`` (bool, default False: the</span>
+</span><span id="line-27"><span class="sd">last query word also matches longer words), ``match`` (``"any"``, default, or</span>
+</span><span id="line-28"><span class="sd">``"all"``: whether a document needs one or every query word).</span>
+</span><span id="line-29"><span class="sd">"""</span>
+</span><span id="line-30">
+</span><span id="line-31"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span id="line-32">
+</span><span id="line-33"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+</span><span id="line-34"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+</span><span id="line-35"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span id="line-36"><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+</span><span id="line-37"><span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+</span><span id="line-38"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span id="line-39"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span id="line-41">
+</span><span id="line-42"><span class="c1">#: The index file's name inside a corpus directory.</span>
+</span><span id="line-43"><span class="n">INDEX_FILENAME</span> <span class="o">=</span> <span class="s2">"lexical_fts5.sqlite"</span>
+</span><span id="line-44">
+</span><span id="line-45"><span class="c1">#: The FTS5 tokenizer: Unicode word characters, folded, stemmed.</span>
+</span><span id="line-46"><span class="n">TOKENIZER</span> <span class="o">=</span> <span class="s2">"porter unicode61 remove_diacritics 2"</span>
 </span><span id="line-47">
-</span><span id="line-48">
-</span><span id="line-49"><span class="k">def</span><span class="w"> </span><span class="nf">_stamp</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-50">    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="line-48"><span class="n">_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w+"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">UNICODE</span><span class="p">)</span>
+</span><span id="line-49"><span class="n">_SYNC_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+</span><span id="line-50"><span class="n">_MATCH_MODES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"any"</span><span class="p">:</span> <span class="s2">" OR "</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">:</span> <span class="s2">" AND "</span><span class="p">}</span>
 </span><span id="line-51">
 </span><span id="line-52">
+</span><span id="line-53"><span class="k">def</span><span class="w"> </span><span class="nf">_stamp</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-54">    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="line-55">
+</span><span id="line-56">
+</span><span id="line-57"><span class="k">def</span><span class="w"> </span><span class="nf">_phrases</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prefix</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-58"><span class="w">    </span><span class="sd">"""The words of *query*, each as an FTS5 phrase; with ``prefix`` the last gets ``*``.</span>
+</span><span id="line-59">
+</span><span id="line-60"><span class="sd">    Every word is double-quoted, so user text can never be read as FTS5 syntax</span>
+</span><span id="line-61"><span class="sd">    (operators, column filters, ``NEAR``).</span>
+</span><span id="line-62"><span class="sd">    """</span>
+</span><span id="line-63">    <span class="n">phrases</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">w</span><span class="si">}</span><span class="s1">"'</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">query</span><span class="p">)]</span>
+</span><span id="line-64">    <span class="k">if</span> <span class="n">prefix</span> <span class="ow">and</span> <span class="n">phrases</span><span class="p">:</span>
+</span><span id="line-65">        <span class="n">phrases</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"*"</span>
+</span><span id="line-66">    <span class="k">return</span> <span class="n">phrases</span>
+</span><span id="line-67">
+</span><span id="line-68">
 <div class="viewcode-block" id="match_expression">
 <a class="viewcode-back" href="../../_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.match_expression">[docs]</a>
-</span><span id="line-53"><span class="k">def</span><span class="w"> </span><span class="nf">match_expression</span><span class="p">(</span>
-</span><span id="line-54">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prefix</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">match</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"any"</span>
-</span><span id="line-55"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-56"><span class="w">    </span><span class="sd">"""The FTS5 ``MATCH`` text for *query*, or ``None`` when it has no words.</span>
-</span><span id="line-57">
-</span><span id="line-58"><span class="sd">    Every word is double-quoted, so user text can never be read as FTS5 syntax</span>
-</span><span id="line-59"><span class="sd">    (operators, column filters, ``NEAR``). With ``prefix`` the last word gets ``*``.</span>
-</span><span id="line-60"><span class="sd">    """</span>
-</span><span id="line-61">    <span class="k">if</span> <span class="n">match</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_MATCH_MODES</span><span class="p">:</span>
-</span><span id="line-62">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"match must be one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_MATCH_MODES</span><span class="p">)</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">match</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-63">    <span class="n">words</span> <span class="o">=</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
-</span><span id="line-64">    <span class="k">if</span> <span class="ow">not</span> <span class="n">words</span><span class="p">:</span>
-</span><span id="line-65">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-66">    <span class="n">terms</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">w</span><span class="si">}</span><span class="s1">"'</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">]</span>
-</span><span id="line-67">    <span class="k">if</span> <span class="n">prefix</span><span class="p">:</span>
-</span><span id="line-68">        <span class="n">terms</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"*"</span>
-</span><span id="line-69">    <span class="k">return</span> <span class="n">_MATCH_MODES</span><span class="p">[</span><span class="n">match</span><span class="p">]</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">terms</span><span class="p">)</span></div>
+</span><span id="line-69"><span class="k">def</span><span class="w"> </span><span class="nf">match_expression</span><span class="p">(</span>
+</span><span id="line-70">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prefix</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">match</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"any"</span>
+</span><span id="line-71"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-72"><span class="w">    </span><span class="sd">"""The FTS5 ``MATCH`` text for *query* (:func:`_phrases`), or ``None`` when it has no words."""</span>
+</span><span id="line-73">    <span class="k">if</span> <span class="n">match</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_MATCH_MODES</span><span class="p">:</span>
+</span><span id="line-74">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"match must be one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_MATCH_MODES</span><span class="p">)</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">match</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-75">    <span class="k">return</span> <span class="n">_MATCH_MODES</span><span class="p">[</span><span class="n">match</span><span class="p">]</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_phrases</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">))</span> <span class="ow">or</span> <span class="kc">None</span></div>
 
-</span><span id="line-70">
-</span><span id="line-71">
-</span><span id="line-72"><span class="c1">#: Bumped when the table layout changes; a file with another version is rebuilt.</span>
-</span><span id="line-73"><span class="n">SCHEMA_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
-</span><span id="line-74">
-</span><span id="line-75">
+</span><span id="line-76">
+</span><span id="line-77">
+</span><span id="line-78"><span class="c1">#: Bumped when the table layout changes; a file with another version is rebuilt.</span>
+</span><span id="line-79"><span class="n">SCHEMA_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="line-80">
+</span><span id="line-81">
 <div class="viewcode-block" id="drop_index">
 <a class="viewcode-back" href="../../_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.drop_index">[docs]</a>
-</span><span id="line-76"><span class="k">def</span><span class="w"> </span><span class="nf">drop_index</span><span class="p">(</span><span class="n">index_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-77"><span class="w">    </span><span class="sd">"""Delete the index file (and its journal files) in ``index_dir``; it is derived.</span>
-</span><span id="line-78">
-</span><span id="line-79"><span class="sd">    Used when records were rewritten, so that text the corpus no longer holds (a</span>
-</span><span id="line-80"><span class="sd">    secret redacted by a later build) does not stay in the file's pages.</span>
-</span><span id="line-81"><span class="sd">    """</span>
-</span><span id="line-82">    <span class="k">if</span> <span class="n">index_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-83">        <span class="k">return</span>
-</span><span id="line-84">    <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">INDEX_FILENAME</span><span class="p">)</span>
-</span><span id="line-85">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-86">        <span class="k">for</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"-wal"</span><span class="p">,</span> <span class="s2">"-shm"</span><span class="p">,</span> <span class="s2">"-journal"</span><span class="p">):</span>
-</span><span id="line-87">            <span class="n">Path</span><span class="p">(</span><span class="n">path</span> <span class="o">+</span> <span class="n">suffix</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-88">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># Windows will not delete a file another connection holds open</span>
-</span><span id="line-89">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-90">            <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-</span><span id="line-91">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-92">                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA secure_delete=ON"</span><span class="p">)</span>
-</span><span id="line-93">                <span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"fts"</span><span class="p">,</span> <span class="s2">"rec"</span><span class="p">,</span> <span class="s2">"meta"</span><span class="p">):</span>
-</span><span id="line-94">                    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-95">                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"VACUUM"</span><span class="p">)</span>
-</span><span id="line-96">            <span class="k">finally</span><span class="p">:</span>
-</span><span id="line-97">                <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</span><span id="line-98">        <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span><span class="p">:</span>
-</span><span id="line-99">            <span class="k">pass</span>  <span class="c1"># best effort: the next fts5 search syncs and scrubs what is left</span></div>
+</span><span id="line-82"><span class="k">def</span><span class="w"> </span><span class="nf">drop_index</span><span class="p">(</span><span class="n">index_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-83"><span class="w">    </span><span class="sd">"""Delete the index file (and its journal files) in ``index_dir``; it is derived.</span>
+</span><span id="line-84">
+</span><span id="line-85"><span class="sd">    Used when records were rewritten, so that text the corpus no longer holds (a</span>
+</span><span id="line-86"><span class="sd">    secret redacted by a later build) does not stay in the file's pages.</span>
+</span><span id="line-87"><span class="sd">    """</span>
+</span><span id="line-88">    <span class="k">if</span> <span class="n">index_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-89">        <span class="k">return</span>
+</span><span id="line-90">    <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">INDEX_FILENAME</span><span class="p">)</span>
+</span><span id="line-91">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-92">        <span class="k">for</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"-wal"</span><span class="p">,</span> <span class="s2">"-shm"</span><span class="p">,</span> <span class="s2">"-journal"</span><span class="p">):</span>
+</span><span id="line-93">            <span class="n">Path</span><span class="p">(</span><span class="n">path</span> <span class="o">+</span> <span class="n">suffix</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-94">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># Windows will not delete a file another connection holds open</span>
+</span><span id="line-95">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-96">            <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span id="line-97">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-98">                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA secure_delete=ON"</span><span class="p">)</span>
+</span><span id="line-99">                <span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"fts"</span><span class="p">,</span> <span class="s2">"rec"</span><span class="p">,</span> <span class="s2">"meta"</span><span class="p">):</span>
+</span><span id="line-100">                    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-101">                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"VACUUM"</span><span class="p">)</span>
+</span><span id="line-102">            <span class="k">finally</span><span class="p">:</span>
+</span><span id="line-103">                <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</span><span id="line-104">        <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span><span class="p">:</span>
+</span><span id="line-105">            <span class="k">pass</span>  <span class="c1"># best effort: the next fts5 search syncs and scrubs what is left</span></div>
 
-</span><span id="line-100">
-</span><span id="line-101">
-</span><span id="line-102"><span class="k">def</span><span class="w"> </span><span class="nf">_write_rows</span><span class="p">(</span>
-</span><span id="line-103">    <span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">drop</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">put</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
-</span><span id="line-104"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-105"><span class="w">    </span><span class="sd">"""Delete the rows ``drop`` (rowids), then add ``put`` (``{record id: text}``).</span>
 </span><span id="line-106">
-</span><span id="line-107"><span class="sd">    FTS5 only marks a deleted row: its words stay in the file until the index's segments</span>
-</span><span id="line-108"><span class="sd">    are merged, which ``optimize`` does at once (0.7 s for a 90 MB file).</span>
-</span><span id="line-109"><span class="sd">    """</span>
-</span><span id="line-110">    <span class="n">rowids</span> <span class="o">=</span> <span class="p">[(</span><span class="n">rowid</span><span class="p">,)</span> <span class="k">for</span> <span class="n">rowid</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">]</span>
-</span><span id="line-111">    <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span><span class="s2">"DELETE FROM fts WHERE rowid=?"</span><span class="p">,</span> <span class="n">rowids</span><span class="p">)</span>
-</span><span id="line-112">    <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span><span class="s2">"DELETE FROM rec WHERE rowid=?"</span><span class="p">,</span> <span class="n">rowids</span><span class="p">)</span>
-</span><span id="line-113">    <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">put</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="line-114">        <span class="n">cur</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-115">            <span class="s2">"INSERT INTO rec(record_id, stamp) VALUES (?, ?)"</span><span class="p">,</span> <span class="p">(</span><span class="n">rid</span><span class="p">,</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
-</span><span id="line-116">        <span class="p">)</span>
-</span><span id="line-117">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO fts(rowid, text) VALUES (?, ?)"</span><span class="p">,</span> <span class="p">(</span><span class="n">cur</span><span class="o">.</span><span class="n">lastrowid</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
-</span><span id="line-118">    <span class="k">if</span> <span class="n">rowids</span><span class="p">:</span>
-</span><span id="line-119">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO fts(fts) VALUES('optimize')"</span><span class="p">)</span>
-</span><span id="line-120">
-</span><span id="line-121">
+</span><span id="line-107">
+</span><span id="line-108"><span class="k">def</span><span class="w"> </span><span class="nf">_write_rows</span><span class="p">(</span>
+</span><span id="line-109">    <span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">drop</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">put</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+</span><span id="line-110"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-111"><span class="w">    </span><span class="sd">"""Delete the rows ``drop`` (rowids), then add ``put`` (``{record id: text}``).</span>
+</span><span id="line-112">
+</span><span id="line-113"><span class="sd">    FTS5 only marks a deleted row: its words stay in the file until the index's segments</span>
+</span><span id="line-114"><span class="sd">    are merged, which ``optimize`` does at once (0.7 s for a 90 MB file).</span>
+</span><span id="line-115"><span class="sd">    """</span>
+</span><span id="line-116">    <span class="n">rowids</span> <span class="o">=</span> <span class="p">[(</span><span class="n">rowid</span><span class="p">,)</span> <span class="k">for</span> <span class="n">rowid</span> <span class="ow">in</span> <span class="n">drop</span><span class="p">]</span>
+</span><span id="line-117">    <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span><span class="s2">"DELETE FROM fts WHERE rowid=?"</span><span class="p">,</span> <span class="n">rowids</span><span class="p">)</span>
+</span><span id="line-118">    <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span><span class="s2">"DELETE FROM rec WHERE rowid=?"</span><span class="p">,</span> <span class="n">rowids</span><span class="p">)</span>
+</span><span id="line-119">    <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">put</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-120">        <span class="n">cur</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="line-121">            <span class="s2">"INSERT INTO rec(record_id, stamp) VALUES (?, ?)"</span><span class="p">,</span> <span class="p">(</span><span class="n">rid</span><span class="p">,</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+</span><span id="line-122">        <span class="p">)</span>
+</span><span id="line-123">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO fts(rowid, text) VALUES (?, ?)"</span><span class="p">,</span> <span class="p">(</span><span class="n">cur</span><span class="o">.</span><span class="n">lastrowid</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
+</span><span id="line-124">    <span class="k">if</span> <span class="n">rowids</span><span class="p">:</span>
+</span><span id="line-125">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO fts(fts) VALUES('optimize')"</span><span class="p">)</span>
+</span><span id="line-126">
+</span><span id="line-127">
 <div class="viewcode-block" id="apply_changes">
 <a class="viewcode-back" href="../../_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.apply_changes">[docs]</a>
-</span><span id="line-122"><span class="k">def</span><span class="w"> </span><span class="nf">apply_changes</span><span class="p">(</span>
-</span><span id="line-123">    <span class="n">index_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-124">    <span class="n">record_ids</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span id="line-125">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-126">    <span class="n">text_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span id="line-127"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-128"><span class="w">    </span><span class="sd">"""Bring the index file in ``index_dir``, if there is one, up to a build's changes.</span>
-</span><span id="line-129">
-</span><span id="line-130"><span class="sd">    ``record_ids`` were removed or rewritten; ``text_of(record_id)`` is the text one has</span>
-</span><span id="line-131"><span class="sd">    now (a ``KeyError`` when it is gone). Only records the file holds are touched: the</span>
-</span><span id="line-132"><span class="sd">    words of a pruned or edited document leave it now and not at the next</span>
-</span><span id="line-133"><span class="sd">    ``lexical="fts5"`` search, which adds the new records. A record whose text is the same</span>
-</span><span id="line-134"><span class="sd">    is left alone, so a corpus already open keeps finding it. A file that another process</span>
-</span><span id="line-135"><span class="sd">    holds locked is left to that next search; one that cannot be read is dropped, since it</span>
-</span><span id="line-136"><span class="sd">    is derived.</span>
-</span><span id="line-137"><span class="sd">    """</span>
-</span><span id="line-138">    <span class="k">if</span> <span class="n">index_dir</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">record_ids</span><span class="p">:</span>
-</span><span id="line-139">        <span class="k">return</span>
-</span><span id="line-140">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">INDEX_FILENAME</span>
-</span><span id="line-141">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-</span><span id="line-142">        <span class="k">return</span>
-</span><span id="line-143">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-144">        <span class="n">db</span> <span class="o">=</span> <span class="n">_connect</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
-</span><span id="line-145">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-146">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
-</span><span id="line-147">            <span class="n">drop</span><span class="p">,</span> <span class="n">put</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">{}</span>
-</span><span id="line-148">            <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT rowid, record_id, stamp FROM rec"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-</span><span id="line-149">            <span class="k">for</span> <span class="n">rowid</span><span class="p">,</span> <span class="n">rid</span><span class="p">,</span> <span class="n">stamp</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span id="line-150">                <span class="k">if</span> <span class="n">rid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record_ids</span><span class="p">:</span>
-</span><span id="line-151">                    <span class="k">continue</span>
-</span><span id="line-152">                <span class="k">try</span><span class="p">:</span>
-</span><span id="line-153">                    <span class="n">text</span> <span class="o">=</span> <span class="n">text_of</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
-</span><span id="line-154">                <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span id="line-155">                    <span class="n">drop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rowid</span><span class="p">)</span>
-</span><span id="line-156">                    <span class="k">continue</span>
-</span><span id="line-157">                <span class="k">if</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">!=</span> <span class="n">stamp</span><span class="p">:</span>
-</span><span id="line-158">                    <span class="n">drop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rowid</span><span class="p">)</span>
-</span><span id="line-159">                    <span class="n">put</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="n">text</span>
-</span><span id="line-160">            <span class="n">_write_rows</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="n">drop</span><span class="p">,</span> <span class="n">put</span><span class="o">=</span><span class="n">put</span><span class="p">)</span>
-</span><span id="line-161">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"COMMIT"</span><span class="p">)</span>
-</span><span id="line-162">        <span class="k">finally</span><span class="p">:</span>
-</span><span id="line-163">            <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>  <span class="c1"># an open transaction is rolled back</span>
-</span><span id="line-164">    <span class="k">except</span> <span class="p">(</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-</span><span id="line-165">        <span class="k">if</span> <span class="s2">"locked"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">):</span>
-</span><span id="line-166">            <span class="n">drop_index</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span></div>
+</span><span id="line-128"><span class="k">def</span><span class="w"> </span><span class="nf">apply_changes</span><span class="p">(</span>
+</span><span id="line-129">    <span class="n">index_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-130">    <span class="n">record_ids</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span id="line-131">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-132">    <span class="n">text_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span id="line-133"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-134"><span class="w">    </span><span class="sd">"""Bring the index file in ``index_dir``, if there is one, up to a build's changes.</span>
+</span><span id="line-135">
+</span><span id="line-136"><span class="sd">    ``record_ids`` were removed or rewritten; ``text_of(record_id)`` is the text one has</span>
+</span><span id="line-137"><span class="sd">    now (a ``KeyError`` when it is gone). Only records the file holds are touched: the</span>
+</span><span id="line-138"><span class="sd">    words of a pruned or edited document leave it now and not at the next</span>
+</span><span id="line-139"><span class="sd">    ``lexical="fts5"`` search, which adds the new records. A record whose text is the same</span>
+</span><span id="line-140"><span class="sd">    is left alone, so a corpus already open keeps finding it. A file that another process</span>
+</span><span id="line-141"><span class="sd">    holds locked is left to that next search; one that cannot be read is dropped, since it</span>
+</span><span id="line-142"><span class="sd">    is derived.</span>
+</span><span id="line-143"><span class="sd">    """</span>
+</span><span id="line-144">    <span class="k">if</span> <span class="n">index_dir</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">record_ids</span><span class="p">:</span>
+</span><span id="line-145">        <span class="k">return</span>
+</span><span id="line-146">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">INDEX_FILENAME</span>
+</span><span id="line-147">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span id="line-148">        <span class="k">return</span>
+</span><span id="line-149">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-150">        <span class="n">db</span> <span class="o">=</span> <span class="n">_connect</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+</span><span id="line-151">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-152">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+</span><span id="line-153">            <span class="n">drop</span><span class="p">,</span> <span class="n">put</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">{}</span>
+</span><span id="line-154">            <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT rowid, record_id, stamp FROM rec"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+</span><span id="line-155">            <span class="k">for</span> <span class="n">rowid</span><span class="p">,</span> <span class="n">rid</span><span class="p">,</span> <span class="n">stamp</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span id="line-156">                <span class="k">if</span> <span class="n">rid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">record_ids</span><span class="p">:</span>
+</span><span id="line-157">                    <span class="k">continue</span>
+</span><span id="line-158">                <span class="k">try</span><span class="p">:</span>
+</span><span id="line-159">                    <span class="n">text</span> <span class="o">=</span> <span class="n">text_of</span><span class="p">(</span><span class="n">rid</span><span class="p">)</span>
+</span><span id="line-160">                <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span id="line-161">                    <span class="n">drop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rowid</span><span class="p">)</span>
+</span><span id="line-162">                    <span class="k">continue</span>
+</span><span id="line-163">                <span class="k">if</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">!=</span> <span class="n">stamp</span><span class="p">:</span>
+</span><span id="line-164">                    <span class="n">drop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rowid</span><span class="p">)</span>
+</span><span id="line-165">                    <span class="n">put</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="n">text</span>
+</span><span id="line-166">            <span class="n">_write_rows</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="n">drop</span><span class="p">,</span> <span class="n">put</span><span class="o">=</span><span class="n">put</span><span class="p">)</span>
+</span><span id="line-167">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"COMMIT"</span><span class="p">)</span>
+</span><span id="line-168">        <span class="k">finally</span><span class="p">:</span>
+</span><span id="line-169">            <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>  <span class="c1"># an open transaction is rolled back</span>
+</span><span id="line-170">    <span class="k">except</span> <span class="p">(</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-171">        <span class="k">if</span> <span class="s2">"locked"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">):</span>
+</span><span id="line-172">            <span class="n">drop_index</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span></div>
 
-</span><span id="line-167">
-</span><span id="line-168">
-</span><span id="line-169"><span class="k">def</span><span class="w"> </span><span class="nf">_connect</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">:</span>
-</span><span id="line-170"><span class="w">    </span><span class="sd">"""Open (or create) the index file; rebuild it if its schema or tokenizer differ.</span>
-</span><span id="line-171">
-</span><span id="line-172"><span class="sd">    ``isolation_level=None``: transactions are explicit (:func:`sync` takes the write</span>
-</span><span id="line-173"><span class="sd">    lock with ``BEGIN IMMEDIATE`` before it reads anything).</span>
-</span><span id="line-174"><span class="sd">    """</span>
-</span><span id="line-175">    <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span>
-</span><span id="line-176">        <span class="n">path</span><span class="p">,</span> <span class="n">check_same_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span>
-</span><span id="line-177">    <span class="p">)</span>
-</span><span id="line-178">    <span class="c1"># Deleted text is overwritten with zeros, not left in free pages.</span>
-</span><span id="line-179">    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA secure_delete=ON"</span><span class="p">)</span>
-</span><span id="line-180">    <span class="n">layout</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">SCHEMA_VERSION</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">TOKENIZER</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-181">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-182">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE IF NOT EXISTS meta(layout TEXT)"</span><span class="p">)</span>
-</span><span id="line-183">        <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT layout FROM meta"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-</span><span id="line-184">        <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">layout</span><span class="p">:</span>  <span class="c1"># an older schema or tokenizer</span>
-</span><span id="line-185">            <span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"fts"</span><span class="p">,</span> <span class="s2">"rec"</span><span class="p">,</span> <span class="s2">"meta"</span><span class="p">):</span>
-</span><span id="line-186">                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-187">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE meta(layout TEXT)"</span><span class="p">)</span>
-</span><span id="line-188">            <span class="n">row</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-189">        <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-190">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO meta VALUES (?)"</span><span class="p">,</span> <span class="p">(</span><span class="n">layout</span><span class="p">,))</span>
-</span><span id="line-191">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-192">            <span class="s2">"CREATE TABLE IF NOT EXISTS rec (rowid INTEGER PRIMARY KEY, "</span>
-</span><span id="line-193">            <span class="s2">"record_id TEXT UNIQUE NOT NULL, stamp TEXT NOT NULL)"</span>
-</span><span id="line-194">        <span class="p">)</span>
-</span><span id="line-195">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-196">            <span class="s2">"CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5("</span>
-</span><span id="line-197">            <span class="sa">f</span><span class="s2">"text, tokenize='</span><span class="si">{</span><span class="n">TOKENIZER</span><span class="si">}</span><span class="s2">', prefix='2 3')"</span>
-</span><span id="line-198">        <span class="p">)</span>
-</span><span id="line-199">    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">OperationalError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-200">        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</span><span id="line-201">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-</span><span id="line-202">            <span class="sa">f</span><span class="s2">"lexical='fts5' needs a Python whose SQLite has FTS5 (and SQLite &gt;= 3.27 "</span>
-</span><span id="line-203">            <span class="sa">f</span><span class="s2">"for the tokenizer </span><span class="si">{</span><span class="n">TOKENIZER</span><span class="si">!r}</span><span class="s2">); this one is </span><span class="si">{</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">sqlite_version</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">. "</span>
-</span><span id="line-204">            <span class="s2">"Use lexical='bm25' (the default)."</span>
-</span><span id="line-205">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-</span><span id="line-206">    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span><span class="p">:</span>  <span class="c1"># not a database: Windows cannot delete it while it is open</span>
-</span><span id="line-207">        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</span><span id="line-208">        <span class="k">raise</span>
-</span><span id="line-209">    <span class="k">return</span> <span class="n">db</span>
-</span><span id="line-210">
-</span><span id="line-211">
+</span><span id="line-173">
+</span><span id="line-174">
+</span><span id="line-175"><span class="k">def</span><span class="w"> </span><span class="nf">_connect</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">:</span>
+</span><span id="line-176"><span class="w">    </span><span class="sd">"""Open (or create) the index file; rebuild it if its schema or tokenizer differ.</span>
+</span><span id="line-177">
+</span><span id="line-178"><span class="sd">    ``isolation_level=None``: transactions are explicit (:func:`sync` takes the write</span>
+</span><span id="line-179"><span class="sd">    lock with ``BEGIN IMMEDIATE`` before it reads anything).</span>
+</span><span id="line-180"><span class="sd">    """</span>
+</span><span id="line-181">    <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span>
+</span><span id="line-182">        <span class="n">path</span><span class="p">,</span> <span class="n">check_same_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span>
+</span><span id="line-183">    <span class="p">)</span>
+</span><span id="line-184">    <span class="c1"># Deleted text is overwritten with zeros, not left in free pages.</span>
+</span><span id="line-185">    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA secure_delete=ON"</span><span class="p">)</span>
+</span><span id="line-186">    <span class="n">layout</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">SCHEMA_VERSION</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">TOKENIZER</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-187">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-188">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE IF NOT EXISTS meta(layout TEXT)"</span><span class="p">)</span>
+</span><span id="line-189">        <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT layout FROM meta"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+</span><span id="line-190">        <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">layout</span><span class="p">:</span>  <span class="c1"># an older schema or tokenizer</span>
+</span><span id="line-191">            <span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"fts"</span><span class="p">,</span> <span class="s2">"rec"</span><span class="p">,</span> <span class="s2">"meta"</span><span class="p">):</span>
+</span><span id="line-192">                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-193">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE meta(layout TEXT)"</span><span class="p">)</span>
+</span><span id="line-194">            <span class="n">row</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-195">        <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-196">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO meta VALUES (?)"</span><span class="p">,</span> <span class="p">(</span><span class="n">layout</span><span class="p">,))</span>
+</span><span id="line-197">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="line-198">            <span class="s2">"CREATE TABLE IF NOT EXISTS rec (rowid INTEGER PRIMARY KEY, "</span>
+</span><span id="line-199">            <span class="s2">"record_id TEXT UNIQUE NOT NULL, stamp TEXT NOT NULL)"</span>
+</span><span id="line-200">        <span class="p">)</span>
+</span><span id="line-201">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="line-202">            <span class="s2">"CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5("</span>
+</span><span id="line-203">            <span class="sa">f</span><span class="s2">"text, tokenize='</span><span class="si">{</span><span class="n">TOKENIZER</span><span class="si">}</span><span class="s2">', prefix='2 3')"</span>
+</span><span id="line-204">        <span class="p">)</span>
+</span><span id="line-205">    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">OperationalError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-206">        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</span><span id="line-207">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+</span><span id="line-208">            <span class="sa">f</span><span class="s2">"lexical='fts5' needs a Python whose SQLite has FTS5 (and SQLite &gt;= 3.27 "</span>
+</span><span id="line-209">            <span class="sa">f</span><span class="s2">"for the tokenizer </span><span class="si">{</span><span class="n">TOKENIZER</span><span class="si">!r}</span><span class="s2">); this one is </span><span class="si">{</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">sqlite_version</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">. "</span>
+</span><span id="line-210">            <span class="s2">"Use lexical='bm25' (the default)."</span>
+</span><span id="line-211">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+</span><span id="line-212">    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span><span class="p">:</span>  <span class="c1"># not a database: Windows cannot delete it while it is open</span>
+</span><span id="line-213">        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</span><span id="line-214">        <span class="k">raise</span>
+</span><span id="line-215">    <span class="k">return</span> <span class="n">db</span>
+</span><span id="line-216">
+</span><span id="line-217">
 <div class="viewcode-block" id="sync">
 <a class="viewcode-back" href="../../_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.sync">[docs]</a>
-</span><span id="line-212"><span class="k">def</span><span class="w"> </span><span class="nf">sync</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">metas</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-213"><span class="w">    </span><span class="sd">"""Make the index equal to ``(ids, metas)``; returns ``{added, changed, removed, kept}``.</span>
-</span><span id="line-214">
-</span><span id="line-215"><span class="sd">    The whole diff runs inside one ``BEGIN IMMEDIATE`` transaction, read included, so</span>
-</span><span id="line-216"><span class="sd">    two processes syncing the same file take turns (the second finds nothing to do)</span>
-</span><span id="line-217"><span class="sd">    and a killed sync leaves the previous index intact.</span>
-</span><span id="line-218"><span class="sd">    """</span>
-</span><span id="line-219">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">{</span><span class="n">rid</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)}</span>
-</span><span id="line-220">    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
-</span><span id="line-221">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-222">        <span class="n">have</span> <span class="o">=</span> <span class="p">{</span><span class="n">rid</span><span class="p">:</span> <span class="p">(</span><span class="n">rowid</span><span class="p">,</span> <span class="n">st</span><span class="p">)</span> <span class="k">for</span> <span class="n">rowid</span><span class="p">,</span> <span class="n">rid</span><span class="p">,</span> <span class="n">st</span> <span class="ow">in</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT * FROM rec"</span><span class="p">)}</span>
-</span><span id="line-223">        <span class="n">gone</span> <span class="o">=</span> <span class="p">[</span><span class="n">rid</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">have</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">]</span>
-</span><span id="line-224">        <span class="n">changed</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-225">            <span class="n">rid</span>
-</span><span id="line-226">            <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">st</span><span class="p">)</span> <span class="ow">in</span> <span class="n">have</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span id="line-227">            <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="n">st</span> <span class="o">!=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="n">rid</span><span class="p">])</span>
-</span><span id="line-228">        <span class="p">]</span>
-</span><span id="line-229">        <span class="n">new</span> <span class="o">=</span> <span class="p">[</span><span class="n">rid</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">have</span><span class="p">]</span>
-</span><span id="line-230">        <span class="n">_write_rows</span><span class="p">(</span>
-</span><span id="line-231">            <span class="n">db</span><span class="p">,</span>
-</span><span id="line-232">            <span class="n">drop</span><span class="o">=</span><span class="p">[</span><span class="n">have</span><span class="p">[</span><span class="n">rid</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">gone</span> <span class="o">+</span> <span class="n">changed</span><span class="p">],</span>
-</span><span id="line-233">            <span class="n">put</span><span class="o">=</span><span class="p">{</span><span class="n">rid</span><span class="p">:</span> <span class="n">wanted</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">new</span> <span class="o">+</span> <span class="n">changed</span><span class="p">},</span>
-</span><span id="line-234">        <span class="p">)</span>
-</span><span id="line-235">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"COMMIT"</span><span class="p">)</span>
-</span><span id="line-236">    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
-</span><span id="line-237">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"ROLLBACK"</span><span class="p">)</span>
-</span><span id="line-238">        <span class="k">raise</span>
-</span><span id="line-239">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-240">        <span class="s2">"added"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">),</span>
-</span><span id="line-241">        <span class="s2">"changed"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">changed</span><span class="p">),</span>
-</span><span id="line-242">        <span class="s2">"removed"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">gone</span><span class="p">),</span>
-</span><span id="line-243">        <span class="s2">"kept"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">wanted</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">changed</span><span class="p">),</span>
-</span><span id="line-244">    <span class="p">}</span></div>
+</span><span id="line-218"><span class="k">def</span><span class="w"> </span><span class="nf">sync</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">metas</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-219"><span class="w">    </span><span class="sd">"""Make the index equal to ``(ids, metas)``; returns ``{added, changed, removed, kept}``.</span>
+</span><span id="line-220">
+</span><span id="line-221"><span class="sd">    The whole diff runs inside one ``BEGIN IMMEDIATE`` transaction, read included, so</span>
+</span><span id="line-222"><span class="sd">    two processes syncing the same file take turns (the second finds nothing to do)</span>
+</span><span id="line-223"><span class="sd">    and a killed sync leaves the previous index intact.</span>
+</span><span id="line-224"><span class="sd">    """</span>
+</span><span id="line-225">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">{</span><span class="n">rid</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)}</span>
+</span><span id="line-226">    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+</span><span id="line-227">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-228">        <span class="n">have</span> <span class="o">=</span> <span class="p">{</span><span class="n">rid</span><span class="p">:</span> <span class="p">(</span><span class="n">rowid</span><span class="p">,</span> <span class="n">st</span><span class="p">)</span> <span class="k">for</span> <span class="n">rowid</span><span class="p">,</span> <span class="n">rid</span><span class="p">,</span> <span class="n">st</span> <span class="ow">in</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT * FROM rec"</span><span class="p">)}</span>
+</span><span id="line-229">        <span class="n">gone</span> <span class="o">=</span> <span class="p">[</span><span class="n">rid</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">have</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">]</span>
+</span><span id="line-230">        <span class="n">changed</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-231">            <span class="n">rid</span>
+</span><span id="line-232">            <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">st</span><span class="p">)</span> <span class="ow">in</span> <span class="n">have</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span id="line-233">            <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="n">st</span> <span class="o">!=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="n">rid</span><span class="p">])</span>
+</span><span id="line-234">        <span class="p">]</span>
+</span><span id="line-235">        <span class="n">new</span> <span class="o">=</span> <span class="p">[</span><span class="n">rid</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">have</span><span class="p">]</span>
+</span><span id="line-236">        <span class="n">_write_rows</span><span class="p">(</span>
+</span><span id="line-237">            <span class="n">db</span><span class="p">,</span>
+</span><span id="line-238">            <span class="n">drop</span><span class="o">=</span><span class="p">[</span><span class="n">have</span><span class="p">[</span><span class="n">rid</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">gone</span> <span class="o">+</span> <span class="n">changed</span><span class="p">],</span>
+</span><span id="line-239">            <span class="n">put</span><span class="o">=</span><span class="p">{</span><span class="n">rid</span><span class="p">:</span> <span class="n">wanted</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">new</span> <span class="o">+</span> <span class="n">changed</span><span class="p">},</span>
+</span><span id="line-240">        <span class="p">)</span>
+</span><span id="line-241">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"COMMIT"</span><span class="p">)</span>
+</span><span id="line-242">    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
+</span><span id="line-243">        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"ROLLBACK"</span><span class="p">)</span>
+</span><span id="line-244">        <span class="k">raise</span>
+</span><span id="line-245">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-246">        <span class="s2">"added"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">),</span>
+</span><span id="line-247">        <span class="s2">"changed"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">changed</span><span class="p">),</span>
+</span><span id="line-248">        <span class="s2">"removed"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">gone</span><span class="p">),</span>
+</span><span id="line-249">        <span class="s2">"kept"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">wanted</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">changed</span><span class="p">),</span>
+</span><span id="line-250">    <span class="p">}</span></div>
 
-</span><span id="line-245">
-</span><span id="line-246">
-</span><span id="line-247"><span class="k">def</span><span class="w"> </span><span class="nf">_index_for</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">]:</span>
-</span><span id="line-248"><span class="w">    </span><span class="sd">"""The index connection for *corpus*, synced to its *current* records.</span>
-</span><span id="line-249">
-</span><span id="line-250"><span class="sd">    The connection is cached on the corpus instance together with the ``metas`` list</span>
-</span><span id="line-251"><span class="sd">    it was synced from. The store hands out a new list whenever its records change</span>
-</span><span id="line-252"><span class="sd">    (a rebuild into the same store, a refresh), so a different list means the index is</span>
-</span><span id="line-253"><span class="sd">    stale and is synced again, under the lock that queries take.</span>
-</span><span id="line-254"><span class="sd">    """</span>
-</span><span id="line-255">    <span class="n">cached</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="s2">"_fts5_index"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-256">    <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cached</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">is</span> <span class="n">metas</span><span class="p">:</span>
-</span><span id="line-257">        <span class="k">return</span> <span class="n">cached</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-</span><span id="line-258">    <span class="k">with</span> <span class="n">_SYNC_LOCK</span><span class="p">:</span>  <span class="c1"># single-flight per process; across processes see sync()</span>
-</span><span id="line-259">        <span class="n">cached</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="s2">"_fts5_index"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-260">        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-261">            <span class="n">index_dir</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="p">,</span> <span class="s2">"index_dir"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-262">            <span class="k">if</span> <span class="n">index_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-263">                <span class="n">path</span> <span class="o">=</span> <span class="s2">":memory:"</span>
-</span><span id="line-264">            <span class="k">else</span><span class="p">:</span>
-</span><span id="line-265">                <span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-266">                <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">INDEX_FILENAME</span><span class="p">)</span>
-</span><span id="line-267">            <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">_connect</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
-</span><span id="line-268">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-269">            <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">cached</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-</span><span id="line-270">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span id="line-271">            <span class="n">sync</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
-</span><span id="line-272">        <span class="n">cached</span> <span class="o">=</span> <span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">lock</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
-</span><span id="line-273">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-274">            <span class="n">corpus</span><span class="o">.</span><span class="n">_fts5_index</span> <span class="o">=</span> <span class="n">cached</span>
-</span><span id="line-275">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-</span><span id="line-276">            <span class="k">pass</span>
-</span><span id="line-277">    <span class="k">return</span> <span class="n">db</span><span class="p">,</span> <span class="n">lock</span>
-</span><span id="line-278">
-</span><span id="line-279">
+</span><span id="line-251">
+</span><span id="line-252">
+</span><span id="line-253"><span class="k">def</span><span class="w"> </span><span class="nf">_index_for</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">]:</span>
+</span><span id="line-254"><span class="w">    </span><span class="sd">"""The index connection for *corpus*, synced to its *current* records.</span>
+</span><span id="line-255">
+</span><span id="line-256"><span class="sd">    The connection is cached on the corpus instance together with the ``metas`` list</span>
+</span><span id="line-257"><span class="sd">    it was synced from. The store hands out a new list whenever its records change</span>
+</span><span id="line-258"><span class="sd">    (a rebuild into the same store, a refresh), so a different list means the index is</span>
+</span><span id="line-259"><span class="sd">    stale and is synced again, under the lock that queries take.</span>
+</span><span id="line-260"><span class="sd">    """</span>
+</span><span id="line-261">    <span class="n">cached</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="s2">"_fts5_index"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-262">    <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cached</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">is</span> <span class="n">metas</span><span class="p">:</span>
+</span><span id="line-263">        <span class="k">return</span> <span class="n">cached</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="line-264">    <span class="k">with</span> <span class="n">_SYNC_LOCK</span><span class="p">:</span>  <span class="c1"># single-flight per process; across processes see sync()</span>
+</span><span id="line-265">        <span class="n">cached</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="s2">"_fts5_index"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-266">        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-267">            <span class="n">index_dir</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">corpus</span><span class="o">.</span><span class="n">store</span><span class="p">,</span> <span class="s2">"index_dir"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-268">            <span class="k">if</span> <span class="n">index_dir</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-269">                <span class="n">path</span> <span class="o">=</span> <span class="s2">":memory:"</span>
+</span><span id="line-270">            <span class="k">else</span><span class="p">:</span>
+</span><span id="line-271">                <span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-272">                <span class="n">path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">index_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">INDEX_FILENAME</span><span class="p">)</span>
+</span><span id="line-273">            <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">_connect</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+</span><span id="line-274">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-275">            <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">cached</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="line-276">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span id="line-277">            <span class="n">sync</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
+</span><span id="line-278">        <span class="n">cached</span> <span class="o">=</span> <span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">lock</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
+</span><span id="line-279">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-280">            <span class="n">corpus</span><span class="o">.</span><span class="n">_fts5_index</span> <span class="o">=</span> <span class="n">cached</span>
+</span><span id="line-281">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span id="line-282">            <span class="k">pass</span>
+</span><span id="line-283">    <span class="k">return</span> <span class="n">db</span><span class="p">,</span> <span class="n">lock</span>
+</span><span id="line-284">
+</span><span id="line-285">
+</span><span id="line-286"><span class="c1">#: The constants of SQLite's ``bm25()``, which it documents as fixed.</span>
+</span><span id="line-287"><span class="n">_K1</span><span class="p">,</span> <span class="n">_B</span> <span class="o">=</span> <span class="mf">1.2</span><span class="p">,</span> <span class="mf">0.75</span>
+</span><span id="line-288">
+</span><span id="line-289"><span class="c1">#: Scores are kept to 12 digits, so that rounding in the last ones cannot part two equal</span>
+</span><span id="line-290"><span class="c1">#: records, and equal records are ranked in the order they were indexed, in every search.</span>
+</span><span id="line-291"><span class="n">_SCORE</span> <span class="o">=</span> <span class="s2">"</span><span class="si">%.11e</span><span class="s2">"</span>
+</span><span id="line-292">
+</span><span id="line-293">
+</span><span id="line-294"><span class="k">def</span><span class="w"> </span><span class="nf">_idf</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">hits</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-295"><span class="w">    </span><span class="sd">"""``bm25()``'s weight of a phrase that ``hits`` of ``rows`` rows hold."""</span>
+</span><span id="line-296">    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">((</span><span class="n">rows</span> <span class="o">-</span> <span class="n">hits</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">hits</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)),</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">1e-6</span>
+</span><span id="line-297">
+</span><span id="line-298">
+</span><span id="line-299"><span class="k">def</span><span class="w"> </span><span class="nf">_norm</span><span class="p">(</span><span class="n">length</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-300"><span class="w">    </span><span class="sd">"""``bm25()``'s length term for a row of ``length`` tokens in an index of that size."""</span>
+</span><span id="line-301">    <span class="k">return</span> <span class="n">_K1</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">_B</span> <span class="o">+</span> <span class="n">_B</span> <span class="o">*</span> <span class="n">length</span> <span class="o">/</span> <span class="p">(</span><span class="n">tokens</span> <span class="o">/</span> <span class="n">rows</span><span class="p">))</span>
+</span><span id="line-302">
+</span><span id="line-303">
+</span><span id="line-304"><span class="k">def</span><span class="w"> </span><span class="nf">_varints</span><span class="p">(</span><span class="n">blob</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+</span><span id="line-305"><span class="w">    </span><span class="sd">"""The integers of an FTS5 record (big-endian groups of 7 bits, high bit: more follow)."""</span>
+</span><span id="line-306">    <span class="n">values</span><span class="p">,</span> <span class="n">value</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+</span><span id="line-307">    <span class="k">for</span> <span class="n">byte</span> <span class="ow">in</span> <span class="n">blob</span><span class="p">:</span>
+</span><span id="line-308">        <span class="n">value</span> <span class="o">=</span> <span class="n">value</span> <span class="o">&lt;&lt;</span> <span class="mi">7</span> <span class="o">|</span> <span class="n">byte</span> <span class="o">&amp;</span> <span class="mh">0x7F</span>
+</span><span id="line-309">        <span class="k">if</span> <span class="n">byte</span> <span class="o">&lt;</span> <span class="mh">0x80</span><span class="p">:</span>
+</span><span id="line-310">            <span class="n">values</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span id="line-311">            <span class="n">value</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-312">    <span class="k">return</span> <span class="n">values</span>
+</span><span id="line-313">
+</span><span id="line-314">
+</span><span id="line-315"><span class="k">def</span><span class="w"> </span><span class="nf">_ranked_among</span><span class="p">(</span>
+</span><span id="line-316">    <span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">expr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">phrases</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">record_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span><span id="line-317"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+</span><span id="line-318"><span class="w">    </span><span class="sd">"""The records among ``record_ids`` that match ``expr``, best first, scored as if alone.</span>
+</span><span id="line-319">
+</span><span id="line-320"><span class="sd">    The scores are those ``bm25()`` gives in an index that never held the other rows, to the</span>
+</span><span id="line-321"><span class="sd">    12 digits that are kept, and so is their order.</span>
+</span><span id="line-322"><span class="sd">    Each phrase's ``bm25()`` in the whole index is undone, with the whole index's</span>
+</span><span id="line-323"><span class="sd">    statistics, to the number of times the phrase is in the row; the formula is then</span>
+</span><span id="line-324"><span class="sd">    applied again with the candidates' own statistics.</span>
+</span><span id="line-325"><span class="sd">    """</span>
+</span><span id="line-326">    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN"</span><span class="p">)</span>  <span class="c1"># one snapshot: another process may be syncing the file</span>
+</span><span id="line-327">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-328">        <span class="n">rowids</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT record_id, rowid FROM rec"</span><span class="p">))</span>
+</span><span id="line-329">        <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="n">rowids</span><span class="p">[</span><span class="n">rid</span><span class="p">]:</span> <span class="n">rid</span> <span class="k">for</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">record_ids</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">rowids</span><span class="p">}</span>
+</span><span id="line-330">        <span class="c1"># FTS5's own tables: tokens per row, and [rows, tokens] of the whole index.</span>
+</span><span id="line-331">        <span class="n">lengths</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-332">            <span class="n">rowid</span><span class="p">:</span> <span class="n">_varints</span><span class="p">(</span><span class="n">sz</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-333">            <span class="k">for</span> <span class="n">rowid</span><span class="p">,</span> <span class="n">sz</span> <span class="ow">in</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT id, sz FROM fts_docsize"</span><span class="p">)</span>
+</span><span id="line-334">            <span class="k">if</span> <span class="n">rowid</span> <span class="ow">in</span> <span class="n">ids</span>
+</span><span id="line-335">        <span class="p">}</span>
+</span><span id="line-336">        <span class="p">(</span><span class="n">averages</span><span class="p">,)</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT block FROM fts_data WHERE id=1"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+</span><span id="line-337">        <span class="n">all_rows</span><span class="p">,</span> <span class="n">all_tokens</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">_varints</span><span class="p">(</span><span class="n">averages</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)[:</span><span class="mi">2</span><span class="p">]</span>
+</span><span id="line-338">        <span class="n">matching</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-339">            <span class="n">row</span>
+</span><span id="line-340">            <span class="k">for</span> <span class="p">(</span><span class="n">row</span><span class="p">,)</span> <span class="ow">in</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT rowid FROM fts WHERE fts MATCH ?"</span><span class="p">,</span> <span class="p">(</span><span class="n">expr</span><span class="p">,))</span>
+</span><span id="line-341">        <span class="p">}</span>
+</span><span id="line-342">        <span class="n">hits</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-343">            <span class="n">phrase</span><span class="p">:</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="line-344">                <span class="s2">"SELECT rowid, -bm25(fts) FROM fts WHERE fts MATCH ?"</span><span class="p">,</span> <span class="p">(</span><span class="n">phrase</span><span class="p">,)</span>
+</span><span id="line-345">            <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+</span><span id="line-346">            <span class="k">for</span> <span class="n">phrase</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">phrases</span><span class="p">)</span>
+</span><span id="line-347">        <span class="p">}</span>
+</span><span id="line-348">    <span class="k">finally</span><span class="p">:</span>
+</span><span id="line-349">        <span class="k">if</span> <span class="n">db</span><span class="o">.</span><span class="n">in_transaction</span><span class="p">:</span>  <span class="c1"># not after an error that ended it</span>
+</span><span id="line-350">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"COMMIT"</span><span class="p">)</span>
+</span><span id="line-351">    <span class="n">tokens</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">lengths</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span id="line-352">    <span class="n">scores</span> <span class="o">=</span> <span class="p">{</span><span class="n">row</span><span class="p">:</span> <span class="mf">0.0</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">ids</span> <span class="k">if</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">matching</span><span class="p">}</span>
+</span><span id="line-353">    <span class="k">for</span> <span class="n">phrase</span> <span class="ow">in</span> <span class="n">phrases</span><span class="p">:</span>  <span class="c1"># a word given twice counts twice, as in bm25()</span>
+</span><span id="line-354">        <span class="n">found</span> <span class="o">=</span> <span class="n">hits</span><span class="p">[</span><span class="n">phrase</span><span class="p">]</span>
+</span><span id="line-355">        <span class="n">idf_all</span> <span class="o">=</span> <span class="n">_idf</span><span class="p">(</span><span class="n">all_rows</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">))</span>
+</span><span id="line-356">        <span class="n">idf</span> <span class="o">=</span> <span class="n">_idf</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="nb">sum</span><span class="p">(</span><span class="n">row</span> <span class="ow">in</span> <span class="n">ids</span> <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">found</span><span class="p">))</span>
+</span><span id="line-357">        <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+</span><span id="line-358">            <span class="k">if</span> <span class="n">row</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">scores</span><span class="p">:</span>
+</span><span id="line-359">                <span class="k">continue</span>
+</span><span id="line-360">            <span class="n">part</span> <span class="o">=</span> <span class="n">score</span> <span class="o">/</span> <span class="n">idf_all</span>  <span class="c1"># count * (K1 + 1) / (count + the norm there)</span>
+</span><span id="line-361">            <span class="n">there</span> <span class="o">=</span> <span class="n">_norm</span><span class="p">(</span><span class="n">lengths</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">all_rows</span><span class="p">,</span> <span class="n">all_tokens</span><span class="p">)</span>
+</span><span id="line-362">            <span class="n">count</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">part</span> <span class="o">*</span> <span class="n">there</span> <span class="o">/</span> <span class="p">(</span><span class="n">_K1</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">part</span><span class="p">))</span>
+</span><span id="line-363">            <span class="n">here</span> <span class="o">=</span> <span class="n">_norm</span><span class="p">(</span><span class="n">lengths</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="n">tokens</span><span class="p">)</span>
+</span><span id="line-364">            <span class="n">scores</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">+=</span> <span class="n">idf</span> <span class="o">*</span> <span class="p">((</span><span class="n">count</span> <span class="o">*</span> <span class="p">(</span><span class="n">_K1</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="n">count</span> <span class="o">+</span> <span class="n">here</span><span class="p">))</span>
+</span><span id="line-365">    <span class="n">rounded</span> <span class="o">=</span> <span class="p">((</span><span class="n">row</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">_SCORE</span> <span class="o">%</span> <span class="n">score</span><span class="p">))</span> <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">scores</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+</span><span id="line-366">    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rounded</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+</span><span id="line-367">    <span class="k">return</span> <span class="p">[(</span><span class="n">ids</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">score</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">]</span>
+</span><span id="line-368">
+</span><span id="line-369">
 <div class="viewcode-block" id="fts5_backend">
 <a class="viewcode-back" href="../../_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.fts5_backend">[docs]</a>
-</span><span id="line-280"><span class="k">def</span><span class="w"> </span><span class="nf">fts5_backend</span><span class="p">(</span>
-</span><span id="line-281">    <span class="n">corpus</span><span class="p">,</span>
-</span><span id="line-282">    <span class="n">ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span id="line-283">    <span class="n">metas</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-</span><span id="line-284">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
-</span><span id="line-285">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-286">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-287">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="line-288">    <span class="n">cache_key</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-289">    <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-290"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
-</span><span id="line-291"><span class="w">    </span><span class="sd">"""A :data:`ir.retrieve.LexicalBackend` over the persisted FTS5 index."""</span>
-</span><span id="line-292">    <span class="n">opts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">options</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-293">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">opts</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="s2">"match"</span><span class="p">}</span>
-</span><span id="line-294">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span id="line-295">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown fts5 options </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; use prefix, match"</span><span class="p">)</span>
-</span><span id="line-296">    <span class="n">expr</span> <span class="o">=</span> <span class="n">match_expression</span><span class="p">(</span>
-</span><span id="line-297">        <span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)),</span> <span class="n">match</span><span class="o">=</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"match"</span><span class="p">,</span> <span class="s2">"any"</span><span class="p">)</span>
-</span><span id="line-298">    <span class="p">)</span>
-</span><span id="line-299">    <span class="k">if</span> <span class="n">expr</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-300">        <span class="k">return</span> <span class="p">[]</span>
-</span><span id="line-301">    <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">_index_for</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
-</span><span id="line-302">    <span class="n">everything</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
-</span><span id="line-303">    <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span id="line-304">        <span class="k">if</span> <span class="n">everything</span><span class="p">:</span>
-</span><span id="line-305">            <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-306">                <span class="s2">"SELECT rec.record_id, bm25(fts) AS s FROM fts JOIN rec ON rec.rowid=fts.rowid "</span>
-</span><span id="line-307">                <span class="s2">"WHERE fts MATCH ? ORDER BY s LIMIT ?"</span><span class="p">,</span>
-</span><span id="line-308">                <span class="p">(</span><span class="n">expr</span><span class="p">,</span> <span class="n">fetch</span><span class="p">),</span>
-</span><span id="line-309">            <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-</span><span id="line-310">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-311">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-312">                <span class="s2">"CREATE TEMP TABLE IF NOT EXISTS cand(record_id TEXT PRIMARY KEY)"</span>
-</span><span id="line-313">            <span class="p">)</span>
-</span><span id="line-314">            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"DELETE FROM cand"</span><span class="p">)</span>
-</span><span id="line-315">            <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span>
-</span><span id="line-316">                <span class="s2">"INSERT INTO cand VALUES (?)"</span><span class="p">,</span> <span class="p">[(</span><span class="n">ids</span><span class="p">[</span><span class="n">j</span><span class="p">],)</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
-</span><span id="line-317">            <span class="p">)</span>
-</span><span id="line-318">            <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-319">                <span class="s2">"SELECT rec.record_id, bm25(fts) AS s FROM fts JOIN rec ON rec.rowid=fts.rowid "</span>
-</span><span id="line-320">                <span class="s2">"WHERE fts MATCH ? AND rec.record_id IN (SELECT record_id FROM cand) "</span>
-</span><span id="line-321">                <span class="s2">"ORDER BY s LIMIT ?"</span><span class="p">,</span>
-</span><span id="line-322">                <span class="p">(</span><span class="n">expr</span><span class="p">,</span> <span class="n">fetch</span><span class="p">),</span>
-</span><span id="line-323">            <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-</span><span id="line-324">    <span class="n">current</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">)</span>  <span class="c1"># never trust the file to equal `ids`</span>
-</span><span id="line-325">    <span class="k">return</span> <span class="p">[(</span><span class="n">rid</span><span class="p">,</span> <span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">current</span><span class="p">]</span></div>
+</span><span id="line-370"><span class="k">def</span><span class="w"> </span><span class="nf">fts5_backend</span><span class="p">(</span>
+</span><span id="line-371">    <span class="n">corpus</span><span class="p">,</span>
+</span><span id="line-372">    <span class="n">ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span id="line-373">    <span class="n">metas</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
+</span><span id="line-374">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+</span><span id="line-375">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-376">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-377">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-378">    <span class="n">cache_key</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-379">    <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-380"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+</span><span id="line-381"><span class="w">    </span><span class="sd">"""A :data:`ir.retrieve.LexicalBackend` over the persisted FTS5 index."""</span>
+</span><span id="line-382">    <span class="n">opts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">options</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-383">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">opts</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="s2">"match"</span><span class="p">}</span>
+</span><span id="line-384">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span id="line-385">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown fts5 options </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; use prefix, match"</span><span class="p">)</span>
+</span><span id="line-386">    <span class="n">prefix</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span id="line-387">    <span class="n">expr</span> <span class="o">=</span> <span class="n">match_expression</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"match"</span><span class="p">,</span> <span class="s2">"any"</span><span class="p">))</span>
+</span><span id="line-388">    <span class="k">if</span> <span class="n">expr</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-389">        <span class="k">return</span> <span class="p">[]</span>
+</span><span id="line-390">    <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">_index_for</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
+</span><span id="line-391">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
+</span><span id="line-392">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span id="line-393">            <span class="n">among</span> <span class="o">=</span> <span class="p">[</span><span class="n">ids</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
+</span><span id="line-394">            <span class="k">return</span> <span class="n">_ranked_among</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">expr</span><span class="p">,</span> <span class="n">_phrases</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">),</span> <span class="n">among</span><span class="p">)[</span>
+</span><span id="line-395">                <span class="p">:</span><span class="n">fetch</span>
+</span><span id="line-396">            <span class="p">]</span>
+</span><span id="line-397">    <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span id="line-398">        <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="line-399">            <span class="sa">f</span><span class="s2">"SELECT rec.record_id, CAST(printf('</span><span class="si">{</span><span class="n">_SCORE</span><span class="si">}</span><span class="s2">', bm25(fts)) AS REAL) AS s "</span>
+</span><span id="line-400">            <span class="s2">"FROM fts JOIN rec ON rec.rowid=fts.rowid "</span>
+</span><span id="line-401">            <span class="s2">"WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?"</span><span class="p">,</span>
+</span><span id="line-402">            <span class="p">(</span><span class="n">expr</span><span class="p">,</span> <span class="n">fetch</span><span class="p">),</span>
+</span><span id="line-403">        <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+</span><span id="line-404">    <span class="n">current</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>  <span class="c1"># never trust the file to equal `ids`</span>
+</span><span id="line-405">    <span class="k">return</span> <span class="p">[(</span><span class="n">rid</span><span class="p">,</span> <span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">current</span><span class="p">]</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -557,7 +637,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=8693cb0d"></script>
+    <script src="../../_static/documentation_options.js?v=22eb4f14"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

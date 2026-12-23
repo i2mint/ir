@@ -1,4 +1,4 @@
-> built 2026-12-22 17:13 UTC from 7436490 (master) · ir 0.1.142. Details: build_info.json
+> built 2026-12-23 03:46 UTC from 9b28f28 (master) · ir 0.1.143. Details: build_info.json
 
 # index.html.md
 
@@ -6930,7 +6930,10 @@ tokenizer is rebuilt.
 
 Scores are SQLite’s `bm25()` negated (higher is better); they are on a different
 scale from the `vd` Okapi scores, so a floor calibrated for `lexical="bm25"` does
-not apply to `lexical="fts5"`.
+not apply to `lexical="fts5"`. A search restricted to some records (a `filter`, a
+`doc_filter`, `surfaces`) scores them as an index of those records alone would:
+`bm25()` counts every row of the file, so its statistics are taken again over the
+candidates (`_ranked_among()`).
 
 Options (`search(..., lexical_options={...})`): `prefix` (bool, default False: the
 last query word also matches longer words), `match` (`"any"`, default, or
@@ -6949,7 +6952,7 @@ last query word also matches longer words), `match` (`"any"`, default, or
 |------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
 | [`drop_index`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.drop_index)(index_dir)                               | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
 | [`fts5_backend`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
-| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
+| [`match_expression`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query* (`_phrases()`), or `None` when it has no words.                                                       |
 | [`sync`](_autosummary/ir.lexical_fts5.html.md#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
 
 ### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
@@ -7001,10 +7004,7 @@ A [`ir.retrieve.LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.Le
 
 ### ir.lexical_fts5.match_expression(query, `*`, prefix=False, match='any')
 
-The FTS5 `MATCH` text for *query*, or `None` when it has no words.
-
-Every word is double-quoted, so user text can never be read as FTS5 syntax
-(operators, column filters, `NEAR`). With `prefix` the last word gets `*`.
+The FTS5 `MATCH` text for *query* (`_phrases()`), or `None` when it has no words.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -9119,7 +9119,10 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
     This is ir’s one seam for access control; the vocabulary of who may see what
     (users, roles, ACLs) stays with the caller, who turns it into this predicate.
     A search with a `doc_filter` builds its BM25 index fresh each time (the
-    cached index is keyed by data, and a predicate’s answers can change). Not
+    cached index is keyed by data, and a predicate’s answers can change);
+    `lexical="fts5"` keeps its index and takes its statistics over the records
+    left, in about 1 ms per 1000 records of the corpus (up to 15 ms when every
+    word is a very common one); scores are then the same to 12 digits. Not
     available with `mode="grep"`, which reads files live.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)]
@@ -12004,16 +12007,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 17:13 UTC** from commit 7436490 on branch master, for **ir 0.1.142** (from pyproject.toml).
+This documentation was built on **2026-12-23 03:46 UTC** from commit 9b28f28 on branch master, for **ir 0.1.143** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.143) is behind the latest release on PyPI (0.1.144): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7436490ed66b9e1ab3a30e3a79b10313d1eb154d |
+| Commit              | 9b28f281c8d7e53327a0fd7f9c1105a18cd68dd7 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12024,9 +12029,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51119161682                                                                   |
+| Run          | 51240324443                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 7436490ed66b9e1ab3a30e3a79b10313d1eb154d (in the history of the built commit) |
+| Event commit | 9b28f281c8d7e53327a0fd7f9c1105a18cd68dd7 (in the history of the built commit) |
 
 ## Tools
 
@@ -12051,13 +12056,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.142, the same as the documented version.
+Latest release: 0.1.144, newer than the documented version (0.1.143).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 7436490ed66b9e1ab3a30e3a79b10313d1eb154d
+git checkout 9b28f281c8d7e53327a0fd7f9c1105a18cd68dd7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

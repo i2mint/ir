@@ -20,7 +20,10 @@ tokenizer is rebuilt.
 
 Scores are SQLite’s `bm25()` negated (higher is better); they are on a different
 scale from the `vd` Okapi scores, so a floor calibrated for `lexical="bm25"` does
-not apply to `lexical="fts5"`.
+not apply to `lexical="fts5"`. A search restricted to some records (a `filter`, a
+`doc_filter`, `surfaces`) scores them as an index of those records alone would:
+`bm25()` counts every row of the file, so its statistics are taken again over the
+candidates (`_ranked_among()`).
 
 Options (`search(..., lexical_options={...})`): `prefix` (bool, default False: the
 last query word also matches longer words), `match` (`"any"`, default, or
@@ -39,7 +42,7 @@ last query word also matches longer words), `match` (`"any"`, default, or
 |------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
 | [`drop_index`](#ir.lexical_fts5.drop_index)(index_dir)                               | Delete the index file (and its journal files) in `index_dir`; it is derived.                                                            |
 | [`fts5_backend`](#ir.lexical_fts5.fts5_backend)(corpus, ids, metas, candidates, ...)   | A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend) over the persisted FTS5 index. |
-| [`match_expression`](#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query*, or `None` when it has no words.                                                                      |
+| [`match_expression`](#ir.lexical_fts5.match_expression)(query, \*[, prefix, match])        | The FTS5 `MATCH` text for *query* (`_phrases()`), or `None` when it has no words.                                                       |
 | [`sync`](#ir.lexical_fts5.sync)(db, ids, metas)                                | Make the index equal to `(ids, metas)`; returns `{added, changed, removed, kept}`.                                                      |
 
 ### ir.lexical_fts5.INDEX_FILENAME *= 'lexical_fts5.sqlite'*
@@ -91,10 +94,7 @@ A [`ir.retrieve.LexicalBackend`](ir.retrieve.html.md#ir.retrieve.LexicalBackend)
 
 ### ir.lexical_fts5.match_expression(query, `*`, prefix=False, match='any')
 
-The FTS5 `MATCH` text for *query*, or `None` when it has no words.
-
-Every word is double-quoted, so user text can never be read as FTS5 syntax
-(operators, column filters, `NEAR`). With `prefix` the last word gets `*`.
+The FTS5 `MATCH` text for *query* (`_phrases()`), or `None` when it has no words.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
