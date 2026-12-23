@@ -59,6 +59,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
+## [0.1.145] - 2026-12-23
+
+- GitHub issues as a corpus, with what blocks what ([#241](https://github.com/i2mint/ir/issues/241)) ([#264](https://github.com/i2mint/ir/pull/264))
+
 ## [0.1.144] - 2026-12-23
 
 - fts5: a restricted search returns what a corpus without the rejected records would ([#262](https://github.com/i2mint/ir/issues/262)) ([#263](https://github.com/i2mint/ir/pull/263))
