@@ -141,6 +141,7 @@ def register(
     synopsis=False,
     extra_roots=None,
     repos=None,
+    allow_private=False,
     visibility=None,
 ):
     """Register a named corpus. kind: skills | packages | reports | files | records | issues.
@@ -153,7 +154,8 @@ def register(
 
     An ``issues`` corpus holds the issues of GitHub repositories, named with ``--repos
     acme/app,acme/tool``, and which of them block or are part of which. Its builds ask
-    GitHub with the ``gh`` command.
+    GitHub with the ``gh`` command. ``--allow-private`` lets it hold those of private repositories:
+    without it, a build stops at one, also when it was public before.
 
     ``--extra-roots dir1,dir2`` (kind ``reports``) also indexes the reports in
     those folders, outside the repos' docs/ trees.
@@ -189,6 +191,10 @@ def register(
             raise ValueError("--repos applies to kind 'issues' only.")
         names = repos.split(",") if isinstance(repos, str) else list(repos)
         params["repos"] = [r.strip() for r in names if r.strip()]
+    if allow_private:
+        if kind != "issues":
+            raise ValueError("--allow-private applies to kind 'issues' only.")
+        params["allow_private"] = True
     if metadata_keys:
         keys = (
             metadata_keys.split(",")

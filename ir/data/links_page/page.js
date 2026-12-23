@@ -227,7 +227,7 @@
   function showItem(node) {
     document.title = node.title;
     $("title").textContent = node.title;
-    const issue = /^github:([\w.-]+\/[\w.-]+)#(\d+)$/.exec(node.id);
+    const issue = node.kind === "issue" && /:([\w.-]+\/[\w.-]+)#(\d+)$/.exec(node.id);
     const url = issue && "https://github.com/" + issue[1] + "/issues/" + issue[2];
     $("about").replaceChildren(
       node.kind + " · ",

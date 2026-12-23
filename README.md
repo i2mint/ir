@@ -256,7 +256,7 @@ ir build work                                            # asks GitHub, with the
 ir neighbors acme/app#12 --types blocked_by,part_of      # what blocks it, what it blocks, its parent, its sub-issues
 ```
 
-A document that names `acme/app#12` then leads to that issue. The issues of a private repository are as private as it is: the corpus is its owner's until you label it (`ir visibility`), and an issue of a public repository does not name one of a private repository. In Python, `ir.CorpusSource.from_github_issues(["acme/app"])`; its `ask=` takes recorded answers instead of asking GitHub.
+A document that names `acme/app#12` then leads to that issue. A private repository needs `--allow-private`: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (`ir visibility`) never takes in what has become private. An issue of a public repository does not name one of a private repository. In Python, `ir.CorpusSource.from_github_issues(["acme/app"])`; its `ask=` takes recorded answers instead of asking GitHub.
 
 To look around by hand, make a page:
 

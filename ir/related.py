@@ -263,11 +263,13 @@ def _one_id_each(graph: LinkGraph, *, first: Iterable[str]) -> dict[str, str]:
 
 
 def _file_of(node: Mapping[str, Any]) -> str:
-    """The real file of a node, ``""`` when its path does not say which (none, or a relative one).
+    """What a node is of: the issue it is, or its real file, ``""`` when its path does not say which (none, or a relative one).
 
     A package's is the README of its folder, even one that is a link: two packages can
     share a README and are still two.
     """
+    if node.get("issue"):
+        return f"github:{node['issue']}"
     path = node["path"] or ""
     path = real_path(path) if os.path.isabs(path) else ""
     is_package = path and node["kind"] == "package"

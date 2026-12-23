@@ -685,6 +685,15 @@ def _slug(name: str) -> str:
     return re.sub(r"[\s_-]+", "-", name.strip().lower())
 
 
+def _issue_nodes(nodes: Mapping[str, dict]) -> dict[str, str]:
+    """``{issue: its node}``: an issue in several corpora has its links at the first by name."""
+    return {
+        nodes[id_]["issue"]: id_
+        for id_ in sorted(nodes, reverse=True)
+        if nodes[id_].get("issue")
+    }
+
+
 class _Index:
     """What the indexed nodes can be named by, to match a :data:`_NAMED` target.
 
@@ -856,8 +865,13 @@ class LinkGraph:
         ``owner/repo#12``) or a title. Raises ``LookupError`` when nothing answers to it,
         or when several things do; the message then names them.
         """
+        by_issue = _issue_nodes(self.nodes)
+
+        def thing(id_: str) -> str:
+            return by_issue.get(self.nodes[id_].get("issue"), id_)
+
         if name in self.nodes:
-            return name
+            return thing(name)
         issue = _GH_URL.match(name) or _GH_SHORT.fullmatch(name)
         if issue and (id_ := _github_id(*issue.groups())) in self.nodes:
             return id_
@@ -875,7 +889,7 @@ class LinkGraph:
         ):
             found = [id_ for id_, node in self.nodes.items() if matches(node)]
             indexed = [id_ for id_ in found if self.nodes[id_]["indexed"]]
-            found = indexed or found
+            found = list(dict.fromkeys(map(thing, indexed or found)))
             if len(found) == 1:
                 return found[0]
             if found:
@@ -1025,13 +1039,14 @@ def make_graph(
         nodes[doc.id] = node
         raw += links_of(doc, extractors=extractors)
     index = _Index(nodes, follow=follow)
+    by_issue = _issue_nodes(nodes)
     labels: dict[str, str] = {}
     ambiguous: set[str] = set()
 
     def end(target: str, link: Link) -> str:
         """The node id of one end of ``link``."""
         if target in nodes:
-            return target
+            return by_issue.get(nodes[target].get("issue"), target)
         near = link.src if link.src in nodes else link.dst
         found, is_ambiguous = index.find(target, near=near)
         if found is None or is_ambiguous:
@@ -1040,7 +1055,8 @@ def make_graph(
                 ambiguous.add(found)
             if not labels.get(found):
                 labels[found] = link.label
-        return found
+            return found
+        return by_issue.get(nodes[found].get("issue"), found)
 
     links = []
     for link in raw:
@@ -1085,7 +1101,7 @@ def link_graph(
     ``audience`` (``"relay"``, ``"public"``) says who will see it: only the corpora open to
     them are read, and naming another in ``corpora`` is refused
     (:class:`ir.visibility.NotOpen`). Only what was indexed is then read, not the files, so
-    a link has no line, and a bare ``#12`` no repository. A link to a file that is in none of
+    a link has no line, and a bare ``#12`` no repository (but in an issue, which knows its own). A link to a file that is in none of
     the corpora is left out, whether the file is there or not.
     """
     from . import registry

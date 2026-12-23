@@ -718,6 +718,7 @@ class CorpusSource:
         repos: str | Iterable[str],
         *,
         name: str = "issues",
+        allow_private: bool = False,
         ask: Callable[..., Mapping[str, Any]] | None = None,
         **kwargs,
     ) -> "CorpusSource":
@@ -725,14 +726,14 @@ class CorpusSource:
 
         ``repos`` are ``owner/name``. The text is the title and the body, without the
         comments; an issue is read again when these, its labels, its state or its relations
-        change. :mod:`ir.links` follows the relations. Asks GitHub with the ``gh`` command
+        change. A private repository needs ``allow_private=True``. :mod:`ir.links` follows the relations. Asks GitHub with the ``gh`` command
         unless ``ask`` answers instead (see :mod:`ir.issues`).
         """
         from .issues import ISSUE_KEYS, issue_records
 
         return cls.from_records(
             name=name,
-            fetcher=lambda: issue_records(repos, ask=ask),
+            fetcher=lambda: issue_records(repos, allow_private=allow_private, ask=ask),
             metadata_keys=ISSUE_KEYS,
             **kwargs,
         )

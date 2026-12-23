@@ -57,7 +57,9 @@ query($owner: String!, $name: String!, $after: String) {{
   repository(owner: $owner, name: $name) {{
     nameWithOwner
     isPrivate
+    hasIssuesEnabled
     issues(first: {_PAGE}, after: $after, orderBy: {{field: CREATED_AT, direction: ASC}}) {{
+      totalCount
       pageInfo {{ hasNextPage endCursor }}
       nodes {{
         number title body url state createdAt
@@ -74,7 +76,7 @@ query($owner: String!, $name: String!, $after: String) {{
 
 
 def issue_records(
-    repos: str | Iterable[str], *, ask: Ask | None = None
+    repos: str | Iterable[str], *, allow_private: bool = False, ask: Ask | None = None
 ) -> list[dict[str, Any]]:
     """One record per issue of ``repos`` (``owner/name``; a text may hold several, with commas).
 
@@ -85,7 +87,9 @@ def issue_records(
     one names both.
 
     Raises when a repository cannot be read whole: a build drops what is missing from its
-    source, so half an answer would empty the index.
+    source, so half an answer would empty the index. Raises too for a private repository
+    unless ``allow_private`` is true: so one that turns private does not add its new issues to
+    a corpus that was opened to others while it was public.
     """
     ask = ask or ask_github
     names = [r.strip() for r in (repos.split(",") if isinstance(repos, str) else repos)]
@@ -94,28 +98,56 @@ def issue_records(
         raise ValueError("name at least one repository, as owner/name")
     if wrong := [name for name in names if not _REPO.fullmatch(name)]:
         raise ValueError(f"not a repository's owner/name: {', '.join(wrong)}")
-    records = [record for name in names for record in _issues_of(name, ask)]
+    records = [
+        record
+        for name in names
+        for record in _issues_of(name, ask, allow_private=allow_private)
+    ]
     # (a renamed repository answers to both its names)
     return list({record["id"].lower(): record for record in records}.values())
 
 
-def _issues_of(repo: str, ask: Ask) -> Iterator[dict[str, Any]]:
+def _issues_of(repo: str, ask: Ask, *, allow_private: bool) -> Iterator[dict[str, Any]]:
     """The records of one repository, page after page."""
     owner, name = repo.split("/")
-    after, more = None, True
+    after, more, seen, n_read = None, True, set(), 0
     while more:
-        found = ask(_QUERY, {"owner": owner, "name": name, "after": after})
+        found = ask(_QUERY, {"owner": owner, "name": name, "after": after}) or {}
         found = found.get("repository")
         if not found:
             raise LookupError(
                 f"{repo}: no such repository, or this account cannot see it"
             )
-        for issue in found["issues"]["nodes"]:
-            yield _record(issue, found)
-        page = found["issues"]["pageInfo"]
-        more, was, after = page["hasNextPage"], after, page["endCursor"]
-        if more and after in (None, was):
+        if found["isPrivate"] and not allow_private:
+            raise PermissionError(
+                f"{repo} is private: say that the corpus may hold it, with `ir register "
+                "NAME issues --repos ... --allow-private` (allow_private=True in Python)"
+            )
+        if not found["hasIssuesEnabled"]:
+            raise LookupError(f"{repo}: its issues are switched off on GitHub")
+        if after is None and found["nameWithOwner"].lower() != repo.lower():
+            warnings.warn(
+                f"{repo} is now {found['nameWithOwner']}: register that name, since what "
+                "names an issue by the old one does not lead to it",
+                stacklevel=2,
+            )
+        issues = found["issues"]
+        for issue in issues["nodes"]:
+            n_read += 1
+            if issue is None:
+                warnings.warn(
+                    f"{repo}: an issue is hidden from this account", stacklevel=2
+                )
+            else:
+                yield _record(issue, found)
+        more, after = issues["pageInfo"]["hasNextPage"], issues["pageInfo"]["endCursor"]
+        if more and (after is None or after in seen):
             raise RuntimeError(f"{repo}: GitHub gave the same page of issues twice")
+        seen.add(after)
+    if n_read < issues["totalCount"]:
+        raise RuntimeError(
+            f"{repo}: GitHub gave {n_read} of its {issues['totalCount']} issues"
+        )
 
 
 def _record(issue: Mapping[str, Any], repo: Mapping[str, Any]) -> dict[str, Any]:
@@ -123,19 +155,20 @@ def _record(issue: Mapping[str, Any], repo: Mapping[str, Any]) -> dict[str, Any]
     id_ = f"{repo['nameWithOwner']}#{issue['number']}"
 
     def related(field: str) -> list[str]:
-        ends = issue[field] or {"nodes": []}
-        if ends.get("totalCount", 0) > _MAX_RELATED:
+        ends = issue[field] or {"totalCount": 0, "nodes": []}
+        if ends["totalCount"] > _MAX_RELATED:
             warnings.warn(
                 f"{id_}: only {_MAX_RELATED} of its {ends['totalCount']} {field} were read",
                 stacklevel=2,
             )
-        return names(ends["nodes"])
+        return names(ends["nodes"] or [])
 
     def names(ends: Iterable[Mapping[str, Any] | None]) -> list[str]:
         return [
             f"{end['repository']['nameWithOwner']}#{end['number']}"
             for end in ends
-            if end and (repo["isPrivate"] or not end["repository"]["isPrivate"])
+            if end and end["repository"]  # what this account cannot see is null
+            if repo["isPrivate"] or not end["repository"]["isPrivate"]
         ]
 
     return {
@@ -147,7 +180,11 @@ def _record(issue: Mapping[str, Any], repo: Mapping[str, Any]) -> dict[str, Any]
         "title": issue["title"],
         "url": issue["url"],
         "state": issue["state"].lower(),
-        "labels": [label["name"] for label in issue["labels"]["nodes"]],
+        "labels": [
+            label["name"]
+            for label in (issue["labels"] or {}).get("nodes") or ()
+            if label
+        ],
         "created_at": issue["createdAt"],
         "blocked_by": related("blockedBy"),
         "blocks": related("blocking"),

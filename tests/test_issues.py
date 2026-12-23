@@ -1,5 +1,6 @@
 """A corpus of GitHub issues with what blocks what, from recorded answers (#241). Invented repositories."""
 
+import itertools
 import json
 import subprocess
 
@@ -9,6 +10,8 @@ import ir
 from ir import cli, registry
 from ir.issues import ISSUE_KEYS, ask_github, issue_records
 from ir.links import link_graph
+from ir.related import related
+from ir.visibility import visibility_of
 
 
 def _end(name, *, private=False):
@@ -34,9 +37,9 @@ def _issue(number, title, body="", *, repo="acme/app", state="OPEN", parent=None
 class GitHub:
     """Recorded answers: ``{repo: [page of issues, ...]}``."""
 
-    def __init__(self, private=(), **pages):
+    def __init__(self, private=(), disabled=(), **pages):
         self.pages = {name.replace("__", "/"): p for name, p in pages.items()}
-        self.private, self.asked = private, []
+        self.private, self.disabled, self.asked = private, disabled, []
 
     def __call__(self, query, variables):
         repo = f"{variables['owner']}/{variables['name']}"
@@ -46,7 +49,9 @@ class GitHub:
         n, pages = int(variables["after"] or 0), self.pages[repo]
         more = n + 1 < len(pages)
         page = {"pageInfo": {"hasNextPage": more, "endCursor": str(n + 1)}, "nodes": pages[n]}
-        return {"repository": {"nameWithOwner": repo, "isPrivate": repo in self.private, "issues": page}}
+        page["totalCount"] = sum(map(len, pages))
+        flags = {"isPrivate": repo in self.private, "hasIssuesEnabled": repo not in self.disabled}
+        return {"repository": {"nameWithOwner": repo, **flags, "issues": page}}
 
 
 @pytest.fixture
@@ -105,19 +110,85 @@ def test_a_repository_that_cannot_be_seen_stops_the_whole_read(github, world):
     assert len(ir.open_corpus("issues")) == len(corpus) > 0  # nothing was dropped
 
 
-def test_a_page_that_leads_nowhere_is_not_read_for_ever():
-    page = {"pageInfo": {"hasNextPage": True, "endCursor": "x"}, "nodes": []}
-    answer = {"repository": {"nameWithOwner": "acme/app", "isPrivate": False, "issues": page}}
+@pytest.mark.parametrize("cursors", ["x", "xy"])
+def test_pages_that_lead_nowhere_are_not_read_for_ever(cursors):
+    given = itertools.cycle(cursors)
+
+    def ask(query, variables):
+        page = {"totalCount": 0, "pageInfo": {"hasNextPage": True, "endCursor": next(given)}, "nodes": []}
+        return {"repository": {"nameWithOwner": "acme/app", "isPrivate": False, "hasIssuesEnabled": True, "issues": page}}
+
     with pytest.raises(RuntimeError, match="twice"):
-        issue_records("acme/app", ask=lambda *_: answer)
+        issue_records("acme/app", ask=ask)
+
+
+def test_an_answer_that_only_looks_whole_leaves_the_index_as_it_was(github, world):
+    corpus = _build(github)
+    github.disabled = ["acme/app"]
+    with pytest.raises(LookupError, match="acme/app: its issues are switched off"):
+        _build(github)
+    github.disabled = []
+
+    def fewer(query, variables):
+        answer = github(query, variables)
+        answer["repository"]["issues"]["nodes"] = []
+        return answer
+
+    with pytest.raises(RuntimeError, match="gave 0 of its 3 issues"):
+        _build(fewer)
+    assert len(ir.open_corpus("issues")) == len(corpus) > 0
+
+
+def test_a_repository_that_turned_private_adds_nothing(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+    github.private = ["acme/app"]
+    github.pages["acme/app"][1].append(_issue(4, "Umbrella plan", parent=_end("acme/plans#4", private=True)))
+    with pytest.raises(PermissionError, match="--allow-private"):
+        cli.build("work")
+    ids = [node.partition(":")[2] for node in link_graph("work", audience="public").nodes]
+    assert "acme/app#1" in ids and not {"acme/app#4", "acme/plans#4"} & set(ids)
+    cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light", allow_private=True)
+    cli.build("work")
+    assert "work:acme/app#4" in link_graph("work").nodes
+    assert visibility_of("work") == "owner"  # another definition: to be labelled again
+    with pytest.raises(ValueError, match="--allow-private"):
+        cli.register("other", "files", root=".", allow_private=True)
+
+
+def test_what_github_leaves_out_is_said_or_passed_over():
+    odd = _issue(1, "Odd", None, blockedBy={"totalCount": 0, "nodes": None}, blocking=None, parent={"number": 3, "repository": None})
+    odd["labels"] = {"nodes": [None, {"name": "bug"}]}
+    bare = {**_issue(2, "Bare"), "labels": None}
+    with pytest.warns(UserWarning, match="an issue is hidden"):
+        first, second = issue_records("acme/app", ask=GitHub(acme__app=[[odd, None, bare]]))
+    assert first["text"] == "# Odd" and first["labels"] == ["bug"] and second["labels"] == []
+    assert first["blocked_by"] == first["blocks"] == first["sub_issue_of"] == []
+    with pytest.raises(LookupError, match="acme/app"):
+        issue_records("acme/app", ask=lambda *_: None)
+
+
+def test_the_case_of_a_name_does_not_make_two_issues(world):
+    page = [_issue(1, "One", blockedBy=_many(["ACME/App#2"])), _issue(2, "Two"), _issue(3, "Three", "After Acme/APP#1.")]
+    both = GitHub(acme__app=[page], ACME__App=[page])
+    assert len(issue_records("acme/app,ACME/App", ask=both)) == 3
+    _build(both, "ACME/App")
+    assert _links(link_graph("issues")) == {
+        ("issues:ACME/App#1", "blocked_by", "issues:ACME/App#2"),
+        ("issues:ACME/App#3", "mentions", "issues:ACME/App#1"),
+    }
 
 
 def test_a_public_issue_does_not_name_a_private_one():
     secret = _end("acme/plans#4", private=True)
-    page = [_issue(1, "Public", parent=secret, blockedBy=_many([secret, None, "acme/app#2"]))]
+    ends = _many([secret, None, "acme/app#2"])
+    page = [_issue(1, "Public", parent=secret, blockedBy=ends, blocking=ends, subIssues=ends)]
     [public] = issue_records("acme/app", ask=GitHub(acme__app=[page]))
-    assert public["sub_issue_of"] == [] and public["blocked_by"] == ["acme/app#2"]
-    [private] = issue_records("acme/app", ask=GitHub(private=["acme/app"], acme__app=[page]))
+    assert public["sub_issue_of"] == []
+    assert public["blocked_by"] == public["blocks"] == public["sub_issues"] == ["acme/app#2"]
+    [private] = issue_records("acme/app", allow_private=True, ask=GitHub(private=["acme/app"], acme__app=[page]))
     assert private["sub_issue_of"] == ["acme/plans#4"]
 
 
@@ -129,7 +200,8 @@ def test_relations_that_were_not_all_read_are_said():
 
 def test_a_repository_named_twice_gives_each_issue_once(github):
     renamed = lambda query, v: github(query, {**v, "name": "app"})
-    assert len(issue_records(["acme/app", "acme/old-app", "acme/app"], ask=renamed)) == 3
+    with pytest.warns(UserWarning, match="acme/old-app is now acme/app"):
+        assert len(issue_records(["acme/app", "acme/old-app", "acme/app"], ask=renamed)) == 3
 
 
 def test_the_graph_has_what_github_records(github, world):
@@ -169,8 +241,12 @@ def test_an_issue_in_two_corpora_is_one_thing(github, world):
     _build(github)
     _build(github, "acme/tool", name="tools")
     graph = link_graph("issues,tools")
-    assert ("issues:acme/app#2", "blocked_by", "issues:acme/tool#7") in _links(graph)
+    assert _links(graph) == _links(link_graph("issues"))  # none twice, none from the other corpus
     assert not any(node["ambiguous"] for node in graph.nodes.values())
+    for name in ("acme/tool#7", "tools:acme/tool#7", "Export", "https://github.com/acme/tool/issues/7"):
+        assert graph.resolve(name) == "issues:acme/tool#7"
+    found = related("Export", graph=graph)
+    assert "Export" not in [item["title"] for item in found["related"]]
 
 
 def test_a_bare_number_in_an_issue_is_of_its_own_repository(world):

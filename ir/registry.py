@@ -16,7 +16,7 @@ Presets map to :class:`~ir.sources.CorpusSource` constructors:
 - ``records``  → :meth:`CorpusSource.from_records` (needs ``fetcher``, a
   ``"module:attr"`` reference; optional ``metadata_keys`` / ``id_key`` /
   ``text_key``) — the seam for a corpus whose records another package owns
-- ``issues``   → :meth:`CorpusSource.from_github_issues` (needs ``repos``)
+- ``issues``   → :meth:`CorpusSource.from_github_issues` (needs ``repos``; ``allow_private`` when one of them is private)
 
 Unregistered preset names (``skills``/``packages``/``reports``/``sessions``) are
 auto-registered with defaults on first use, so ``ir build skills`` just works.
