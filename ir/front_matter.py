@@ -36,9 +36,12 @@ _ITEM = re.compile(r"^\s*-\s+(.*)$")
 _INTEGER = re.compile(r"-?(?:0|[1-9]\d{0,17})")
 _LIST_ITEM = re.compile(r"""\s*("[^"]*"|'(?:[^']|'')*'|[^,]*)\s*(?:,|$)""")
 _MAPPING = re.compile(r"^\s+[A-Za-z_][\w-]*:(?:\s|$)")
-#: A quoted value (kept: a ``#`` in it is text), or a comment, up to the end of its line.
-_QUOTED_OR_COMMENT = re.compile(
-    r"""((?:^[ \t]*(?:-[ \t]+)?|[\[,]\s*)(?:"[^"]*"|'(?:[^']|'')*'))|(?:^|(?<=\s))#.*$""",
+#: What is kept (a quoted value, whatever it holds, and a list item that is one
+#: ``#hashtag``), or a comment, up to the end of its line.
+_KEPT_OR_COMMENT = re.compile(
+    r"""((?:^[ \t]*(?:-[ \t]+)?|[\[,]\s*)(?:"[^"]*"|'(?:[^']|'')*')"""
+    r"""|[\[,][ \t]*\#\w[^\s,\]]*(?=[ \t]*[,\]])|^[ \t]*-[ \t]+\#\w\S*$)"""
+    r"""|(?:^|(?<=\s))\#.*$""",
     re.MULTILINE,
 )
 _PLACE = re.compile(r"\{([A-Za-z_][\w-]*)\}")
@@ -61,7 +64,7 @@ def _uncommented(value: str) -> str:
     >>> _uncommented("12 # a dozen"), _uncommented('"a # b" # c'), _uncommented("x#y")
     ('12 ', '"a # b" ', 'x#y')
     """
-    return _QUOTED_OR_COMMENT.sub(lambda m: m.group(1) or "", value)
+    return _KEPT_OR_COMMENT.sub(lambda m: m.group(1) or "", value)
 
 
 def _scalar(value: str) -> Any:
@@ -96,7 +99,7 @@ def _value(first: str, more: list[str]) -> Any:
         if not lines or _MAPPING.match(lines[0]):  # empty, or nested: not read
             return None
         if (items := _items(lines)) is not None:
-            return [_scalar(item) for item in items]
+            return [_scalar(item) for item in items if item.strip()]
     whole = " ".join(line.strip() for line in [first, *lines]).strip()
     if whole.startswith("[") and whole.endswith("]"):
         found = (m.group(1) for m in _LIST_ITEM.finditer(whole[1:-1]))
