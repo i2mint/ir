@@ -1,6 +1,8 @@
 """The persisted FTS5 lexical backend: ranking, prefix, filters, incremental sync."""
 
+import random
 import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
@@ -51,6 +53,43 @@ def test_fts5_ranks_only_the_candidates_it_is_given():
         c, ids, metas, keep, "servers service fruit", fetch=10, options=None
     )
     assert ranked and all("svc" not in rid for rid, _ in ranked)
+
+
+def test_a_restricted_search_scores_as_an_index_of_its_candidates_alone():
+    """Over words that stem, split, repeat and fold, and empty texts."""
+    words = "run running apple apples foo_bar foo bar café Cafe the web serves _ 2024"
+    r = random.Random(3)
+    for trial in range(60):
+        lengths = [r.choice([0, 1, 3, 12, 200]) for _ in range(r.randint(2, 15))]
+        docs = {
+            f"d{i}": " ".join(r.choices(words.split(), k=n))
+            for i, n in enumerate(lengths)
+        }
+        ids, metas = list(docs), [{"text": t} for t in docs.values()]
+        keep = sorted(r.sample(range(len(ids)), r.randint(1, len(ids) - 1)))
+        alone_ids, alone_metas = [ids[j] for j in keep], [metas[j] for j in keep]
+        whole, alone = (
+            SimpleNamespace(store=SimpleNamespace(index_dir=None)) for _ in "ab"
+        )
+        for match in ("any", "all"):
+            query = " ".join(
+                r.choices([*words.split(), "ap", "zzz"], k=r.randint(1, 4))
+            )
+            options = {"match": match, "prefix": trial % 2 == 0}
+            got = fts.fts5_backend(
+                whole, ids, metas, keep, query, fetch=99, options=options
+            )
+            expected = fts.fts5_backend(
+                alone,
+                alone_ids,
+                alone_metas,
+                range(len(keep)),
+                query,
+                fetch=99,
+                options=options,
+            )
+            assert [rid for rid, _ in got] == [rid for rid, _ in expected]
+            assert dict(got) == pytest.approx(dict(expected), rel=1e-12), query
 
 
 def test_fts5_works_in_hybrid_and_rejects_unknown_options():
