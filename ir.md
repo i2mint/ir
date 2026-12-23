@@ -1,4 +1,4 @@
-> built 2026-12-23 03:46 UTC from 9b28f28 (master) · ir 0.1.143. Details: build_info.json
+> built 2026-12-23 04:53 UTC from 8d9e918 (master) · ir 0.1.144. Details: build_info.json
 
 # index.html.md
 
@@ -20,7 +20,8 @@ import ir
 # Define a corpus, build the index (incremental), then discover.
 source = ir.CorpusSource.from_skills()  # your agent skills (read through `priv`)
 # Other sources: from_packages(), from_md_reports(), from_claude_sessions(),
-# from_files(root), from_documents(root)  # PDF/Office folders (pip install ir[documents]),
+# from_github_issues(repos), from_files(root),
+# from_documents(root)  # PDF/Office folders (pip install ir[documents]),
 # from_mapping(docs, name=...), from_mcp_tools(tools),
 # from_records(fetcher="mypkg.recall:records")  # records another package owns
 corpus = ir.build(source)  # embed + persist under XDG dirs
@@ -245,6 +246,16 @@ ir related "storage decisions" --types supersedes,amends --scope research
 ```
 
 The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label; with `--audience relay`, only to those open to that audience. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
+
+**GitHub issues** can be a corpus of their own, with what GitHub records between them: which issue blocks which, and which is a sub-issue of which.
+
+```bash
+ir register work issues --repos acme/app,acme/tool       # their issues, open and closed, without the comments
+ir build work                                            # asks GitHub, with the `gh` command you are signed in to
+ir neighbors acme/app#12 --types blocked_by,part_of      # what blocks it, what it blocks, its parent, its sub-issues
+```
+
+A document that names `acme/app#12` then leads to that issue. A private repository needs `--allow-private`: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (`ir visibility`) never takes in what has become private. An issue of a public repository does not name one of a private repository. In Python, `ir.CorpusSource.from_github_issues(["acme/app"])`; its `ask=` takes recorded answers instead of asking GitHub.
 
 To look around by hand, make a page:
 
@@ -788,6 +799,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 #### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+* **Return type:**
+  [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
+
+#### *classmethod* from_github_issues(repos, `*`, name='issues', allow_private=False, ask=None, \*\*kwargs)
+
+The issues of GitHub repositories, with what blocks what and which is part of which.
+
+`repos` are `owner/name`. The text is the title and the body, without the
+comments; an issue is read again when these, its labels, its state or its relations
+change. A private repository needs `allow_private=True`. [`ir.links`](_autosummary/ir.links.html.md#module-ir.links) follows the relations. Asks GitHub with the `gh` command
+unless `ask` answers instead (see [`ir.issues`](_autosummary/ir.issues.html.md#module-ir.issues)).
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -2813,6 +2836,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                                |
 | [`improve`](_autosummary/ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |
 | [`index`](_autosummary/ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                           |
+| [`issues`](_autosummary/ir.issues.html.md#module-ir.issues)                   | GitHub issues as records of a corpus, with the relations GitHub itself keeps between them.                                   |
 | [`lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                          |
 | [`links`](_autosummary/ir.links.html.md#module-ir.links)                     | Typed links between indexed things, read from what they already say (issue #241).                                            |
 | [`links_page`](_autosummary/ir.links_page.html.md#module-ir.links_page)           | One web page to look around the links between indexed things (issue #241).                                                   |
@@ -3354,15 +3378,20 @@ at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
 apply to it). `--audience relay` (or `public`) reads only the corpora open to those
 who will see the result (see `ir visibility`).
 
-### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, repos=None, allow_private=False, visibility=None)
 
-Register a named corpus. kind: skills | packages | reports | files | records.
+Register a named corpus. kind: skills | packages | reports | files | records | issues.
 
 A `records` corpus is one a package owns: `--records module:attr` names the
 callable yielding its record mappings (e.g. `--records annals.records:records`),
 `--metadata-keys a,b` the record fields kept as filterable metadata, and
 `--id-key` / `--text-key` the fields holding the id and the text (defaults
 `id` / `text`).
+
+An `issues` corpus holds the issues of GitHub repositories, named with `--repos
+acme/app,acme/tool`, and which of them block or are part of which. Its builds ask
+GitHub with the `gh` command. `--allow-private` lets it hold those of private repositories:
+without it, a build stops at one, also when it was public before.
 
 `--extra-roots dir1,dir2` (kind `reports`) also indexes the reports in
 those folders, outside the repos’ docs/ trees.
@@ -6906,6 +6935,76 @@ redacted as it is.
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/ir.issues.html.md
+
+# ir.issues
+
+GitHub issues as records of a corpus, with the relations GitHub itself keeps between them.
+
+An issue says more than its text: GitHub records which issues block it and which issue it
+is a sub-issue of. [`issue_records()`](_autosummary/ir.issues.html.md#ir.issues.issue_records) reads both, so that the issues can be searched
+like any corpus and [`ir.links`](_autosummary/ir.links.html.md#module-ir.links) can walk from one to the next:
+
+```default
+source = ir.CorpusSource.from_github_issues(["acme/app", "acme/tool"], name="issues")
+ir.build(source)
+ir.ego("acme/app#12")                  # what blocks it, its parent, what mentions it
+```
+
+or, on the command line, `ir register issues issues --repos acme/app,acme/tool`.
+
+GitHub is asked through its GraphQL API with the `gh` command and the account it is
+signed in to. `ask=` replaces that: any `(query, variables) -> data` callable, such as
+one that gives recorded answers.
+
+### Module Attributes
+
+| [`Ask`](_autosummary/ir.issues.html.md#ir.issues.Ask)        | `(query, variables) -> the "data" of the answer`; raises when the answer is not whole.   |
+|-------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`ISSUE_KEYS`](_autosummary/ir.issues.html.md#ir.issues.ISSUE_KEYS) | The fields of a record kept as metadata of the indexed issue.                            |
+
+### Functions
+
+| [`ask_github`](_autosummary/ir.issues.html.md#ir.issues.ask_github)(query, variables)                   | The `data` of GitHub's answer to a GraphQL `query`, asked with the `gh` command.      |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`issue_records`](_autosummary/ir.issues.html.md#ir.issues.issue_records)(repos, \*[, allow_private, ask]) | One record per issue of `repos` (`owner/name`; a text may hold several, with commas). |
+
+### ir.issues.Ask
+
+`(query, variables) -> the "data" of the answer`; raises when the answer is not whole.
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### ir.issues.ISSUE_KEYS *= ('github_issue', 'repo', 'number', 'title', 'url', 'state', 'labels', 'created_at', 'blocked_by', 'blocks', 'sub_issue_of', 'sub_issues')*
+
+The fields of a record kept as metadata of the indexed issue.
+
+### ir.issues.ask_github(query, variables)
+
+The `data` of GitHub’s answer to a GraphQL `query`, asked with the `gh` command.
+
+* **Return type:**
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.issues.issue_records(repos, `*`, allow_private=False, ask=None)
+
+One record per issue of `repos` (`owner/name`; a text may hold several, with commas).
+
+Open and closed issues, without their comments and without pull requests. The relations
+are lists of `owner/name#12`: `blocked_by`, `blocks`, `sub_issue_of` (one at
+most) and `sub_issues`. The issue of a public repository does not name one of a
+private repository there, as GitHub does not show it to everyone either; the private
+one names both.
+
+Raises when a repository cannot be read whole: a build drops what is missing from its
+source, so half an answer would empty the index. Raises too for a private repository
+unless `allow_private` is true: so one that turns private does not add its new issues to
+a corpus that was opened to others while it was public.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+
 # _autosummary/ir.lexical_fts5.html.md
 
 # ir.lexical_fts5
@@ -7053,9 +7152,9 @@ folder until a build changes one of its corpora, so it can be older than the fil
 (`refresh=True` reads them again).
 
 Link types are documented, not enforced. This module writes `mentions`, `supersedes`,
-`amends`, `depends_on` and `part_of`; an extractor of your own can add others, for
-which these names map to existing vocabularies (PROV-O, Dublin Core, OSLC, GitHub):
-`blocked_by`, `closes`, `implements`, `verifies`, `duplicate_of`,
+`amends`, `depends_on`, `part_of` and, between GitHub issues, `blocked_by`; an
+extractor of your own can add others, for which these names map to existing vocabularies
+(PROV-O, Dublin Core, OSLC, GitHub): `closes`, `implements`, `verifies`, `duplicate_of`,
 `derived_from`, `generated_by`, `attributed_to`, `replies_to`, `answers`,
 `discusses`, `uses`. A link is stored once, at the end made later: “superseded by X”
 is read as X `supersedes` this.
@@ -7081,6 +7180,7 @@ repository of a bare `#12`).
 | [`exclusion`](_autosummary/ir.links.html.md#ir.links.exclusion)(patterns)                              | `(path) -> whether it is under one of the exclude ``patterns`.                                                                                                        |
 | [`field_links`](_autosummary/ir.links.html.md#ir.links.field_links)(doc)                                 | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
 | [`github_links`](_autosummary/ir.links.html.md#ir.links.github_links)(doc)                                | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
+| [`issue_links`](_autosummary/ir.links.html.md#ir.links.issue_links)(doc)                                 | What GitHub records between issues ([`ir.issues`](_autosummary/ir.issues.html.md#module-ir.issues)): what blocks one, its parent.                        |
 | [`link_graph`](_autosummary/ir.links.html.md#ir.links.link_graph)([corpora, refresh, open_corpus, ...]) | The links of the built `corpora` (default: every registered one).                                                                                                     |
 | [`link_rank`](_autosummary/ir.links.html.md#ir.links.link_rank)(link)                                  | What orders links, the most telling first: typed before `mentions`, then the more certain.                                                                            |
 | [`link_record`](_autosummary/ir.links.html.md#ir.links.link_record)(link)                                | `link` as an entry of a nodes-and-links document.                                                                                                                     |
@@ -7293,6 +7393,23 @@ not known: nothing then says which issue it is.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
 
+### ir.links.issue_links(doc)
+
+What GitHub records between issues ([`ir.issues`](_autosummary/ir.issues.html.md#module-ir.issues)): what blocks one, its parent.
+
+Each is read from either end, so one issue of the two is enough. No line of a file
+says it, so these links have no `source_file`.
+
+```pycon
+>>> d = LinkDocument("i:acme/app#1", "", fields={
+...     "github_issue": "acme/app#1", "blocked_by": ["acme/tool#7"], "sub_issues": ["acme/app#2"]})
+>>> [(x.src, x.type, x.dst) for x in issue_links(d)]
+[('i:acme/app#1', 'blocked_by', 'github:acme/tool#7'), ('github:acme/app#2', 'part_of', 'i:acme/app#1')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
+
 ### ir.links.link_graph(corpora=None, \*, refresh=False, open_corpus=<function open_built_corpus>, audience=None)
 
 The links of the built `corpora` (default: every registered one).
@@ -7305,7 +7422,7 @@ cannot be opened is left out and named in `unread`. `LookupError` when one of
 `audience` (`"relay"`, `"public"`) says who will see it: only the corpora open to
 them are read, and naming another in `corpora` is refused
 ([`ir.visibility.NotOpen`](_autosummary/ir.visibility.html.md#ir.visibility.NotOpen)). Only what was indexed is then read, not the files, so
-a link has no line, and a bare `#12` no repository. A link to a file that is in none of
+a link has no line, and a bare `#12` no repository (but in an issue, which knows its own). A link to a file that is in none of
 the corpora is left out, whether the file is there or not.
 
 * **Return type:**
@@ -7325,14 +7442,14 @@ What orders links, the most telling first: typed before `mentions`, then the mor
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
+### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function issue_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
 
 The links of one document: each target once per type, at its first line.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Link`](_autosummary/ir.links.html.md#ir.links.Link)]
 
-### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=(), follow=True)
+### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function issue_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=(), follow=True)
 
 The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).
 
@@ -7729,7 +7846,7 @@ The three policy axes:
 | [`ReindexPolicy`](_autosummary/ir.policy.html.md#ir.policy.ReindexPolicy)([on, every_hours])         | When to (incrementally) rebuild a corpus.                         |
 | [`SynopsisPolicy`](_autosummary/ir.policy.html.md#ir.policy.SynopsisPolicy)([enabled, scope, ...])    | Whether/when to attach (expensive, LLM-generated) synopses.       |
 
-### ir.policy.DEFAULTS_BY_KIND *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]* *= {'files': {'reindex': {'on': 'source-change'}}, 'packages': {'reindex': {'on': 'source-change'}}, 'records': {'reindex': {'every_hours': 24, 'on': 'interval'}}, 'reports': {'reindex': {'on': 'source-change'}}, 'sessions': {'reindex': {'every_hours': 24, 'on': 'interval'}, 'synopsis': {'downtime_hours': [2, 6], 'enabled': False, 'scope': 'recent', 'window_days': 30}}, 'skills': {'reindex': {'on': 'source-change'}}}*
+### ir.policy.DEFAULTS_BY_KIND *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]* *= {'files': {'reindex': {'on': 'source-change'}}, 'issues': {'reindex': {'every_hours': 24, 'on': 'interval'}}, 'packages': {'reindex': {'on': 'source-change'}}, 'records': {'reindex': {'every_hours': 24, 'on': 'interval'}}, 'reports': {'reindex': {'on': 'source-change'}}, 'sessions': {'reindex': {'every_hours': 24, 'on': 'interval'}, 'synopsis': {'downtime_hours': [2, 6], 'enabled': False, 'scope': 'recent', 'window_days': 30}}, 'skills': {'reindex': {'on': 'source-change'}}}*
 
 Per-kind maintenance defaults. The rule of thumb encoded here:
 *small, fully-enumerable* corpora (skills/packages/reports/files) rebuild on
@@ -8051,6 +8168,7 @@ Presets map to [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.Corpu
 - `records`  → `CorpusSource.from_records()` (needs `fetcher`, a
   `"module:attr"` reference; optional `metadata_keys` / `id_key` /
   `text_key`) — the seam for a corpus whose records another package owns
+- `issues`   → `CorpusSource.from_github_issues()` (needs `repos`; `allow_private` when one of them is private)
 
 Unregistered preset names (`skills`/`packages`/`reports`/`sessions`) are
 auto-registered with defaults on first use, so `ir build skills` just works.
@@ -8077,7 +8195,7 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 | [`source_from_entry`](_autosummary/ir.registry.html.md#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
 | [`unregister`](_autosummary/ir.registry.html.md#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
 
-### ir.registry.PARAMETRIC_KINDS *= ('files', 'records')*
+### ir.registry.PARAMETRIC_KINDS *= ('files', 'records', 'issues')*
 
 Kinds that need parameters, so they are never auto-registered from a bare name.
 
@@ -9929,7 +10047,7 @@ independent of how it is indexed or stored:
 Smart-default constructors cover the common ways to define a source:
 `from_mapping()`, `from_files()`, `from_md_reports()`,
 `from_skills()`, `from_packages()`, `from_records()`,
-`from_mcp_tools()`.
+`from_mcp_tools()`, `from_github_issues()`.
 
 ### Module Attributes
 
@@ -10030,6 +10148,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 #### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+* **Return type:**
+  [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
+
+#### *classmethod* from_github_issues(repos, `*`, name='issues', allow_private=False, ask=None, \*\*kwargs)
+
+The issues of GitHub repositories, with what blocks what and which is part of which.
+
+`repos` are `owner/name`. The text is the title and the body, without the
+comments; an issue is read again when these, its labels, its state or its relations
+change. A private repository needs `allow_private=True`. [`ir.links`](_autosummary/ir.links.html.md#module-ir.links) follows the relations. Asks GitHub with the `gh` command
+unless `ask` answers instead (see [`ir.issues`](_autosummary/ir.issues.html.md#module-ir.issues)).
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -12007,18 +12137,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 03:46 UTC** from commit 9b28f28 on branch master, for **ir 0.1.143** (from pyproject.toml).
+This documentation was built on **2026-12-23 04:53 UTC** from commit 8d9e918 on branch master, for **ir 0.1.144** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.143) is behind the latest release on PyPI (0.1.144): `pip install ir` gives newer code than these docs describe.
+- The documented version (0.1.144) is behind the latest release on PyPI (0.1.145): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 9b28f281c8d7e53327a0fd7f9c1105a18cd68dd7 |
+| Commit              | 8d9e918ac0ea02b25ae1e544cbfef267df851f6c |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12029,9 +12159,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51240324443                                                                   |
+| Run          | 51250610063                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 9b28f281c8d7e53327a0fd7f9c1105a18cd68dd7 (in the history of the built commit) |
+| Event commit | 8d9e918ac0ea02b25ae1e544cbfef267df851f6c (in the history of the built commit) |
 
 ## Tools
 
@@ -12056,13 +12186,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.144, newer than the documented version (0.1.143).
+Latest release: 0.1.145, newer than the documented version (0.1.144).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 9b28f281c8d7e53327a0fd7f9c1105a18cd68dd7
+git checkout 8d9e918ac0ea02b25ae1e544cbfef267df851f6c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -16,7 +16,7 @@ independent of how it is indexed or stored:
 Smart-default constructors cover the common ways to define a source:
 `from_mapping()`, `from_files()`, `from_md_reports()`,
 `from_skills()`, `from_packages()`, `from_records()`,
-`from_mcp_tools()`.
+`from_mcp_tools()`, `from_github_issues()`.
 
 ### Module Attributes
 
@@ -117,6 +117,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 #### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+* **Return type:**
+  [`CorpusSource`](#ir.sources.CorpusSource)
+
+#### *classmethod* from_github_issues(repos, `*`, name='issues', allow_private=False, ask=None, \*\*kwargs)
+
+The issues of GitHub repositories, with what blocks what and which is part of which.
+
+`repos` are `owner/name`. The text is the title and the body, without the
+comments; an issue is read again when these, its labels, its state or its relations
+change. A private repository needs `allow_private=True`. [`ir.links`](ir.links.html.md#module-ir.links) follows the relations. Asks GitHub with the `gh` command
+unless `ask` answers instead (see [`ir.issues`](ir.issues.html.md#module-ir.issues)).
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)

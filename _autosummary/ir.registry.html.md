@@ -18,6 +18,7 @@ Presets map to [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource) cons
 - `records`  → `CorpusSource.from_records()` (needs `fetcher`, a
   `"module:attr"` reference; optional `metadata_keys` / `id_key` /
   `text_key`) — the seam for a corpus whose records another package owns
+- `issues`   → `CorpusSource.from_github_issues()` (needs `repos`; `allow_private` when one of them is private)
 
 Unregistered preset names (`skills`/`packages`/`reports`/`sessions`) are
 auto-registered with defaults on first use, so `ir build skills` just works.
@@ -44,7 +45,7 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 | [`source_from_entry`](#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
 | [`unregister`](#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
 
-### ir.registry.PARAMETRIC_KINDS *= ('files', 'records')*
+### ir.registry.PARAMETRIC_KINDS *= ('files', 'records', 'issues')*
 
 Kinds that need parameters, so they are never auto-registered from a bare name.
 

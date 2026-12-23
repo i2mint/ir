@@ -23,6 +23,7 @@ ir.links
       exclusion
       field_links
       github_links
+      issue_links
       link_graph
       link_rank
       link_record

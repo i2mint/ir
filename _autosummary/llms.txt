@@ -20,6 +20,7 @@
 - [ir.grep](ir.grep.html.md): The grep Retriever leaf: an index-free first stage over a corpus’s raw files.
 - [ir.improve](ir.improve.html.md): improve: turn the query log’s misses into fixes, measured before and after.
 - [ir.index](ir.index.html.md): The indexing pipeline and incremental maintenance.
+- [ir.issues](ir.issues.html.md): GitHub issues as records of a corpus, with the relations GitHub itself keeps between them.
 - [ir.lexical_fts5](ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (search(lexical="fts5")).
 - [ir.links](ir.links.html.md): Typed links between indexed things, read from what they already say (issue #241).
 - [ir.links_page](ir.links_page.html.md): One web page to look around the links between indexed things (issue #241).

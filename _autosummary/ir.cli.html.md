@@ -241,15 +241,20 @@ at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
 apply to it). `--audience relay` (or `public`) reads only the corpora open to those
 who will see the result (see `ir visibility`).
 
-### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, visibility=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, repos=None, allow_private=False, visibility=None)
 
-Register a named corpus. kind: skills | packages | reports | files | records.
+Register a named corpus. kind: skills | packages | reports | files | records | issues.
 
 A `records` corpus is one a package owns: `--records module:attr` names the
 callable yielding its record mappings (e.g. `--records annals.records:records`),
 `--metadata-keys a,b` the record fields kept as filterable metadata, and
 `--id-key` / `--text-key` the fields holding the id and the text (defaults
 `id` / `text`).
+
+An `issues` corpus holds the issues of GitHub repositories, named with `--repos
+acme/app,acme/tool`, and which of them block or are part of which. Its builds ask
+GitHub with the `gh` command. `--allow-private` lets it hold those of private repositories:
+without it, a build stops at one, also when it was public before.
 
 `--extra-roots dir1,dir2` (kind `reports`) also indexes the reports in
 those folders, outside the repos’ docs/ trees.

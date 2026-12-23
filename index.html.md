@@ -16,7 +16,8 @@ import ir
 # Define a corpus, build the index (incremental), then discover.
 source = ir.CorpusSource.from_skills()  # your agent skills (read through `priv`)
 # Other sources: from_packages(), from_md_reports(), from_claude_sessions(),
-# from_files(root), from_documents(root)  # PDF/Office folders (pip install ir[documents]),
+# from_github_issues(repos), from_files(root),
+# from_documents(root)  # PDF/Office folders (pip install ir[documents]),
 # from_mapping(docs, name=...), from_mcp_tools(tools),
 # from_records(fetcher="mypkg.recall:records")  # records another package owns
 corpus = ir.build(source)  # embed + persist under XDG dirs
@@ -241,6 +242,16 @@ ir related "storage decisions" --types supersedes,amends --scope research
 ```
 
 The search picks the starting points and a personalised PageRank over the same links ranks the rest: near to several hits comes first, and something everything links to passes little on. Each result shows the links that lead to it. The links go to every built corpus, whatever its `ir visibility` label; with `--audience relay`, only to those open to that audience. In Python, `ir.related.related(query)` gives the nodes-and-links document. For a plain lookup use `ir find`; its results do not change.
+
+**GitHub issues** can be a corpus of their own, with what GitHub records between them: which issue blocks which, and which is a sub-issue of which.
+
+```bash
+ir register work issues --repos acme/app,acme/tool       # their issues, open and closed, without the comments
+ir build work                                            # asks GitHub, with the `gh` command you are signed in to
+ir neighbors acme/app#12 --types blocked_by,part_of      # what blocks it, what it blocks, its parent, its sub-issues
+```
+
+A document that names `acme/app#12` then leads to that issue. A private repository needs `--allow-private`: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (`ir visibility`) never takes in what has become private. An issue of a public repository does not name one of a private repository. In Python, `ir.CorpusSource.from_github_issues(["acme/app"])`; its `ask=` takes recorded answers instead of asking GitHub.
 
 To look around by hand, make a page:
 

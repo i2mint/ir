@@ -111,6 +111,7 @@
    grep
    improve
    index
+   issues
    lexical_fts5
    links
    links_page

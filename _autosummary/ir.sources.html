@@ -99,6 +99,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.improve.html">ir.improve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.index.html">ir.index</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.issues.html">ir.issues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.lexical_fts5.html">ir.lexical_fts5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.links.html">ir.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.links_page.html">ir.links_page</a></li>
@@ -170,7 +171,7 @@ hash. This is the “what counts as stale” slot, driving incremental reindex.<
 <p>Smart-default constructors cover the common ways to define a source:
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_mapping()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_files()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_md_reports()</span></code>,
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_skills()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_packages()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_records()</span></code>,
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">from_mcp_tools()</span></code>.</p>
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">from_mcp_tools()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">from_github_issues()</span></code>.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -325,6 +326,20 @@ read is skipped, not fatal: see <a class="reference internal" href="ir.documents
 <dt class="sig sig-object py" id="ir.sources.CorpusSource.from_files">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.*\\.md$'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.CorpusSource.from_files" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.CorpusSource.from_files'">¶</a></dt>
 <dd><p>A directory tree of text files as a corpus (lazy <code class="docutils literal notranslate"><span class="pre">dol</span></code> scope).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="ir.sources.CorpusSource.from_github_issues">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_github_issues</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'issues'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_private</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ask</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_github_issues"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.sources.CorpusSource.from_github_issues" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.sources.CorpusSource.from_github_issues'">¶</a></dt>
+<dd><p>The issues of GitHub repositories, with what blocks what and which is part of which.</p>
+<p><code class="docutils literal notranslate"><span class="pre">repos</span></code> are <code class="docutils literal notranslate"><span class="pre">owner/name</span></code>. The text is the title and the body, without the
+comments; an issue is read again when these, its labels, its state or its relations
+change. A private repository needs <code class="docutils literal notranslate"><span class="pre">allow_private=True</span></code>. <a class="reference internal" href="ir.links.html#module-ir.links" title="ir.links"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.links</span></code></a> follows the relations. Asks GitHub with the <code class="docutils literal notranslate"><span class="pre">gh</span></code> command
+unless <code class="docutils literal notranslate"><span class="pre">ask</span></code> answers instead (see <a class="reference internal" href="ir.issues.html#module-ir.issues" title="ir.issues"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.issues</span></code></a>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -711,6 +726,7 @@ seam accepts a name rather than an object.</p>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_claude_sessions'" class="reference internal" href="#ir.sources.CorpusSource.from_claude_sessions"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_claude_sessions()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_documents'" class="reference internal" href="#ir.sources.CorpusSource.from_documents"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_documents()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_files'" class="reference internal" href="#ir.sources.CorpusSource.from_files"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_files()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_github_issues'" class="reference internal" href="#ir.sources.CorpusSource.from_github_issues"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_github_issues()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_mapping'" class="reference internal" href="#ir.sources.CorpusSource.from_mapping"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_mapping()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_mcp_tools'" class="reference internal" href="#ir.sources.CorpusSource.from_mcp_tools"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_mcp_tools()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.sources.CorpusSource.from_md_reports'" class="reference internal" href="#ir.sources.CorpusSource.from_md_reports"><code class="docutils literal notranslate"><span class="pre">CorpusSource.from_md_reports()</span></code></a></li>
@@ -752,7 +768,7 @@ seam accepts a name rather than an object.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=22eb4f14"></script>
+<script src="../_static/documentation_options.js?v=e962dfd9"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

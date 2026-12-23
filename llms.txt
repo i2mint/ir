@@ -22,6 +22,7 @@
 - [ir.grep](_autosummary/ir.grep.html.md): The grep Retriever leaf: an index-free first stage over a corpus’s raw files.
 - [ir.improve](_autosummary/ir.improve.html.md): improve: turn the query log’s misses into fixes, measured before and after.
 - [ir.index](_autosummary/ir.index.html.md): The indexing pipeline and incremental maintenance.
+- [ir.issues](_autosummary/ir.issues.html.md): GitHub issues as records of a corpus, with the relations GitHub itself keeps between them.
 - [ir.lexical_fts5](_autosummary/ir.lexical_fts5.html.md): A persisted, incremental lexical backend on SQLite FTS5 (search(lexical="fts5")).
 - [ir.links](_autosummary/ir.links.html.md): Typed links between indexed things, read from what they already say (issue #241).
 - [ir.links_page](_autosummary/ir.links_page.html.md): One web page to look around the links between indexed things (issue #241).
@@ -48,7 +49,7 @@
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 - [ir.visibility](_autosummary/ir.visibility.html.md): Who may see a corpus, and which corpora an audience may search (issue #215).
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 03:46 UTC from commit 9b28f28 on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 04:53 UTC from commit 8d9e918 on branch master, for ir 0....
 
 ## Optional
 

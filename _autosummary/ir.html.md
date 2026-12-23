@@ -355,6 +355,18 @@ A directory tree of text files as a corpus (lazy `dol` scope).
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
+#### *classmethod* from_github_issues(repos, `*`, name='issues', allow_private=False, ask=None, \*\*kwargs)
+
+The issues of GitHub repositories, with what blocks what and which is part of which.
+
+`repos` are `owner/name`. The text is the title and the body, without the
+comments; an issue is read again when these, its labels, its state or its relations
+change. A private repository needs `allow_private=True`. [`ir.links`](ir.links.html.md#module-ir.links) follows the relations. Asks GitHub with the `gh` command
+unless `ask` answers instead (see [`ir.issues`](ir.issues.html.md#module-ir.issues)).
+
+* **Return type:**
+  [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
+
 #### *classmethod* from_mapping(mapping, `*`, name, strategy=None, \*\*kwargs)
 
 Any mapping `{id -> raw}` (dict, `dol` store) as a corpus.
@@ -2376,6 +2388,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`grep`](ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                                |
 | [`improve`](ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |
 | [`index`](ir.index.html.md#module-ir.index)                     | The indexing pipeline and incremental maintenance.                                                                           |
+| [`issues`](ir.issues.html.md#module-ir.issues)                   | GitHub issues as records of a corpus, with the relations GitHub itself keeps between them.                                   |
 | [`lexical_fts5`](ir.lexical_fts5.html.md#module-ir.lexical_fts5)       | A persisted, incremental lexical backend on SQLite FTS5 (`search(lexical="fts5")`).                                          |
 | [`links`](ir.links.html.md#module-ir.links)                     | Typed links between indexed things, read from what they already say (issue #241).                                            |
 | [`links_page`](ir.links_page.html.md#module-ir.links_page)           | One web page to look around the links between indexed things (issue #241).                                                   |

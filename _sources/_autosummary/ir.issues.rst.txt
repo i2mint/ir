@@ -1,0 +1,20 @@
+ir.issues
+=========
+
+.. automodule:: ir.issues
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Ask
+      ISSUE_KEYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_github
+      issue_records
+   

@@ -129,6 +129,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.grep.html">ir.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.improve.html">ir.improve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.index.html">ir.index</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.issues.html">ir.issues</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.lexical_fts5.html">ir.lexical_fts5</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.links.html">ir.links</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.links_page.html">ir.links_page</a></li>
@@ -378,104 +379,105 @@
 </span><span id="line-160">    <span class="c1"># A fetcher-backed corpus has no filesystem to watch — its records live in</span>
 </span><span id="line-161">    <span class="c1"># another package's store — so time is the only honest staleness signal.</span>
 </span><span id="line-162">    <span class="s2">"records"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"reindex"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"on"</span><span class="p">:</span> <span class="s2">"interval"</span><span class="p">,</span> <span class="s2">"every_hours"</span><span class="p">:</span> <span class="mi">24</span><span class="p">}},</span>
-</span><span id="line-163">    <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="line-164">        <span class="s2">"reindex"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"on"</span><span class="p">:</span> <span class="s2">"interval"</span><span class="p">,</span> <span class="s2">"every_hours"</span><span class="p">:</span> <span class="mi">24</span><span class="p">},</span>
-</span><span id="line-165">        <span class="s2">"synopsis"</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="line-166">            <span class="s2">"enabled"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-167">            <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"recent"</span><span class="p">,</span>
-</span><span id="line-168">            <span class="s2">"window_days"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
-</span><span id="line-169">            <span class="s2">"downtime_hours"</span><span class="p">:</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">],</span>
-</span><span id="line-170">        <span class="p">},</span>
-</span><span id="line-171">    <span class="p">},</span>
-</span><span id="line-172"><span class="p">}</span>
-</span><span id="line-173">
+</span><span id="line-163">    <span class="s2">"issues"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"reindex"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"on"</span><span class="p">:</span> <span class="s2">"interval"</span><span class="p">,</span> <span class="s2">"every_hours"</span><span class="p">:</span> <span class="mi">24</span><span class="p">}},</span>
+</span><span id="line-164">    <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="line-165">        <span class="s2">"reindex"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"on"</span><span class="p">:</span> <span class="s2">"interval"</span><span class="p">,</span> <span class="s2">"every_hours"</span><span class="p">:</span> <span class="mi">24</span><span class="p">},</span>
+</span><span id="line-166">        <span class="s2">"synopsis"</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="line-167">            <span class="s2">"enabled"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-168">            <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">"recent"</span><span class="p">,</span>
+</span><span id="line-169">            <span class="s2">"window_days"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
+</span><span id="line-170">            <span class="s2">"downtime_hours"</span><span class="p">:</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">],</span>
+</span><span id="line-171">        <span class="p">},</span>
+</span><span id="line-172">    <span class="p">},</span>
+</span><span id="line-173"><span class="p">}</span>
 </span><span id="line-174">
+</span><span id="line-175">
 <div class="viewcode-block" id="default_policy_for_kind">
 <a class="viewcode-back" href="../../_autosummary/ir.policy.html#ir.default_policy_for_kind">[docs]</a>
-</span><span id="line-175"><span class="k">def</span><span class="w"> </span><span class="nf">default_policy_for_kind</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MaintenancePolicy</span><span class="p">:</span>
-</span><span id="line-176"><span class="w">    </span><span class="sd">"""The smart-default :class:`MaintenancePolicy` for a corpus ``kind``."""</span>
-</span><span id="line-177">    <span class="k">return</span> <span class="n">GLOBAL_DEFAULT</span><span class="o">.</span><span class="n">merged</span><span class="p">(</span><span class="n">DEFAULTS_BY_KIND</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kind</span><span class="p">))</span></div>
+</span><span id="line-176"><span class="k">def</span><span class="w"> </span><span class="nf">default_policy_for_kind</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MaintenancePolicy</span><span class="p">:</span>
+</span><span id="line-177"><span class="w">    </span><span class="sd">"""The smart-default :class:`MaintenancePolicy` for a corpus ``kind``."""</span>
+</span><span id="line-178">    <span class="k">return</span> <span class="n">GLOBAL_DEFAULT</span><span class="o">.</span><span class="n">merged</span><span class="p">(</span><span class="n">DEFAULTS_BY_KIND</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kind</span><span class="p">))</span></div>
 
-</span><span id="line-178">
 </span><span id="line-179">
+</span><span id="line-180">
 <div class="viewcode-block" id="resolve_policy">
 <a class="viewcode-back" href="../../_autosummary/ir.policy.html#ir.resolve_policy">[docs]</a>
-</span><span id="line-180"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_policy</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MaintenancePolicy</span><span class="p">:</span>
-</span><span id="line-181"><span class="w">    </span><span class="sd">"""The effective policy for a registry ``entry``: entry over kind over global.</span>
-</span><span id="line-182">
-</span><span id="line-183"><span class="sd">    A v1 entry (no ``maintenance`` key) resolves to its kind's smart default, so</span>
-</span><span id="line-184"><span class="sd">    existing corpora gain a sensible policy without a migration.</span>
-</span><span id="line-185"><span class="sd">    """</span>
-</span><span id="line-186">    <span class="n">entry</span> <span class="o">=</span> <span class="n">entry</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span id="line-187">    <span class="n">base</span> <span class="o">=</span> <span class="n">default_policy_for_kind</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span id="line-188">    <span class="k">return</span> <span class="n">base</span><span class="o">.</span><span class="n">merged</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"maintenance"</span><span class="p">))</span></div>
+</span><span id="line-181"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_policy</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MaintenancePolicy</span><span class="p">:</span>
+</span><span id="line-182"><span class="w">    </span><span class="sd">"""The effective policy for a registry ``entry``: entry over kind over global.</span>
+</span><span id="line-183">
+</span><span id="line-184"><span class="sd">    A v1 entry (no ``maintenance`` key) resolves to its kind's smart default, so</span>
+</span><span id="line-185"><span class="sd">    existing corpora gain a sensible policy without a migration.</span>
+</span><span id="line-186"><span class="sd">    """</span>
+</span><span id="line-187">    <span class="n">entry</span> <span class="o">=</span> <span class="n">entry</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-188">    <span class="n">base</span> <span class="o">=</span> <span class="n">default_policy_for_kind</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span id="line-189">    <span class="k">return</span> <span class="n">base</span><span class="o">.</span><span class="n">merged</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"maintenance"</span><span class="p">))</span></div>
 
-</span><span id="line-189">
 </span><span id="line-190">
+</span><span id="line-191">
 <div class="viewcode-block" id="resolve_storage">
 <a class="viewcode-back" href="../../_autosummary/ir.policy.html#ir.resolve_storage">[docs]</a>
-</span><span id="line-191"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_storage</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-192"><span class="w">    </span><span class="sd">"""The effective storage spec for an ``entry`` (default ``{"backend": "local"}``)."""</span>
-</span><span id="line-193">    <span class="n">storage</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">((</span><span class="n">entry</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"storage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-194">    <span class="n">backend</span> <span class="o">=</span> <span class="n">storage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"backend"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">)</span>
-</span><span id="line-195">    <span class="k">if</span> <span class="n">backend</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">STORAGE_BACKENDS</span><span class="p">:</span>
-</span><span id="line-196">        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-</span><span id="line-197">            <span class="sa">f</span><span class="s2">"storage backend </span><span class="si">{</span><span class="n">backend</span><span class="si">!r}</span><span class="s2"> is not available yet (only "</span>
-</span><span id="line-198">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">STORAGE_BACKENDS</span><span class="si">}</span><span class="s2">); a vd.Collection backend is tracked in issue #28."</span>
-</span><span id="line-199">        <span class="p">)</span>
-</span><span id="line-200">    <span class="n">storage</span><span class="p">[</span><span class="s2">"backend"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backend</span>
-</span><span id="line-201">    <span class="k">return</span> <span class="n">storage</span></div>
+</span><span id="line-192"><span class="k">def</span><span class="w"> </span><span class="nf">resolve_storage</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-193"><span class="w">    </span><span class="sd">"""The effective storage spec for an ``entry`` (default ``{"backend": "local"}``)."""</span>
+</span><span id="line-194">    <span class="n">storage</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">((</span><span class="n">entry</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"storage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-195">    <span class="n">backend</span> <span class="o">=</span> <span class="n">storage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"backend"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">)</span>
+</span><span id="line-196">    <span class="k">if</span> <span class="n">backend</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">STORAGE_BACKENDS</span><span class="p">:</span>
+</span><span id="line-197">        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+</span><span id="line-198">            <span class="sa">f</span><span class="s2">"storage backend </span><span class="si">{</span><span class="n">backend</span><span class="si">!r}</span><span class="s2"> is not available yet (only "</span>
+</span><span id="line-199">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">STORAGE_BACKENDS</span><span class="si">}</span><span class="s2">); a vd.Collection backend is tracked in issue #28."</span>
+</span><span id="line-200">        <span class="p">)</span>
+</span><span id="line-201">    <span class="n">storage</span><span class="p">[</span><span class="s2">"backend"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backend</span>
+</span><span id="line-202">    <span class="k">return</span> <span class="n">storage</span></div>
 
-</span><span id="line-202">
 </span><span id="line-203">
-</span><span id="line-204"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-205"><span class="c1"># Timing predicates (pure; ``now`` is injected for testability)</span>
-</span><span id="line-206"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-207">
+</span><span id="line-204">
+</span><span id="line-205"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-206"><span class="c1"># Timing predicates (pure; ``now`` is injected for testability)</span>
+</span><span id="line-207"><span class="c1"># --------------------------------------------------------------------------- #</span>
 </span><span id="line-208">
+</span><span id="line-209">
 <div class="viewcode-block" id="is_reindex_due">
 <a class="viewcode-back" href="../../_autosummary/ir.policy.html#ir.is_reindex_due">[docs]</a>
-</span><span id="line-209"><span class="k">def</span><span class="w"> </span><span class="nf">is_reindex_due</span><span class="p">(</span>
-</span><span id="line-210">    <span class="n">policy</span><span class="p">:</span> <span class="n">MaintenancePolicy</span><span class="p">,</span>
-</span><span id="line-211">    <span class="n">last_maintained</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-212">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span id="line-213"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-214"><span class="w">    </span><span class="sd">"""Whether a reindex is due under ``policy`` given the last-maintained time.</span>
-</span><span id="line-215">
-</span><span id="line-216"><span class="sd">    - ``source-change`` is always due (the build is incremental and a no-op when</span>
-</span><span id="line-217"><span class="sd">      nothing changed, so running it cannot do harm).</span>
-</span><span id="line-218"><span class="sd">    - ``interval`` is due when never maintained or older than ``every_hours``.</span>
-</span><span id="line-219"><span class="sd">    - ``manual`` is never automatically due.</span>
-</span><span id="line-220"><span class="sd">    """</span>
-</span><span id="line-221">    <span class="n">on</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">reindex</span><span class="o">.</span><span class="n">on</span>
-</span><span id="line-222">    <span class="k">if</span> <span class="n">on</span> <span class="o">==</span> <span class="s2">"source-change"</span><span class="p">:</span>
-</span><span id="line-223">        <span class="k">return</span> <span class="kc">True</span>
-</span><span id="line-224">    <span class="k">if</span> <span class="n">on</span> <span class="o">==</span> <span class="s2">"manual"</span><span class="p">:</span>
-</span><span id="line-225">        <span class="k">return</span> <span class="kc">False</span>
-</span><span id="line-226">    <span class="c1"># interval</span>
-</span><span id="line-227">    <span class="n">every</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">reindex</span><span class="o">.</span><span class="n">every_hours</span>
-</span><span id="line-228">    <span class="k">if</span> <span class="ow">not</span> <span class="n">every</span> <span class="ow">or</span> <span class="n">last_maintained</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-229">        <span class="k">return</span> <span class="kc">True</span>
-</span><span id="line-230">    <span class="k">return</span> <span class="n">now</span> <span class="o">-</span> <span class="n">last_maintained</span> <span class="o">&gt;=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">every</span><span class="p">)</span></div>
+</span><span id="line-210"><span class="k">def</span><span class="w"> </span><span class="nf">is_reindex_due</span><span class="p">(</span>
+</span><span id="line-211">    <span class="n">policy</span><span class="p">:</span> <span class="n">MaintenancePolicy</span><span class="p">,</span>
+</span><span id="line-212">    <span class="n">last_maintained</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-213">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span id="line-214"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-215"><span class="w">    </span><span class="sd">"""Whether a reindex is due under ``policy`` given the last-maintained time.</span>
+</span><span id="line-216">
+</span><span id="line-217"><span class="sd">    - ``source-change`` is always due (the build is incremental and a no-op when</span>
+</span><span id="line-218"><span class="sd">      nothing changed, so running it cannot do harm).</span>
+</span><span id="line-219"><span class="sd">    - ``interval`` is due when never maintained or older than ``every_hours``.</span>
+</span><span id="line-220"><span class="sd">    - ``manual`` is never automatically due.</span>
+</span><span id="line-221"><span class="sd">    """</span>
+</span><span id="line-222">    <span class="n">on</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">reindex</span><span class="o">.</span><span class="n">on</span>
+</span><span id="line-223">    <span class="k">if</span> <span class="n">on</span> <span class="o">==</span> <span class="s2">"source-change"</span><span class="p">:</span>
+</span><span id="line-224">        <span class="k">return</span> <span class="kc">True</span>
+</span><span id="line-225">    <span class="k">if</span> <span class="n">on</span> <span class="o">==</span> <span class="s2">"manual"</span><span class="p">:</span>
+</span><span id="line-226">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-227">    <span class="c1"># interval</span>
+</span><span id="line-228">    <span class="n">every</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">reindex</span><span class="o">.</span><span class="n">every_hours</span>
+</span><span id="line-229">    <span class="k">if</span> <span class="ow">not</span> <span class="n">every</span> <span class="ow">or</span> <span class="n">last_maintained</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-230">        <span class="k">return</span> <span class="kc">True</span>
+</span><span id="line-231">    <span class="k">return</span> <span class="n">now</span> <span class="o">-</span> <span class="n">last_maintained</span> <span class="o">&gt;=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">every</span><span class="p">)</span></div>
 
-</span><span id="line-231">
 </span><span id="line-232">
+</span><span id="line-233">
 <div class="viewcode-block" id="in_downtime">
 <a class="viewcode-back" href="../../_autosummary/ir.policy.html#ir.in_downtime">[docs]</a>
-</span><span id="line-233"><span class="k">def</span><span class="w"> </span><span class="nf">in_downtime</span><span class="p">(</span><span class="n">policy</span><span class="p">:</span> <span class="n">MaintenancePolicy</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-234"><span class="w">    </span><span class="sd">"""Whether ``now`` falls inside the synopsis ``downtime_hours`` window.</span>
-</span><span id="line-235">
-</span><span id="line-236"><span class="sd">    ``None`` window means "any time". A window whose start hour is greater than</span>
-</span><span id="line-237"><span class="sd">    its end hour wraps past midnight (e.g. ``(22, 6)`` is 22:00–06:00).</span>
-</span><span id="line-238"><span class="sd">    """</span>
-</span><span id="line-239">    <span class="n">dh</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">synopsis</span><span class="o">.</span><span class="n">downtime_hours</span>
-</span><span id="line-240">    <span class="k">if</span> <span class="ow">not</span> <span class="n">dh</span><span class="p">:</span>
-</span><span id="line-241">        <span class="k">return</span> <span class="kc">True</span>
-</span><span id="line-242">    <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">dh</span>
-</span><span id="line-243">    <span class="n">hour</span> <span class="o">=</span> <span class="n">now</span><span class="o">.</span><span class="n">hour</span>
-</span><span id="line-244">    <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">end</span><span class="p">:</span>
-</span><span id="line-245">        <span class="k">return</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">hour</span> <span class="o">&lt;</span> <span class="n">end</span>
-</span><span id="line-246">    <span class="k">return</span> <span class="n">hour</span> <span class="o">&gt;=</span> <span class="n">start</span> <span class="ow">or</span> <span class="n">hour</span> <span class="o">&lt;</span> <span class="n">end</span>  <span class="c1"># wraps midnight</span></div>
+</span><span id="line-234"><span class="k">def</span><span class="w"> </span><span class="nf">in_downtime</span><span class="p">(</span><span class="n">policy</span><span class="p">:</span> <span class="n">MaintenancePolicy</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-235"><span class="w">    </span><span class="sd">"""Whether ``now`` falls inside the synopsis ``downtime_hours`` window.</span>
+</span><span id="line-236">
+</span><span id="line-237"><span class="sd">    ``None`` window means "any time". A window whose start hour is greater than</span>
+</span><span id="line-238"><span class="sd">    its end hour wraps past midnight (e.g. ``(22, 6)`` is 22:00–06:00).</span>
+</span><span id="line-239"><span class="sd">    """</span>
+</span><span id="line-240">    <span class="n">dh</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">synopsis</span><span class="o">.</span><span class="n">downtime_hours</span>
+</span><span id="line-241">    <span class="k">if</span> <span class="ow">not</span> <span class="n">dh</span><span class="p">:</span>
+</span><span id="line-242">        <span class="k">return</span> <span class="kc">True</span>
+</span><span id="line-243">    <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">dh</span>
+</span><span id="line-244">    <span class="n">hour</span> <span class="o">=</span> <span class="n">now</span><span class="o">.</span><span class="n">hour</span>
+</span><span id="line-245">    <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">end</span><span class="p">:</span>
+</span><span id="line-246">        <span class="k">return</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">hour</span> <span class="o">&lt;</span> <span class="n">end</span>
+</span><span id="line-247">    <span class="k">return</span> <span class="n">hour</span> <span class="o">&gt;=</span> <span class="n">start</span> <span class="ow">or</span> <span class="n">hour</span> <span class="o">&lt;</span> <span class="n">end</span>  <span class="c1"># wraps midnight</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -490,7 +492,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=22eb4f14"></script>
+    <script src="../../_static/documentation_options.js?v=e962dfd9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

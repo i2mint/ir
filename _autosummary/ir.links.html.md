@@ -28,9 +28,9 @@ folder until a build changes one of its corpora, so it can be older than the fil
 (`refresh=True` reads them again).
 
 Link types are documented, not enforced. This module writes `mentions`, `supersedes`,
-`amends`, `depends_on` and `part_of`; an extractor of your own can add others, for
-which these names map to existing vocabularies (PROV-O, Dublin Core, OSLC, GitHub):
-`blocked_by`, `closes`, `implements`, `verifies`, `duplicate_of`,
+`amends`, `depends_on`, `part_of` and, between GitHub issues, `blocked_by`; an
+extractor of your own can add others, for which these names map to existing vocabularies
+(PROV-O, Dublin Core, OSLC, GitHub): `closes`, `implements`, `verifies`, `duplicate_of`,
 `derived_from`, `generated_by`, `attributed_to`, `replies_to`, `answers`,
 `discusses`, `uses`. A link is stored once, at the end made later: “superseded by X”
 is read as X `supersedes` this.
@@ -56,6 +56,7 @@ repository of a bare `#12`).
 | [`exclusion`](#ir.links.exclusion)(patterns)                              | `(path) -> whether it is under one of the exclude ``patterns`.                                                                                                        |
 | [`field_links`](#ir.links.field_links)(doc)                                 | What the index records as a field: a package's `deps`, a skill's `parent`.                                                                                            |
 | [`github_links`](#ir.links.github_links)(doc)                                | Issues, pull requests and discussions: their URL, `owner/repo#12`, or `#12`.                                                                                          |
+| [`issue_links`](#ir.links.issue_links)(doc)                                 | What GitHub records between issues ([`ir.issues`](ir.issues.html.md#module-ir.issues)): what blocks one, its parent.                        |
 | [`link_graph`](#ir.links.link_graph)([corpora, refresh, open_corpus, ...]) | The links of the built `corpora` (default: every registered one).                                                                                                     |
 | [`link_rank`](#ir.links.link_rank)(link)                                  | What orders links, the most telling first: typed before `mentions`, then the more certain.                                                                            |
 | [`link_record`](#ir.links.link_record)(link)                                | `link` as an entry of a nodes-and-links document.                                                                                                                     |
@@ -268,6 +269,23 @@ not known: nothing then says which issue it is.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](#ir.links.Link)]
 
+### ir.links.issue_links(doc)
+
+What GitHub records between issues ([`ir.issues`](ir.issues.html.md#module-ir.issues)): what blocks one, its parent.
+
+Each is read from either end, so one issue of the two is enough. No line of a file
+says it, so these links have no `source_file`.
+
+```pycon
+>>> d = LinkDocument("i:acme/app#1", "", fields={
+...     "github_issue": "acme/app#1", "blocked_by": ["acme/tool#7"], "sub_issues": ["acme/app#2"]})
+>>> [(x.src, x.type, x.dst) for x in issue_links(d)]
+[('i:acme/app#1', 'blocked_by', 'github:acme/tool#7'), ('github:acme/app#2', 'part_of', 'i:acme/app#1')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Link`](#ir.links.Link)]
+
 ### ir.links.link_graph(corpora=None, \*, refresh=False, open_corpus=<function open_built_corpus>, audience=None)
 
 The links of the built `corpora` (default: every registered one).
@@ -280,7 +298,7 @@ cannot be opened is left out and named in `unread`. `LookupError` when one of
 `audience` (`"relay"`, `"public"`) says who will see it: only the corpora open to
 them are read, and naming another in `corpora` is refused
 ([`ir.visibility.NotOpen`](ir.visibility.html.md#ir.visibility.NotOpen)). Only what was indexed is then read, not the files, so
-a link has no line, and a bare `#12` no repository. A link to a file that is in none of
+a link has no line, and a bare `#12` no repository (but in an issue, which knows its own). A link to a file that is in none of
 the corpora is left out, whether the file is there or not.
 
 * **Return type:**
@@ -300,14 +318,14 @@ What orders links, the most telling first: typed before `mentions`, then the mor
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
+### ir.links.links_of(doc, \*, extractors=(<function field_links>, <function issue_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>))
 
 The links of one document: each target once per type, at its first line.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Link`](#ir.links.Link)]
 
-### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=(), follow=True)
+### ir.links.make_graph(docs, \*, extractors=(<function field_links>, <function issue_links>, <function decision_links>, <function markdown_links>, <function wiki_links>, <function github_links>, <function skill_mentions>), exclude=(), follow=True)
 
 The [`LinkGraph`](#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).
 
