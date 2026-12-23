@@ -460,6 +460,8 @@ def _build(
                     **(prev or {"artifact_id": artifact_id}),
                     "version": None,
                     "strategy_id": None,
+                    # (what it was stored with, or is about to be: the less redacted)
+                    "redact_id": redact_id and (prev or {}).get("redact_id", redact_id),
                     "record_ids": list(dict.fromkeys([*before, *record_ids])),
                 },
             )

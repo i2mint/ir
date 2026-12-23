@@ -198,6 +198,52 @@ def test_an_answer_that_fails_for_another_reason_closes_nothing(github, world, m
     assert visibility_of("work") == "public"
 
 
+def test_a_repository_that_gh_does_not_find_closes_its_corpus(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+    monkeypatch.setattr("ir.issues.ask_github", ask_github)
+    error = {"type": "RATE_LIMITED", "path": ["repository"], "message": "Slow down"}
+    answer = {"data": {"repository": None}, "errors": [error]}
+
+    def run(command, **kw):  # as gh does: the answer, a message, and a failure
+        return subprocess.CompletedProcess(command, 1, stdout=json.dumps(answer), stderr="gh: " + error["message"])
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="Slow down"):
+        cli.build("work")
+    assert visibility_of("work") == "public"
+    error.update(type="NOT_FOUND", message="Could not resolve to a Repository with the name 'acme/app'.")
+    with pytest.raises(LookupError, match="acme/app: no such repository"):
+        cli.build("work")
+    assert visibility_of("work") == "owner"
+
+
+def test_a_corpus_that_was_never_built_gets_no_index_when_it_is_refused(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    github.private = ["acme/app"]
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    with pytest.raises(PermissionError):
+        cli.build("work")
+    assert not [path for path in world.rglob("*") if path.name == "work"]
+
+
+def test_a_file_that_may_not_be_read_closes_nothing(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+
+    def refused(*_):
+        raise PermissionError("gh")
+
+    monkeypatch.setattr("ir.issues.ask_github", refused)
+    with pytest.raises(PermissionError):
+        cli.build("work")
+    assert visibility_of("work") == "public"
+
+
 def test_what_github_leaves_out_is_said_or_passed_over():
     odd = _issue(1, "Odd", None, blockedBy={"totalCount": 0, "nodes": None}, blocking=None, parent={"number": 3, "repository": None})
     odd["labels"] = {"nodes": [None, {"name": "bug"}]}

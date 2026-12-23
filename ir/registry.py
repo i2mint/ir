@@ -258,8 +258,10 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     from .store import CorpusStore
 
     try:
-        built = CorpusStore.local(name).get_config().get("definition")
-        return built != definition_id(entry)
+        config = CorpusStore.local(name).get_config()
+        if config.get("redact", "default") is None:  # some of it is stored as it was
+            return True
+        return config.get("definition") != definition_id(entry)
     except Exception:  # whatever is wrong with it, it is not known
         return True
 
@@ -342,9 +344,9 @@ def policy_for(name: str):
 def source_for(name: str) -> CorpusSource:
     """Resolve *name* to a source, auto-registering a preset if needed.
 
-    When what the corpus reads may no longer be read (``PermissionError``: a repository
-    that has turned private), the index made of it stays, and is its owner's until a build
-    of it succeeds, whatever its label.
+    When the corpus may no longer hold what it reads (:class:`ir.issues.Withheld`: a
+    repository that has turned private), the index made of it stays, and is its owner's
+    until a full build of it succeeds, whatever its label.
     """
     entry = get(name)
     if entry is None:
@@ -357,10 +359,13 @@ def source_for(name: str) -> CorpusSource:
             )
     try:
         source = source_from_entry(name, entry)
-    except PermissionError:
-        if _is_built(name):
-            from .index import withdraw
+    except (
+        PermissionError
+    ) as error:  # not one of a file, which says nothing of who may see it
+        from .index import withdraw
+        from .issues import Withheld
 
+        if isinstance(error, Withheld) and _is_built(name):
             withdraw(name)
         raise
     return dataclasses.replace(source, definition=definition_id(entry))

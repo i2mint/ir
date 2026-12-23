@@ -75,7 +75,11 @@ query($owner: String!, $name: String!, $after: String) {{
 """
 
 
-class CannotBeSeen(LookupError, PermissionError):
+class Withheld(PermissionError):
+    """A repository that a corpus may not hold, or no longer: :func:`ir.registry.source_for` closes the corpus to others."""
+
+
+class CannotBeSeen(LookupError, Withheld):
     """A repository that is not there, or that this account may not see."""
 
 
@@ -94,8 +98,8 @@ def issue_records(
     source, so half an answer would empty the index. Raises too for a private repository
     unless ``allow_private`` is true: so one that turns private does not add its new issues to
     a corpus that was opened to others while it was public. Both a private repository and
-    one that cannot be seen are a ``PermissionError``, on which
-    :func:`ir.registry.source_for` closes the corpus to others.
+    one that cannot be seen are :class:`Withheld`, on which :func:`ir.registry.source_for`
+    closes the corpus to others; reading them without the registry closes nothing.
     """
     ask = ask or ask_github
     names = [r.strip() for r in (repos.split(",") if isinstance(repos, str) else repos)]
@@ -125,7 +129,7 @@ def _issues_of(repo: str, ask: Ask, *, allow_private: bool) -> Iterator[dict[str
                 f"{repo}: no such repository, or this account cannot see it"
             )
         if found["isPrivate"] and not allow_private:
-            raise PermissionError(
+            raise Withheld(
                 f"{repo} is private: say that the corpus may hold it, with `ir register "
                 "NAME issues --repos ... --allow-private` (allow_private=True in Python)"
             )
@@ -199,6 +203,18 @@ def _record(issue: Mapping[str, Any], repo: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
+def _is_not_there(answer: str) -> bool:
+    """Whether GitHub answered that there is no such repository, on which `gh` fails like on any error."""
+    try:
+        said = json.loads(answer)
+        return said["data"]["repository"] is None and any(
+            error["type"] == "NOT_FOUND" and error["path"] == ["repository"]
+            for error in said["errors"]
+        )
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def ask_github(query: str, variables: Mapping[str, Any]) -> Mapping[str, Any]:
     """The ``data`` of GitHub's answer to a GraphQL ``query``, asked with the ``gh`` command."""
     sent = json.dumps(
@@ -220,6 +236,8 @@ def ask_github(query: str, variables: Mapping[str, Any]) -> Mapping[str, Any]:
         ) from None
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"GitHub gave no answer in {_TIMEOUT} s") from None
+    if done.returncode and _is_not_there(done.stdout):
+        return {"repository": None}
     if done.returncode:  # also when only a part could be read
         raise RuntimeError(f"GitHub could not be read: {done.stderr.strip()[:500]}")
     return json.loads(done.stdout)["data"]

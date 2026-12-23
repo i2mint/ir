@@ -1452,3 +1452,38 @@ def test_a_stopped_build_that_stores_text_as_it_is_closes_the_corpus(world):
     assert visibility_of("blog") == "owner"
     _build(source)
     assert visibility_of("blog") == "public"
+
+
+def test_what_a_killed_build_stored_as_it_is_keeps_the_corpus_closed(world, monkeypatch):
+    class Scope_(dict):
+        held = ()
+
+    key = "AKIA" + "Q7ZX4M2N8P5R1T6W"
+    notes = Scope_({"blog-tea": "notes on tea for blog", "blog-key": f"notes on tea with {key}"})
+    source = ir.CorpusSource(name="blog", scope=notes)
+    real, done = ir.store.CorpusStore.set_ledger_entry, []
+
+    def killed(store, name, entry):
+        if entry["artifact_id"] == "blog-key" and entry["version"] is not None:
+            raise KeyboardInterrupt  # its records are stored, its entry is not finished
+        done.append(name)
+        return real(store, name, entry)
+
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(ir.store.CorpusStore, "set_ledger_entry", killed)
+        _build(source, redact=None)
+    assert done and visibility_of("blog") == "owner"
+    del notes["blog-key"]
+    notes.held = ("blog-key",)  # it cannot be read this time, so what is stored of it stays
+    _build(source)
+    assert any(key in h.text for h in ir.search("blog", "tea", mode="lexical"))
+    assert visibility_of("blog") == "owner"
+
+
+def test_an_index_that_an_older_ir_stored_as_it_is_is_closed(world):
+    notes = [{"id": "blog-2", "text": "more notes on tea"}]
+    _build(ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes), redact=None)
+    store = ir.store.CorpusStore.local("blog")
+    definition = ir.registry.definition_id(ir.registry.get("blog"))
+    store.set_config({**store.get_config(), "definition": definition})
+    assert visibility_of("blog") == "owner"
