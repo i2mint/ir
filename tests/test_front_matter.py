@@ -1,6 +1,7 @@
 """Fields of Markdown front matter as filterable metadata of a ``files`` corpus."""
 
 import json
+import time
 
 import pytest
 
@@ -99,6 +100,23 @@ def test_an_id_is_one_value_and_zero_is_one(shelf):
         _source(shelf, id_key="tags")
 
 
+def test_a_hostile_line_is_read_at_once():
+    began = time.perf_counter()
+    for part in (" ", ",'", ', "', "[", " #", "''"):
+        split_front_matter(f"---\nk: a{part * 50_000}b\n---\n")
+    assert time.perf_counter() - began < 5
+
+
+def test_register_refuses_a_key_that_cannot_be_kept(shelf, tmp_path, monkeypatch):
+    for var in ("CONFIG", "DATA", "CACHE"):
+        monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
+    from ir import cli
+
+    with pytest.raises(ValueError, match="another name"):
+        cli.register("shelf", "files", root=str(shelf), metadata_keys="path")
+    assert registry.get("shelf") is None
+
+
 def test_one_bare_string_is_not_a_list_of_keys(shelf):
     with pytest.raises(TypeError, match="bare string"):
         _source(shelf, metadata_keys="name")
@@ -112,14 +130,14 @@ def test_keys_may_come_from_a_generator(shelf):
 @pytest.mark.parametrize("about", ["2024", "true", "[a, b]"])
 def test_a_description_that_is_no_text_is_shown_as_text(shelf, about):
     (shelf / "oar.md").write_text(
-        f"---\nname: x\nabout: {about}\nurl: 7\n---\nAn oar.\n"
+        f"---\nname: x\nabout: {about}\nurl: [7, 'http://a.org']\n---\nAn oar.\n"
     )
     corpus = _built(_source(shelf, metadata_keys=["description=about", "url"]))
     scopes = {"s": Scope("s", ("shelf",), mode="lexical")}
     found = find(
         "oar", scopes=scopes, scope="s", log=None, open_corpus=lambda n: corpus
     )
-    assert (found.outcome, found.hits[0].link) == ("hits", "7")
+    assert (found.outcome, found.hits[0].link) == ("hits", "http://a.org")
     assert found.hits[0].description == {"true": "True", "[a, b]": "a, b"}.get(
         about, about
     )
@@ -237,6 +255,12 @@ def test_no_front_matter_leaves_the_text_as_it_is(text):
         ("k: 'a # b' # c", "a # b"),
         ("k: a#b", "a#b"),
         ("k: # nothing", None),
+        ("k:\n  - a\n# why\n  - b", ["a", "b"]),
+        ("k: [\n  a, # one\n  b # two\n]", ["a", "b"]),
+        ("k: [a, b] # see [1]", ["a", "b"]),
+        ('k:\n  - "a # b\n    c"', ["a # b c"]),
+        ("k: > # note\n  one\n  two", "one two"),
+        ("k: it's # one", "it's"),
         ("k:\n  - a\n  # why\n  - b # c", ["a", "b"]),
         ("k:\n  - a long\n    item\n  - b", ["a long item", "b"]),
         ("k: >\n  issue #4 and # 5\n  too", "issue #4 and # 5 too"),

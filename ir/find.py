@@ -481,6 +481,12 @@ def live_redactor(corpus: Any) -> Callable[[str], str]:
     return redact_secrets if used == "default" else lambda text: ""
 
 
+def _texts(value: Any) -> list[str]:
+    """The texts a metadata value holds: itself, or those in a list; a number is none."""
+    values = value if isinstance(value, (list, tuple)) else [value]
+    return [v for v in values if isinstance(v, str) and v]
+
+
 def _as_text(value: Any) -> str:
     """A metadata value as text to show: a year is not a string, nor is a list of words."""
     if isinstance(value, (list, tuple)):
@@ -504,7 +510,7 @@ def to_find_hit(
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
     local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
-    link = next((str(meta[k]) for k in LINK_KEYS if meta.get(k)), None)
+    link = next((v for k in LINK_KEYS for v in _texts(meta.get(k))), None)
     # An agent or skill file says what it is in its frontmatter; the matched chunk
     # is only where the query's words were.
     description = (
