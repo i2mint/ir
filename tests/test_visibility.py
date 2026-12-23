@@ -12,6 +12,7 @@ import types
 import pytest
 
 import ir
+import ir.cli
 from ir.find import federated_discover, find
 from ir.querylog import MemoryLog
 from ir.scopes import Scope, load_scopes
