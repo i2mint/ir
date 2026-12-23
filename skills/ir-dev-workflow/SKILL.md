@@ -26,7 +26,8 @@ one before non-trivial work. GitHub issues are the running journal (epic #38).
 |---|---|
 | `base` | Value types: `Artifact`, `Surface`, `IndexPlan`, `Record`, `SearchHit`; `best_per_artifact`, `tag_source`. |
 | `strategy` | The "what do we index?" seam: `WholeText`, `Chunked`, `Skill`, `Package`, `ClaudeTurn`. |
-| `sources` | `CorpusSource` and its factories (`from_mapping`, `from_files`, `from_skills`, `from_records`, `from_mcp_tools`, …). |
+| `sources` | `CorpusSource` and its factories (`from_mapping`, `from_files`, `from_skills`, `from_records`, `from_mcp_tools`, `from_github_issues`, …). |
+| `issues` | GitHub issues as records, with what blocks what and what is part of what (`ask=`: who answers the GraphQL query). |
 | `index` | `build` (incremental, ledger-driven) and `open_corpus` (embedder pinned to the built one). |
 | `store` | `CorpusStore` over `dol` views: records, ledger, config, calibration, links. `CorpusStore.memory()` for tests. |
 | `embed` | Embedder resolution; `"light"` is the numpy-only hashing embedder. |

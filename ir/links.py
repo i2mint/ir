@@ -24,9 +24,9 @@ folder until a build changes one of its corpora, so it can be older than the fil
 (``refresh=True`` reads them again).
 
 Link types are documented, not enforced. This module writes ``mentions``, ``supersedes``,
-``amends``, ``depends_on`` and ``part_of``; an extractor of your own can add others, for
-which these names map to existing vocabularies (PROV-O, Dublin Core, OSLC, GitHub):
-``blocked_by``, ``closes``, ``implements``, ``verifies``, ``duplicate_of``,
+``amends``, ``depends_on``, ``part_of`` and, between GitHub issues, ``blocked_by``; an
+extractor of your own can add others, for which these names map to existing vocabularies
+(PROV-O, Dublin Core, OSLC, GitHub): ``closes``, ``implements``, ``verifies``, ``duplicate_of``,
 ``derived_from``, ``generated_by``, ``attributed_to``, ``replies_to``, ``answers``,
 ``discusses``, ``uses``. A link is stored once, at the end made later: "superseded by X"
 is read as X ``supersedes`` this.
@@ -67,12 +67,13 @@ SUPERSEDES = "supersedes"
 AMENDS = "amends"
 DEPENDS_ON = "depends_on"
 PART_OF = "part_of"
+BLOCKED_BY = "blocked_by"
 
 #: Values of :attr:`Link.how`, most to least certain.
 HOW = ("recorded", "observed", "inferred")
 
 #: Bumped when the extractors or the cached layout change.
-_GRAPH_VERSION = 5
+_GRAPH_VERSION = 6
 #: Seconds after which a temporary file is nobody's.
 _TEMPORARY_FOR = 3600
 
@@ -464,8 +465,45 @@ def field_links(doc: LinkDocument) -> Iterator[Link]:
         yield Link(doc.id, f"package:{normalize_dist_name(parent)}", PART_OF)
 
 
+def issue_links(doc: LinkDocument) -> Iterator[Link]:
+    """What GitHub records between issues (:mod:`ir.issues`): what blocks one, its parent.
+
+    Each is read from either end, so one issue of the two is enough. No line of a file
+    says it, so these links have no ``source_file``.
+
+    >>> d = LinkDocument("i:acme/app#1", "", fields={
+    ...     "github_issue": "acme/app#1", "blocked_by": ["acme/tool#7"], "sub_issues": ["acme/app#2"]})
+    >>> [(x.src, x.type, x.dst) for x in issue_links(d)]
+    [('i:acme/app#1', 'blocked_by', 'github:acme/tool#7'), ('github:acme/app#2', 'part_of', 'i:acme/app#1')]
+    """
+    if not _issue_name(doc.fields):
+        return
+
+    def related(field: str) -> Iterator[str]:
+        names = doc.fields.get(field)
+        for name in names if isinstance(names, (list, tuple)) else ():
+            if found := _GH_SHORT.fullmatch(str(name)):
+                yield _github_id(*found.groups())
+
+    for other in related("blocked_by"):
+        yield Link(doc.id, other, BLOCKED_BY)
+    for other in related("blocks"):
+        yield Link(other, doc.id, BLOCKED_BY)
+    for other in related("sub_issue_of"):
+        yield Link(doc.id, other, PART_OF)
+    for other in related("sub_issues"):
+        yield Link(other, doc.id, PART_OF)
+
+
+def _issue_name(fields: Mapping[str, Any]) -> str:
+    """``owner/repo#12``, in lower case, when ``fields`` are those of a GitHub issue."""
+    found = _GH_SHORT.fullmatch(str(fields.get("github_issue") or ""))
+    return _github_id(*found.groups()).partition(":")[2] if found else ""
+
+
 DFLT_EXTRACTORS: tuple[LinkExtractor, ...] = (
     field_links,
+    issue_links,
     decision_links,
     markdown_links,
     wiki_links,
@@ -571,7 +609,9 @@ def documents(
                 _indexed_text(records) if text is None else text,
                 path=str(file) if file else None,
                 place=None if read_files else _place_of(path),
-                repo=_repo_of(file.parent, known=repos) if file else None,
+                repo=_repo_of(file.parent, known=repos)
+                if file
+                else _issue_name(fields).partition("#")[0] or None,
                 fields=fields,
             )
             yield doc, _node_of(doc, corpus_name, artifact_id, path=path)
@@ -610,7 +650,10 @@ def _place_of(path: str | None) -> str | None:
 def _node_of(doc: LinkDocument, corpus: str, artifact_id: str, *, path) -> dict:
     """The node of an indexed artifact."""
     kind = "document"
-    if "skill_path" in doc.fields:
+    issue = _issue_name(doc.fields)
+    if issue:
+        kind = "issue"
+    elif "skill_path" in doc.fields:
         kind = "skill"
     elif "deps" in doc.fields:
         kind = "package"
@@ -628,6 +671,7 @@ def _node_of(doc: LinkDocument, corpus: str, artifact_id: str, *, path) -> dict:
         "indexed": True,
         "dangling": False,
         "ambiguous": False,
+        **({"issue": issue} if issue else {}),
     }
 
 
@@ -639,6 +683,15 @@ def _node_of(doc: LinkDocument, corpus: str, artifact_id: str, *, path) -> dict:
 def _slug(name: str) -> str:
     """How two spellings of a name compare: case, and spaces, ``_`` and ``-``, are ignored."""
     return re.sub(r"[\s_-]+", "-", name.strip().lower())
+
+
+def _issue_nodes(nodes: Mapping[str, dict]) -> dict[str, str]:
+    """``{issue: its node}``: an issue in several corpora has its links at the first by name."""
+    return {
+        nodes[id_]["issue"]: id_
+        for id_ in sorted(nodes, reverse=True)
+        if nodes[id_].get("issue")
+    }
 
 
 class _Index:
@@ -655,6 +708,9 @@ class _Index:
         for id_, node in nodes.items():
             artifact_id = id_.split(":", 1)[1]
             path = node["path"]
+            if node.get("issue"):  # known by its number: a ``[[name]]`` is not an issue
+                self._by["github"][node["issue"]].append(id_)
+                continue
             stem = Path(path or artifact_id).stem
             if node["kind"] == "skill":
                 self._by["skill"][_slug(node["title"])].append(id_)
@@ -674,7 +730,10 @@ class _Index:
                 if (number := _decision_number(stem)) is not None:
                     self._by["adr"][f"{here.parent.as_posix()}#{number}"].append(id_)
         self._nodes = nodes
-        self._file = {id_: _real_file(node) or id_ for id_, node in nodes.items()}
+        self._file = {
+            id_: node.get("issue") or _real_file(node) or id_
+            for id_, node in nodes.items()
+        }
         self._grouped: dict[tuple, tuple[int, dict]] = {}
 
     def find(self, target: str, *, near: str) -> tuple[str | None, bool]:
@@ -806,24 +865,31 @@ class LinkGraph:
         ``owner/repo#12``) or a title. Raises ``LookupError`` when nothing answers to it,
         or when several things do; the message then names them.
         """
+        by_issue = _issue_nodes(self.nodes)
+
+        def thing(id_: str) -> str:
+            return by_issue.get(self.nodes[id_].get("issue"), id_)
+
         if name in self.nodes:
-            return name
+            return thing(name)
         issue = _GH_URL.match(name) or _GH_SHORT.fullmatch(name)
         if issue and (id_ := _github_id(*issue.groups())) in self.nodes:
             return id_
+        number = id_.partition(":")[2] if issue else None
         path = os.path.abspath(os.path.expanduser(name))
         # the links to a file of several records are at the file, not at one of them
         file = f"file:{Path(path).as_posix()}"
         if file in self.nodes and self.nodes[file]["ambiguous"]:
             return file
         for matches in (
+            lambda node: number and node.get("issue") == number,
             lambda node: node["id"].partition(":")[2] == name,
             lambda node: node["path"] in (name, path),
             lambda node: _slug(node["title"]) == _slug(name),
         ):
             found = [id_ for id_, node in self.nodes.items() if matches(node)]
             indexed = [id_ for id_ in found if self.nodes[id_]["indexed"]]
-            found = indexed or found
+            found = list(dict.fromkeys(map(thing, indexed or found)))
             if len(found) == 1:
                 return found[0]
             if found:
@@ -973,13 +1039,14 @@ def make_graph(
         nodes[doc.id] = node
         raw += links_of(doc, extractors=extractors)
     index = _Index(nodes, follow=follow)
+    by_issue = _issue_nodes(nodes)
     labels: dict[str, str] = {}
     ambiguous: set[str] = set()
 
     def end(target: str, link: Link) -> str:
         """The node id of one end of ``link``."""
         if target in nodes:
-            return target
+            return by_issue.get(nodes[target].get("issue"), target)
         near = link.src if link.src in nodes else link.dst
         found, is_ambiguous = index.find(target, near=near)
         if found is None or is_ambiguous:
@@ -988,7 +1055,8 @@ def make_graph(
                 ambiguous.add(found)
             if not labels.get(found):
                 labels[found] = link.label
-        return found
+            return found
+        return by_issue.get(nodes[found].get("issue"), found)
 
     links = []
     for link in raw:
@@ -1033,7 +1101,7 @@ def link_graph(
     ``audience`` (``"relay"``, ``"public"``) says who will see it: only the corpora open to
     them are read, and naming another in ``corpora`` is refused
     (:class:`ir.visibility.NotOpen`). Only what was indexed is then read, not the files, so
-    a link has no line, and a bare ``#12`` no repository. A link to a file that is in none of
+    a link has no line, and a bare ``#12`` no repository (but in an issue, which knows its own). A link to a file that is in none of
     the corpora is left out, whether the file is there or not.
     """
     from . import registry

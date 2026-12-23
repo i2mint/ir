@@ -10,6 +10,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
+- GitHub issues as a corpus, with which issue blocks which and which is a sub-issue of which: `ir register NAME issues --repos acme/app,acme/tool`, `CorpusSource.from_github_issues` and `ir.issues`. `ir neighbors` and `ir related` follow these links (`blocked_by`, `part_of`), and a document that names an indexed issue leads to it ([#241](https://github.com/i2mint/ir/issues/241))
 - `ir neighbors NAME --page links.html` and `ir.links_page.page(focus=None)`: one self-contained web page to look around the links: an item by its title, what links to it and what it links to, each link with where it was read, a tap to move and a search box. It fetches nothing; Cytoscape.js 3.35.0 (MIT) is shipped in the package to draw it ([#241](https://github.com/i2mint/ir/issues/241))
 - `ir related QUERY` and `ir.related`: what the typed links lead to from the first hits of a search, ranked by a personalised PageRank, each with the links that lead to it. What `ir find` returns is unchanged ([#241](https://github.com/i2mint/ir/issues/241))
 - Who may see a corpus: `ir visibility NAME owner|relay|public` (also `register(visibility=)`, and `visibility` on a scope in `scopes.toml`), and `ir find --audience relay|public` / `find(audience=)`, which leaves out every corpus not open to that audience. A corpus nobody labelled is its owner's. Without an audience nothing changes ([#215](https://github.com/i2mint/ir/issues/215))
