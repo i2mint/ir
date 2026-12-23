@@ -75,6 +75,10 @@ query($owner: String!, $name: String!, $after: String) {{
 """
 
 
+class CannotBeSeen(LookupError, PermissionError):
+    """A repository that is not there, or that this account may not see."""
+
+
 def issue_records(
     repos: str | Iterable[str], *, allow_private: bool = False, ask: Ask | None = None
 ) -> list[dict[str, Any]]:
@@ -89,7 +93,9 @@ def issue_records(
     Raises when a repository cannot be read whole: a build drops what is missing from its
     source, so half an answer would empty the index. Raises too for a private repository
     unless ``allow_private`` is true: so one that turns private does not add its new issues to
-    a corpus that was opened to others while it was public.
+    a corpus that was opened to others while it was public. Both a private repository and
+    one that cannot be seen are a ``PermissionError``, on which
+    :func:`ir.registry.source_for` closes the corpus to others.
     """
     ask = ask or ask_github
     names = [r.strip() for r in (repos.split(",") if isinstance(repos, str) else repos)]
@@ -115,7 +121,7 @@ def _issues_of(repo: str, ask: Ask, *, allow_private: bool) -> Iterator[dict[str
         found = ask(_QUERY, {"owner": owner, "name": name, "after": after}) or {}
         found = found.get("repository")
         if not found:
-            raise LookupError(
+            raise CannotBeSeen(
                 f"{repo}: no such repository, or this account cannot see it"
             )
         if found["isPrivate"] and not allow_private:

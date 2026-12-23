@@ -1418,3 +1418,36 @@ def test_a_store_in_a_folder_that_is_not_there_yet_is_built(tmp_path):
     )
     source = ir.CorpusSource.from_mapping({"a": "tea"}, name="own")
     assert len(ir.build(source, store=store, embedder="light")) == 1
+
+
+def test_text_stored_as_it_is_closes_the_corpus_until_it_is_redacted(world):
+    key = "AKIA" + "Q7ZX4M2N8P5R1T6W"
+    notes = [{"id": "blog-tea", "text": "notes on tea for blog"}]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+    _build(source, redact=None)
+    assert visibility_of("blog") == "public"  # nothing new was stored
+    notes = [*notes, {"id": "blog-key", "text": f"notes on tea with {key}"}]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+    _build(source, redact=None)
+    assert visibility_of("blog") == "owner" and not _sources(_find(audience="public"))
+    assert any(key in h.text for h in ir.search("blog", "tea", mode="lexical"))
+    _build(source)
+    assert visibility_of("blog") == "public"
+    assert not any(key in h.text for h in ir.search("blog", "tea", mode="lexical", audience="public"))
+
+
+def test_a_stopped_build_that_stores_text_as_it_is_closes_the_corpus(world):
+    notes = [{"id": f"blog-{n}", "text": f"notes on tea, number {n}"} for n in range(9)]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+
+    def stops(artifact_id, raw):
+        if artifact_id == "blog-8":
+            raise RuntimeError("the machine went down")
+        return {}
+
+    with pytest.raises(RuntimeError, match="went down"):
+        _build(dataclasses.replace(source, metadata_of=stops), redact=None, batch_size=1)
+    assert len(ir.open_corpus("blog")) > 1  # some of it is stored
+    assert visibility_of("blog") == "owner"
+    _build(source)
+    assert visibility_of("blog") == "public"

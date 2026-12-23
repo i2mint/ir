@@ -148,7 +148,7 @@ def test_a_repository_that_turned_private_adds_nothing(github, world, monkeypatc
     github.pages["acme/app"][1].append(_issue(4, "Umbrella plan", parent=_end("acme/plans#4", private=True)))
     with pytest.raises(PermissionError, match="--allow-private"):
         cli.build("work")
-    ids = [node.partition(":")[2] for node in link_graph("work", audience="public").nodes]
+    ids = [node.partition(":")[2] for node in link_graph("work").nodes]
     assert "acme/app#1" in ids and not {"acme/app#4", "acme/plans#4"} & set(ids)
     cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light", allow_private=True)
     cli.build("work")
@@ -156,6 +156,46 @@ def test_a_repository_that_turned_private_adds_nothing(github, world, monkeypatc
     assert visibility_of("work") == "owner"  # another definition: to be labelled again
     with pytest.raises(ValueError, match="--allow-private"):
         cli.register("other", "files", root=".", allow_private=True)
+
+
+@pytest.mark.parametrize("gone", ["private", "not to be seen"])
+def test_a_repository_that_turned_private_closes_its_corpus(github, world, monkeypatch, gone):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+    pages = dict(github.pages)
+    if gone == "private":
+        github.private = ["acme/app"]
+    else:
+        del github.pages["acme/app"]
+    with pytest.raises(PermissionError):
+        cli.build("work")
+    assert visibility_of("work") == "owner"
+    with pytest.raises(LookupError):
+        ir.search("work", "offline", mode="lexical", audience="public")
+    assert not link_graph(audience="public").nodes
+    assert ir.search("work", "offline", mode="lexical")  # its owner's still
+    with pytest.raises(ValueError, match="build it"):
+        registry.set_visibility("work", "public")
+    github.private, github.pages = [], pages
+    cli.build("work")
+    assert visibility_of("work") == "public"
+
+
+def test_an_answer_that_fails_for_another_reason_closes_nothing(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+
+    def down(*_):
+        raise RuntimeError("GitHub does not answer")
+
+    monkeypatch.setattr("ir.issues.ask_github", down)
+    with pytest.raises(RuntimeError, match="does not answer"):
+        cli.build("work")
+    assert visibility_of("work") == "public"
 
 
 def test_what_github_leaves_out_is_said_or_passed_over():

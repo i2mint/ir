@@ -216,7 +216,9 @@ def build(
         they are. An artifact indexed under other redaction is looked at once and
         redone only if what is stored would change, whether it was redacted too little
         or too much; with ``None``, what is indexed stays as it is, except an artifact
-        that a stopped build left unfinished. Artifact ids are never changed.
+        that a stopped build left unfinished. While anything in the index is stored with
+        ``None``, the corpus is its owner's, whatever its label. Artifact ids are never
+        changed.
     edge_extractor : an optional :data:`~ir.graph.EdgeExtractor`
         (``(artifact_id, filter_fields) -> {edge_type: [target]}``) that
         populates the corpus's semantic ``links`` graph (see :mod:`ir.graph`;
@@ -247,6 +249,19 @@ def build(
             redact=redact,
             is_alone=is_alone,
         )
+
+
+def withdraw(name: str) -> None:
+    """Take back that the index of ``name`` is what its definition says, until it is built again.
+
+    Its owner still searches it; whoever else its label opens it to does not
+    (:func:`ir.registry.awaits_build`).
+    """
+    store = CorpusStore.local(name)
+    with _one_at_a_time(store):
+        config = store.get_config()
+        if config.pop("definition", None) is not None:
+            store.set_config(config)
 
 
 def _one_at_a_time(store: CorpusStore):
@@ -329,7 +344,7 @@ def _build(
         # Until the end some records went through one and some through the other: a
         # reader of the source files must apply the stricter.
         now["redact"] = next((k for k in ("custom", "default") if k in used), None)
-        if now.get("definition") != source.definition:
+        if now.get("definition") != source.definition or redact is None:
             now.pop("definition", None)  # from here on it holds some of each
         store.set_config({**now, "unfinished": True})
 
@@ -582,7 +597,13 @@ def _build(
     # What a reader of the source files must apply to show what the index may.
     config["redact"] = redaction_of(store) if len(store.ledger) else "default"
     # What the index holds, and nothing else (see registry.awaits_build).
-    if source.definition and is_whole:
+    # Text stored as it is, on the word of whoever called this build, is not that: an
+    # entry of the registry always reads as redacted.
+    is_redacted = all(
+        entry.get("redact_id", DEFAULT_REDACT_ID) is not None
+        for _k, entry in store.ledger_items()
+    )
+    if source.definition and is_whole and is_redacted:
         config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)

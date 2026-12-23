@@ -340,7 +340,12 @@ def policy_for(name: str):
 
 
 def source_for(name: str) -> CorpusSource:
-    """Resolve *name* to a source, auto-registering a preset if needed."""
+    """Resolve *name* to a source, auto-registering a preset if needed.
+
+    When what the corpus reads may no longer be read (``PermissionError``: a repository
+    that has turned private), the index made of it stays, and is its owner's until a build
+    of it succeeds, whatever its label.
+    """
     entry = get(name)
     if entry is None:
         if name in PRESETS:
@@ -350,7 +355,14 @@ def source_for(name: str) -> CorpusSource:
                 f"Corpus {name!r} is not registered. Register it with "
                 f"`ir register`, or use a preset name: {PRESETS}."
             )
-    source = source_from_entry(name, entry)
+    try:
+        source = source_from_entry(name, entry)
+    except PermissionError:
+        if _is_built(name):
+            from .index import withdraw
+
+            withdraw(name)
+        raise
     return dataclasses.replace(source, definition=definition_id(entry))
 
 
