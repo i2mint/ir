@@ -16,6 +16,7 @@ Presets map to :class:`~ir.sources.CorpusSource` constructors:
 - ``records``  → :meth:`CorpusSource.from_records` (needs ``fetcher``, a
   ``"module:attr"`` reference; optional ``metadata_keys`` / ``id_key`` /
   ``text_key``) — the seam for a corpus whose records another package owns
+- ``issues``   → :meth:`CorpusSource.from_github_issues` (needs ``repos``)
 
 Unregistered preset names (``skills``/``packages``/``reports``/``sessions``) are
 auto-registered with defaults on first use, so ``ir build skills`` just works.
@@ -39,7 +40,7 @@ from .visibility import DFLT_VISIBILITY, validate_audience
 PRESETS = ("skills", "packages", "reports", "sessions")
 
 #: Kinds that need parameters, so they are never auto-registered from a bare name.
-PARAMETRIC_KINDS = ("files", "records")
+PARAMETRIC_KINDS = ("files", "records", "issues")
 
 
 def _load() -> dict[str, Any]:
@@ -312,6 +313,10 @@ def source_from_entry(name: str, entry: dict) -> CorpusSource:
         )
     if kind == "records":
         return CorpusSource.from_records(
+            name=name, embedder=embedder, strategy=strategy, **params
+        )
+    if kind == "issues":
+        return CorpusSource.from_github_issues(
             name=name, embedder=embedder, strategy=strategy, **params
         )
     if kind == "files":

@@ -14,7 +14,7 @@ independent of how it is indexed or stored:
 Smart-default constructors cover the common ways to define a source:
 :meth:`from_mapping`, :meth:`from_files`, :meth:`from_md_reports`,
 :meth:`from_skills`, :meth:`from_packages`, :meth:`from_records`,
-:meth:`from_mcp_tools`.
+:meth:`from_mcp_tools`, :meth:`from_github_issues`.
 """
 
 from __future__ import annotations
@@ -709,6 +709,31 @@ class CorpusSource:
             indexing_strategy=strategy or Skill(),
             change_signal=kwargs.pop("change_signal", mcp_tool_signal),
             metadata_of=kwargs.pop("metadata_of", metadata_of),
+            **kwargs,
+        )
+
+    @classmethod
+    def from_github_issues(
+        cls,
+        repos: str | Iterable[str],
+        *,
+        name: str = "issues",
+        ask: Callable[..., Mapping[str, Any]] | None = None,
+        **kwargs,
+    ) -> "CorpusSource":
+        """The issues of GitHub repositories, with what blocks what and which is part of which.
+
+        ``repos`` are ``owner/name``. The text is the title and the body, without the
+        comments; an issue is read again when these, its labels, its state or its relations
+        change. :mod:`ir.links` follows the relations. Asks GitHub with the ``gh`` command
+        unless ``ask`` answers instead (see :mod:`ir.issues`).
+        """
+        from .issues import ISSUE_KEYS, issue_records
+
+        return cls.from_records(
+            name=name,
+            fetcher=lambda: issue_records(repos, ask=ask),
+            metadata_keys=ISSUE_KEYS,
             **kwargs,
         )
 

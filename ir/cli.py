@@ -140,15 +140,20 @@ def register(
     every_hours=None,
     synopsis=False,
     extra_roots=None,
+    repos=None,
     visibility=None,
 ):
-    """Register a named corpus. kind: skills | packages | reports | files | records.
+    """Register a named corpus. kind: skills | packages | reports | files | records | issues.
 
     A ``records`` corpus is one a package owns: ``--records module:attr`` names the
     callable yielding its record mappings (e.g. ``--records annals.records:records``),
     ``--metadata-keys a,b`` the record fields kept as filterable metadata, and
     ``--id-key`` / ``--text-key`` the fields holding the id and the text (defaults
     ``id`` / ``text``).
+
+    An ``issues`` corpus holds the issues of GitHub repositories, named with ``--repos
+    acme/app,acme/tool``, and which of them block or are part of which. Its builds ask
+    GitHub with the ``gh`` command.
 
     ``--extra-roots dir1,dir2`` (kind ``reports``) also indexes the reports in
     those folders, outside the repos' docs/ trees.
@@ -175,6 +180,15 @@ def register(
         if kind != "records":
             raise ValueError("--records applies to kind 'records' only.")
         params["fetcher"] = records
+    if kind == "issues" and not repos:
+        raise ValueError(
+            "kind 'issues' needs --repos owner/name (several with commas)."
+        )
+    if repos:
+        if kind != "issues":
+            raise ValueError("--repos applies to kind 'issues' only.")
+        names = repos.split(",") if isinstance(repos, str) else list(repos)
+        params["repos"] = [r.strip() for r in names if r.strip()]
     if metadata_keys:
         keys = (
             metadata_keys.split(",")
