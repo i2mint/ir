@@ -51,7 +51,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`frontmatter_description`](#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
 | [`git_origin`](#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
-| [`identity_keys`](#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`identity_keys`](#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.                                                                          |
 | [`live_redactor`](#ir.find.live_redactor)(corpus)                                | What to apply to text read from a source file of `corpus` before showing it.                                                                                      |
 | [`load_find_cases`](#ir.find.load_find_cases)(cases)                               | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
 | [`local_cases_path`](#ir.find.local_cases_path)()                                   | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
@@ -314,7 +314,7 @@ Whether the case file at `path` already holds `query` (in `scope`).
 
 ### ir.find.identity_keys(hit)
 
-Keys under which two hits are the same thing: a local directory, a GitHub repo.
+Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.
 
 A package hit (its `path`) and a repository hit (its `local_path`, or its URL)
 share a key when the package directory is the repository’s clone, or when the

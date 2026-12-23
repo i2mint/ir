@@ -247,7 +247,7 @@ indexes is measured before and after. <code class="docutils literal notranslate"
 <td><p>Whether the case file at <code class="docutils literal notranslate"><span class="pre">path</span></code> already holds <code class="docutils literal notranslate"><span class="pre">query</span></code> (in <code class="docutils literal notranslate"><span class="pre">scope</span></code>).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.find.identity_keys" title="ir.find.identity_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">identity_keys</span></code></a>(hit)</p></td>
-<td><p>Keys under which two hits are the same thing: a local directory, a GitHub repo.</p></td>
+<td><p>Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.live_redactor" title="ir.find.live_redactor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">live_redactor</span></code></a>(corpus)</p></td>
 <td><p>What to apply to text read from a source file of <code class="docutils literal notranslate"><span class="pre">corpus</span></code> before showing it.</p></td>
@@ -576,7 +576,7 @@ else’s repository.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.find.identity_keys">
 <span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">identity_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">hit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/find.html#identity_keys"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.identity_keys" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.identity_keys'">¶</a></dt>
-<dd><p>Keys under which two hits are the same thing: a local directory, a GitHub repo.</p>
+<dd><p>Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.</p>
 <p>A package hit (its <code class="docutils literal notranslate"><span class="pre">path</span></code>) and a repository hit (its <code class="docutils literal notranslate"><span class="pre">local_path</span></code>, or its URL)
 share a key when the package directory is the repository’s clone, or when the
 package directory’s git <code class="docutils literal notranslate"><span class="pre">origin</span></code> is that repository.</p>
@@ -723,7 +723,7 @@ none: the description is then what was indexed.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=7ae2d1aa"></script>
+<script src="../_static/documentation_options.js?v=de9a55b3"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -35,13 +35,14 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 | [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
 | [`definition_id`](#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
 | [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
+| [`is_built`](#ir.registry.is_built)(name)                            | Whether `name` has a folder, which its first build makes.                                                                                 |
 | [`policy_for`](#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
 | [`register`](#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
 | [`registered`](#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                         |
 | [`retriever_for`](#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                 |
 | [`retrievers`](#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                      |
 | [`set_visibility`](#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                               |
-| [`source_for`](#ir.registry.source_for)(name)                          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
+| [`source_for`](#ir.registry.source_for)(name, \*[, withdraw])          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
 | [`source_from_entry`](#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
 | [`unregister`](#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
 
@@ -92,6 +93,13 @@ The registry entry for *name*, or `None`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### ir.registry.is_built(name)
+
+Whether `name` has a folder, which its first build makes.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### ir.registry.policy_for(name)
 
 The effective [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*.
@@ -119,8 +127,8 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
   are rejected here (see [`ir.search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults)).
 - `visibility` — the widest audience the corpus is for (`owner`, `relay` or
   `public`; see [`ir.visibility`](ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
-  the label if nothing else changes; a labelled corpus that is redefined becomes its
-  owner’s until it is labelled again. A corpus that has an index already is opened
+  the label if what is read stays the same (`kind`, `params`, `strategy`, `storage`); a labelled corpus
+  that is redefined becomes its owner’s until it is labelled again. A corpus that has an index already is opened
   by [`set_visibility()`](#ir.registry.set_visibility) only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
@@ -168,13 +176,16 @@ build before labelling.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.registry.source_for(name)
+### ir.registry.source_for(name, `*`, withdraw=None)
 
 Resolve *name* to a source, auto-registering a preset if needed.
 
 When the corpus may no longer hold what it reads ([`ir.issues.Withheld`](ir.issues.html.md#ir.issues.Withheld): a
 repository that has turned private), the index made of it stays, and is its owner’s
-until a full build of it succeeds, whatever its label.
+until a full build of it succeeds, whatever its label. `withdraw` is what says so
+of the index (default: [`ir.index.withdraw()`](ir.index.html.md#ir.index.withdraw), which waits for a build that runs).
+
+To build it, [`ir.index.build_registered()`](ir.index.html.md#ir.index.build_registered) reads it at the right time.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)

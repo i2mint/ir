@@ -1,4 +1,4 @@
-> built 2026-12-23 10:48 UTC from d1ac285 (master) · ir 0.1.146. Details: build_info.json
+> built 2026-12-23 14:50 UTC from a364ced (master) · ir 0.1.147. Details: build_info.json
 
 # index.html.md
 
@@ -1739,7 +1739,7 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
     or too much; with `None`, what is indexed stays as it is, except an artifact
     that a stopped build left unfinished. While anything in the index is stored with
     `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
-    changed.
+    changed. The links of an artifact are redacted as its records are.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -1748,7 +1748,8 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
     graph never goes partially stale — while embedding stays fully
     incremental. Edges are derived state, **not** part of build identity.
     A rebuild *without* an extractor leaves existing edges untouched
-    (they are only refreshed by re-running with one, and only cleared per
+    (they are only refreshed by re-running with one, redacted when the
+    redaction changes, and only cleared per
     artifact by the `full` prune below) — so dropping `edge_extractor`
     does not wipe a graph.
   * **time** (*One build* *of* *a corpus on disk runs at a*)
@@ -1917,7 +1918,7 @@ tune it per configuration.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.disclose(selection, `*`, level='body', loader=None, store=None, expand=None, corpus=None)
+### ir.disclose(selection, `*`, level='body', loader=None, store=None, expand=None, corpus=None, redact=None)
 
 Reveal the payload of each selected hit at `level` — append-only, pure.
 
@@ -1946,6 +1947,10 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
     or, for cross-source selections, a `{source_name: corpus}`
     `Mapping` resolved per hit via `hit.source`. Only meaningful
     with `expand=`.
+  * **redact** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – what a file’s text goes through before it is given, or one for each
+    `hit.source`: a file never went through the redaction of the index (see
+    [`ir.find.live_redactor()`](_autosummary/ir.find.html.md#ir.find.live_redactor)). Not applied to what a `store` or a
+    `loader` of your own gives.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Disclosure`](_autosummary/ir.html.md#ir.Disclosure)]
 * **Returns:**
@@ -2558,8 +2563,8 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
   are rejected here (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults)).
 - `visibility` — the widest audience the corpus is for (`owner`, `relay` or
   `public`; see [`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
-  the label if nothing else changes; a labelled corpus that is redefined becomes its
-  owner’s until it is labelled again. A corpus that has an index already is opened
+  the label if what is read stays the same (`kind`, `params`, `strategy`, `storage`); a labelled corpus
+  that is redefined becomes its owner’s until it is labelled again. A corpus that has an index already is opened
   by `set_visibility()` only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
@@ -5576,7 +5581,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`frontmatter_description`](_autosummary/ir.find.html.md#ir.find.frontmatter_description)(text)                        | The `description` of a Markdown file's YAML frontmatter (`""` if none).                                                                                           |
 | [`git_origin`](_autosummary/ir.find.html.md#ir.find.git_origin)(path)                                     | `owner/name` (lowercased) of a checkout's `origin` remote, if it is on GitHub.                                                                                    |
 | [`has_find_case`](_autosummary/ir.find.html.md#ir.find.has_find_case)(path, query, \*[, scope])              | Whether the case file at `path` already holds `query` (in `scope`).                                                                                               |
-| [`identity_keys`](_autosummary/ir.find.html.md#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo.                                                                                   |
+| [`identity_keys`](_autosummary/ir.find.html.md#ir.find.identity_keys)(hit)                                   | Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.                                                                          |
 | [`live_redactor`](_autosummary/ir.find.html.md#ir.find.live_redactor)(corpus)                                | What to apply to text read from a source file of `corpus` before showing it.                                                                                      |
 | [`load_find_cases`](_autosummary/ir.find.html.md#ir.find.load_find_cases)(cases)                               | Read a find case file (JSON lines: `{"query", "gold", "scope"?, "note"?}`).                                                                                       |
 | [`local_cases_path`](_autosummary/ir.find.html.md#ir.find.local_cases_path)()                                   | An install's own find cases: `<data dir>/find_cases.jsonl`.                                                                                                       |
@@ -5839,7 +5844,7 @@ Whether the case file at `path` already holds `query` (in `scope`).
 
 ### ir.find.identity_keys(hit)
 
-Keys under which two hits are the same thing: a local directory, a GitHub repo.
+Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.
 
 A package hit (its `path`) and a repository hit (its `local_path`, or its URL)
 share a key when the package directory is the repository’s clone, or when the
@@ -6929,13 +6934,15 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 ### Module Attributes
 
-| [`REUSE_MAX_RECORDS`](_autosummary/ir.index.html.md#ir.index.REUSE_MAX_RECORDS)   | Records [`open_corpus_reused()`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused) keeps open in total, least recently used going first (the one just asked for always stays).   |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_BATCH_SIZE`](_autosummary/ir.index.html.md#ir.index.DFLT_BATCH_SIZE)   | Texts that a build gives the embedder at once.                                                                                                                            |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`REUSE_MAX_RECORDS`](_autosummary/ir.index.html.md#ir.index.REUSE_MAX_RECORDS) | Records [`open_corpus_reused()`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused) keeps open in total, least recently used going first (the one just asked for always stays). |
 
 ### Functions
 
 | [`build`](_autosummary/ir.index.html.md#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).                    |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`build_registered`](_autosummary/ir.index.html.md#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](_autosummary/ir.index.html.md#ir.index.build) the registered (or preset) corpus `name`, from what it says now. |
 | [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
 | [`open_corpus_reused`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](_autosummary/ir.index.html.md#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
 | [`redaction_of`](_autosummary/ir.index.html.md#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
@@ -6964,6 +6971,10 @@ Search this corpus for *query*.
 `**kwargs` (`k` / `mode` / `filter` / `surfaces` /
 `per_artifact` / …) are forwarded to [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve.search).
 
+### ir.index.DFLT_BATCH_SIZE *= 256*
+
+Texts that a build gives the embedder at once.
+
 ### ir.index.REUSE_MAX_RECORDS *= 250000*
 
 Records [`open_corpus_reused()`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused) keeps open in total, least recently used
@@ -6988,7 +6999,7 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
     or too much; with `None`, what is indexed stays as it is, except an artifact
     that a stopped build left unfinished. While anything in the index is stored with
     `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
-    changed.
+    changed. The links of an artifact are redacted as its records are.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -6997,7 +7008,8 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
     graph never goes partially stale — while embedding stays fully
     incremental. Edges are derived state, **not** part of build identity.
     A rebuild *without* an extractor leaves existing edges untouched
-    (they are only refreshed by re-running with one, and only cleared per
+    (they are only refreshed by re-running with one, redacted when the
+    redaction changes, and only cleared per
     artifact by the `full` prune below) — so dropping `edge_extractor`
     does not wipe a graph.
   * **time** (*One build* *of* *a corpus on disk runs at a*)
@@ -7008,6 +7020,20 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
   [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
 
 :param ([`ir.registry.awaits_build()`](_autosummary/ir.registry.html.md#ir.registry.awaits_build)).:
+
+### ir.index.build_registered(name, \*, store=None, prepare=<function <lambda>>, \*\*options)
+
+[`build()`](_autosummary/ir.index.html.md#ir.index.build) the registered (or preset) corpus `name`, from what it says now.
+
+What a source reads when it is made (the issues of a repository, say) is read once no
+other build of the corpus runs, so the last build to end is also the last that read:
+an older text, or a repository since closed, does not come back. (But for a first
+build that read a repository before it was closed: nothing is there yet to say so.)
+`prepare` changes the source before it is built; `options` are those of
+[`build()`](_autosummary/ir.index.html.md#ir.index.build).
+
+* **Return type:**
+  [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
 
 ### ir.index.open_corpus(name, `*`, embedder=None, query_normalize=None)
 
@@ -7347,6 +7373,7 @@ repository of a bare `#12`).
 | [`make_graph`](_autosummary/ir.links.html.md#ir.links.make_graph)(docs, \*[, extractors, exclude, ...]) | The [`LinkGraph`](_autosummary/ir.links.html.md#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
 | [`markdown_links`](_autosummary/ir.links.html.md#ir.links.markdown_links)(doc)                              | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
 | [`notes_on`](_autosummary/ir.links.html.md#ir.links.notes_on)(node)                                   | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
+| [`other_copies`](_autosummary/ir.links.html.md#ir.links.other_copies)(nodes)                              | The nodes of an issue that another corpus holds too, where its links are.                                                                                             |
 | [`real_path`](_autosummary/ir.links.html.md#ir.links.real_path)(path)                                  | Where the symbolic links of `path` lead; itself when no file can have that name.                                                                                      |
 | [`skill_mentions`](_autosummary/ir.links.html.md#ir.links.skill_mentions)(doc)                              | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
 | [`wiki_links`](_autosummary/ir.links.html.md#ir.links.wiki_links)(doc)                                  | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
@@ -7639,6 +7666,15 @@ What a reader has to know of a node that is not simply an indexed thing.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.links.other_copies(nodes)
+
+The nodes of an issue that another corpus holds too, where its links are.
+
+A note about an issue (a file whose `github_issue` names it) is not a copy of it.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.links.real_path(path)
 
@@ -8344,13 +8380,14 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 | [`built_presets`](_autosummary/ir.registry.html.md#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
 | [`definition_id`](_autosummary/ir.registry.html.md#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
 | [`get`](_autosummary/ir.registry.html.md#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
+| [`is_built`](_autosummary/ir.registry.html.md#ir.registry.is_built)(name)                            | Whether `name` has a folder, which its first build makes.                                                                                 |
 | [`policy_for`](_autosummary/ir.registry.html.md#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
 | [`register`](_autosummary/ir.registry.html.md#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
 | [`registered`](_autosummary/ir.registry.html.md#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                         |
 | [`retriever_for`](_autosummary/ir.registry.html.md#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](_autosummary/ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                 |
 | [`retrievers`](_autosummary/ir.registry.html.md#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                      |
 | [`set_visibility`](_autosummary/ir.registry.html.md#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                               |
-| [`source_for`](_autosummary/ir.registry.html.md#ir.registry.source_for)(name)                          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
+| [`source_for`](_autosummary/ir.registry.html.md#ir.registry.source_for)(name, \*[, withdraw])          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
 | [`source_from_entry`](_autosummary/ir.registry.html.md#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
 | [`unregister`](_autosummary/ir.registry.html.md#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
 
@@ -8401,6 +8438,13 @@ The registry entry for *name*, or `None`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### ir.registry.is_built(name)
+
+Whether `name` has a folder, which its first build makes.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### ir.registry.policy_for(name)
 
 The effective [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*.
@@ -8428,8 +8472,8 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
   are rejected here (see [`ir.search_defaults`](_autosummary/ir.search_defaults.html.md#module-ir.search_defaults)).
 - `visibility` — the widest audience the corpus is for (`owner`, `relay` or
   `public`; see [`ir.visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
-  the label if nothing else changes; a labelled corpus that is redefined becomes its
-  owner’s until it is labelled again. A corpus that has an index already is opened
+  the label if what is read stays the same (`kind`, `params`, `strategy`, `storage`); a labelled corpus
+  that is redefined becomes its owner’s until it is labelled again. A corpus that has an index already is opened
   by [`set_visibility()`](_autosummary/ir.registry.html.md#ir.registry.set_visibility) only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.
@@ -8477,13 +8521,16 @@ build before labelling.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### ir.registry.source_for(name)
+### ir.registry.source_for(name, `*`, withdraw=None)
 
 Resolve *name* to a source, auto-registering a preset if needed.
 
 When the corpus may no longer hold what it reads ([`ir.issues.Withheld`](_autosummary/ir.issues.html.md#ir.issues.Withheld): a
 repository that has turned private), the index made of it stays, and is its owner’s
-until a full build of it succeeds, whatever its label.
+until a full build of it succeeds, whatever its label. `withdraw` is what says so
+of the index (default: [`ir.index.withdraw()`](_autosummary/ir.index.html.md#ir.index.withdraw), which waits for a build that runs).
+
+To build it, [`ir.index.build_registered()`](_autosummary/ir.index.html.md#ir.index.build_registered) reads it at the right time.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -12328,7 +12375,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 10:48 UTC** from commit d1ac285 on branch master, for **ir 0.1.146** (from pyproject.toml).
+This documentation was built on **2026-12-23 14:50 UTC** from commit a364ced on branch master, for **ir 0.1.147** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12337,7 +12384,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d1ac2856daa28237ff8060d7c4d6b76f9f456935 |
+| Commit              | a364cedb94a08d756ae4dc71f91fa5a57cf6f15e |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12348,9 +12395,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51312662202                                                                   |
+| Run          | 51360082075                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | d1ac2856daa28237ff8060d7c4d6b76f9f456935 (in the history of the built commit) |
+| Event commit | a364cedb94a08d756ae4dc71f91fa5a57cf6f15e (in the history of the built commit) |
 
 ## Tools
 
@@ -12375,13 +12422,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.146, the same as the documented version.
+Latest release: 0.1.147, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout d1ac2856daa28237ff8060d7c4d6b76f9f456935
+git checkout a364cedb94a08d756ae4dc71f91fa5a57cf6f15e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

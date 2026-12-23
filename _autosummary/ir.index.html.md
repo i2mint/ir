@@ -17,13 +17,15 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 ### Module Attributes
 
-| [`REUSE_MAX_RECORDS`](#ir.index.REUSE_MAX_RECORDS)   | Records [`open_corpus_reused()`](#ir.index.open_corpus_reused) keeps open in total, least recently used going first (the one just asked for always stays).   |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DFLT_BATCH_SIZE`](#ir.index.DFLT_BATCH_SIZE)   | Texts that a build gives the embedder at once.                                                                                                                            |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`REUSE_MAX_RECORDS`](#ir.index.REUSE_MAX_RECORDS) | Records [`open_corpus_reused()`](#ir.index.open_corpus_reused) keeps open in total, least recently used going first (the one just asked for always stays). |
 
 ### Functions
 
 | [`build`](#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).                    |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`build_registered`](#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](#ir.index.build) the registered (or preset) corpus `name`, from what it says now. |
 | [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
 | [`open_corpus_reused`](#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
 | [`redaction_of`](#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
@@ -52,6 +54,10 @@ Search this corpus for *query*.
 `**kwargs` (`k` / `mode` / `filter` / `surfaces` /
 `per_artifact` / …) are forwarded to [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search).
 
+### ir.index.DFLT_BATCH_SIZE *= 256*
+
+Texts that a build gives the embedder at once.
+
 ### ir.index.REUSE_MAX_RECORDS *= 250000*
 
 Records [`open_corpus_reused()`](#ir.index.open_corpus_reused) keeps open in total, least recently used
@@ -76,7 +82,7 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
     or too much; with `None`, what is indexed stays as it is, except an artifact
     that a stopped build left unfinished. While anything in the index is stored with
     `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
-    changed.
+    changed. The links of an artifact are redacted as its records are.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -85,7 +91,8 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
     graph never goes partially stale — while embedding stays fully
     incremental. Edges are derived state, **not** part of build identity.
     A rebuild *without* an extractor leaves existing edges untouched
-    (they are only refreshed by re-running with one, and only cleared per
+    (they are only refreshed by re-running with one, redacted when the
+    redaction changes, and only cleared per
     artifact by the `full` prune below) — so dropping `edge_extractor`
     does not wipe a graph.
   * **time** (*One build* *of* *a corpus on disk runs at a*)
@@ -96,6 +103,20 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
   [`Corpus`](#ir.index.Corpus)
 
 :param ([`ir.registry.awaits_build()`](ir.registry.html.md#ir.registry.awaits_build)).:
+
+### ir.index.build_registered(name, \*, store=None, prepare=<function <lambda>>, \*\*options)
+
+[`build()`](#ir.index.build) the registered (or preset) corpus `name`, from what it says now.
+
+What a source reads when it is made (the issues of a repository, say) is read once no
+other build of the corpus runs, so the last build to end is also the last that read:
+an older text, or a repository since closed, does not come back. (But for a first
+build that read a repository before it was closed: nothing is there yet to say so.)
+`prepare` changes the source before it is built; `options` are those of
+[`build()`](#ir.index.build).
+
+* **Return type:**
+  [`Corpus`](#ir.index.Corpus)
 
 ### ir.index.open_corpus(name, `*`, embedder=None, query_normalize=None)
 

@@ -64,6 +64,7 @@ repository of a bare `#12`).
 | [`make_graph`](#ir.links.make_graph)(docs, \*[, extractors, exclude, ...]) | The [`LinkGraph`](#ir.links.LinkGraph) of `docs` (`(document, node)` pairs).                                                                  |
 | [`markdown_links`](#ir.links.markdown_links)(doc)                              | `[text](other.md)` and `[text]: other.md`, for targets that are local files.                                                                                          |
 | [`notes_on`](#ir.links.notes_on)(node)                                   | What a reader has to know of a node that is not simply an indexed thing.                                                                                              |
+| [`other_copies`](#ir.links.other_copies)(nodes)                              | The nodes of an issue that another corpus holds too, where its links are.                                                                                             |
 | [`real_path`](#ir.links.real_path)(path)                                  | Where the symbolic links of `path` lead; itself when no file can have that name.                                                                                      |
 | [`skill_mentions`](#ir.links.skill_mentions)(doc)                              | A skill named as one: "the `x` skill", "skill `x`", `skills/x/SKILL.md`.                                                                                              |
 | [`wiki_links`](#ir.links.wiki_links)(doc)                                  | `[[name]]`, `[[name|text]]` and `[[name#section]]`.                                                                                                                   |
@@ -356,6 +357,15 @@ What a reader has to know of a node that is not simply an indexed thing.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.links.other_copies(nodes)
+
+The nodes of an issue that another corpus holds too, where its links are.
+
+A note about an issue (a file whose `github_issue` names it) is not a copy of it.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.links.real_path(path)
 

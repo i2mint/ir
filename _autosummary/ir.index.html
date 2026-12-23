@@ -172,7 +172,10 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.</p
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.REUSE_MAX_RECORDS" title="ir.index.REUSE_MAX_RECORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REUSE_MAX_RECORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.DFLT_BATCH_SIZE" title="ir.index.DFLT_BATCH_SIZE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_BATCH_SIZE</span></code></a></p></td>
+<td><p>Texts that a build gives the embedder at once.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.REUSE_MAX_RECORDS" title="ir.index.REUSE_MAX_RECORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REUSE_MAX_RECORDS</span></code></a></p></td>
 <td><p>Records <a class="reference internal" href="#ir.index.open_corpus_reused" title="ir.index.open_corpus_reused"><code class="xref py py-func docutils literal notranslate"><span class="pre">open_corpus_reused()</span></code></a> keeps open in total, least recently used going first (the one just asked for always stays).</p></td>
 </tr>
 </tbody>
@@ -183,16 +186,19 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.</p
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.build" title="ir.index.build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build</span></code></a>(source, *[, store, embedder, full, ...])</p></td>
 <td><p>Build or incrementally update <em>source</em> into a <a class="reference internal" href="#ir.index.Corpus" title="ir.index.Corpus"><code class="xref py py-class docutils literal notranslate"><span class="pre">Corpus</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.open_corpus" title="ir.index.open_corpus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_corpus</span></code></a>(name, *[, embedder, query_normalize])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.build_registered" title="ir.index.build_registered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_registered</span></code></a>(name, *[, store, prepare])</p></td>
+<td><p><a class="reference internal" href="#ir.index.build" title="ir.index.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a> the registered (or preset) corpus <code class="docutils literal notranslate"><span class="pre">name</span></code>, from what it says now.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.open_corpus" title="ir.index.open_corpus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_corpus</span></code></a>(name, *[, embedder, query_normalize])</p></td>
 <td><p>Reopen a previously built corpus by name.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.open_corpus_reused" title="ir.index.open_corpus_reused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_corpus_reused</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.open_corpus_reused" title="ir.index.open_corpus_reused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_corpus_reused</span></code></a>(name)</p></td>
 <td><p><a class="reference internal" href="#ir.index.open_corpus" title="ir.index.open_corpus"><code class="xref py py-func docutils literal notranslate"><span class="pre">open_corpus()</span></code></a>, but the same object while the stored corpus is unchanged.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.redaction_of" title="ir.index.redaction_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redaction_of</span></code></a>(store)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.redaction_of" title="ir.index.redaction_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redaction_of</span></code></a>(store)</p></td>
 <td><p>What the records of <code class="docutils literal notranslate"><span class="pre">store</span></code> went through: <code class="docutils literal notranslate"><span class="pre">"default"</span></code>, <code class="docutils literal notranslate"><span class="pre">"custom"</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.withdraw" title="ir.index.withdraw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withdraw</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.withdraw" title="ir.index.withdraw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withdraw</span></code></a>(name)</p></td>
 <td><p>Take back that the index of <code class="docutils literal notranslate"><span class="pre">name</span></code> is what its definition says, until it is built again.</p></td>
 </tr>
 </tbody>
@@ -225,6 +231,11 @@ text is matched by a folded query.</p>
 </dd></dl>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="ir.index.DFLT_BATCH_SIZE">
+<span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">DFLT_BATCH_SIZE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">256</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.DFLT_BATCH_SIZE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.DFLT_BATCH_SIZE'">¶</a></dt>
+<dd><p>Texts that a build gives the embedder at once.</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="ir.index.REUSE_MAX_RECORDS">
 <span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">REUSE_MAX_RECORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">250000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.REUSE_MAX_RECORDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.REUSE_MAX_RECORDS'">¶</a></dt>
 <dd><p>Records <a class="reference internal" href="#ir.index.open_corpus_reused" title="ir.index.open_corpus_reused"><code class="xref py py-func docutils literal notranslate"><span class="pre">open_corpus_reused()</span></code></a> keeps open in total, least recently used
@@ -251,7 +262,7 @@ redone only if what is stored would change, whether it was redacted too little
 or too much; with <code class="docutils literal notranslate"><span class="pre">None</span></code>, what is indexed stays as it is, except an artifact
 that a stopped build left unfinished. While anything in the index is stored with
 <code class="docutils literal notranslate"><span class="pre">None</span></code>, the corpus is its owner’s, whatever its label. Artifact ids are never
-changed.</p></li>
+changed. The links of an artifact are redacted as its records are.</p></li>
 <li><p><strong>edge_extractor</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span>) – (<code class="docutils literal notranslate"><span class="pre">(artifact_id,</span> <span class="pre">filter_fields)</span> <span class="pre">-&gt;</span> <span class="pre">{edge_type:</span> <span class="pre">[target]}</span></code>) that
 populates the corpus’s semantic <code class="docutils literal notranslate"><span class="pre">links</span></code> graph (see <a class="reference internal" href="ir.graph.html#module-ir.graph" title="ir.graph"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.graph</span></code></a>;
 pass <a class="reference internal" href="ir.html#ir.default_edge_extractor" title="ir.default_edge_extractor"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.default_edge_extractor()</span></code></a> for the latent deps/parent
@@ -260,7 +271,8 @@ in-scope artifact, a decompose-only pass with no embedding, so the
 graph never goes partially stale — while embedding stays fully
 incremental. Edges are derived state, <strong>not</strong> part of build identity.
 A rebuild <em>without</em> an extractor leaves existing edges untouched
-(they are only refreshed by re-running with one, and only cleared per
+(they are only refreshed by re-running with one, redacted when the
+redaction changes, and only cleared per
 artifact by the <code class="docutils literal notranslate"><span class="pre">full</span></code> prune below) — so dropping <code class="docutils literal notranslate"><span class="pre">edge_extractor</span></code>
 does not wipe a graph.</p></li>
 <li><p><strong>time</strong> (<em>One build</em><em> of </em><em>a corpus on disk runs at a</em>)</p></li>
@@ -274,6 +286,22 @@ does not wipe a graph.</p></li>
 </dd>
 </dl>
 <p>:param (<a class="reference internal" href="ir.registry.html#ir.registry.awaits_build" title="ir.registry.awaits_build"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.registry.awaits_build()</span></code></a>).:</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.index.build_registered">
+<span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">build_registered</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepare</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/index.html#build_registered"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.build_registered" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.build_registered'">¶</a></dt>
+<dd><p><a class="reference internal" href="#ir.index.build" title="ir.index.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a> the registered (or preset) corpus <code class="docutils literal notranslate"><span class="pre">name</span></code>, from what it says now.</p>
+<p>What a source reads when it is made (the issues of a repository, say) is read once no
+other build of the corpus runs, so the last build to end is also the last that read:
+an older text, or a repository since closed, does not come back. (But for a first
+build that read a repository before it was closed: nothing is there yet to say so.)
+<code class="docutils literal notranslate"><span class="pre">prepare</span></code> changes the source before it is built; <code class="docutils literal notranslate"><span class="pre">options</span></code> are those of
+<a class="reference internal" href="#ir.index.build" title="ir.index.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#ir.index.Corpus" title="ir.index.Corpus"><code class="xref py py-class docutils literal notranslate"><span class="pre">Corpus</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.index.open_corpus">
@@ -346,8 +374,10 @@ redacted as it is.</p>
 <li><a :data-current="activeSection === '#ir.index.Corpus.search'" class="reference internal" href="#ir.index.Corpus.search"><code class="docutils literal notranslate"><span class="pre">Corpus.search()</span></code></a></li>
 </ul>
 </li>
+<li><a :data-current="activeSection === '#ir.index.DFLT_BATCH_SIZE'" class="reference internal" href="#ir.index.DFLT_BATCH_SIZE"><code class="docutils literal notranslate"><span class="pre">DFLT_BATCH_SIZE</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.REUSE_MAX_RECORDS'" class="reference internal" href="#ir.index.REUSE_MAX_RECORDS"><code class="docutils literal notranslate"><span class="pre">REUSE_MAX_RECORDS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.build'" class="reference internal" href="#ir.index.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.index.build_registered'" class="reference internal" href="#ir.index.build_registered"><code class="docutils literal notranslate"><span class="pre">build_registered()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus'" class="reference internal" href="#ir.index.open_corpus"><code class="docutils literal notranslate"><span class="pre">open_corpus()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus_reused'" class="reference internal" href="#ir.index.open_corpus_reused"><code class="docutils literal notranslate"><span class="pre">open_corpus_reused()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.redaction_of'" class="reference internal" href="#ir.index.redaction_of"><code class="docutils literal notranslate"><span class="pre">redaction_of()</span></code></a></li>
@@ -365,7 +395,7 @@ redacted as it is.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=7ae2d1aa"></script>
+<script src="../_static/documentation_options.js?v=de9a55b3"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

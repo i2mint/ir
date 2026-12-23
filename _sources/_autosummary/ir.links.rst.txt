@@ -31,6 +31,7 @@ ir.links
       make_graph
       markdown_links
       notes_on
+      other_copies
       real_path
       skill_mentions
       wiki_links

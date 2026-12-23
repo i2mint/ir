@@ -8,6 +8,7 @@ ir.index
 
    .. autosummary::
    
+      DFLT_BATCH_SIZE
       REUSE_MAX_RECORDS
    
    .. rubric:: Functions
@@ -15,6 +16,7 @@ ir.index
    .. autosummary::
    
       build
+      build_registered
       open_corpus
       open_corpus_reused
       redaction_of

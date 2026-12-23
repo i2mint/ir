@@ -1290,7 +1290,7 @@ Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).
     or too much; with `None`, what is indexed stays as it is, except an artifact
     that a stopped build left unfinished. While anything in the index is stored with
     `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
-    changed.
+    changed. The links of an artifact are redacted as its records are.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](#ir.default_edge_extractor) for the latent deps/parent
@@ -1299,7 +1299,8 @@ Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).
     graph never goes partially stale — while embedding stays fully
     incremental. Edges are derived state, **not** part of build identity.
     A rebuild *without* an extractor leaves existing edges untouched
-    (they are only refreshed by re-running with one, and only cleared per
+    (they are only refreshed by re-running with one, redacted when the
+    redaction changes, and only cleared per
     artifact by the `full` prune below) — so dropping `edge_extractor`
     does not wipe a graph.
   * **time** (*One build* *of* *a corpus on disk runs at a*)
@@ -1468,7 +1469,7 @@ tune it per configuration.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`SearchHit`](ir.base.html.md#ir.base.SearchHit)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### ir.disclose(selection, `*`, level='body', loader=None, store=None, expand=None, corpus=None)
+### ir.disclose(selection, `*`, level='body', loader=None, store=None, expand=None, corpus=None, redact=None)
 
 Reveal the payload of each selected hit at `level` — append-only, pure.
 
@@ -1497,6 +1498,10 @@ Reveal the payload of each selected hit at `level` — append-only, pure.
     or, for cross-source selections, a `{source_name: corpus}`
     `Mapping` resolved per hit via `hit.source`. Only meaningful
     with `expand=`.
+  * **redact** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – what a file’s text goes through before it is given, or one for each
+    `hit.source`: a file never went through the redaction of the index (see
+    [`ir.find.live_redactor()`](ir.find.html.md#ir.find.live_redactor)). Not applied to what a `store` or a
+    `loader` of your own gives.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Disclosure`](#ir.Disclosure)]
 * **Returns:**
@@ -2109,8 +2114,8 @@ Beyond the v1 `kind` / `embedder` / `params`, an entry may now carry
   are rejected here (see [`ir.search_defaults`](ir.search_defaults.html.md#module-ir.search_defaults)).
 - `visibility` — the widest audience the corpus is for (`owner`, `relay` or
   `public`; see [`ir.visibility`](ir.visibility.html.md#module-ir.visibility)). Registering a corpus again without it keeps
-  the label if nothing else changes; a labelled corpus that is redefined becomes its
-  owner’s until it is labelled again. A corpus that has an index already is opened
+  the label if what is read stays the same (`kind`, `params`, `strategy`, `storage`); a labelled corpus
+  that is redefined becomes its owner’s until it is labelled again. A corpus that has an index already is opened
   by `set_visibility()` only: build, then label.
 
 Entries written by older `ir` (none of these keys) keep working unchanged.

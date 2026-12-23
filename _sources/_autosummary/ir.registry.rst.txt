@@ -18,6 +18,7 @@ ir.registry
       built_presets
       definition_id
       get
+      is_built
       policy_for
       register
       registered

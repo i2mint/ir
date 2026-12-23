@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T10:48:13Z",
+  "built_at": "2026-12-23T14:50:07Z",
   "package": {
     "name": "ir",
-    "version": "0.1.146",
+    "version": "0.1.147",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "d1ac2856daa28237ff8060d7c4d6b76f9f456935",
-    "short_commit": "d1ac285",
+    "commit": "a364cedb94a08d756ae4dc71f91fa5a57cf6f15e",
+    "short_commit": "a364ced",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/d1ac2856daa28237ff8060d7c4d6b76f9f456935",
+    "commit_url": "https://github.com/i2mint/ir/commit/a364cedb94a08d756ae4dc71f91fa5a57cf6f15e",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "d1ac2856daa28237ff8060d7c4d6b76f9f456935",
+    "sha": "a364cedb94a08d756ae4dc71f91fa5a57cf6f15e",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "51312662202",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/51312662202",
+    "run_id": "51360082075",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/51360082075",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 43,
-    "objects_documented": 831
+    "objects_documented": 835
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.146",
+    "latest": "0.1.147",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout d1ac2856daa28237ff8060d7c4d6b76f9f456935\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout a364cedb94a08d756ae4dc71f91fa5a57cf6f15e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
