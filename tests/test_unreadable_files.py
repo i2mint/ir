@@ -293,6 +293,17 @@ def test_they_stay_when_the_path_is_stored_redacted(tmp_path):
     assert _artifacts(store) == {"day2.md", "day3.md", "day4.md", "day5.md"}
 
 
+def test_a_redactor_that_changes_every_string_does_not_stop_the_build(folder):
+    # (it changes the names of the fields too)
+    source = ir.CorpusSource.from_files(folder, name="notes")
+    store = CorpusStore.memory()
+    ir.build(source, store=store, embedder="light", redact=str.upper)
+    (folder / "apples.md").write_bytes(NOT_UTF8)
+    corpus = ir.build(source, store=store, embedder="light", redact=str.upper)
+    assert set(corpus.skipped) == {"apples.md"}
+    assert {"bridges.md", "candles.md"} <= _artifacts(store)
+
+
 def test_a_source_built_twice_reports_its_last_pass(folder):
     source = ir.CorpusSource.from_files(folder, name="notes")
     store = CorpusStore.memory()
@@ -389,8 +400,9 @@ def test_a_long_list_is_cut_and_counted():
     assert "024.md" not in text and "15 more" in text
 
 
+@pytest.mark.parametrize("command", [["maintain", "--all"], ["build", "notes"]])
 def test_a_name_that_the_output_cannot_encode_is_reported(
-    isolated, folder, monkeypatch
+    isolated, folder, monkeypatch, command
 ):
     import io
 
@@ -401,7 +413,7 @@ def test_a_name_that_the_output_cannot_encode_is_reported(
     written = io.BytesIO()
     out = io.TextIOWrapper(written, encoding="cp1252")
     monkeypatch.setattr(sys, "stdout", out)
-    monkeypatch.setattr(sys, "argv", ["ir", "maintain", "--all"])
+    monkeypatch.setattr(sys, "argv", ["ir", *command])
     assert not main()
     out.flush()
     assert b"1 file skipped" in written.getvalue()

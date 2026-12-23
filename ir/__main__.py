@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-import io
-import sys
 
 import cw
 
@@ -37,9 +35,6 @@ def mk_parser():
 
 def main():
     """Dispatch the ``ir`` command-line interface; return the exit code."""
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        # A file name that this output cannot encode must not stop a report.
-        sys.stdout.reconfigure(errors="backslashreplace")
     return cw.run(mk_parser())
 
 

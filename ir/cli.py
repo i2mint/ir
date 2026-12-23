@@ -46,6 +46,12 @@ from .sources import check_front_matter_keys
 from .text_files import describe_skipped
 
 
+def _printable(report: str) -> str:
+    """``report`` with what the output cannot encode escaped: a file name must not stop it."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return report.encode(encoding, "backslashreplace").decode(encoding)
+
+
 def _empty_corpus_msg(name) -> str:
     """The shared 'corpus is empty, build it first' guard message."""
     return f"corpus {name!r} is empty; build it first: ir build {name}"
@@ -286,7 +292,9 @@ def build(name, *, embedder=None, full=True):
     """Build or incrementally update a registered (or preset) corpus."""
     corpus = build_registered(name, embedder=embedder, full=full)
     out = f"built {name!r}: {len(corpus)} records (embedder {corpus.embedder_id})"
-    return f"{out}\n{describe_skipped(corpus.skipped)}" if corpus.skipped else out
+    if corpus.skipped:
+        out = _printable(f"{out}\n{describe_skipped(corpus.skipped)}")
+    return out
 
 
 @_report_embedder_errors
@@ -923,7 +931,7 @@ def maintain(name=None, *, all=False, dry_run=False):
         return f"skipped: {busy}"
     if not results:
         return "no corpora registered"
-    out = "\n".join(str(r) for r in results)
+    out = _printable("\n".join(str(r) for r in results))
     failures = [r for r in results if r.error]
     if failures:
         # The report goes to stdout even when the run failed -- `ir maintain --all

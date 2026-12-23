@@ -664,11 +664,13 @@ def _build(
     held_ids = set(getattr(source.scope, "held", ()))
     held_paths = set(getattr(source.scope, "held_paths", ()))
     skipped = dict(getattr(source.scope, "failures", {}))
-    # A path may be stored redacted, and then two files can have the same: there the id
-    # (the name of the file, unless it is written in it) must be that of a skipped one.
+    # A path may be stored redacted (looked for as this build would store it), and then
+    # two files can have the same: there the id, which is the name of the file unless it
+    # is written in it, must be that of a skipped one.
     as_stored = {
-        redact_values({"path": p}, redact, by_key=by_key)["path"]
+        path
         for p in (held_paths if redact else ())
+        for path in redact_values({"path": p}, redact, by_key=by_key).values()
     }
 
     def is_held(entry) -> bool:
