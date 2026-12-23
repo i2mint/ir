@@ -808,8 +808,8 @@ def search(
         A search with a ``doc_filter`` builds its BM25 index fresh each time (the
         cached index is keyed by data, and a predicate's answers can change);
         ``lexical="fts5"`` keeps its index and takes its statistics over the records
-        left, in about 1 ms per 1000 records of the corpus (more for very common
-        words); its scores then equal that corpus's up to float rounding. Not
+        left, in about 1 ms per 1000 records of the corpus (up to 15 ms when every
+        word is a very common one); scores are then the same to 12 digits. Not
         available with ``mode="grep"``, which reads files live.
     """
     if mode not in MODES:

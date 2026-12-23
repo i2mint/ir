@@ -286,6 +286,10 @@ def _index_for(corpus, ids, metas) -> tuple[sqlite3.Connection, threading.Lock]:
 #: The constants of SQLite's ``bm25()``, which it documents as fixed.
 _K1, _B = 1.2, 0.75
 
+#: Scores are kept to 12 digits, so that rounding in the last ones cannot part two equal
+#: records, and equal records are ranked in the order they were indexed, in every search.
+_SCORE = "%.11e"
+
 
 def _idf(rows: int, hits: int) -> float:
     """``bm25()``'s weight of a phrase that ``hits`` of ``rows`` rows hold."""
@@ -313,8 +317,8 @@ def _ranked_among(
 ) -> list[tuple[str, float]]:
     """The records among ``record_ids`` that match ``expr``, best first, scored as if alone.
 
-    The scores are those ``bm25()`` gives in an index that never held the other rows (to
-    the rounding of a float: a compiled ``bm25()`` may fuse a product and a sum).
+    The scores are those ``bm25()`` gives in an index that never held the other rows, to the
+    12 digits that are kept, and so is their order.
     Each phrase's ``bm25()`` in the whole index is undone, with the whole index's
     statistics, to the number of times the phrase is in the row; the formula is then
     applied again with the candidates' own statistics.
@@ -342,7 +346,8 @@ def _ranked_among(
             for phrase in set(phrases)
         }
     finally:
-        db.execute("COMMIT")
+        if db.in_transaction:  # not after an error that ended it
+            db.execute("COMMIT")
     tokens = sum(lengths.values())
     scores = {row: 0.0 for row in ids if row in matching}
     for phrase in phrases:  # a word given twice counts twice, as in bm25()
@@ -357,7 +362,8 @@ def _ranked_among(
             count = round(part * there / (_K1 + 1 - part))
             here = _norm(lengths[row], len(ids), tokens)
             scores[row] += idf * ((count * (_K1 + 1)) / (count + here))
-    ranked = sorted(scores.items(), key=lambda item: -item[1])  # ties: as given
+    rounded = ((row, float(_SCORE % score)) for row, score in scores.items())
+    ranked = sorted(rounded, key=lambda item: (-item[1], item[0]))
     return [(ids[row], score) for row, score in ranked]
 
 
@@ -390,8 +396,9 @@ def fts5_backend(
             ]
     with lock:
         rows = db.execute(
-            "SELECT rec.record_id, bm25(fts) AS s FROM fts JOIN rec ON rec.rowid=fts.rowid "
-            "WHERE fts MATCH ? ORDER BY s LIMIT ?",
+            f"SELECT rec.record_id, CAST(printf('{_SCORE}', bm25(fts)) AS REAL) AS s "
+            "FROM fts JOIN rec ON rec.rowid=fts.rowid "
+            "WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?",
             (expr, fetch),
         ).fetchall()
     current = set(ids)  # never trust the file to equal `ids`

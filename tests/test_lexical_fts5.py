@@ -92,6 +92,52 @@ def test_a_restricted_search_scores_as_an_index_of_its_candidates_alone():
             assert dict(got) == pytest.approx(dict(expected), rel=1e-12), query
 
 
+def _of(folder=None):
+    return SimpleNamespace(store=SimpleNamespace(index_dir=folder))
+
+
+@pytest.mark.parametrize("on_disk", [False, True])
+def test_equal_records_keep_the_order_of_an_index_of_the_candidates_alone(
+    tmp_path, on_disk
+):
+    """Also once some were edited: an edited record is indexed again, after the others."""
+    r = random.Random(5)
+    texts = {
+        f"d{i:03}": " ".join(r.choices(["alpha", "beta", "of"], k=3)) for i in range(90)
+    }
+    hidden = {i for i in texts if r.random() < 0.3}
+    whole, alone = (_of(str(tmp_path / n) if on_disk else None) for n in "ab")
+    for _ in range(4):
+        ids = list(texts)
+        keep = [j for j, i in enumerate(ids) if i not in hidden]
+        kept = [ids[j] for j in keep]
+        metas = [{"text": texts[i]} for i in ids]
+        for query in ("alpha", "beta of", "alpha beta alpha"):
+            got = fts.fts5_backend(whole, ids, metas, keep, query, fetch=60)
+            expected = fts.fts5_backend(
+                alone,
+                kept,
+                [metas[j] for j in keep],
+                range(len(keep)),
+                query,
+                fetch=60,
+            )
+            assert got == expected, query
+        for i in r.sample(ids, 20):
+            texts[i] = " ".join(r.choices(["alpha", "beta", "of"], k=3))
+
+
+def test_what_the_file_lacks_does_not_count_among_the_candidates():
+    corpus = _of()
+    ids, metas = ["a", "b", "c"], [{"text": t} for t in ("fig", "fig oak", "elm")]
+    fts.fts5_backend(corpus, ids, metas, range(3), "fig", fetch=9)
+    db, _lock = corpus._fts5_index[:2]
+    phrases = ['"fig"']
+    known = fts._ranked_among(db, '"fig"', phrases, ["a", "b"])
+    assert known and known == fts._ranked_among(db, '"fig"', phrases, ["a", "b", "x"])
+    assert not db.in_transaction
+
+
 def test_fts5_works_in_hybrid_and_rejects_unknown_options():
     c = _corpus()
     assert ir.search(c, "fruit", mode="hybrid", lexical="fts5")
