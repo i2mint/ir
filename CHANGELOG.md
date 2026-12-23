@@ -64,6 +64,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
+## [0.1.149] - 2026-12-23
+
+- A file that cannot be read is skipped and named, and the rest of the corpus is indexed ([#272](https://github.com/i2mint/ir/pull/272))
+
 ## [0.1.148] - 2026-12-23
 
 - Builds read their source in turn, and labels, copies and stored links hold ([#269](https://github.com/i2mint/ir/pull/269))
