@@ -29,7 +29,9 @@ def folder(tmp_path):
 
 
 def _artifacts(store) -> set:
-    return {entry["artifact_id"] for _key, entry in store.ledger_items()}
+    """The ids in the index, spelled as on POSIX (they are relative paths of this system)."""
+    ids = (entry["artifact_id"] for _key, entry in store.ledger_items())
+    return {artifact_id.replace(os.sep, "/") for artifact_id in ids}
 
 
 def _build(root, store, **kwargs):
@@ -59,7 +61,7 @@ def test_maintain_indexes_the_rest_names_the_file_and_succeeds(
         "sub/dolphins.md",
     }
     assert "notes: maintained" in out and "1 file skipped" in out
-    assert "sub/broken.md" in out and "UnicodeDecodeError" in out
+    assert os.path.join("sub", "broken.md") in out and "UnicodeDecodeError" in out
     assert "FAILED" not in out
     # and the next run is as good
     assert "1 file skipped" in cli.maintain(all=True)
