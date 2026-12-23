@@ -72,6 +72,20 @@ def test_doc_filter_hides_documents_as_if_they_were_never_indexed(corpora, mode,
     assert len(got) == len(expected)
 
 
+@pytest.mark.parametrize("mode", ["lexical", "hybrid"])
+@pytest.mark.parametrize("query", ["alpha", "apple secret", "secret", "alpha alpha"])
+@pytest.mark.parametrize("seen", [{"doc_filter": _may_see}, {"filter": ACCESS}])
+def test_the_fts5_backend_leaks_as_little(corpora, mode, query, seen):
+    """Its index holds every document, so its statistics are taken over those seen (#262)."""
+    without, with_hidden = corpora
+    expected = without.search(query, mode=mode, lexical="fts5")
+    got = with_hidden.search(query, mode=mode, lexical="fts5", **seen)
+    assert [h.artifact_id for h in got] == [h.artifact_id for h in expected]
+    assert [h.score for h in got] == pytest.approx(
+        [h.score for h in expected], rel=1e-12
+    )
+
+
 def test_doc_filter_is_not_served_from_the_bm25_cache(corpora):
     _, with_hidden = corpora
     open_ = with_hidden.search("secret", mode="lexical")

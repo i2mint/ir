@@ -18,7 +18,10 @@ tokenizer is rebuilt.
 
 Scores are SQLite's ``bm25()`` negated (higher is better); they are on a different
 scale from the ``vd`` Okapi scores, so a floor calibrated for ``lexical="bm25"`` does
-not apply to ``lexical="fts5"``.
+not apply to ``lexical="fts5"``. A search restricted to some records (a ``filter``, a
+``doc_filter``, ``surfaces``) scores them as an index of those records alone would:
+``bm25()`` counts every row of the file, so its statistics are taken again over the
+candidates (:func:`_ranked_among`).
 
 Options (``search(..., lexical_options={...})``): ``prefix`` (bool, default False: the
 last query word also matches longer words), ``match`` (``"any"``, default, or
@@ -28,6 +31,7 @@ last query word also matches longer words), ``match`` (``"any"``, default, or
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 import sqlite3
 import threading
@@ -50,23 +54,25 @@ def _stamp(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()
 
 
+def _phrases(query: str, *, prefix: bool = False) -> list[str]:
+    """The words of *query*, each as an FTS5 phrase; with ``prefix`` the last gets ``*``.
+
+    Every word is double-quoted, so user text can never be read as FTS5 syntax
+    (operators, column filters, ``NEAR``).
+    """
+    phrases = [f'"{w}"' for w in _WORD.findall(query)]
+    if prefix and phrases:
+        phrases[-1] += "*"
+    return phrases
+
+
 def match_expression(
     query: str, *, prefix: bool = False, match: str = "any"
 ) -> str | None:
-    """The FTS5 ``MATCH`` text for *query*, or ``None`` when it has no words.
-
-    Every word is double-quoted, so user text can never be read as FTS5 syntax
-    (operators, column filters, ``NEAR``). With ``prefix`` the last word gets ``*``.
-    """
+    """The FTS5 ``MATCH`` text for *query* (:func:`_phrases`), or ``None`` when it has no words."""
     if match not in _MATCH_MODES:
         raise ValueError(f"match must be one of {sorted(_MATCH_MODES)}, got {match!r}")
-    words = _WORD.findall(query)
-    if not words:
-        return None
-    terms = [f'"{w}"' for w in words]
-    if prefix:
-        terms[-1] += "*"
-    return _MATCH_MODES[match].join(terms)
+    return _MATCH_MODES[match].join(_phrases(query, prefix=prefix)) or None
 
 
 #: Bumped when the table layout changes; a file with another version is rebuilt.
@@ -277,6 +283,90 @@ def _index_for(corpus, ids, metas) -> tuple[sqlite3.Connection, threading.Lock]:
     return db, lock
 
 
+#: The constants of SQLite's ``bm25()``, which it documents as fixed.
+_K1, _B = 1.2, 0.75
+
+#: Scores are kept to 12 digits, so that rounding in the last ones cannot part two equal
+#: records, and equal records are ranked in the order they were indexed, in every search.
+_SCORE = "%.11e"
+
+
+def _idf(rows: int, hits: int) -> float:
+    """``bm25()``'s weight of a phrase that ``hits`` of ``rows`` rows hold."""
+    return max(math.log((rows - hits + 0.5) / (hits + 0.5)), 0.0) or 1e-6
+
+
+def _norm(length: int, rows: int, tokens: int) -> float:
+    """``bm25()``'s length term for a row of ``length`` tokens in an index of that size."""
+    return _K1 * (1 - _B + _B * length / (tokens / rows))
+
+
+def _varints(blob: bytes) -> list[int]:
+    """The integers of an FTS5 record (big-endian groups of 7 bits, high bit: more follow)."""
+    values, value = [], 0
+    for byte in blob:
+        value = value << 7 | byte & 0x7F
+        if byte < 0x80:
+            values.append(value)
+            value = 0
+    return values
+
+
+def _ranked_among(
+    db: sqlite3.Connection, expr: str, phrases: Sequence[str], record_ids: Sequence[str]
+) -> list[tuple[str, float]]:
+    """The records among ``record_ids`` that match ``expr``, best first, scored as if alone.
+
+    The scores are those ``bm25()`` gives in an index that never held the other rows, to the
+    12 digits that are kept, and so is their order.
+    Each phrase's ``bm25()`` in the whole index is undone, with the whole index's
+    statistics, to the number of times the phrase is in the row; the formula is then
+    applied again with the candidates' own statistics.
+    """
+    db.execute("BEGIN")  # one snapshot: another process may be syncing the file
+    try:
+        rowids = dict(db.execute("SELECT record_id, rowid FROM rec"))
+        ids = {rowids[rid]: rid for rid in record_ids if rid in rowids}
+        # FTS5's own tables: tokens per row, and [rows, tokens] of the whole index.
+        lengths = {
+            rowid: _varints(sz)[0]
+            for rowid, sz in db.execute("SELECT id, sz FROM fts_docsize")
+            if rowid in ids
+        }
+        (averages,) = db.execute("SELECT block FROM fts_data WHERE id=1").fetchone()
+        all_rows, all_tokens = (*_varints(averages), 0, 0)[:2]
+        matching = {
+            row
+            for (row,) in db.execute("SELECT rowid FROM fts WHERE fts MATCH ?", (expr,))
+        }
+        hits = {
+            phrase: db.execute(
+                "SELECT rowid, -bm25(fts) FROM fts WHERE fts MATCH ?", (phrase,)
+            ).fetchall()
+            for phrase in set(phrases)
+        }
+    finally:
+        if db.in_transaction:  # not after an error that ended it
+            db.execute("COMMIT")
+    tokens = sum(lengths.values())
+    scores = {row: 0.0 for row in ids if row in matching}
+    for phrase in phrases:  # a word given twice counts twice, as in bm25()
+        found = hits[phrase]
+        idf_all = _idf(all_rows, len(found))
+        idf = _idf(len(ids), sum(row in ids for row, _ in found))
+        for row, score in found:
+            if row not in scores:
+                continue
+            part = score / idf_all  # count * (K1 + 1) / (count + the norm there)
+            there = _norm(lengths[row], all_rows, all_tokens)
+            count = round(part * there / (_K1 + 1 - part))
+            here = _norm(lengths[row], len(ids), tokens)
+            scores[row] += idf * ((count * (_K1 + 1)) / (count + here))
+    rounded = ((row, float(_SCORE % score)) for row, score in scores.items())
+    ranked = sorted(rounded, key=lambda item: (-item[1], item[0]))
+    return [(ids[row], score) for row, score in ranked]
+
+
 def fts5_backend(
     corpus,
     ids: Sequence[str],
@@ -293,33 +383,23 @@ def fts5_backend(
     unknown = set(opts) - {"prefix", "match"}
     if unknown:
         raise ValueError(f"unknown fts5 options {sorted(unknown)}; use prefix, match")
-    expr = match_expression(
-        query, prefix=bool(opts.get("prefix", False)), match=opts.get("match", "any")
-    )
+    prefix = bool(opts.get("prefix", False))
+    expr = match_expression(query, prefix=prefix, match=opts.get("match", "any"))
     if expr is None:
         return []
     db, lock = _index_for(corpus, ids, metas)
-    everything = len(candidates) == len(ids)
+    if len(candidates) < len(ids):
+        with lock:
+            among = [ids[j] for j in candidates]
+            return _ranked_among(db, expr, _phrases(query, prefix=prefix), among)[
+                :fetch
+            ]
     with lock:
-        if everything:
-            rows = db.execute(
-                "SELECT rec.record_id, bm25(fts) AS s FROM fts JOIN rec ON rec.rowid=fts.rowid "
-                "WHERE fts MATCH ? ORDER BY s LIMIT ?",
-                (expr, fetch),
-            ).fetchall()
-        else:
-            db.execute(
-                "CREATE TEMP TABLE IF NOT EXISTS cand(record_id TEXT PRIMARY KEY)"
-            )
-            db.execute("DELETE FROM cand")
-            db.executemany(
-                "INSERT INTO cand VALUES (?)", [(ids[j],) for j in candidates]
-            )
-            rows = db.execute(
-                "SELECT rec.record_id, bm25(fts) AS s FROM fts JOIN rec ON rec.rowid=fts.rowid "
-                "WHERE fts MATCH ? AND rec.record_id IN (SELECT record_id FROM cand) "
-                "ORDER BY s LIMIT ?",
-                (expr, fetch),
-            ).fetchall()
-    current = set(ids[j] for j in candidates)  # never trust the file to equal `ids`
+        rows = db.execute(
+            f"SELECT rec.record_id, CAST(printf('{_SCORE}', bm25(fts)) AS REAL) AS s "
+            "FROM fts JOIN rec ON rec.rowid=fts.rowid "
+            "WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?",
+            (expr, fetch),
+        ).fetchall()
+    current = set(ids)  # never trust the file to equal `ids`
     return [(rid, -float(s)) for rid, s in rows if rid in current]

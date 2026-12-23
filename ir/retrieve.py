@@ -806,7 +806,10 @@ def search(
         This is ir's one seam for access control; the vocabulary of who may see what
         (users, roles, ACLs) stays with the caller, who turns it into this predicate.
         A search with a ``doc_filter`` builds its BM25 index fresh each time (the
-        cached index is keyed by data, and a predicate's answers can change). Not
+        cached index is keyed by data, and a predicate's answers can change);
+        ``lexical="fts5"`` keeps its index and takes its statistics over the records
+        left, in about 1 ms per 1000 records of the corpus (up to 15 ms when every
+        word is a very common one); scores are then the same to 12 digits. Not
         available with ``mode="grep"``, which reads files live.
     """
     if mode not in MODES:
