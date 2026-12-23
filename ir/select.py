@@ -673,7 +673,7 @@ def _default_body_loader(
         with open(path, encoding="utf-8", errors="ignore") as f:
             if redact is None:
                 return f.read(max_chars)
-            return redact(f.read())[:max_chars]
+            return (redact(f.read()) or "")[:max_chars]
 
     pointer = _pointer_of(metadata)
     if not pointer:
@@ -752,8 +752,8 @@ def package_body_loader(
             return None
         info = next(iter(scan.values()))
         if redact is not None:
-            info = redact_values(info, redact)
-            info["readme"] = info["readme"][:max_chars]
+            info = {part: redact_values(of, redact) for part, of in info.items()}
+            info["readme"] = (info["readme"] or "")[:max_chars]
         sections = []
         if "description" in parts and info["description"]:
             sections.append(f"Description: {info['description']}")

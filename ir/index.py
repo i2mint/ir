@@ -283,8 +283,8 @@ def build_registered(
     # A corpus without a folder is read first: a source that fails must not leave one,
     # which would pass for an index.
     first = in_its_folder and not registry.is_built(name)
+    inspect.signature(_build).bind(None, store=store, is_alone=True, **options)
     source = prepare(registry.source_for(name)) if first else None
-    inspect.signature(_build).bind(source, store=store, is_alone=True, **options)
     store = CorpusStore.local(name) if store is None else store
     with _one_at_a_time(store) as is_alone:
         if (

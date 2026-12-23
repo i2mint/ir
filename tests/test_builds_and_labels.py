@@ -111,6 +111,7 @@ def test_a_call_that_is_wrong_leaves_no_index(github):
 
     with pytest.raises(TypeError, match="batchsize"):
         ir.build_corpus("work", batchsize=3)
+    assert not github.asked  # (told before anything is read)
     with pytest.raises(RuntimeError):
         ir.build_registered("work", prepare=fails)
     assert not registry.is_built("work")
@@ -177,14 +178,14 @@ def test_as_many_issues_as_asked_for_when_several_scopes_hold_them(github):
     assert len(found.hits) == 8
 
 
-def test_the_records_of_one_corpus_on_one_issue_are_all_on_the_page():
-    def node(corpus, issue="acme/app#1"):
-        return {"corpus": corpus, "issue": issue}
+def test_a_note_about_an_issue_is_not_a_copy_of_it():
+    def nodes(*ids):
+        return {i: {"corpus": i[0], "issue": "acme/app#1"} for i in ids}
 
-    records = {"a:1": node("a"), "a:2": node("a"), "b:1": node("b")}
-    assert links.other_copies(records) == set()
-    del records["a:2"]
-    assert links.other_copies(records) == {"b:1"}
+    both = nodes("a:x.md", "a:y.md", "b:Acme/app#1", "c:acme/app#1")
+    assert links.other_copies(both) == {"c:acme/app#1"}
+    assert links._issue_nodes(both) == {"acme/app#1": "b:Acme/app#1"}
+    assert links._issue_nodes(nodes("a:x.md", "a:y.md")) == {"acme/app#1": "a:x.md"}
 
 
 # --- registering again ----------------------------------------------------------------------
@@ -271,6 +272,8 @@ def test_the_readme_of_a_package_is_redacted_before_it_is_cut(tmp_path):
     load = BODY_LOADERS["package"]()
     assert "ghp_" in load({"path": str(tmp_path)})
     assert "ghp_" not in load({"path": str(tmp_path)}, redact=redact_secrets)
+    assert load({"path": str(tmp_path)}, redact=str.upper).startswith("XXX")
+    assert not load({"path": str(tmp_path)}, redact=lambda text: None)
 
 
 # --- a key in a stored link -----------------------------------------------------------------
