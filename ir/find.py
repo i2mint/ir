@@ -310,7 +310,7 @@ def _github_id(url: str | None) -> str | None:
 
 
 def identity_keys(hit: "FindHit") -> set[str]:
-    """Keys under which two hits are the same thing: a local directory, a GitHub repo.
+    """Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.
 
     A package hit (its ``path``) and a repository hit (its ``local_path``, or its URL)
     share a key when the package directory is the repository's clone, or when the
@@ -326,7 +326,16 @@ def identity_keys(hit: "FindHit") -> set[str]:
     repo = _github_id(hit.link)
     if repo:
         keys.add(f"repo:{repo}")
+    issue = _ISSUE_URL.match(hit.link or "")
+    if issue:  # the same issue, held by two corpora
+        keys.add(f"issue:{issue[1]}#{issue[2]}".lower())
     return keys
+
+
+#: A GitHub issue or pull request: they share their numbers, and one URL leads to the other.
+_ISSUE_URL = re.compile(
+    r"https?://(?:www[.])?github[.]com/([^/\s]+/[^/\s]+)/(?:issues|pull)/(\d+)/?$"
+)
 
 
 def merge_same_thing(

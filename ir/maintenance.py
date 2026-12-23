@@ -39,7 +39,7 @@ from typing import Any, Callable
 
 from . import registry
 from .config import cache_dir
-from .index import build, open_corpus
+from .index import build_registered, open_corpus
 from .policy import in_downtime, is_reindex_due, resolve_policy
 
 
@@ -252,10 +252,8 @@ def maintain_corpus(
             name, False, "dry-run (would reindex)", reindex=True, synopsis=synopsis_on
         )
 
-    source = registry.source_for(name)
-    if synopsis_on:
-        source = _synopsis_wrapped(source)
-    built = build(source, full=full)
+    prepare = {"prepare": _synopsis_wrapped} if synopsis_on else {}
+    built = build_registered(name, full=full, **prepare)
     built.store.set_maintenance_state(
         {"last_maintained": now.isoformat(), "synopsis_enabled": synopsis_on}
     )

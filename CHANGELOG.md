@@ -48,6 +48,11 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
+- Two builds of one corpus at once end on what was read last: `ir build`, `ir maintain` and `build_corpus` (through the new `ir.build_registered`) read the source once no other build runs, so an older text, or a repository since turned private, does not come back ([#266](https://github.com/i2mint/ir/issues/266))
+- An issue that two corpora hold is one result of `ir find`, and one item on a page of links ([#266](https://github.com/i2mint/ir/issues/266))
+- Registering a corpus again keeps its visibility when what it reads is the same, even if its search defaults change ([#266](https://github.com/i2mint/ir/issues/266))
+- `ir discover --disclose` redacts what it reads from a file as the index of that corpus was ([#266](https://github.com/i2mint/ir/issues/266))
+- A build with a redaction also redacts the links stored by an earlier one without it ([#266](https://github.com/i2mint/ir/issues/266))
 - `search(lexical="fts5")` restricted by a `doc_filter`, a `filter` or `surfaces` scores the records left as an index of those records alone would: what was rejected no longer counts in the word statistics. Those scores change; an unrestricted search is as before ([#262](https://github.com/i2mint/ir/issues/262))
 - A corpus is open to others (by `ir visibility`, or a scope's `visibility`) only when the last full build of its index read the definition that is registered now. So one that was defined otherwise, or whose index an older ir made or Python code built from a source of its own, is its owner's until `ir build NAME` has ended; `ir visibility` marks it
 - What the exclude file names is not shown by `ir search` and `ir discover` to an `audience`, even from an index made before it was excluded; and `ir find` leaves it out before it ranks

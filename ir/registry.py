@@ -29,7 +29,7 @@ import hashlib
 import json
 import os
 import stat
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -89,8 +89,8 @@ def register(
       are rejected here (see :mod:`ir.search_defaults`).
     - ``visibility`` — the widest audience the corpus is for (``owner``, ``relay`` or
       ``public``; see :mod:`ir.visibility`). Registering a corpus again without it keeps
-      the label if nothing else changes; a labelled corpus that is redefined becomes its
-      owner's until it is labelled again. A corpus that has an index already is opened
+      the label if what is read stays the same (:func:`definition_id`); a labelled corpus
+      that is redefined becomes its owner's until it is labelled again. A corpus that has an index already is opened
       by :func:`set_visibility` only: build, then label.
 
     Entries written by older ``ir`` (none of these keys) keep working unchanged.
@@ -134,10 +134,10 @@ def register(
     saved = entries.get(name)
     before = dict(saved) if isinstance(saved, Mapping) else {}
     label = before.pop("visibility", None)
-    same = before == as_saved
+    same = bool(before) and definition_id(before) == definition_id(as_saved)
     if visibility is not None:
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
-        if opens and _is_built(name):
+        if opens and is_built(name):
             raise ValueError(
                 f"{name!r} has an index already, which may hold what another definition "
                 f"read: register it without a visibility, build it, then label it "
@@ -180,10 +180,11 @@ def set_visibility(name: str, visibility: str) -> None:
 
 def built_presets() -> list[str]:
     """The presets with a built corpus on this machine, registered or not."""
-    return [name for name in PRESETS if _is_built(name)]
+    return [name for name in PRESETS if is_built(name)]
 
 
-def _is_built(name: str) -> bool:
+def is_built(name: str) -> bool:
+    """Whether ``name`` has a folder, which its first build makes."""
     return (data_dir() / "corpora" / safe_name(name)).is_dir()
 
 
@@ -255,7 +256,7 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     :func:`source_for` gives it. So an index of an earlier definition, one that Python code
     built from a source of its own, and one that cannot be read all await a build.
     """
-    if not _is_built(name):
+    if not is_built(name):
         return False
     from .store import CorpusStore
 
@@ -341,12 +342,17 @@ def policy_for(name: str):
     return resolve_policy(get(name))
 
 
-def source_for(name: str) -> CorpusSource:
+def source_for(
+    name: str, *, withdraw: Callable[[str], None] | None = None
+) -> CorpusSource:
     """Resolve *name* to a source, auto-registering a preset if needed.
 
     When the corpus may no longer hold what it reads (:class:`ir.issues.Withheld`: a
     repository that has turned private), the index made of it stays, and is its owner's
-    until a full build of it succeeds, whatever its label.
+    until a full build of it succeeds, whatever its label. ``withdraw`` is what says so
+    of the index (default: :func:`ir.index.withdraw`, which waits for a build that runs).
+
+    To build it, :func:`ir.index.build_registered` reads it at the right time.
     """
     entry = get(name)
     if entry is None:
@@ -362,11 +368,11 @@ def source_for(name: str) -> CorpusSource:
     except (
         PermissionError
     ) as error:  # not one of a file, which says nothing of who may see it
-        from .index import withdraw
+        from . import index
         from .issues import Withheld
 
-        if isinstance(error, Withheld) and _is_built(name):
-            withdraw(name)
+        if isinstance(error, Withheld) and is_built(name):
+            (withdraw or index.withdraw)(name)
         raise
     return dataclasses.replace(source, definition=definition_id(entry))
 

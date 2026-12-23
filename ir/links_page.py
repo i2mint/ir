@@ -26,7 +26,7 @@ import re
 from collections.abc import Mapping
 from importlib.resources import files
 
-from .links import LinkGraph, link_graph, link_rank, notes_on
+from .links import LinkGraph, link_graph, link_rank, notes_on, other_copies
 
 #: How far from ``focus``, and how many items, its page goes.
 DFLT_DEPTH = 2
@@ -85,7 +85,8 @@ def page_data(
     """
     degree = {id_: len(graph.links_at(id_)) for id_ in graph.nodes}
     if focus is None:
-        ids, links = list(graph.nodes), graph.links
+        copies = other_copies(graph.nodes)
+        ids, links = [i for i in graph.nodes if i not in copies], graph.links
     else:
         around = graph.ego(focus, depth=depth, limit=limit)
         focus = around["focus"]

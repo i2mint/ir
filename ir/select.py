@@ -88,6 +88,9 @@ Selector = Callable[[Sequence[SearchHit]], list[SearchHit]]
 #: A body loader: a hit's metadata → its disclosed payload text (or ``None``).
 BodyLoader = Callable[[Mapping[str, Any]], "str | None"]
 
+#: What a text goes through before it is shown.
+Redact = Callable[[str], str]
+
 #: A resource store: ``pointer -> payload`` (ir_09 §5). Any ``Mapping`` works —
 #: a ``dol`` file/blob/URL store, an in-memory dict, etc. — so lazy disclosure
 #: (``store[pointer]``) is decoupled from local disk.
@@ -123,6 +126,9 @@ DISCLOSURE_LEVELS = ("metadata", "body", "bundled")
 
 #: Truncate a disclosed body to this many characters (a guard, not a feature).
 DFLT_MAX_BODY_CHARS = 20000
+
+#: Characters read past the cut, so that a key across it is seen whole and redacted.
+_LONGEST_SECRET = 8000
 
 # POINTER_KEYS is imported from ir.base (the data-model SSOT) and re-exported
 # here for backward compatibility with ``ir.select.POINTER_KEYS`` callers.
@@ -650,7 +656,10 @@ def _store_body_loader(store: ResourceStore) -> BodyLoader:
 
 
 def _default_body_loader(
-    metadata: Mapping[str, Any], *, max_chars: int = DFLT_MAX_BODY_CHARS
+    metadata: Mapping[str, Any],
+    *,
+    max_chars: int = DFLT_MAX_BODY_CHARS,
+    redact: Redact | None = None,
 ) -> str | None:
     """Read the body a hit's pointer names, tolerating missing/moved targets.
 
@@ -658,9 +667,16 @@ def _default_body_loader(
     package) discloses its README if present (the body), else stays ``None`` and
     leaves the directory to serve as the actionable pointer. Any I/O error
     returns ``None`` (the caller records the stale pointer); disclosure never
-    raises.
+    raises. ``redact`` is applied before the text is cut, since half a key is not
+    recognised as one.
     """
     import os
+
+    def read(path: str) -> str:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            if redact is None:
+                return f.read(max_chars)
+            return redact(f.read(max_chars + _LONGEST_SECRET))[:max_chars]
 
     pointer = _pointer_of(metadata)
     if not pointer:
@@ -670,12 +686,10 @@ def _default_body_loader(
             for cand in ("README.md", "README.rst", "README.txt"):
                 rp = os.path.join(pointer, cand)
                 if os.path.isfile(rp):
-                    with open(rp, encoding="utf-8", errors="ignore") as f:
-                        return f.read(max_chars)
+                    return read(rp)
             return None
         if os.path.isfile(pointer):
-            with open(pointer, encoding="utf-8", errors="ignore") as f:
-                return f.read(max_chars)
+            return read(pointer)
     except OSError:
         return None
     return None
@@ -812,6 +826,12 @@ def _expand_passage(
         return None, "seed_not_found"
 
 
+def _live_redactor(corpus: Any) -> Redact:
+    from .find import live_redactor
+
+    return live_redactor(corpus)
+
+
 def disclose(
     selection: Selection,
     *,
@@ -820,6 +840,7 @@ def disclose(
     store: ResourceStore | None = None,
     expand: NeighborhoodPolicy | None = None,
     corpus: Any = None,
+    redact: Redact | Mapping[str | None, Redact] | None = None,
 ) -> list[Disclosure]:
     """Reveal the payload of each selected hit at ``level`` — append-only, pure.
 
@@ -848,6 +869,10 @@ def disclose(
             or, for cross-source selections, a ``{source_name: corpus}``
             ``Mapping`` resolved per hit via ``hit.source``. Only meaningful
             with ``expand=``.
+        redact: what a file's text goes through before it is given, or one for each
+            ``hit.source``: a file never went through the redaction of the index (see
+            :func:`ir.find.live_redactor`). Not applied to what a ``store`` or a
+            ``loader`` of your own gives.
 
     Returns:
         one :class:`Disclosure` per selected hit, best-first. This is a pure
@@ -868,12 +893,12 @@ def disclose(
     if corpus is not None and expand is None:
         raise ValueError("corpus= is only meaningful together with expand=")
     if store is not None:
-        load = _store_body_loader(store)
+        load, redact = _store_body_loader(store), None
+    elif isinstance(loader, str):
+        _check_loader(loader)
+        load = BODY_LOADERS[loader]()
     elif loader is not None:
-        if isinstance(loader, str):
-            _check_loader(loader)
-            loader = BODY_LOADERS[loader]()
-        load = loader
+        load, redact = loader, None
     else:
         load = _default_body_loader
     corpus_name = None
@@ -889,10 +914,17 @@ def disclose(
         pointer = _pointer_of(meta)
         body = None
         if level in ("body", "bundled"):
-            body = load(meta)
+            clean = redact.get(hit.source) if isinstance(redact, Mapping) else redact
+            # One that gives nothing says that this corpus's files are not to be quoted.
+            read = _no_body if clean and not clean("x") else load
+            if clean and read is _default_body_loader:
+                body = read(meta, redact=clean)
+            else:
+                body = read(meta)
+                body = clean(body) if clean and body else body
             if body is None and pointer is not None:
                 meta["disclosure"] = (
-                    "file_not_read" if load is _no_body else "pointer_unreadable"
+                    "file_not_read" if read is _no_body else "pointer_unreadable"
                 )
         passage = None
         if expand is not None:
@@ -1379,6 +1411,7 @@ def discover(
         store=store,
         expand=expand,
         corpus=corpus if expand is not None else None,
+        redact=_live_redactor(corpus),
     )
     return DiscoveryResult(
         query=query,
@@ -1658,6 +1691,7 @@ def _discover_federated(
         # Resolve each hit's corpus by its source attribution — the fused
         # selection mixes sources, and sibling lookups must hit the right one.
         corpus=dict(resolved) if expand is not None else None,
+        redact={name: _live_redactor(c) for name, c in resolved},
     )
     merge_name = merge if isinstance(merge, str) else "custom"
     signals: dict[str, Any] = {

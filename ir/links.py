@@ -685,6 +685,14 @@ def _slug(name: str) -> str:
     return re.sub(r"[\s_-]+", "-", name.strip().lower())
 
 
+def other_copies(nodes: Mapping[str, dict]) -> set[str]:
+    """The nodes of an issue that another corpus holds too, where its links are."""
+    held = _issue_nodes(nodes)
+    return {
+        id_ for id_, x in nodes.items() if x.get("issue") and held[x["issue"]] != id_
+    }
+
+
 def _issue_nodes(nodes: Mapping[str, dict]) -> dict[str, str]:
     """``{issue: its node}``: an issue in several corpora has its links at the first by name."""
     return {
