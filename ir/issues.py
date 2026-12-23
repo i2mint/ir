@@ -22,6 +22,7 @@ import re
 import subprocess
 import warnings
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from itertools import islice
 from typing import Any
 
 #: ``(query, variables) -> the "data" of the answer``; raises when the answer is not whole.
@@ -79,6 +80,14 @@ class Withheld(PermissionError):
     """A repository that a corpus may not hold, or no longer: :func:`ir.registry.source_for` closes the corpus to others."""
 
 
+class ReadInPart(RuntimeError):
+    """An answer that came with errors; ``data`` is what it holds all the same."""
+
+    def __init__(self, message: str, data: Mapping[str, Any]):
+        super().__init__(message)
+        self.data = data
+
+
 class CannotBeSeen(LookupError, Withheld):
     """A repository that is not there, or that this account may not see."""
 
@@ -98,7 +107,7 @@ def issue_records(
     source, so half an answer would empty the index. Raises too for a private repository
     unless ``allow_private`` is true: so one that turns private does not add its new issues to
     a corpus that was opened to others while it was public. Both a private repository and
-    one that cannot be seen are :class:`Withheld`, on which :func:`ir.registry.source_for`
+    one that cannot be seen are :class:`Withheld`, whatever else went wrong, on which :func:`ir.registry.source_for`
     closes the corpus to others; reading them without the registry closes nothing.
     """
     ask = ask or ask_github
@@ -108,11 +117,18 @@ def issue_records(
         raise ValueError("name at least one repository, as owner/name")
     if wrong := [name for name in names if not _REPO.fullmatch(name)]:
         raise ValueError(f"not a repository's owner/name: {', '.join(wrong)}")
-    records = [
-        record
-        for name in names
-        for record in _issues_of(name, ask, allow_private=allow_private)
-    ]
+    records, failed = [], None
+    for name in names:
+        issues = _issues_of(name, ask, allow_private=allow_private)
+        try:
+            # (after a failure, only whether the others may still be read)
+            records += issues if failed is None else [*islice(issues, 1)]
+        except Withheld:
+            raise
+        except (LookupError, RuntimeError) as error:
+            failed = failed or error
+    if failed is not None:
+        raise failed
     # (a renamed repository answers to both its names)
     return list({record["id"].lower(): record for record in records}.values())
 
@@ -122,8 +138,14 @@ def _issues_of(repo: str, ask: Ask, *, allow_private: bool) -> Iterator[dict[str
     owner, name = repo.split("/")
     after, more, seen, n_read = None, True, set(), 0
     while more:
-        found = ask(_QUERY, {"owner": owner, "name": name, "after": after}) or {}
-        found = found.get("repository")
+        failed = None
+        try:
+            found = ask(_QUERY, {"owner": owner, "name": name, "after": after})
+        except ReadInPart as error:
+            found, failed = error.data, error
+        found = (found or {}).get("repository")
+        if failed and (allow_private or not (found or {}).get("isPrivate")):
+            raise failed
         if not found:
             raise CannotBeSeen(
                 f"{repo}: no such repository, or this account cannot see it"
@@ -203,16 +225,12 @@ def _record(issue: Mapping[str, Any], repo: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
-def _is_not_there(answer: str) -> bool:
+def _is_not_there(said: Mapping[str, Any]) -> bool:
     """Whether GitHub answered that there is no such repository, on which `gh` fails like on any error."""
-    try:
-        said = json.loads(answer)
-        return said["data"]["repository"] is None and any(
-            error["type"] == "NOT_FOUND" and error["path"] == ["repository"]
-            for error in said["errors"]
-        )
-    except (ValueError, KeyError, TypeError):
-        return False
+    return (said.get("data") or {}).get("repository") is None and any(
+        error.get("type") == "NOT_FOUND" and error.get("path") == ["repository"]
+        for error in said.get("errors") or ()
+    )
 
 
 def ask_github(query: str, variables: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -236,8 +254,15 @@ def ask_github(query: str, variables: Mapping[str, Any]) -> Mapping[str, Any]:
         ) from None
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"GitHub gave no answer in {_TIMEOUT} s") from None
-    if done.returncode and _is_not_there(done.stdout):
+    try:
+        said = json.loads(done.stdout)
+        said["data"]  # an answer, not some other page
+    except (ValueError, KeyError, TypeError):
+        said = {}
+    if _is_not_there(said):
         return {"repository": None}
-    if done.returncode:  # also when only a part could be read
-        raise RuntimeError(f"GitHub could not be read: {done.stderr.strip()[:500]}")
-    return json.loads(done.stdout)["data"]
+    data = said.get("data") or {}
+    if done.returncode or said.get("errors") or not data or None in data.values():
+        why = done.stderr.strip()[:500] or "its answer is not whole"
+        raise ReadInPart(f"GitHub could not be read: {why}", data)
+    return data

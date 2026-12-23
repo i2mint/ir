@@ -2,6 +2,7 @@
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import os
 import subprocess
@@ -1478,12 +1479,27 @@ def test_what_a_killed_build_stored_as_it_is_keeps_the_corpus_closed(world, monk
     _build(source)
     assert any(key in h.text for h in ir.search("blog", "tea", mode="lexical"))
     assert visibility_of("blog") == "owner"
-
-
-def test_an_index_that_an_older_ir_stored_as_it_is_is_closed(world):
-    notes = [{"id": "blog-2", "text": "more notes on tea"}]
-    _build(ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes), redact=None)
     store = ir.store.CorpusStore.local("blog")
-    definition = ir.registry.definition_id(ir.registry.get("blog"))
-    store.set_config({**store.get_config(), "definition": definition})
+    for name, entry in list(store.ledger_items()):  # nor is an entry that does not say
+        store.set_ledger_entry(name, {k: v for k, v in entry.items() if k != "redact_id"})
+    _build(source)
     assert visibility_of("blog") == "owner"
+
+
+def test_an_index_of_an_older_ir_is_closed_until_it_is_built(world):
+    """It called itself what the registry defines also with some text stored as it is."""
+    key = "AKIA" + "Q7ZX4M2N8P5R1T6W"
+    notes = [{"id": "blog-tea", "text": "notes on tea"}]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+    _build(source)
+    notes.append({"id": "blog-key", "text": f"notes on tea with {key}"})
+    _build(source, redact=None)
+    store = ir.store.CorpusStore.local("blog")
+    entry = ir.registry.get("blog")
+    read = {k: entry[k] for k in ("kind", "params", "strategy", "storage") if entry.get(k)}
+    digest = hashlib.sha256(json.dumps(read, sort_keys=True, default=repr).encode()).hexdigest()[:16]
+    store.set_config({**store.get_config(), "definition": digest, "redact": "default"})
+    assert visibility_of("blog") == "owner"
+    _build(source)
+    assert visibility_of("blog") == "public"
+    assert not any(key in h.text for h in ir.search("blog", "tea", mode="lexical", audience="public"))

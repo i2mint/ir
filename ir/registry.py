@@ -241,6 +241,8 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     read = {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
     if isinstance(read.get("params"), Mapping):
         read["params"] = _located(read["params"])
+    # An older ir also left its digest in an index with text stored as it is: this one differs.
+    read["holds"] = "redacted"
     return hashlib.sha256(
         json.dumps(read, sort_keys=True, default=repr).encode("utf-8")
     ).hexdigest()[:16]
@@ -259,8 +261,6 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
 
     try:
         config = CorpusStore.local(name).get_config()
-        if config.get("redact", "default") is None:  # some of it is stored as it was
-            return True
         return config.get("definition") != definition_id(entry)
     except Exception:  # whatever is wrong with it, it is not known
         return True

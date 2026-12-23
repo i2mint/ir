@@ -602,8 +602,7 @@ def _build(
     # Text stored as it is, on the word of whoever called this build, is not that: an
     # entry of the registry always reads as redacted.
     is_redacted = all(
-        entry.get("redact_id", DEFAULT_REDACT_ID) is not None
-        for _k, entry in store.ledger_items()
+        entry.get("redact_id") is not None for _k, entry in store.ledger_items()
     )
     if source.definition and is_whole and is_redacted:
         config["definition"] = source.definition
