@@ -43,6 +43,7 @@ from .eval import DFLT_CALIB_SENSITIVITY_WEIGHT
 from .index import build_registered, open_corpus
 from .rerank import weights_tag
 from .sources import check_front_matter_keys
+from .text_files import describe_skipped
 
 
 def _empty_corpus_msg(name) -> str:
@@ -284,7 +285,8 @@ def visibility(name=None, level=None):
 def build(name, *, embedder=None, full=True):
     """Build or incrementally update a registered (or preset) corpus."""
     corpus = build_registered(name, embedder=embedder, full=full)
-    return f"built {name!r}: {len(corpus)} records (embedder {corpus.embedder_id})"
+    out = f"built {name!r}: {len(corpus)} records (embedder {corpus.embedder_id})"
+    return f"{out}\n{describe_skipped(corpus.skipped)}" if corpus.skipped else out
 
 
 @_report_embedder_errors
@@ -903,7 +905,9 @@ def maintain(name=None, *, all=False, dry_run=False):
 
     With a name, maintains that corpus; with --all (or no name), every registered
     corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
-    due. --dry-run reports what would run without doing it.
+    due. A file that cannot be read is named and skipped, and the run still succeeds; when
+    most files of a corpus cannot be, that corpus failed. --dry-run reports what would run
+    without doing it.
     """
     from .maintenance import MaintenanceBusy, maintain as _maintain, single_run
 

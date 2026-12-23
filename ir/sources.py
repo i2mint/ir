@@ -457,6 +457,10 @@ class CorpusSource:
     ) -> "CorpusSource":
         """A directory tree of text files as a corpus (lazy ``dol`` scope).
 
+        A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
+        what was indexed of it before stays: see :class:`ir.text_files.ReadableTexts`
+        (kept as ``source.scope``) and its ``failures``. When most cannot be, the build fails.
+
         ``metadata_keys`` names the fields of each file's front matter to keep as
         metadata a search can filter on: ``"tags"``, ``"description=about"`` (renamed)
         or ``"url=https://example.org/{name}"`` (a pattern); see
@@ -467,6 +471,8 @@ class CorpusSource:
         and the whole file as ``text``.
         """
         import dol
+
+        from .text_files import ReadableTexts
 
         # Absolute, so the ``path`` stored for mode='grep' does not depend on the
         # working directory the corpus was built from.
@@ -479,7 +485,7 @@ class CorpusSource:
                 return False
             return not (exclude and exclude(k))
 
-        scope = dol.filt_iter(store, filt=predicate)
+        scope = ReadableTexts(dol.filt_iter(store, filt=predicate), root=root)
 
         if metadata_keys or id_key:
             return cls._from_front_matter(
@@ -509,14 +515,14 @@ class CorpusSource:
     ) -> "CorpusSource":
         """:meth:`from_files` with fields of the files' front matter (``files``: which)."""
         from .front_matter import lift, split_front_matter
+        from .text_files import FrontMatterTexts
 
         if not isinstance(metadata_keys, str):
             metadata_keys = tuple(metadata_keys)
         names = check_front_matter_keys(metadata_keys)
         scope: dict[str, dict] = {}
         where: dict[str, str] = {}
-        for rel in sorted(files):
-            text = files[rel]
+        for rel, text in sorted(files.items()):
             fields, _ = split_front_matter(text)
             named = fields.get(id_key) if id_key else None
             if isinstance(named, list):
@@ -538,7 +544,7 @@ class CorpusSource:
         kwargs.setdefault("change_signal", records_change_signal(metadata_keys=kept))
         return cls(
             name=name,
-            scope=scope,
+            scope=FrontMatterTexts(scope, texts=files),
             indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
             metadata_of=lambda aid, raw: {k: raw[k] for k in kept if k in raw},
             **kwargs,

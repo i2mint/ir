@@ -22,7 +22,7 @@ import json
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -173,6 +173,9 @@ class Corpus:
     strategy applied to the indexed text (e.g. ``Fields(normalize=fold_text)``),
     or ``None``. :func:`ir.retrieve.search` applies it to every query, so folded
     text is matched by a folded query.
+
+    ``skipped`` is ``{name: reason}`` for the files that the build which made this object
+    could not read (empty for a corpus that was opened, not built).
     """
 
     name: str
@@ -180,6 +183,7 @@ class Corpus:
     embedder: Callable
     embedder_id: str
     query_normalize: Callable[[str], str] | None = None
+    skipped: Mapping[str, str] = field(default_factory=dict)
 
     def search(self, query, **kwargs):
         """Search this corpus for *query*.
@@ -211,7 +215,10 @@ def build(
     ----------
     store : the persistence backend (default: file-backed under XDG data dir).
     embedder : override the source's embedder spec.
-    full : when True (default), prune artifacts no longer in the source.
+    full : when True (default), prune artifacts no longer in the source. What was indexed
+        of a file that cannot be read now stays until it can be or is gone (unless the
+        embedder changed). When the registered definition changed too, the corpus is its
+        owner's until then, whatever its label.
     batch_size : embedding batch size. Artifacts are embedded and written every few
         batches, so a build that is killed, or whose source raises, is continued by the
         next one (all at the end when the embedder or the normalizer changed, which
@@ -640,10 +647,6 @@ def _build(
             write(changed)
             changed, n_waiting = {}, 0
 
-    # A scope may name artifacts it could not read this time (a document that failed to
-    # extract): their earlier records stay until they are gone from the source.
-    seen |= set(getattr(source.scope, "held", ()))
-
     write(changed)
 
     if scrub or held.get("unfinished"):
@@ -652,9 +655,38 @@ def _build(
         # search rebuilds it.
         drop_lexical_index(store.index_dir)
 
+    # A scope may name what it could not read this time (a document that failed to
+    # extract, a file that is not UTF-8), by artifact id or by path.
+    held_ids = set(getattr(source.scope, "held", ()))
+    held_paths = set(getattr(source.scope, "held_paths", ()))
+    if redact:  # as they are stored
+        held_paths = {
+            redact_values({"path": p}, redact, by_key=by_key)["path"]
+            for p in held_paths
+        }
+
+    def is_held(entry) -> bool:
+        """Whether ``entry``, which this build did not see, is of a file it could not read.
+
+        Its records stay until the file is read again or gone. Not those of another
+        embedder: the vectors of two cannot be searched together.
+        """
+        if entry.get("embedder_id", held.get("embedder_id")) != emb_id:
+            return False
+        return entry.get("artifact_id") in held_ids or any(
+            store.meta[rid].get("metadata", {}).get("path") in held_paths
+            for rid in (entry.get("record_ids", []) if held_paths else [])
+            if rid in stored_ids
+        )
+
     if full:
         for key, entry in store.ledger_items():
-            if entry.get("artifact_id") not in seen:
+            if entry.get("artifact_id") in seen:
+                continue
+            if is_held(entry):
+                # What an earlier definition let in cannot be compared with the file.
+                is_whole = is_whole and not is_redefined
+            else:
                 mark_unfinished()
                 for rid in entry.get("record_ids", []):
                     store.delete_record(rid)
@@ -686,7 +718,8 @@ def _build(
         config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
-    return Corpus(source.name, store, emb, emb_id, query_normalize)
+    skipped = dict(getattr(source.scope, "failures", {}))
+    return Corpus(source.name, store, emb, emb_id, query_normalize, skipped)
 
 
 def _resolve_query_normalize(normalize, *, name: str):

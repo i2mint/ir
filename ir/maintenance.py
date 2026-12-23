@@ -26,13 +26,16 @@ it writes a definition and exits, so the executor is still cron / launchd::
 Because a scheduled run has nobody watching it, :func:`maintain` is fault-isolated
 per corpus: one corpus failing is recorded on its own result and the sweep carries
 on, rather than aborting and leaving the corpora after it silently unmaintained.
+Within a corpus of files, one that cannot be read is skipped and named on the result;
+that is not a failure, unless most of them cannot be.
 """
 
 from __future__ import annotations
 
 import os
 from contextlib import contextmanager
-from dataclasses import dataclass, replace as dc_replace
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace as dc_replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -41,6 +44,7 @@ from . import registry
 from .config import cache_dir
 from .index import build_registered, open_corpus
 from .policy import in_downtime, is_reindex_due, resolve_policy
+from .text_files import describe_skipped
 
 
 #: A lock older than this is assumed to belong to a run that was killed rather
@@ -183,6 +187,8 @@ class MaintenanceResult:
     synopsis: bool = False
     records: int | None = None
     error: str | None = None
+    #: ``{name: reason}`` of the files that could not be read; the rest is indexed.
+    skipped: Mapping[str, str] = field(default_factory=dict)
 
     def __str__(self) -> str:
         if self.error:
@@ -195,7 +201,8 @@ class MaintenanceResult:
         ]
         what = "+".join(bits) or "-"
         recs = f", {self.records} records" if self.records is not None else ""
-        return f"{self.name}: {verb} [{what}] ({self.reason}){recs}"
+        files = f"; {describe_skipped(self.skipped)}" if self.skipped else ""
+        return f"{self.name}: {verb} [{what}] ({self.reason}){recs}{files}"
 
 
 def _now(now: datetime | None) -> datetime:
@@ -258,7 +265,13 @@ def maintain_corpus(
         {"last_maintained": now.isoformat(), "synopsis_enabled": synopsis_on}
     )
     return MaintenanceResult(
-        name, True, "reindexed", reindex=True, synopsis=synopsis_on, records=len(built)
+        name,
+        True,
+        "reindexed",
+        reindex=True,
+        synopsis=synopsis_on,
+        records=len(built),
+        skipped=built.skipped,
     )
 
 
