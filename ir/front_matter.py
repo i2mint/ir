@@ -20,7 +20,8 @@ the fields a corpus keeps, renamed or put into a pattern:
 {'tags': ['knots', 'sails, big'], 'description': 'Ropes: strong ones.', 'url': 'https://example.org/acme/rope'}
 
 It reads the flat part of YAML that people write by hand, and more kindly than YAML
-does: a value may hold ``: `` or start with a backtick. Nested mappings are not read.
+does: a value may hold ``: `` or start with a backtick. Whole numbers are numbers; a
+decimal stays text, since ``1.10`` is as often a version. A nested mapping is not read.
 """
 
 from __future__ import annotations
@@ -34,6 +35,10 @@ _BLOCK_MARKS = frozenset({"", ">", ">-", ">+", "|", "|-", "|+"})
 _ITEM = re.compile(r"^\s*-\s+(.*)$")
 _INTEGER = re.compile(r"-?(?:0|[1-9]\d{0,17})")
 _LIST_ITEM = re.compile(r"""\s*("[^"]*"|'(?:[^']|'')*'|[^,]*)\s*(?:,|$)""")
+_MAPPING = re.compile(r"^\s+[A-Za-z_][\w-]*:(?:\s|$)")
+_QUOTED = re.compile(r"""("[^"]*"|'(?:[^']|'')*')(?:\s+#.*)?$""")
+_BRACKETED = re.compile(r"(\[.*\])(?:\s+#[^\]]*)?$")
+_BARE = re.compile(r"(.*?)(?:\s+#.*)?$")
 _PLACE = re.compile(r"\{([A-Za-z_][\w-]*)\}")
 _CONSTANTS = {"true": True, "false": False, "null": None, "~": None}
 
@@ -48,6 +53,16 @@ def unquote(value: str) -> str:
     return v
 
 
+def _uncommented(value: str) -> str:
+    """``value`` without a trailing `` # comment``; a ``#`` inside quotes or a word stays.
+
+    >>> _uncommented("12 # a dozen"), _uncommented('"a # b" # c'), _uncommented("x#y")
+    ('12', '"a # b"', 'x#y')
+    """
+    m = _QUOTED.match(value) or _BRACKETED.match(value) or _BARE.match(value)
+    return m.group(1).strip() if m else value.strip()
+
+
 def _scalar(value: str) -> Any:
     v = value.strip()
     if v.lower() in _CONSTANTS:
@@ -55,15 +70,31 @@ def _scalar(value: str) -> Any:
     return int(v) if _INTEGER.fullmatch(v) else unquote(v)
 
 
+def _items(lines: Iterable[str]) -> list[str] | None:
+    """The items of a block list, each with the lines that continue it; else ``None``."""
+    items: list[str] = []
+    for line in lines:
+        if m := _ITEM.match(line):
+            items.append(_uncommented(m.group(1)))
+        elif items:
+            items[-1] += " " + line.strip()
+        else:
+            return None
+    return items
+
+
 def _value(first: str, more: list[str]) -> Any:
     """What a key holds: ``first`` is the rest of its line, ``more`` the lines under it."""
-    lines = [line for line in more if line.strip()]
-    if first in _BLOCK_MARKS:
-        items = [_ITEM.match(line) for line in lines]
-        if first == "" and items and all(items):
-            return [_scalar(m.group(1)) for m in items]
-        return " ".join(line.strip() for line in lines) if lines else None
-    whole = " ".join([first, *(line.strip() for line in lines)])
+    if first in _BLOCK_MARKS and first:  # a text: a ``#`` in it is no comment
+        return " ".join(line.strip() for line in more if line.strip()) or None
+    lines = [x for x in more if x.strip() and not x.lstrip().startswith("#")]
+    first = "" if first.startswith("#") else first
+    if not first:
+        if not lines or _MAPPING.match(lines[0]):  # empty, or nested: not read
+            return None
+        if (items := _items(lines)) is not None:
+            return [_scalar(item) for item in items]
+    whole = _uncommented(" ".join([first, *(line.strip() for line in lines)]).strip())
     if whole.startswith("[") and whole.endswith("]"):
         found = (m.group(1) for m in _LIST_ITEM.finditer(whole[1:-1]))
         return [_scalar(item) for item in found if item.strip()]
@@ -78,8 +109,9 @@ def _as_written(lines: Iterable[str]) -> dict[str, tuple[str, list[str]]]:
         line = line.rstrip()
         is_under = line[:1] in (" ", "\t", "") or _ITEM.match(line)
         if m := None if is_under else _KEY.match(line):
-            key = m.group(1)
-            found[key] = (m.group(2).strip(), [])
+            key = m.group(1) if m.group(1) not in found else None  # the first counts
+            if key:
+                found[key] = (m.group(2).strip(), [])
         elif is_under and key is not None:
             found[key][1].append(line)
         else:  # a comment, or something this does not read

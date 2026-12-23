@@ -12,7 +12,7 @@ Presets map to :class:`~ir.sources.CorpusSource` constructors:
 - ``reports``  → :meth:`CorpusSource.from_md_reports`
 - ``sessions`` → :meth:`CorpusSource.from_claude_sessions`
 - ``files``    → :meth:`CorpusSource.from_files` (needs ``root``; optional
-  ``pattern``)
+  ``pattern`` / ``metadata_keys`` / ``id_key``)
 - ``records``  → :meth:`CorpusSource.from_records` (needs ``fetcher``, a
   ``"module:attr"`` reference; optional ``metadata_keys`` / ``id_key`` /
   ``text_key``) — the seam for a corpus whose records another package owns

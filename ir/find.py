@@ -365,6 +365,12 @@ def _unique(xs: Iterable[Any]) -> tuple:
     return tuple(dict.fromkeys(x for x in xs if x))
 
 
+def _location(paths: Iterable[str]) -> str | None:
+    """Where a thing is: its folder when one is known, not a file that describes it."""
+    paths = list(paths)
+    return next((p for p in paths if os.path.isdir(p)), paths[0] if paths else None)
+
+
 def _combine(group: Sequence[FindHit]) -> FindHit:
     """One result from same-thing hits: best hit first, fields filled from the rest."""
     if len(group) == 1:
@@ -384,7 +390,7 @@ def _combine(group: Sequence[FindHit]) -> FindHit:
         title=best.title,
         description=next((h.description for h in group if h.description), ""),
         link=next((h.link for h in group if h.link), None),
-        local_path=next((h.local_path for h in group if h.local_path), None),
+        local_path=_location(h.local_path for h in group if h.local_path),
         score=best.score,
         source=best.source,
         ids=_unique(i for h in group for i in (h.ids or (h.id,))),
@@ -475,6 +481,13 @@ def live_redactor(corpus: Any) -> Callable[[str], str]:
     return redact_secrets if used == "default" else lambda text: ""
 
 
+def _as_text(value: Any) -> str:
+    """A metadata value as text to show: a year is not a string, nor is a list of words."""
+    if isinstance(value, (list, tuple)):
+        return ", ".join(map(str, value))
+    return "" if value is None else str(value)
+
+
 def to_find_hit(
     disclosure: Any,
     *,
@@ -491,11 +504,11 @@ def to_find_hit(
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
     local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
-    link = next((meta[k] for k in LINK_KEYS if meta.get(k)), None)
+    link = next((str(meta[k]) for k in LINK_KEYS if meta.get(k)), None)
     # An agent or skill file says what it is in its frontmatter; the matched chunk
     # is only where the query's words were.
     description = (
-        meta.get("description")
+        _as_text(meta.get("description"))
         or (redact(_file_description(local)) if read_files else "")
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )

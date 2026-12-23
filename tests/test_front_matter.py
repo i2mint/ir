@@ -92,7 +92,73 @@ def test_two_files_of_one_id_are_an_error(shelf):
         _source(shelf)
 
 
-@pytest.mark.parametrize("key", ["path", "text=about", "filename=name"])
+def test_an_id_is_one_value_and_zero_is_one(shelf):
+    (shelf / "plain.md").write_text("---\nname: 0\n---\nPaint.\n")
+    assert "0" in _source(shelf).scope
+    with pytest.raises(ValueError, match="oar.md is a list|rope.md is a list"):
+        _source(shelf, id_key="tags")
+
+
+def test_one_bare_string_is_not_a_list_of_keys(shelf):
+    with pytest.raises(TypeError, match="bare string"):
+        _source(shelf, metadata_keys="name")
+
+
+def test_keys_may_come_from_a_generator(shelf):
+    source = _source(shelf, metadata_keys=(k for k in KEYS))
+    assert source.metadata_of("acme/oar", source.scope["acme/oar"])["stars"] == 3
+
+
+@pytest.mark.parametrize("about", ["2024", "true", "[a, b]"])
+def test_a_description_that_is_no_text_is_shown_as_text(shelf, about):
+    (shelf / "oar.md").write_text(
+        f"---\nname: x\nabout: {about}\nurl: 7\n---\nAn oar.\n"
+    )
+    corpus = _built(_source(shelf, metadata_keys=["description=about", "url"]))
+    scopes = {"s": Scope("s", ("shelf",), mode="lexical")}
+    found = find(
+        "oar", scopes=scopes, scope="s", log=None, open_corpus=lambda n: corpus
+    )
+    assert (found.outcome, found.hits[0].link) == ("hits", "7")
+    assert found.hits[0].description == {"true": "True", "[a, b]": "a, b"}.get(
+        about, about
+    )
+
+
+def test_a_store_follows_keys_and_files(shelf, tmp_path):
+    from ir.store import CorpusStore
+
+    store = CorpusStore.memory()
+
+    def ids(keys, filter):
+        corpus = ir.build(_source(shelf, metadata_keys=keys), store=store)
+        return {
+            h.artifact_id
+            for h in ir.search(corpus, "boat", mode="lexical", filter=filter)
+        }
+
+    assert ids(["stars"], {"stars": 3}) == {"acme/oar"}
+    assert ids(["grade=stars"], {"stars": 3}) == set()
+    assert ids(["grade=stars"], {"grade": 3}) == {"acme/oar"}
+    (shelf / "oar.md").rename(tmp_path / "oar.md")
+    assert ids(["grade=stars"], {"grade": 3}) == set()
+
+
+def test_a_merged_result_is_located_by_its_folder(tmp_path):
+    from ir.find import FindHit, merge_same_thing
+
+    (tmp_path / "card.md").write_text("x")
+    link = "https://github.com/acme/rope"
+    hits = [
+        FindHit(id="acme/rope", kind="files", title="rope", link=link, local_path=str(p),
+                source=s, score=1.0)
+        for s, p in [("cards", tmp_path / "card.md"), ("packages", tmp_path)]
+    ]  # fmt: skip
+    [merged] = merge_same_thing(hits)
+    assert merged.local_path == str(tmp_path)
+
+
+@pytest.mark.parametrize("key", ["path", "text=about", "filename=name", "local_path"])
 def test_a_field_cannot_take_the_place_of_the_file(shelf, key):
     with pytest.raises(ValueError, match="another name"):
         _source(shelf, metadata_keys=[key])
@@ -166,6 +232,16 @@ def test_no_front_matter_leaves_the_text_as_it_is(text):
         ("k: one\n  two", "one two"),
         ("k: http://example.org/#x", "http://example.org/#x"),
         ("k:", None),
+        ("k: [a, b] # two", ["a", "b"]),
+        ("k: 12 # a dozen", 12),
+        ("k: 'a # b' # c", "a # b"),
+        ("k: a#b", "a#b"),
+        ("k: # nothing", None),
+        ("k:\n  - a\n  # why\n  - b # c", ["a", "b"]),
+        ("k:\n  - a long\n    item\n  - b", ["a long item", "b"]),
+        ("k: >\n  issue #4 and # 5\n  too", "issue #4 and # 5 too"),
+        ("k:\n  a: 1\n  b: 2", None),
+        ("k: first\nk: second", "first"),
     ],
 )
 def test_values(line, value):

@@ -243,6 +243,25 @@ def resolve_fetcher(fetcher: Any) -> Callable[[], list]:
         ) from e
 
 
+#: Names a front matter field cannot be kept under: they say where a file is, what it holds.
+RESERVED_FIELDS = frozenset({"path", "filename", "local_path", "skill_path", "text"})
+
+
+def check_front_matter_keys(metadata_keys: Iterable[str]) -> list[str]:
+    """The names ``metadata_keys`` keep fields under; raises when one cannot be used."""
+    from .front_matter import lifted_names
+
+    if isinstance(metadata_keys, str):
+        raise TypeError("metadata_keys is a sequence of keys, not a bare string")
+    names = lifted_names(metadata_keys)
+    if taken := RESERVED_FIELDS & set(names):
+        raise ValueError(
+            f"metadata_keys: {sorted(taken)} say where a file is and what it holds; "
+            f"give the field another name (e.g. 'where=path')"
+        )
+    return names
+
+
 #: Fields a tool record may carry its parameter schema under, in lookup order:
 #: fastmcp's ``parameters``, the MCP wire format's ``inputSchema``, and the
 #: Anthropic API's ``input_schema``.
@@ -444,8 +463,8 @@ class CorpusSource:
         :mod:`ir.front_matter`. ``id_key`` names the one that is the artifact's id
         (default, and for a file without it: its path under ``root``). Two files of one
         id are an error. With either, the files are read when the source is made, and a
-        ``strategy`` such as :class:`~ir.strategy.Fields` reads those fields by name,
-        the whole file as ``text`` and what follows the front matter as ``body``.
+        ``strategy`` such as :class:`~ir.strategy.Fields` reads by name the fields kept,
+        and the whole file as ``text``.
         """
         import dol
 
@@ -467,7 +486,7 @@ class CorpusSource:
                 root,
                 scope,
                 name=name or root.name,
-                metadata_keys=tuple(metadata_keys or ()),
+                metadata_keys=metadata_keys or (),
                 id_key=id_key,
                 strategy=strategy,
                 **kwargs,
@@ -489,38 +508,34 @@ class CorpusSource:
         cls, root, files, *, name, metadata_keys, id_key, strategy, **kwargs
     ) -> "CorpusSource":
         """:meth:`from_files` with fields of the files' front matter (``files``: which)."""
-        from .front_matter import lift, lifted_names, split_front_matter
+        from .front_matter import lift, split_front_matter
 
-        names = lifted_names(metadata_keys)
-        if taken := {"path", "filename", "text", "body"} & set(names):
-            raise ValueError(
-                f"metadata_keys: {sorted(taken)} say where a file is and what it holds; "
-                f"give the field another name (e.g. 'where=path')"
-            )
+        if not isinstance(metadata_keys, str):
+            metadata_keys = tuple(metadata_keys)
+        names = check_front_matter_keys(metadata_keys)
         scope: dict[str, dict] = {}
+        where: dict[str, str] = {}
         for rel in sorted(files):
             text = files[rel]
-            fields, body = split_front_matter(text)
-            aid = str((id_key and fields.get(id_key)) or rel)
-            if aid in scope:
+            fields, _ = split_front_matter(text)
+            named = fields.get(id_key) if id_key else None
+            if isinstance(named, list):
+                raise ValueError(f"the {id_key!r} of {rel} is a list, not an id")
+            aid = str(rel if named in (None, "") else named)
+            if aid in where:
                 raise ValueError(
-                    f"two files have the id {aid!r}: {scope[aid]['filename']} and "
-                    f"{os.path.basename(rel)} (id_key={id_key!r})"
+                    f"two files have the id {aid!r}: {where[aid]} and {rel} "
+                    f"(id_key={id_key!r})"
                 )
+            where[aid] = rel
             scope[aid] = {
                 **lift(fields, metadata_keys),
                 "path": str(root / rel),
                 "filename": os.path.basename(rel),
                 "text": text,
-                "body": body,
             }
         kept = ("path", "filename", *names)
-        kwargs.setdefault(
-            "change_signal",
-            records_change_signal(
-                metadata_keys=kept, read_keys=getattr(strategy, "reads", ())
-            ),
-        )
+        kwargs.setdefault("change_signal", records_change_signal(metadata_keys=kept))
         return cls(
             name=name,
             scope=scope,
