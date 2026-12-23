@@ -148,7 +148,7 @@ def test_a_repository_that_turned_private_adds_nothing(github, world, monkeypatc
     github.pages["acme/app"][1].append(_issue(4, "Umbrella plan", parent=_end("acme/plans#4", private=True)))
     with pytest.raises(PermissionError, match="--allow-private"):
         cli.build("work")
-    ids = [node.partition(":")[2] for node in link_graph("work", audience="public").nodes]
+    ids = [node.partition(":")[2] for node in link_graph("work").nodes]
     assert "acme/app#1" in ids and not {"acme/app#4", "acme/plans#4"} & set(ids)
     cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light", allow_private=True)
     cli.build("work")
@@ -156,6 +156,140 @@ def test_a_repository_that_turned_private_adds_nothing(github, world, monkeypatc
     assert visibility_of("work") == "owner"  # another definition: to be labelled again
     with pytest.raises(ValueError, match="--allow-private"):
         cli.register("other", "files", root=".", allow_private=True)
+
+
+@pytest.mark.parametrize("gone", ["private", "not to be seen"])
+def test_a_repository_that_turned_private_closes_its_corpus(github, world, monkeypatch, gone):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+    pages = dict(github.pages)
+    if gone == "private":
+        github.private = ["acme/app"]
+    else:
+        del github.pages["acme/app"]
+    with pytest.raises(PermissionError):
+        cli.build("work")
+    assert visibility_of("work") == "owner"
+    with pytest.raises(LookupError):
+        ir.search("work", "offline", mode="lexical", audience="public")
+    assert not link_graph(audience="public").nodes
+    assert ir.search("work", "offline", mode="lexical")  # its owner's still
+    with pytest.raises(ValueError, match="build it"):
+        registry.set_visibility("work", "public")
+    github.private, github.pages = [], pages
+    cli.build("work")
+    assert visibility_of("work") == "public"
+
+
+def test_an_answer_that_fails_for_another_reason_closes_nothing(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+
+    def down(*_):
+        raise RuntimeError("GitHub does not answer")
+
+    monkeypatch.setattr("ir.issues.ask_github", down)
+    with pytest.raises(RuntimeError, match="does not answer"):
+        cli.build("work")
+    assert visibility_of("work") == "public"
+
+
+@pytest.mark.parametrize("first", [LookupError("switched off"), RuntimeError("HTTP 502")])
+def test_a_private_repository_after_one_that_fails_closes_the_corpus(github, world, monkeypatch, first):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app,acme/tool", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+
+    def ask(query, variables):
+        if variables["name"] == "app":
+            raise first
+        return github(query, variables)
+
+    monkeypatch.setattr("ir.issues.ask_github", ask)
+    with pytest.raises(type(first), match=str(first)):
+        cli.build("work")
+    assert visibility_of("work") == "public"
+    github.private = ["acme/tool"]
+    with pytest.raises(PermissionError, match="acme/tool is private"):
+        cli.build("work")
+    assert visibility_of("work") == "owner"
+
+
+def test_a_private_repository_in_an_answer_with_errors_closes_the_corpus(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+    answer = {
+        "data": {"repository": {"nameWithOwner": "acme/app", "isPrivate": False}},
+        "errors": [{"type": "FORBIDDEN", "path": ["repository", "issues", "nodes", 0, "parent"], "message": "no"}],
+    }
+
+    def run(command, **kw):
+        return subprocess.CompletedProcess(command, 1, stdout=json.dumps(answer), stderr="gh: no")
+
+    monkeypatch.setattr("ir.issues.ask_github", ask_github)
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="gh: no"):
+        cli.build("work")
+    assert visibility_of("work") == "public"
+    answer["data"]["repository"]["isPrivate"] = True
+    with pytest.raises(PermissionError, match="acme/app is private"):
+        cli.build("work")
+    assert visibility_of("work") == "owner"
+    with pytest.raises(RuntimeError, match="gh: no"):  # half of what it may hold is not read as all
+        issue_records("acme/app", allow_private=True)
+
+
+def test_a_repository_that_gh_does_not_find_closes_its_corpus(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+    monkeypatch.setattr("ir.issues.ask_github", ask_github)
+    error = {"type": "RATE_LIMITED", "path": ["repository"], "message": "Slow down"}
+    answer = {"data": {"repository": None}, "errors": [error]}
+
+    def run(command, **kw):  # as gh does: the answer, a message, and a failure
+        return subprocess.CompletedProcess(command, 1, stdout=json.dumps(answer), stderr="gh: " + error["message"])
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="Slow down"):
+        cli.build("work")
+    assert visibility_of("work") == "public"
+    error.update(type="NOT_FOUND", message="Could not resolve to a Repository with the name 'acme/app'.")
+    with pytest.raises(LookupError, match="acme/app: no such repository"):
+        cli.build("work")
+    assert visibility_of("work") == "owner"
+
+
+def test_a_corpus_that_was_never_built_gets_no_index_when_it_is_refused(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    github.private = ["acme/app"]
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    with pytest.raises(PermissionError):
+        cli.build("work")
+    assert not [path for path in world.rglob("*") if path.name == "work"]
+
+
+def test_a_file_that_may_not_be_read_closes_nothing(github, world, monkeypatch):
+    monkeypatch.setattr("ir.issues.ask_github", github)
+    cli.register("work", "issues", repos="acme/app", embedder="light")
+    cli.build("work")
+    registry.set_visibility("work", "public")
+
+    def refused(*_):
+        raise PermissionError("gh")
+
+    monkeypatch.setattr("ir.issues.ask_github", refused)
+    with pytest.raises(PermissionError):
+        cli.build("work")
+    assert visibility_of("work") == "public"
 
 
 def test_what_github_leaves_out_is_said_or_passed_over():
@@ -292,6 +426,13 @@ def test_github_is_asked_with_gh(monkeypatch):
         (FileNotFoundError(), "needs the `gh` command"),
         (subprocess.TimeoutExpired("gh", 60), "no answer in 60 s"),
         (subprocess.CompletedProcess("gh", 1, stdout='{"data": {}}', stderr="gh: HTTP 502"), "HTTP 502"),
+        (subprocess.CompletedProcess("gh", 1, stdout="<html>", stderr="gh: HTTP 504"), "HTTP 504"),
+        (subprocess.CompletedProcess("gh", 0, stdout='{"data": null}', stderr=""), "not whole"),
+        (subprocess.CompletedProcess("gh", 0, stdout='{"data": {"repository": null}}', stderr=""), "not whole"),
+        (
+            subprocess.CompletedProcess("gh", 0, stdout='{"data": {"x": 1}, "errors": [{"message": "no"}]}', stderr=""),
+            "not whole",
+        ),
     ],
 )
 def test_half_an_answer_is_none(monkeypatch, outcome, says):

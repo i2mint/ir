@@ -241,6 +241,8 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     read = {key: entry[key] for key in _WHAT_IS_READ if entry.get(key)}
     if isinstance(read.get("params"), Mapping):
         read["params"] = _located(read["params"])
+    # An older ir also left its digest in an index with text stored as it is: this one differs.
+    read["holds"] = "redacted"
     return hashlib.sha256(
         json.dumps(read, sort_keys=True, default=repr).encode("utf-8")
     ).hexdigest()[:16]
@@ -258,8 +260,8 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     from .store import CorpusStore
 
     try:
-        built = CorpusStore.local(name).get_config().get("definition")
-        return built != definition_id(entry)
+        config = CorpusStore.local(name).get_config()
+        return config.get("definition") != definition_id(entry)
     except Exception:  # whatever is wrong with it, it is not known
         return True
 
@@ -340,7 +342,12 @@ def policy_for(name: str):
 
 
 def source_for(name: str) -> CorpusSource:
-    """Resolve *name* to a source, auto-registering a preset if needed."""
+    """Resolve *name* to a source, auto-registering a preset if needed.
+
+    When the corpus may no longer hold what it reads (:class:`ir.issues.Withheld`: a
+    repository that has turned private), the index made of it stays, and is its owner's
+    until a full build of it succeeds, whatever its label.
+    """
     entry = get(name)
     if entry is None:
         if name in PRESETS:
@@ -350,7 +357,17 @@ def source_for(name: str) -> CorpusSource:
                 f"Corpus {name!r} is not registered. Register it with "
                 f"`ir register`, or use a preset name: {PRESETS}."
             )
-    source = source_from_entry(name, entry)
+    try:
+        source = source_from_entry(name, entry)
+    except (
+        PermissionError
+    ) as error:  # not one of a file, which says nothing of who may see it
+        from .index import withdraw
+        from .issues import Withheld
+
+        if isinstance(error, Withheld) and _is_built(name):
+            withdraw(name)
+        raise
     return dataclasses.replace(source, definition=definition_id(entry))
 
 

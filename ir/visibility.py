@@ -17,6 +17,9 @@ to its owner, and cannot be labelled until a full build of its registered defini
 (``ir build NAME``) has ended, since until then the index holds what the old one read. The
 same goes for an index made by an ir from before this check, and for one that Python code
 built from a source of its own. One that only a scope labels is its owner's meanwhile.
+A corpus also closes, until its next full build that succeeds, when a build finds that its
+source may no longer be read (a repository that has turned private), and when something in
+it was stored without redaction (``build(..., redact=None)``).
 
 Who is asking is for the caller to say, with ``audience="relay"`` or ``"public"``:
 

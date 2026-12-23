@@ -2,6 +2,7 @@
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import os
 import subprocess
@@ -12,6 +13,7 @@ import types
 import pytest
 
 import ir
+import ir.cli
 from ir.find import federated_discover, find
 from ir.querylog import MemoryLog
 from ir.scopes import Scope, load_scopes
@@ -1418,3 +1420,86 @@ def test_a_store_in_a_folder_that_is_not_there_yet_is_built(tmp_path):
     )
     source = ir.CorpusSource.from_mapping({"a": "tea"}, name="own")
     assert len(ir.build(source, store=store, embedder="light")) == 1
+
+
+def test_text_stored_as_it_is_closes_the_corpus_until_it_is_redacted(world):
+    key = "AKIA" + "Q7ZX4M2N8P5R1T6W"
+    notes = [{"id": "blog-tea", "text": "notes on tea for blog"}]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+    _build(source, redact=None)
+    assert visibility_of("blog") == "public"  # nothing new was stored
+    notes = [*notes, {"id": "blog-key", "text": f"notes on tea with {key}"}]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+    _build(source, redact=None)
+    assert visibility_of("blog") == "owner" and not _sources(_find(audience="public"))
+    assert any(key in h.text for h in ir.search("blog", "tea", mode="lexical"))
+    _build(source)
+    assert visibility_of("blog") == "public"
+    assert not any(key in h.text for h in ir.search("blog", "tea", mode="lexical", audience="public"))
+
+
+def test_a_stopped_build_that_stores_text_as_it_is_closes_the_corpus(world):
+    notes = [{"id": f"blog-{n}", "text": f"notes on tea, number {n}"} for n in range(9)]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+
+    def stops(artifact_id, raw):
+        if artifact_id == "blog-8":
+            raise RuntimeError("the machine went down")
+        return {}
+
+    with pytest.raises(RuntimeError, match="went down"):
+        _build(dataclasses.replace(source, metadata_of=stops), redact=None, batch_size=1)
+    assert len(ir.open_corpus("blog")) > 1  # some of it is stored
+    assert visibility_of("blog") == "owner"
+    _build(source)
+    assert visibility_of("blog") == "public"
+
+
+def test_what_a_killed_build_stored_as_it_is_keeps_the_corpus_closed(world, monkeypatch):
+    class Scope_(dict):
+        held = ()
+
+    key = "AKIA" + "Q7ZX4M2N8P5R1T6W"
+    notes = Scope_({"blog-tea": "notes on tea for blog", "blog-key": f"notes on tea with {key}"})
+    source = ir.CorpusSource(name="blog", scope=notes)
+    real, done = ir.store.CorpusStore.set_ledger_entry, []
+
+    def killed(store, name, entry):
+        if entry["artifact_id"] == "blog-key" and entry["version"] is not None:
+            raise KeyboardInterrupt  # its records are stored, its entry is not finished
+        done.append(name)
+        return real(store, name, entry)
+
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(ir.store.CorpusStore, "set_ledger_entry", killed)
+        _build(source, redact=None)
+    assert done and visibility_of("blog") == "owner"
+    del notes["blog-key"]
+    notes.held = ("blog-key",)  # it cannot be read this time, so what is stored of it stays
+    _build(source)
+    assert any(key in h.text for h in ir.search("blog", "tea", mode="lexical"))
+    assert visibility_of("blog") == "owner"
+    store = ir.store.CorpusStore.local("blog")
+    for name, entry in list(store.ledger_items()):  # nor is an entry that does not say
+        store.set_ledger_entry(name, {k: v for k, v in entry.items() if k != "redact_id"})
+    _build(source)
+    assert visibility_of("blog") == "owner"
+
+
+def test_an_index_of_an_older_ir_is_closed_until_it_is_built(world):
+    """It called itself what the registry defines also with some text stored as it is."""
+    key = "AKIA" + "Q7ZX4M2N8P5R1T6W"
+    notes = [{"id": "blog-tea", "text": "notes on tea"}]
+    source = ir.CorpusSource.from_records(name="blog", fetcher=lambda: notes)
+    _build(source)
+    notes.append({"id": "blog-key", "text": f"notes on tea with {key}"})
+    _build(source, redact=None)
+    store = ir.store.CorpusStore.local("blog")
+    entry = ir.registry.get("blog")
+    read = {k: entry[k] for k in ("kind", "params", "strategy", "storage") if entry.get(k)}
+    digest = hashlib.sha256(json.dumps(read, sort_keys=True, default=repr).encode()).hexdigest()[:16]
+    store.set_config({**store.get_config(), "definition": digest, "redact": "default"})
+    assert visibility_of("blog") == "owner"
+    _build(source)
+    assert visibility_of("blog") == "public"
+    assert not any(key in h.text for h in ir.search("blog", "tea", mode="lexical", audience="public"))
