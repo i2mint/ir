@@ -40,6 +40,7 @@ from typing import Any
 
 from .base import ledger_key
 from .config import excluded_patterns
+from .front_matter import written_text
 from .secret_scan import redact_secrets
 from .scopes import (
     Scope,
@@ -364,6 +365,12 @@ def _unique(xs: Iterable[Any]) -> tuple:
     return tuple(dict.fromkeys(x for x in xs if x))
 
 
+def _location(paths: Iterable[str]) -> str | None:
+    """Where a thing is: its folder when one is known, not a file that describes it."""
+    paths = list(paths)
+    return next((p for p in paths if os.path.isdir(p)), paths[0] if paths else None)
+
+
 def _combine(group: Sequence[FindHit]) -> FindHit:
     """One result from same-thing hits: best hit first, fields filled from the rest."""
     if len(group) == 1:
@@ -383,7 +390,7 @@ def _combine(group: Sequence[FindHit]) -> FindHit:
         title=best.title,
         description=next((h.description for h in group if h.description), ""),
         link=next((h.link for h in group if h.link), None),
-        local_path=next((h.local_path for h in group if h.local_path), None),
+        local_path=_location(h.local_path for h in group if h.local_path),
         score=best.score,
         source=best.source,
         ids=_unique(i for h in group for i in (h.ids or (h.id,))),
@@ -410,18 +417,6 @@ def _one_line(
 #: Bytes read from the head of a file to find its frontmatter.
 FRONTMATTER_HEAD_BYTES = 16_384
 
-_FM_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$")
-
-
-def _unquote(value: str) -> str:
-    """``value`` without one matched pair of YAML quotes (``''`` inside single quotes is ``'``)."""
-    v = value.strip()
-    if len(v) >= 2 and v[0] == v[-1] == "'":
-        return v[1:-1].replace("''", "'")
-    if len(v) >= 2 and v[0] == v[-1] == '"':
-        return v[1:-1]
-    return v
-
 
 def frontmatter_description(text: str) -> str:
     r"""The ``description`` of a Markdown file's YAML frontmatter (``""`` if none).
@@ -442,23 +437,7 @@ def frontmatter_description(text: str) -> str:
     >>> frontmatter_description("no frontmatter")
     ''
     """
-    lines = (text or "").lstrip("\ufeff").splitlines()
-    if not lines or lines[0].strip() != "---":
-        return ""
-    value: list[str] | None = None
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        if value is not None:
-            if line[:1] in (" ", "\t") or not line.strip():
-                value.append(line.strip())
-                continue
-            break
-        m = _FM_KEY.match(line)
-        if m and m.group(1) == "description":
-            first = m.group(2).strip()
-            value = [] if first in ("", ">", ">-", "|", "|-", ">+", "|+") else [first]
-    return _unquote(" ".join(w for w in (value or []) if w))
+    return written_text(text, "description")
 
 
 def _file_description(path: str | None) -> str:
@@ -502,6 +481,19 @@ def live_redactor(corpus: Any) -> Callable[[str], str]:
     return redact_secrets if used == "default" else lambda text: ""
 
 
+def _texts(value: Any) -> list[str]:
+    """The texts a metadata value holds: itself, or those in a list; a number is none."""
+    values = value if isinstance(value, (list, tuple)) else [value]
+    return [v for v in values if isinstance(v, str) and v]
+
+
+def _as_text(value: Any) -> str:
+    """A metadata value as text to show: a year is not a string, nor is a list of words."""
+    if isinstance(value, (list, tuple)):
+        return ", ".join(map(str, value))
+    return "" if value is None else str(value)
+
+
 def to_find_hit(
     disclosure: Any,
     *,
@@ -518,11 +510,11 @@ def to_find_hit(
     meta = dict(disclosure.metadata or {})
     source = disclosure.source
     local = next((meta[k] for k in LOCAL_PATH_KEYS if meta.get(k)), None)
-    link = next((meta[k] for k in LINK_KEYS if meta.get(k)), None)
+    link = next((v for k in LINK_KEYS for v in _texts(meta.get(k))), None)
     # An agent or skill file says what it is in its frontmatter; the matched chunk
     # is only where the query's words were.
     description = (
-        meta.get("description")
+        _as_text(meta.get("description"))
         or (redact(_file_description(local)) if read_files else "")
         or _one_line(disclosure.summary, skip=[disclosure.artifact_id, disclosure.name])
     )

@@ -243,6 +243,25 @@ def resolve_fetcher(fetcher: Any) -> Callable[[], list]:
         ) from e
 
 
+#: Names a front matter field cannot be kept under: they say where a file is, what it holds.
+RESERVED_FIELDS = frozenset({"path", "filename", "local_path", "skill_path", "text"})
+
+
+def check_front_matter_keys(metadata_keys: Iterable[str]) -> list[str]:
+    """The names ``metadata_keys`` keep fields under; raises when one cannot be used."""
+    from .front_matter import lifted_names
+
+    if isinstance(metadata_keys, str):
+        raise TypeError("metadata_keys is a sequence of keys, not a bare string")
+    names = lifted_names(metadata_keys)
+    if taken := RESERVED_FIELDS & set(names):
+        raise ValueError(
+            f"metadata_keys: {sorted(taken)} say where a file is and what it holds; "
+            f"give the field another name (e.g. 'where=path')"
+        )
+    return names
+
+
 #: Fields a tool record may carry its parameter schema under, in lookup order:
 #: fastmcp's ``parameters``, the MCP wire format's ``inputSchema``, and the
 #: Anthropic API's ``input_schema``.
@@ -432,9 +451,21 @@ class CorpusSource:
         pattern: str = r".*\.md$",
         exclude: Callable[[str], bool] | None = None,
         strategy: IndexingStrategy | None = None,
+        metadata_keys: Iterable[str] | None = None,
+        id_key: str | None = None,
         **kwargs,
     ) -> "CorpusSource":
-        """A directory tree of text files as a corpus (lazy ``dol`` scope)."""
+        """A directory tree of text files as a corpus (lazy ``dol`` scope).
+
+        ``metadata_keys`` names the fields of each file's front matter to keep as
+        metadata a search can filter on: ``"tags"``, ``"description=about"`` (renamed)
+        or ``"url=https://example.org/{name}"`` (a pattern); see
+        :mod:`ir.front_matter`. ``id_key`` names the one that is the artifact's id
+        (default, and for a file without it: its path under ``root``). Two files of one
+        id are an error. With either, the files are read when the source is made, and a
+        ``strategy`` such as :class:`~ir.strategy.Fields` reads by name the fields kept,
+        and the whole file as ``text``.
+        """
         import dol
 
         # Absolute, so the ``path`` stored for mode='grep' does not depend on the
@@ -450,6 +481,17 @@ class CorpusSource:
 
         scope = dol.filt_iter(store, filt=predicate)
 
+        if metadata_keys or id_key:
+            return cls._from_front_matter(
+                root,
+                scope,
+                name=name or root.name,
+                metadata_keys=metadata_keys or (),
+                id_key=id_key,
+                strategy=strategy,
+                **kwargs,
+            )
+
         def metadata_of(aid, raw):
             return {"path": str(root / aid), "filename": os.path.basename(aid)}
 
@@ -458,6 +500,47 @@ class CorpusSource:
             scope=scope,
             indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
             metadata_of=metadata_of,
+            **kwargs,
+        )
+
+    @classmethod
+    def _from_front_matter(
+        cls, root, files, *, name, metadata_keys, id_key, strategy, **kwargs
+    ) -> "CorpusSource":
+        """:meth:`from_files` with fields of the files' front matter (``files``: which)."""
+        from .front_matter import lift, split_front_matter
+
+        if not isinstance(metadata_keys, str):
+            metadata_keys = tuple(metadata_keys)
+        names = check_front_matter_keys(metadata_keys)
+        scope: dict[str, dict] = {}
+        where: dict[str, str] = {}
+        for rel in sorted(files):
+            text = files[rel]
+            fields, _ = split_front_matter(text)
+            named = fields.get(id_key) if id_key else None
+            if isinstance(named, list):
+                raise ValueError(f"the {id_key!r} of {rel} is a list, not an id")
+            aid = str(rel if named in (None, "") else named)
+            if aid in where:
+                raise ValueError(
+                    f"two files have the id {aid!r}: {where[aid]} and {rel} "
+                    f"(id_key={id_key!r})"
+                )
+            where[aid] = rel
+            scope[aid] = {
+                **lift(fields, metadata_keys),
+                "path": str(root / rel),
+                "filename": os.path.basename(rel),
+                "text": text,
+            }
+        kept = ("path", "filename", *names)
+        kwargs.setdefault("change_signal", records_change_signal(metadata_keys=kept))
+        return cls(
+            name=name,
+            scope=scope,
+            indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
+            metadata_of=lambda aid, raw: {k: raw[k] for k in kept if k in raw},
             **kwargs,
         )
 
