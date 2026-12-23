@@ -398,7 +398,7 @@
 </span><span id="line-3">ir<span class="w"> </span>neighbors<span class="w"> </span>acme/app#12<span class="w"> </span>--types<span class="w"> </span>blocked_by,part_of<span class="w">      </span><span class="c1"># what blocks it, what it blocks, its parent, its sub-issues</span>
 </span></code></pre></div>
 </div>
-<p>A document that names <code class="docutils literal notranslate"><span class="pre">acme/app#12</span></code> then leads to that issue. A private repository needs <code class="docutils literal notranslate"><span class="pre">--allow-private</span></code>: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">visibility</span></code>) never takes in what has become private. An issue of a public repository does not name one of a private repository. In Python, <code class="docutils literal notranslate"><span class="pre">ir.CorpusSource.from_github_issues(["acme/app"])</span></code>; its <code class="docutils literal notranslate"><span class="pre">ask=</span></code> takes recorded answers instead of asking GitHub.</p>
+<p>A document that names <code class="docutils literal notranslate"><span class="pre">acme/app#12</span></code> then leads to that issue. A private repository needs <code class="docutils literal notranslate"><span class="pre">--allow-private</span></code>: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">visibility</span></code>) never takes in what has become private. From that build on it is yours alone, with what it already holds, until a full build succeeds again. An issue of a public repository does not name one of a private repository. In Python, <code class="docutils literal notranslate"><span class="pre">ir.CorpusSource.from_github_issues(["acme/app"])</span></code>; its <code class="docutils literal notranslate"><span class="pre">ask=</span></code> takes recorded answers instead of asking GitHub.</p>
 <p>To look around by hand, make a page:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">ir<span class="w"> </span>neighbors<span class="w"> </span>my_repo/docs/adr/0012-storage.md<span class="w"> </span>--page<span class="w"> </span>links.html
 </span></code></pre></div>
@@ -559,7 +559,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 04:53 UTC from <a href="https://github.com/i2mint/ir/commit/8d9e918ac0ea02b25ae1e544cbfef267df851f6c">8d9e918</a> (master) · ir 0.1.144 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 07:29 UTC from <a href="https://github.com/i2mint/ir/commit/bf30da720b32de8ae076ca6f8577069bcf320b22">bf30da7</a> (master) · ir 0.1.145 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -597,7 +597,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=e962dfd9"></script>
+<script src="_static/documentation_options.js?v=4d1a5bc0"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

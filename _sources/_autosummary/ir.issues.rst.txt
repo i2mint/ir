@@ -18,3 +18,11 @@ ir.issues
       ask_github
       issue_records
    
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      CannotBeSeen
+      ReadInPart
+      Withheld
+   

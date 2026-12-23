@@ -229,206 +229,264 @@
 </span><span id="line-22"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 </span><span id="line-23"><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 </span><span id="line-24"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span id="line-25"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-</span><span id="line-26">
-</span><span id="line-27"><span class="c1">#: ``(query, variables) -&gt; the "data" of the answer``; raises when the answer is not whole.</span>
-</span><span id="line-28"><span class="n">Ask</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
-</span><span id="line-29">
-</span><span id="line-30"><span class="c1">#: The fields of a record kept as metadata of the indexed issue.</span>
-</span><span id="line-31"><span class="n">ISSUE_KEYS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-32">    <span class="s2">"github_issue"</span><span class="p">,</span>
-</span><span id="line-33">    <span class="s2">"repo"</span><span class="p">,</span>
-</span><span id="line-34">    <span class="s2">"number"</span><span class="p">,</span>
-</span><span id="line-35">    <span class="s2">"title"</span><span class="p">,</span>
-</span><span id="line-36">    <span class="s2">"url"</span><span class="p">,</span>
-</span><span id="line-37">    <span class="s2">"state"</span><span class="p">,</span>
-</span><span id="line-38">    <span class="s2">"labels"</span><span class="p">,</span>
-</span><span id="line-39">    <span class="s2">"created_at"</span><span class="p">,</span>
-</span><span id="line-40">    <span class="s2">"blocked_by"</span><span class="p">,</span>
-</span><span id="line-41">    <span class="s2">"blocks"</span><span class="p">,</span>
-</span><span id="line-42">    <span class="s2">"sub_issue_of"</span><span class="p">,</span>
-</span><span id="line-43">    <span class="s2">"sub_issues"</span><span class="p">,</span>
-</span><span id="line-44"><span class="p">)</span>
-</span><span id="line-45">
-</span><span id="line-46"><span class="c1">#: Issues per question, and how many of each relation are read with an issue.</span>
-</span><span id="line-47"><span class="n">_PAGE</span> <span class="o">=</span> <span class="mi">50</span>
-</span><span id="line-48"><span class="n">_MAX_RELATED</span> <span class="o">=</span> <span class="mi">50</span>
-</span><span id="line-49"><span class="c1">#: Seconds to wait for one answer.</span>
-</span><span id="line-50"><span class="n">_TIMEOUT</span> <span class="o">=</span> <span class="mi">60</span>
-</span><span id="line-51">
-</span><span id="line-52"><span class="n">_REPO</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][\w-]{0,99}/[\w.-]{1,100}"</span><span class="p">)</span>
-</span><span id="line-53">
-</span><span id="line-54"><span class="n">_ISSUE</span> <span class="o">=</span> <span class="s2">"number repository { nameWithOwner isPrivate }"</span>
-</span><span id="line-55"><span class="n">_QUERY</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"""</span>
-</span><span id="line-56"><span class="s2">query($owner: String!, $name: String!, $after: String) </span><span class="se">{{</span>
-</span><span id="line-57"><span class="s2">  repository(owner: $owner, name: $name) </span><span class="se">{{</span>
-</span><span id="line-58"><span class="s2">    nameWithOwner</span>
-</span><span id="line-59"><span class="s2">    isPrivate</span>
-</span><span id="line-60"><span class="s2">    hasIssuesEnabled</span>
-</span><span id="line-61"><span class="s2">    issues(first: </span><span class="si">{</span><span class="n">_PAGE</span><span class="si">}</span><span class="s2">, after: $after, orderBy: </span><span class="se">{{</span><span class="s2">field: CREATED_AT, direction: ASC</span><span class="se">}}</span><span class="s2">) </span><span class="se">{{</span>
-</span><span id="line-62"><span class="s2">      totalCount</span>
-</span><span id="line-63"><span class="s2">      pageInfo </span><span class="se">{{</span><span class="s2"> hasNextPage endCursor </span><span class="se">}}</span>
-</span><span id="line-64"><span class="s2">      nodes </span><span class="se">{{</span>
-</span><span id="line-65"><span class="s2">        number title body url state createdAt</span>
-</span><span id="line-66"><span class="s2">        labels(first: 30) </span><span class="se">{{</span><span class="s2"> nodes </span><span class="se">{{</span><span class="s2"> name </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
-</span><span id="line-67"><span class="s2">        parent </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span>
-</span><span id="line-68"><span class="s2">        subIssues(first: </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2">) </span><span class="se">{{</span><span class="s2"> totalCount nodes </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
-</span><span id="line-69"><span class="s2">        blockedBy(first: </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2">) </span><span class="se">{{</span><span class="s2"> totalCount nodes </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
-</span><span id="line-70"><span class="s2">        blocking(first: </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2">) </span><span class="se">{{</span><span class="s2"> totalCount nodes </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
-</span><span id="line-71"><span class="s2">      </span><span class="se">}}</span>
-</span><span id="line-72"><span class="s2">    </span><span class="se">}}</span>
-</span><span id="line-73"><span class="s2">  </span><span class="se">}}</span>
-</span><span id="line-74"><span class="se">}}</span>
-</span><span id="line-75"><span class="s2">"""</span>
-</span><span id="line-76">
+</span><span id="line-25"><span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">islice</span>
+</span><span id="line-26"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span id="line-27">
+</span><span id="line-28"><span class="c1">#: ``(query, variables) -&gt; the "data" of the answer``; raises when the answer is not whole.</span>
+</span><span id="line-29"><span class="n">Ask</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
+</span><span id="line-30">
+</span><span id="line-31"><span class="c1">#: The fields of a record kept as metadata of the indexed issue.</span>
+</span><span id="line-32"><span class="n">ISSUE_KEYS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-33">    <span class="s2">"github_issue"</span><span class="p">,</span>
+</span><span id="line-34">    <span class="s2">"repo"</span><span class="p">,</span>
+</span><span id="line-35">    <span class="s2">"number"</span><span class="p">,</span>
+</span><span id="line-36">    <span class="s2">"title"</span><span class="p">,</span>
+</span><span id="line-37">    <span class="s2">"url"</span><span class="p">,</span>
+</span><span id="line-38">    <span class="s2">"state"</span><span class="p">,</span>
+</span><span id="line-39">    <span class="s2">"labels"</span><span class="p">,</span>
+</span><span id="line-40">    <span class="s2">"created_at"</span><span class="p">,</span>
+</span><span id="line-41">    <span class="s2">"blocked_by"</span><span class="p">,</span>
+</span><span id="line-42">    <span class="s2">"blocks"</span><span class="p">,</span>
+</span><span id="line-43">    <span class="s2">"sub_issue_of"</span><span class="p">,</span>
+</span><span id="line-44">    <span class="s2">"sub_issues"</span><span class="p">,</span>
+</span><span id="line-45"><span class="p">)</span>
+</span><span id="line-46">
+</span><span id="line-47"><span class="c1">#: Issues per question, and how many of each relation are read with an issue.</span>
+</span><span id="line-48"><span class="n">_PAGE</span> <span class="o">=</span> <span class="mi">50</span>
+</span><span id="line-49"><span class="n">_MAX_RELATED</span> <span class="o">=</span> <span class="mi">50</span>
+</span><span id="line-50"><span class="c1">#: Seconds to wait for one answer.</span>
+</span><span id="line-51"><span class="n">_TIMEOUT</span> <span class="o">=</span> <span class="mi">60</span>
+</span><span id="line-52">
+</span><span id="line-53"><span class="n">_REPO</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][\w-]{0,99}/[\w.-]{1,100}"</span><span class="p">)</span>
+</span><span id="line-54">
+</span><span id="line-55"><span class="n">_ISSUE</span> <span class="o">=</span> <span class="s2">"number repository { nameWithOwner isPrivate }"</span>
+</span><span id="line-56"><span class="n">_QUERY</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"""</span>
+</span><span id="line-57"><span class="s2">query($owner: String!, $name: String!, $after: String) </span><span class="se">{{</span>
+</span><span id="line-58"><span class="s2">  repository(owner: $owner, name: $name) </span><span class="se">{{</span>
+</span><span id="line-59"><span class="s2">    nameWithOwner</span>
+</span><span id="line-60"><span class="s2">    isPrivate</span>
+</span><span id="line-61"><span class="s2">    hasIssuesEnabled</span>
+</span><span id="line-62"><span class="s2">    issues(first: </span><span class="si">{</span><span class="n">_PAGE</span><span class="si">}</span><span class="s2">, after: $after, orderBy: </span><span class="se">{{</span><span class="s2">field: CREATED_AT, direction: ASC</span><span class="se">}}</span><span class="s2">) </span><span class="se">{{</span>
+</span><span id="line-63"><span class="s2">      totalCount</span>
+</span><span id="line-64"><span class="s2">      pageInfo </span><span class="se">{{</span><span class="s2"> hasNextPage endCursor </span><span class="se">}}</span>
+</span><span id="line-65"><span class="s2">      nodes </span><span class="se">{{</span>
+</span><span id="line-66"><span class="s2">        number title body url state createdAt</span>
+</span><span id="line-67"><span class="s2">        labels(first: 30) </span><span class="se">{{</span><span class="s2"> nodes </span><span class="se">{{</span><span class="s2"> name </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
+</span><span id="line-68"><span class="s2">        parent </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span>
+</span><span id="line-69"><span class="s2">        subIssues(first: </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2">) </span><span class="se">{{</span><span class="s2"> totalCount nodes </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
+</span><span id="line-70"><span class="s2">        blockedBy(first: </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2">) </span><span class="se">{{</span><span class="s2"> totalCount nodes </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
+</span><span id="line-71"><span class="s2">        blocking(first: </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2">) </span><span class="se">{{</span><span class="s2"> totalCount nodes </span><span class="se">{{</span><span class="s2"> </span><span class="si">{</span><span class="n">_ISSUE</span><span class="si">}</span><span class="s2"> </span><span class="se">}}</span><span class="s2"> </span><span class="se">}}</span>
+</span><span id="line-72"><span class="s2">      </span><span class="se">}}</span>
+</span><span id="line-73"><span class="s2">    </span><span class="se">}}</span>
+</span><span id="line-74"><span class="s2">  </span><span class="se">}}</span>
+</span><span id="line-75"><span class="se">}}</span>
+</span><span id="line-76"><span class="s2">"""</span>
 </span><span id="line-77">
+</span><span id="line-78">
+<div class="viewcode-block" id="Withheld">
+<a class="viewcode-back" href="../../_autosummary/ir.issues.html#ir.issues.Withheld">[docs]</a>
+</span><span id="line-79"><span class="k">class</span><span class="w"> </span><span class="nc">Withheld</span><span class="p">(</span><span class="ne">PermissionError</span><span class="p">):</span>
+</span><span id="line-80"><span class="w">    </span><span class="sd">"""A repository that a corpus may not hold, or no longer: :func:`ir.registry.source_for` closes the corpus to others."""</span></div>
+
+</span><span id="line-81">
+</span><span id="line-82">
+<div class="viewcode-block" id="ReadInPart">
+<a class="viewcode-back" href="../../_autosummary/ir.issues.html#ir.issues.ReadInPart">[docs]</a>
+</span><span id="line-83"><span class="k">class</span><span class="w"> </span><span class="nc">ReadInPart</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+</span><span id="line-84"><span class="w">    </span><span class="sd">"""An answer that came with errors; ``data`` is what it holds all the same."""</span>
+</span><span id="line-85">
+</span><span id="line-86">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
+</span><span id="line-87">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+</span><span id="line-88">        <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span></div>
+
+</span><span id="line-89">
+</span><span id="line-90">
+<div class="viewcode-block" id="CannotBeSeen">
+<a class="viewcode-back" href="../../_autosummary/ir.issues.html#ir.issues.CannotBeSeen">[docs]</a>
+</span><span id="line-91"><span class="k">class</span><span class="w"> </span><span class="nc">CannotBeSeen</span><span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="n">Withheld</span><span class="p">):</span>
+</span><span id="line-92"><span class="w">    </span><span class="sd">"""A repository that is not there, or that this account may not see."""</span></div>
+
+</span><span id="line-93">
+</span><span id="line-94">
 <div class="viewcode-block" id="issue_records">
 <a class="viewcode-back" href="../../_autosummary/ir.issues.html#ir.issues.issue_records">[docs]</a>
-</span><span id="line-78"><span class="k">def</span><span class="w"> </span><span class="nf">issue_records</span><span class="p">(</span>
-</span><span id="line-79">    <span class="n">repos</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_private</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">ask</span><span class="p">:</span> <span class="n">Ask</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-80"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-81"><span class="w">    </span><span class="sd">"""One record per issue of ``repos`` (``owner/name``; a text may hold several, with commas).</span>
-</span><span id="line-82">
-</span><span id="line-83"><span class="sd">    Open and closed issues, without their comments and without pull requests. The relations</span>
-</span><span id="line-84"><span class="sd">    are lists of ``owner/name#12``: ``blocked_by``, ``blocks``, ``sub_issue_of`` (one at</span>
-</span><span id="line-85"><span class="sd">    most) and ``sub_issues``. The issue of a public repository does not name one of a</span>
-</span><span id="line-86"><span class="sd">    private repository there, as GitHub does not show it to everyone either; the private</span>
-</span><span id="line-87"><span class="sd">    one names both.</span>
-</span><span id="line-88">
-</span><span id="line-89"><span class="sd">    Raises when a repository cannot be read whole: a build drops what is missing from its</span>
-</span><span id="line-90"><span class="sd">    source, so half an answer would empty the index. Raises too for a private repository</span>
-</span><span id="line-91"><span class="sd">    unless ``allow_private`` is true: so one that turns private does not add its new issues to</span>
-</span><span id="line-92"><span class="sd">    a corpus that was opened to others while it was public.</span>
-</span><span id="line-93"><span class="sd">    """</span>
-</span><span id="line-94">    <span class="n">ask</span> <span class="o">=</span> <span class="n">ask</span> <span class="ow">or</span> <span class="n">ask_github</span>
-</span><span id="line-95">    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">(</span><span class="n">repos</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">repos</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">repos</span><span class="p">)]</span>
-</span><span id="line-96">    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">name</span><span class="p">))</span>
-</span><span id="line-97">    <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span><span class="p">:</span>
-</span><span id="line-98">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"name at least one repository, as owner/name"</span><span class="p">)</span>
-</span><span id="line-99">    <span class="k">if</span> <span class="n">wrong</span> <span class="o">:=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_REPO</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">name</span><span class="p">)]:</span>
-</span><span id="line-100">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a repository's owner/name: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">wrong</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-101">    <span class="n">records</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-102">        <span class="n">record</span>
-</span><span id="line-103">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span>
-</span><span id="line-104">        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_issues_of</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ask</span><span class="p">,</span> <span class="n">allow_private</span><span class="o">=</span><span class="n">allow_private</span><span class="p">)</span>
-</span><span id="line-105">    <span class="p">]</span>
-</span><span id="line-106">    <span class="c1"># (a renamed repository answers to both its names)</span>
-</span><span id="line-107">    <span class="k">return</span> <span class="nb">list</span><span class="p">({</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="n">record</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span><span class="o">.</span><span class="n">values</span><span class="p">())</span></div>
+</span><span id="line-95"><span class="k">def</span><span class="w"> </span><span class="nf">issue_records</span><span class="p">(</span>
+</span><span id="line-96">    <span class="n">repos</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_private</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">ask</span><span class="p">:</span> <span class="n">Ask</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-97"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-98"><span class="w">    </span><span class="sd">"""One record per issue of ``repos`` (``owner/name``; a text may hold several, with commas).</span>
+</span><span id="line-99">
+</span><span id="line-100"><span class="sd">    Open and closed issues, without their comments and without pull requests. The relations</span>
+</span><span id="line-101"><span class="sd">    are lists of ``owner/name#12``: ``blocked_by``, ``blocks``, ``sub_issue_of`` (one at</span>
+</span><span id="line-102"><span class="sd">    most) and ``sub_issues``. The issue of a public repository does not name one of a</span>
+</span><span id="line-103"><span class="sd">    private repository there, as GitHub does not show it to everyone either; the private</span>
+</span><span id="line-104"><span class="sd">    one names both.</span>
+</span><span id="line-105">
+</span><span id="line-106"><span class="sd">    Raises when a repository cannot be read whole: a build drops what is missing from its</span>
+</span><span id="line-107"><span class="sd">    source, so half an answer would empty the index. Raises too for a private repository</span>
+</span><span id="line-108"><span class="sd">    unless ``allow_private`` is true: so one that turns private does not add its new issues to</span>
+</span><span id="line-109"><span class="sd">    a corpus that was opened to others while it was public. Both a private repository and</span>
+</span><span id="line-110"><span class="sd">    one that cannot be seen are :class:`Withheld`, whatever else went wrong, on which :func:`ir.registry.source_for`</span>
+</span><span id="line-111"><span class="sd">    closes the corpus to others; reading them without the registry closes nothing.</span>
+</span><span id="line-112"><span class="sd">    """</span>
+</span><span id="line-113">    <span class="n">ask</span> <span class="o">=</span> <span class="n">ask</span> <span class="ow">or</span> <span class="n">ask_github</span>
+</span><span id="line-114">    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">(</span><span class="n">repos</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">repos</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">repos</span><span class="p">)]</span>
+</span><span id="line-115">    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">name</span><span class="p">))</span>
+</span><span id="line-116">    <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span><span class="p">:</span>
+</span><span id="line-117">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"name at least one repository, as owner/name"</span><span class="p">)</span>
+</span><span id="line-118">    <span class="k">if</span> <span class="n">wrong</span> <span class="o">:=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_REPO</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">name</span><span class="p">)]:</span>
+</span><span id="line-119">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a repository's owner/name: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">wrong</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-120">    <span class="n">records</span><span class="p">,</span> <span class="n">failed</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">None</span>
+</span><span id="line-121">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+</span><span id="line-122">        <span class="n">issues</span> <span class="o">=</span> <span class="n">_issues_of</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">ask</span><span class="p">,</span> <span class="n">allow_private</span><span class="o">=</span><span class="n">allow_private</span><span class="p">)</span>
+</span><span id="line-123">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-124">            <span class="c1"># (after a failure, only whether the others may still be read)</span>
+</span><span id="line-125">            <span class="n">records</span> <span class="o">+=</span> <span class="n">issues</span> <span class="k">if</span> <span class="n">failed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="o">*</span><span class="n">islice</span><span class="p">(</span><span class="n">issues</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+</span><span id="line-126">        <span class="k">except</span> <span class="n">Withheld</span><span class="p">:</span>
+</span><span id="line-127">            <span class="k">raise</span>
+</span><span id="line-128">        <span class="k">except</span> <span class="p">(</span><span class="ne">LookupError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-129">            <span class="n">failed</span> <span class="o">=</span> <span class="n">failed</span> <span class="ow">or</span> <span class="n">error</span>
+</span><span id="line-130">    <span class="k">if</span> <span class="n">failed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-131">        <span class="k">raise</span> <span class="n">failed</span>
+</span><span id="line-132">    <span class="c1"># (a renamed repository answers to both its names)</span>
+</span><span id="line-133">    <span class="k">return</span> <span class="nb">list</span><span class="p">({</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="n">record</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span><span class="o">.</span><span class="n">values</span><span class="p">())</span></div>
 
-</span><span id="line-108">
-</span><span id="line-109">
-</span><span id="line-110"><span class="k">def</span><span class="w"> </span><span class="nf">_issues_of</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ask</span><span class="p">:</span> <span class="n">Ask</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-111"><span class="w">    </span><span class="sd">"""The records of one repository, page after page."""</span>
-</span><span id="line-112">    <span class="n">owner</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">repo</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
-</span><span id="line-113">    <span class="n">after</span><span class="p">,</span> <span class="n">more</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">n_read</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="nb">set</span><span class="p">(),</span> <span class="mi">0</span>
-</span><span id="line-114">    <span class="k">while</span> <span class="n">more</span><span class="p">:</span>
-</span><span id="line-115">        <span class="n">found</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="n">_QUERY</span><span class="p">,</span> <span class="p">{</span><span class="s2">"owner"</span><span class="p">:</span> <span class="n">owner</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"after"</span><span class="p">:</span> <span class="n">after</span><span class="p">})</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span id="line-116">        <span class="n">found</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repository"</span><span class="p">)</span>
-</span><span id="line-117">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span id="line-118">            <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span>
-</span><span id="line-119">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: no such repository, or this account cannot see it"</span>
-</span><span id="line-120">            <span class="p">)</span>
-</span><span id="line-121">        <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"isPrivate"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">allow_private</span><span class="p">:</span>
-</span><span id="line-122">            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span>
-</span><span id="line-123">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> is private: say that the corpus may hold it, with `ir register "</span>
-</span><span id="line-124">                <span class="s2">"NAME issues --repos ... --allow-private` (allow_private=True in Python)"</span>
-</span><span id="line-125">            <span class="p">)</span>
-</span><span id="line-126">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">[</span><span class="s2">"hasIssuesEnabled"</span><span class="p">]:</span>
-</span><span id="line-127">            <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: its issues are switched off on GitHub"</span><span class="p">)</span>
-</span><span id="line-128">        <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">found</span><span class="p">[</span><span class="s2">"nameWithOwner"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">repo</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
-</span><span id="line-129">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-130">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> is now </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">: register that name, since what "</span>
-</span><span id="line-131">                <span class="s2">"names an issue by the old one does not lead to it"</span><span class="p">,</span>
-</span><span id="line-132">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-</span><span id="line-133">            <span class="p">)</span>
-</span><span id="line-134">        <span class="n">issues</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span>
-</span><span id="line-135">        <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">]:</span>
-</span><span id="line-136">            <span class="n">n_read</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-137">            <span class="k">if</span> <span class="n">issue</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-138">                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-139">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: an issue is hidden from this account"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
-</span><span id="line-140">                <span class="p">)</span>
-</span><span id="line-141">            <span class="k">else</span><span class="p">:</span>
-</span><span id="line-142">                <span class="k">yield</span> <span class="n">_record</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
-</span><span id="line-143">        <span class="n">more</span><span class="p">,</span> <span class="n">after</span> <span class="o">=</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"pageInfo"</span><span class="p">][</span><span class="s2">"hasNextPage"</span><span class="p">],</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"pageInfo"</span><span class="p">][</span><span class="s2">"endCursor"</span><span class="p">]</span>
-</span><span id="line-144">        <span class="k">if</span> <span class="n">more</span> <span class="ow">and</span> <span class="p">(</span><span class="n">after</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">after</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">):</span>
-</span><span id="line-145">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: GitHub gave the same page of issues twice"</span><span class="p">)</span>
-</span><span id="line-146">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">after</span><span class="p">)</span>
-</span><span id="line-147">    <span class="k">if</span> <span class="n">n_read</span> <span class="o">&lt;</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"totalCount"</span><span class="p">]:</span>
-</span><span id="line-148">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-</span><span id="line-149">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: GitHub gave </span><span class="si">{</span><span class="n">n_read</span><span class="si">}</span><span class="s2"> of its </span><span class="si">{</span><span class="n">issues</span><span class="p">[</span><span class="s1">'totalCount'</span><span class="p">]</span><span class="si">}</span><span class="s2"> issues"</span>
-</span><span id="line-150">        <span class="p">)</span>
-</span><span id="line-151">
-</span><span id="line-152">
-</span><span id="line-153"><span class="k">def</span><span class="w"> </span><span class="nf">_record</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">repo</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-154"><span class="w">    </span><span class="sd">"""The record of one issue, as GitHub's answer gives it."""</span>
-</span><span id="line-155">    <span class="n">id_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-156">
-</span><span id="line-157">    <span class="k">def</span><span class="w"> </span><span class="nf">related</span><span class="p">(</span><span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-158">        <span class="n">ends</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"totalCount"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"nodes"</span><span class="p">:</span> <span class="p">[]}</span>
-</span><span id="line-159">        <span class="k">if</span> <span class="n">ends</span><span class="p">[</span><span class="s2">"totalCount"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">_MAX_RELATED</span><span class="p">:</span>
-</span><span id="line-160">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span id="line-161">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">id_</span><span class="si">}</span><span class="s2">: only </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2"> of its </span><span class="si">{</span><span class="n">ends</span><span class="p">[</span><span class="s1">'totalCount'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2"> were read"</span><span class="p">,</span>
-</span><span id="line-162">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-</span><span id="line-163">            <span class="p">)</span>
-</span><span id="line-164">        <span class="k">return</span> <span class="n">names</span><span class="p">(</span><span class="n">ends</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[])</span>
-</span><span id="line-165">
-</span><span id="line-166">    <span class="k">def</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="n">ends</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-167">        <span class="k">return</span> <span class="p">[</span>
-</span><span id="line-168">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">end</span><span class="p">[</span><span class="s1">'repository'</span><span class="p">][</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">end</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-169">            <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">ends</span>
-</span><span id="line-170">            <span class="k">if</span> <span class="n">end</span> <span class="ow">and</span> <span class="n">end</span><span class="p">[</span><span class="s2">"repository"</span><span class="p">]</span>  <span class="c1"># what this account cannot see is null</span>
-</span><span id="line-171">            <span class="k">if</span> <span class="n">repo</span><span class="p">[</span><span class="s2">"isPrivate"</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">end</span><span class="p">[</span><span class="s2">"repository"</span><span class="p">][</span><span class="s2">"isPrivate"</span><span class="p">]</span>
-</span><span id="line-172">        <span class="p">]</span>
-</span><span id="line-173">
-</span><span id="line-174">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-175">        <span class="s2">"id"</span><span class="p">:</span> <span class="n">id_</span><span class="p">,</span>
-</span><span id="line-176">        <span class="s2">"text"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'title'</span><span class="p">]</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'body'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
-</span><span id="line-177">        <span class="s2">"github_issue"</span><span class="p">:</span> <span class="n">id_</span><span class="p">,</span>
-</span><span id="line-178">        <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">[</span><span class="s2">"nameWithOwner"</span><span class="p">],</span>
-</span><span id="line-179">        <span class="s2">"number"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"number"</span><span class="p">],</span>
-</span><span id="line-180">        <span class="s2">"title"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"title"</span><span class="p">],</span>
-</span><span id="line-181">        <span class="s2">"url"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span>
-</span><span id="line-182">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span>
-</span><span id="line-183">        <span class="s2">"labels"</span><span class="p">:</span> <span class="p">[</span>
-</span><span id="line-184">            <span class="n">label</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
-</span><span id="line-185">            <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span id="line-186">            <span class="k">if</span> <span class="n">label</span>
-</span><span id="line-187">        <span class="p">],</span>
-</span><span id="line-188">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">],</span>
-</span><span id="line-189">        <span class="s2">"blocked_by"</span><span class="p">:</span> <span class="n">related</span><span class="p">(</span><span class="s2">"blockedBy"</span><span class="p">),</span>
-</span><span id="line-190">        <span class="s2">"blocks"</span><span class="p">:</span> <span class="n">related</span><span class="p">(</span><span class="s2">"blocking"</span><span class="p">),</span>
-</span><span id="line-191">        <span class="s2">"sub_issue_of"</span><span class="p">:</span> <span class="n">names</span><span class="p">([</span><span class="n">issue</span><span class="p">[</span><span class="s2">"parent"</span><span class="p">]]),</span>
-</span><span id="line-192">        <span class="s2">"sub_issues"</span><span class="p">:</span> <span class="n">related</span><span class="p">(</span><span class="s2">"subIssues"</span><span class="p">),</span>
-</span><span id="line-193">    <span class="p">}</span>
-</span><span id="line-194">
-</span><span id="line-195">
+</span><span id="line-134">
+</span><span id="line-135">
+</span><span id="line-136"><span class="k">def</span><span class="w"> </span><span class="nf">_issues_of</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ask</span><span class="p">:</span> <span class="n">Ask</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_private</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-137"><span class="w">    </span><span class="sd">"""The records of one repository, page after page."""</span>
+</span><span id="line-138">    <span class="n">owner</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">repo</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+</span><span id="line-139">    <span class="n">after</span><span class="p">,</span> <span class="n">more</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">n_read</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="nb">set</span><span class="p">(),</span> <span class="mi">0</span>
+</span><span id="line-140">    <span class="k">while</span> <span class="n">more</span><span class="p">:</span>
+</span><span id="line-141">        <span class="n">failed</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-142">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-143">            <span class="n">found</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="n">_QUERY</span><span class="p">,</span> <span class="p">{</span><span class="s2">"owner"</span><span class="p">:</span> <span class="n">owner</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"after"</span><span class="p">:</span> <span class="n">after</span><span class="p">})</span>
+</span><span id="line-144">        <span class="k">except</span> <span class="n">ReadInPart</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span id="line-145">            <span class="n">found</span><span class="p">,</span> <span class="n">failed</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">error</span>
+</span><span id="line-146">        <span class="n">found</span> <span class="o">=</span> <span class="p">(</span><span class="n">found</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repository"</span><span class="p">)</span>
+</span><span id="line-147">        <span class="k">if</span> <span class="n">failed</span> <span class="ow">and</span> <span class="p">(</span><span class="n">allow_private</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">found</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isPrivate"</span><span class="p">)):</span>
+</span><span id="line-148">            <span class="k">raise</span> <span class="n">failed</span>
+</span><span id="line-149">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span id="line-150">            <span class="k">raise</span> <span class="n">CannotBeSeen</span><span class="p">(</span>
+</span><span id="line-151">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: no such repository, or this account cannot see it"</span>
+</span><span id="line-152">            <span class="p">)</span>
+</span><span id="line-153">        <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"isPrivate"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">allow_private</span><span class="p">:</span>
+</span><span id="line-154">            <span class="k">raise</span> <span class="n">Withheld</span><span class="p">(</span>
+</span><span id="line-155">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> is private: say that the corpus may hold it, with `ir register "</span>
+</span><span id="line-156">                <span class="s2">"NAME issues --repos ... --allow-private` (allow_private=True in Python)"</span>
+</span><span id="line-157">            <span class="p">)</span>
+</span><span id="line-158">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">[</span><span class="s2">"hasIssuesEnabled"</span><span class="p">]:</span>
+</span><span id="line-159">            <span class="k">raise</span> <span class="ne">LookupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: its issues are switched off on GitHub"</span><span class="p">)</span>
+</span><span id="line-160">        <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">found</span><span class="p">[</span><span class="s2">"nameWithOwner"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">repo</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+</span><span id="line-161">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-162">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2"> is now </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">: register that name, since what "</span>
+</span><span id="line-163">                <span class="s2">"names an issue by the old one does not lead to it"</span><span class="p">,</span>
+</span><span id="line-164">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="line-165">            <span class="p">)</span>
+</span><span id="line-166">        <span class="n">issues</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span>
+</span><span id="line-167">        <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">]:</span>
+</span><span id="line-168">            <span class="n">n_read</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-169">            <span class="k">if</span> <span class="n">issue</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-170">                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-171">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: an issue is hidden from this account"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
+</span><span id="line-172">                <span class="p">)</span>
+</span><span id="line-173">            <span class="k">else</span><span class="p">:</span>
+</span><span id="line-174">                <span class="k">yield</span> <span class="n">_record</span><span class="p">(</span><span class="n">issue</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
+</span><span id="line-175">        <span class="n">more</span><span class="p">,</span> <span class="n">after</span> <span class="o">=</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"pageInfo"</span><span class="p">][</span><span class="s2">"hasNextPage"</span><span class="p">],</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"pageInfo"</span><span class="p">][</span><span class="s2">"endCursor"</span><span class="p">]</span>
+</span><span id="line-176">        <span class="k">if</span> <span class="n">more</span> <span class="ow">and</span> <span class="p">(</span><span class="n">after</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">after</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">):</span>
+</span><span id="line-177">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: GitHub gave the same page of issues twice"</span><span class="p">)</span>
+</span><span id="line-178">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">after</span><span class="p">)</span>
+</span><span id="line-179">    <span class="k">if</span> <span class="n">n_read</span> <span class="o">&lt;</span> <span class="n">issues</span><span class="p">[</span><span class="s2">"totalCount"</span><span class="p">]:</span>
+</span><span id="line-180">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+</span><span id="line-181">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">: GitHub gave </span><span class="si">{</span><span class="n">n_read</span><span class="si">}</span><span class="s2"> of its </span><span class="si">{</span><span class="n">issues</span><span class="p">[</span><span class="s1">'totalCount'</span><span class="p">]</span><span class="si">}</span><span class="s2"> issues"</span>
+</span><span id="line-182">        <span class="p">)</span>
+</span><span id="line-183">
+</span><span id="line-184">
+</span><span id="line-185"><span class="k">def</span><span class="w"> </span><span class="nf">_record</span><span class="p">(</span><span class="n">issue</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">repo</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-186"><span class="w">    </span><span class="sd">"""The record of one issue, as GitHub's answer gives it."""</span>
+</span><span id="line-187">    <span class="n">id_</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">repo</span><span class="p">[</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-188">
+</span><span id="line-189">    <span class="k">def</span><span class="w"> </span><span class="nf">related</span><span class="p">(</span><span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-190">        <span class="n">ends</span> <span class="o">=</span> <span class="n">issue</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"totalCount"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"nodes"</span><span class="p">:</span> <span class="p">[]}</span>
+</span><span id="line-191">        <span class="k">if</span> <span class="n">ends</span><span class="p">[</span><span class="s2">"totalCount"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">_MAX_RELATED</span><span class="p">:</span>
+</span><span id="line-192">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span id="line-193">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">id_</span><span class="si">}</span><span class="s2">: only </span><span class="si">{</span><span class="n">_MAX_RELATED</span><span class="si">}</span><span class="s2"> of its </span><span class="si">{</span><span class="n">ends</span><span class="p">[</span><span class="s1">'totalCount'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2"> were read"</span><span class="p">,</span>
+</span><span id="line-194">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="line-195">            <span class="p">)</span>
+</span><span id="line-196">        <span class="k">return</span> <span class="n">names</span><span class="p">(</span><span class="n">ends</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[])</span>
+</span><span id="line-197">
+</span><span id="line-198">    <span class="k">def</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="n">ends</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-199">        <span class="k">return</span> <span class="p">[</span>
+</span><span id="line-200">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">end</span><span class="p">[</span><span class="s1">'repository'</span><span class="p">][</span><span class="s1">'nameWithOwner'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">end</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-201">            <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">ends</span>
+</span><span id="line-202">            <span class="k">if</span> <span class="n">end</span> <span class="ow">and</span> <span class="n">end</span><span class="p">[</span><span class="s2">"repository"</span><span class="p">]</span>  <span class="c1"># what this account cannot see is null</span>
+</span><span id="line-203">            <span class="k">if</span> <span class="n">repo</span><span class="p">[</span><span class="s2">"isPrivate"</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">end</span><span class="p">[</span><span class="s2">"repository"</span><span class="p">][</span><span class="s2">"isPrivate"</span><span class="p">]</span>
+</span><span id="line-204">        <span class="p">]</span>
+</span><span id="line-205">
+</span><span id="line-206">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-207">        <span class="s2">"id"</span><span class="p">:</span> <span class="n">id_</span><span class="p">,</span>
+</span><span id="line-208">        <span class="s2">"text"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"# </span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'title'</span><span class="p">]</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">issue</span><span class="p">[</span><span class="s1">'body'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+</span><span id="line-209">        <span class="s2">"github_issue"</span><span class="p">:</span> <span class="n">id_</span><span class="p">,</span>
+</span><span id="line-210">        <span class="s2">"repo"</span><span class="p">:</span> <span class="n">repo</span><span class="p">[</span><span class="s2">"nameWithOwner"</span><span class="p">],</span>
+</span><span id="line-211">        <span class="s2">"number"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"number"</span><span class="p">],</span>
+</span><span id="line-212">        <span class="s2">"title"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"title"</span><span class="p">],</span>
+</span><span id="line-213">        <span class="s2">"url"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"url"</span><span class="p">],</span>
+</span><span id="line-214">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span>
+</span><span id="line-215">        <span class="s2">"labels"</span><span class="p">:</span> <span class="p">[</span>
+</span><span id="line-216">            <span class="n">label</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
+</span><span id="line-217">            <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">(</span><span class="n">issue</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span id="line-218">            <span class="k">if</span> <span class="n">label</span>
+</span><span id="line-219">        <span class="p">],</span>
+</span><span id="line-220">        <span class="s2">"created_at"</span><span class="p">:</span> <span class="n">issue</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">],</span>
+</span><span id="line-221">        <span class="s2">"blocked_by"</span><span class="p">:</span> <span class="n">related</span><span class="p">(</span><span class="s2">"blockedBy"</span><span class="p">),</span>
+</span><span id="line-222">        <span class="s2">"blocks"</span><span class="p">:</span> <span class="n">related</span><span class="p">(</span><span class="s2">"blocking"</span><span class="p">),</span>
+</span><span id="line-223">        <span class="s2">"sub_issue_of"</span><span class="p">:</span> <span class="n">names</span><span class="p">([</span><span class="n">issue</span><span class="p">[</span><span class="s2">"parent"</span><span class="p">]]),</span>
+</span><span id="line-224">        <span class="s2">"sub_issues"</span><span class="p">:</span> <span class="n">related</span><span class="p">(</span><span class="s2">"subIssues"</span><span class="p">),</span>
+</span><span id="line-225">    <span class="p">}</span>
+</span><span id="line-226">
+</span><span id="line-227">
+</span><span id="line-228"><span class="k">def</span><span class="w"> </span><span class="nf">_is_not_there</span><span class="p">(</span><span class="n">said</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-229"><span class="w">    </span><span class="sd">"""Whether GitHub answered that there is no such repository, on which `gh` fails like on any error."""</span>
+</span><span id="line-230">    <span class="k">return</span> <span class="p">(</span><span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"repository"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+</span><span id="line-231">        <span class="n">error</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"NOT_FOUND"</span> <span class="ow">and</span> <span class="n">error</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"repository"</span><span class="p">]</span>
+</span><span id="line-232">        <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span id="line-233">    <span class="p">)</span>
+</span><span id="line-234">
+</span><span id="line-235">
 <div class="viewcode-block" id="ask_github">
 <a class="viewcode-back" href="../../_autosummary/ir.issues.html#ir.issues.ask_github">[docs]</a>
-</span><span id="line-196"><span class="k">def</span><span class="w"> </span><span class="nf">ask_github</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">variables</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-197"><span class="w">    </span><span class="sd">"""The ``data`` of GitHub's answer to a GraphQL ``query``, asked with the ``gh`` command."""</span>
-</span><span id="line-198">    <span class="n">sent</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
-</span><span id="line-199">        <span class="p">{</span><span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span> <span class="s2">"variables"</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span><span class="p">}}</span>
-</span><span id="line-200">    <span class="p">)</span>
-</span><span id="line-201">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-202">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span id="line-203">            <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--input"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">],</span>
-</span><span id="line-204">            <span class="nb">input</span><span class="o">=</span><span class="n">sent</span><span class="p">,</span>
-</span><span id="line-205">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-206">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-207">            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
-</span><span id="line-208">            <span class="n">timeout</span><span class="o">=</span><span class="n">_TIMEOUT</span><span class="p">,</span>
-</span><span id="line-209">        <span class="p">)</span>
-</span><span id="line-210">    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
-</span><span id="line-211">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-</span><span id="line-212">            <span class="s2">"reading GitHub issues needs the `gh` command, signed in: "</span>
-</span><span id="line-213">            <span class="s2">"https://cli.github.com, then `gh auth login`"</span>
-</span><span id="line-214">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-215">    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
-</span><span id="line-216">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"GitHub gave no answer in </span><span class="si">{</span><span class="n">_TIMEOUT</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-217">    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>  <span class="c1"># also when only a part could be read</span>
-</span><span id="line-218">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"GitHub could not be read: </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">500</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-219">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)[</span><span class="s2">"data"</span><span class="p">]</span></div>
+</span><span id="line-236"><span class="k">def</span><span class="w"> </span><span class="nf">ask_github</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">variables</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-237"><span class="w">    </span><span class="sd">"""The ``data`` of GitHub's answer to a GraphQL ``query``, asked with the ``gh`` command."""</span>
+</span><span id="line-238">    <span class="n">sent</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+</span><span id="line-239">        <span class="p">{</span><span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span> <span class="s2">"variables"</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span><span class="p">}}</span>
+</span><span id="line-240">    <span class="p">)</span>
+</span><span id="line-241">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-242">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span id="line-243">            <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--input"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">],</span>
+</span><span id="line-244">            <span class="nb">input</span><span class="o">=</span><span class="n">sent</span><span class="p">,</span>
+</span><span id="line-245">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-246">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-247">            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
+</span><span id="line-248">            <span class="n">timeout</span><span class="o">=</span><span class="n">_TIMEOUT</span><span class="p">,</span>
+</span><span id="line-249">        <span class="p">)</span>
+</span><span id="line-250">    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+</span><span id="line-251">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+</span><span id="line-252">            <span class="s2">"reading GitHub issues needs the `gh` command, signed in: "</span>
+</span><span id="line-253">            <span class="s2">"https://cli.github.com, then `gh auth login`"</span>
+</span><span id="line-254">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-255">    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+</span><span id="line-256">        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"GitHub gave no answer in </span><span class="si">{</span><span class="n">_TIMEOUT</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-257">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-258">        <span class="n">said</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span id="line-259">        <span class="n">said</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span>  <span class="c1"># an answer, not some other page</span>
+</span><span id="line-260">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+</span><span id="line-261">        <span class="n">said</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-262">    <span class="k">if</span> <span class="n">_is_not_there</span><span class="p">(</span><span class="n">said</span><span class="p">):</span>
+</span><span id="line-263">        <span class="k">return</span> <span class="p">{</span><span class="s2">"repository"</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+</span><span id="line-264">    <span class="n">data</span> <span class="o">=</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"data"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-265">    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="ow">or</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">data</span> <span class="ow">or</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+</span><span id="line-266">        <span class="n">why</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">500</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"its answer is not whole"</span>
+</span><span id="line-267">        <span class="k">raise</span> <span class="n">ReadInPart</span><span class="p">(</span><span class="sa">f</span><span class="s2">"GitHub could not be read: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+</span><span id="line-268">    <span class="k">return</span> <span class="n">data</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -443,7 +501,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=e962dfd9"></script>
+    <script src="../../_static/documentation_options.js?v=4d1a5bc0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

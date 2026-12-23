@@ -378,6 +378,9 @@ build before labelling.</p>
 <dt class="sig sig-object py" id="ir.registry.source_for">
 <span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">source_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#source_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.source_for" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.source_for'">¶</a></dt>
 <dd><p>Resolve <em>name</em> to a source, auto-registering a preset if needed.</p>
+<p>When the corpus may no longer hold what it reads (<a class="reference internal" href="ir.issues.html#ir.issues.Withheld" title="ir.issues.Withheld"><code class="xref py py-class docutils literal notranslate"><span class="pre">ir.issues.Withheld</span></code></a>: a
+repository that has turned private), the index made of it stays, and is its owner’s
+until a full build of it succeeds, whatever its label.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="ir.sources.html#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -439,7 +442,7 @@ default — unchanged behavior.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e962dfd9"></script>
+<script src="../_static/documentation_options.js?v=4d1a5bc0"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

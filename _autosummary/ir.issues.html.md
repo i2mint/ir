@@ -30,15 +30,40 @@ one that gives recorded answers.
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`issue_records`](#ir.issues.issue_records)(repos, \*[, allow_private, ask]) | One record per issue of `repos` (`owner/name`; a text may hold several, with commas). |
 
+### Exceptions
+
+| [`CannotBeSeen`](#ir.issues.CannotBeSeen)              | A repository that is not there, or that this account may not see.                                                                                                                    |
+|----------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ReadInPart`](#ir.issues.ReadInPart)(message, data) | An answer that came with errors; `data` is what it holds all the same.                                                                                                               |
+| [`Withheld`](#ir.issues.Withheld)                  | A repository that a corpus may not hold, or no longer: [`ir.registry.source_for()`](ir.registry.html.md#ir.registry.source_for) closes the corpus to others. |
+
 ### ir.issues.Ask
 
 `(query, variables) -> the "data" of the answer`; raises when the answer is not whole.
 
 alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### *exception* ir.issues.CannotBeSeen
+
+Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError), [`Withheld`](#ir.issues.Withheld)
+
+A repository that is not there, or that this account may not see.
+
 ### ir.issues.ISSUE_KEYS *= ('github_issue', 'repo', 'number', 'title', 'url', 'state', 'labels', 'created_at', 'blocked_by', 'blocks', 'sub_issue_of', 'sub_issues')*
 
 The fields of a record kept as metadata of the indexed issue.
+
+### *exception* ir.issues.ReadInPart(message, data)
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+An answer that came with errors; `data` is what it holds all the same.
+
+### *exception* ir.issues.Withheld
+
+Bases: [`PermissionError`](https://docs.python.org/3/builtins/exceptions.html#PermissionError)
+
+A repository that a corpus may not hold, or no longer: [`ir.registry.source_for()`](ir.registry.html.md#ir.registry.source_for) closes the corpus to others.
 
 ### ir.issues.ask_github(query, variables)
 
@@ -60,7 +85,9 @@ one names both.
 Raises when a repository cannot be read whole: a build drops what is missing from its
 source, so half an answer would empty the index. Raises too for a private repository
 unless `allow_private` is true: so one that turns private does not add its new issues to
-a corpus that was opened to others while it was public.
+a corpus that was opened to others while it was public. Both a private repository and
+one that cannot be seen are [`Withheld`](#ir.issues.Withheld), whatever else went wrong, on which [`ir.registry.source_for()`](ir.registry.html.md#ir.registry.source_for)
+closes the corpus to others; reading them without the registry closes nothing.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

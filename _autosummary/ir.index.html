@@ -191,6 +191,9 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.</p
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.index.redaction_of" title="ir.index.redaction_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">redaction_of</span></code></a>(store)</p></td>
 <td><p>What the records of <code class="docutils literal notranslate"><span class="pre">store</span></code> went through: <code class="docutils literal notranslate"><span class="pre">"default"</span></code>, <code class="docutils literal notranslate"><span class="pre">"custom"</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.withdraw" title="ir.index.withdraw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withdraw</span></code></a>(name)</p></td>
+<td><p>Take back that the index of <code class="docutils literal notranslate"><span class="pre">name</span></code> is what its definition says, until it is built again.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Classes</p>
@@ -245,7 +248,9 @@ strings are replaced, see <a class="reference internal" href="ir.secret_scan.htm
 they are. An artifact indexed under other redaction is looked at once and
 redone only if what is stored would change, whether it was redacted too little
 or too much; with <code class="docutils literal notranslate"><span class="pre">None</span></code>, what is indexed stays as it is, except an artifact
-that a stopped build left unfinished. Artifact ids are never changed.</p></li>
+that a stopped build left unfinished. While anything in the index is stored with
+<code class="docutils literal notranslate"><span class="pre">None</span></code>, the corpus is its owner’s, whatever its label. Artifact ids are never
+changed.</p></li>
 <li><p><strong>edge_extractor</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span>) – (<code class="docutils literal notranslate"><span class="pre">(artifact_id,</span> <span class="pre">filter_fields)</span> <span class="pre">-&gt;</span> <span class="pre">{edge_type:</span> <span class="pre">[target]}</span></code>) that
 populates the corpus’s semantic <code class="docutils literal notranslate"><span class="pre">links</span></code> graph (see <a class="reference internal" href="ir.graph.html#module-ir.graph" title="ir.graph"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.graph</span></code></a>;
 pass <a class="reference internal" href="ir.html#ir.default_edge_extractor" title="ir.default_edge_extractor"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.default_edge_extractor()</span></code></a> for the latent deps/parent
@@ -320,6 +325,18 @@ redacted as it is.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.index.withdraw">
+<span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">withdraw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/index.html#withdraw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.withdraw" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.withdraw'">¶</a></dt>
+<dd><p>Take back that the index of <code class="docutils literal notranslate"><span class="pre">name</span></code> is what its definition says, until it is built again.</p>
+<p>Its owner still searches it; whoever else its label opens it to does not
+(<a class="reference internal" href="ir.registry.html#ir.registry.awaits_build" title="ir.registry.awaits_build"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.registry.awaits_build()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -333,6 +350,7 @@ redacted as it is.</p>
 <li><a :data-current="activeSection === '#ir.index.open_corpus'" class="reference internal" href="#ir.index.open_corpus"><code class="docutils literal notranslate"><span class="pre">open_corpus()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus_reused'" class="reference internal" href="#ir.index.open_corpus_reused"><code class="docutils literal notranslate"><span class="pre">open_corpus_reused()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.redaction_of'" class="reference internal" href="#ir.index.redaction_of"><code class="docutils literal notranslate"><span class="pre">redaction_of()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.index.withdraw'" class="reference internal" href="#ir.index.withdraw"><code class="docutils literal notranslate"><span class="pre">withdraw()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -346,7 +364,7 @@ redacted as it is.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e962dfd9"></script>
+<script src="../_static/documentation_options.js?v=4d1a5bc0"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

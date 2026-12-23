@@ -1,4 +1,4 @@
-> built 2026-12-23 04:53 UTC from 8d9e918 (master) · ir 0.1.144. Details: build_info.json
+> built 2026-12-23 07:29 UTC from bf30da7 (master) · ir 0.1.145. Details: build_info.json
 
 # index.html.md
 
@@ -255,7 +255,7 @@ ir build work                                            # asks GitHub, with the
 ir neighbors acme/app#12 --types blocked_by,part_of      # what blocks it, what it blocks, its parent, its sub-issues
 ```
 
-A document that names `acme/app#12` then leads to that issue. A private repository needs `--allow-private`: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (`ir visibility`) never takes in what has become private. An issue of a public repository does not name one of a private repository. In Python, `ir.CorpusSource.from_github_issues(["acme/app"])`; its `ask=` takes recorded answers instead of asking GitHub.
+A document that names `acme/app#12` then leads to that issue. A private repository needs `--allow-private`: without it the build stops, also when a repository was public and no longer is, so a corpus that you opened to others (`ir visibility`) never takes in what has become private. From that build on it is yours alone, with what it already holds, until a full build succeeds again. An issue of a public repository does not name one of a private repository. In Python, `ir.CorpusSource.from_github_issues(["acme/app"])`; its `ask=` takes recorded answers instead of asking GitHub.
 
 To look around by hand, make a page:
 
@@ -1727,7 +1727,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
     they are. An artifact indexed under other redaction is looked at once and
     redone only if what is stored would change, whether it was redacted too little
     or too much; with `None`, what is indexed stays as it is, except an artifact
-    that a stopped build left unfinished. Artifact ids are never changed.
+    that a stopped build left unfinished. While anything in the index is stored with
+    `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
+    changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -6820,6 +6822,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
 | [`open_corpus_reused`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](_autosummary/ir.index.html.md#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
 | [`redaction_of`](_autosummary/ir.index.html.md#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
+| [`withdraw`](_autosummary/ir.index.html.md#ir.index.withdraw)(name)                                     | Take back that the index of `name` is what its definition says, until it is built again.                                  |
 
 ### Classes
 
@@ -6866,7 +6869,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
     they are. An artifact indexed under other redaction is looked at once and
     redone only if what is stored would change, whether it was redacted too little
     or too much; with `None`, what is indexed stays as it is, except an artifact
-    that a stopped build left unfinished. Artifact ids are never changed.
+    that a stopped build left unfinished. While anything in the index is stored with
+    `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
+    changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](_autosummary/ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](_autosummary/ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -6934,6 +6939,16 @@ redacted as it is.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### ir.index.withdraw(name)
+
+Take back that the index of `name` is what its definition says, until it is built again.
+
+Its owner still searches it; whoever else its label opens it to does not
+([`ir.registry.awaits_build()`](_autosummary/ir.registry.html.md#ir.registry.awaits_build)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 
 # _autosummary/ir.issues.html.md
 
@@ -6969,15 +6984,40 @@ one that gives recorded answers.
 |-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`issue_records`](_autosummary/ir.issues.html.md#ir.issues.issue_records)(repos, \*[, allow_private, ask]) | One record per issue of `repos` (`owner/name`; a text may hold several, with commas). |
 
+### Exceptions
+
+| [`CannotBeSeen`](_autosummary/ir.issues.html.md#ir.issues.CannotBeSeen)              | A repository that is not there, or that this account may not see.                                                                                                                    |
+|----------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ReadInPart`](_autosummary/ir.issues.html.md#ir.issues.ReadInPart)(message, data) | An answer that came with errors; `data` is what it holds all the same.                                                                                                               |
+| [`Withheld`](_autosummary/ir.issues.html.md#ir.issues.Withheld)                  | A repository that a corpus may not hold, or no longer: [`ir.registry.source_for()`](_autosummary/ir.registry.html.md#ir.registry.source_for) closes the corpus to others. |
+
 ### ir.issues.Ask
 
 `(query, variables) -> the "data" of the answer`; raises when the answer is not whole.
 
 alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### *exception* ir.issues.CannotBeSeen
+
+Bases: [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError), [`Withheld`](_autosummary/ir.issues.html.md#ir.issues.Withheld)
+
+A repository that is not there, or that this account may not see.
+
 ### ir.issues.ISSUE_KEYS *= ('github_issue', 'repo', 'number', 'title', 'url', 'state', 'labels', 'created_at', 'blocked_by', 'blocks', 'sub_issue_of', 'sub_issues')*
 
 The fields of a record kept as metadata of the indexed issue.
+
+### *exception* ir.issues.ReadInPart(message, data)
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+An answer that came with errors; `data` is what it holds all the same.
+
+### *exception* ir.issues.Withheld
+
+Bases: [`PermissionError`](https://docs.python.org/3/builtins/exceptions.html#PermissionError)
+
+A repository that a corpus may not hold, or no longer: [`ir.registry.source_for()`](_autosummary/ir.registry.html.md#ir.registry.source_for) closes the corpus to others.
 
 ### ir.issues.ask_github(query, variables)
 
@@ -6999,7 +7039,9 @@ one names both.
 Raises when a repository cannot be read whole: a build drops what is missing from its
 source, so half an answer would empty the index. Raises too for a private repository
 unless `allow_private` is true: so one that turns private does not add its new issues to
-a corpus that was opened to others while it was public.
+a corpus that was opened to others while it was public. Both a private repository and
+one that cannot be seen are [`Withheld`](_autosummary/ir.issues.html.md#ir.issues.Withheld), whatever else went wrong, on which [`ir.registry.source_for()`](_autosummary/ir.registry.html.md#ir.registry.source_for)
+closes the corpus to others; reading them without the registry closes nothing.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
@@ -8321,6 +8363,10 @@ build before labelling.
 ### ir.registry.source_for(name)
 
 Resolve *name* to a source, auto-registering a preset if needed.
+
+When the corpus may no longer hold what it reads ([`ir.issues.Withheld`](_autosummary/ir.issues.html.md#ir.issues.Withheld): a
+repository that has turned private), the index made of it stays, and is its owner’s
+until a full build of it succeeds, whatever its label.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -11898,6 +11944,9 @@ to its owner, and cannot be labelled until a full build of its registered defini
 (`ir build NAME`) has ended, since until then the index holds what the old one read. The
 same goes for an index made by an ir from before this check, and for one that Python code
 built from a source of its own. One that only a scope labels is its owner’s meanwhile.
+A corpus also closes, until its next full build that succeeds, when a build finds that its
+source may no longer be read (a repository that has turned private), and when something in
+it was stored without redaction (`build(..., redact=None)`).
 
 Who is asking is for the caller to say, with `audience="relay"` or `"public"`:
 
@@ -12137,18 +12186,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 04:53 UTC** from commit 8d9e918 on branch master, for **ir 0.1.144** (from pyproject.toml).
+This documentation was built on **2026-12-23 07:29 UTC** from commit bf30da7 on branch master, for **ir 0.1.145** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.144) is behind the latest release on PyPI (0.1.145): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8d9e918ac0ea02b25ae1e544cbfef267df851f6c |
+| Commit              | bf30da720b32de8ae076ca6f8577069bcf320b22 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12159,9 +12206,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51250610063                                                                   |
+| Run          | 51275783007                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 8d9e918ac0ea02b25ae1e544cbfef267df851f6c (in the history of the built commit) |
+| Event commit | bf30da720b32de8ae076ca6f8577069bcf320b22 (in the history of the built commit) |
 
 ## Tools
 
@@ -12186,13 +12233,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.145, newer than the documented version (0.1.144).
+Latest release: 0.1.145, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 8d9e918ac0ea02b25ae1e544cbfef267df851f6c
+git checkout bf30da720b32de8ae076ca6f8577069bcf320b22
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

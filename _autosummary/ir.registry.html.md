@@ -172,6 +172,10 @@ build before labelling.
 
 Resolve *name* to a source, auto-registering a preset if needed.
 
+When the corpus may no longer hold what it reads ([`ir.issues.Withheld`](ir.issues.html.md#ir.issues.Withheld): a
+repository that has turned private), the index made of it stays, and is its owner’s
+until a full build of it succeeds, whatever its label.
+
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 

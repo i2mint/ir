@@ -27,6 +27,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
 | [`open_corpus_reused`](#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
 | [`redaction_of`](#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
+| [`withdraw`](#ir.index.withdraw)(name)                                     | Take back that the index of `name` is what its definition says, until it is built again.                                  |
 
 ### Classes
 
@@ -73,7 +74,9 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
     they are. An artifact indexed under other redaction is looked at once and
     redone only if what is stored would change, whether it was redacted too little
     or too much; with `None`, what is indexed stays as it is, except an artifact
-    that a stopped build left unfinished. Artifact ids are never changed.
+    that a stopped build left unfinished. While anything in the index is stored with
+    `None`, the corpus is its owner’s, whatever its label. Artifact ids are never
+    changed.
   * **edge_extractor** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]) – (`(artifact_id, filter_fields) -> {edge_type: [target]}`) that
     populates the corpus’s semantic `links` graph (see [`ir.graph`](ir.graph.html.md#module-ir.graph);
     pass [`ir.default_edge_extractor()`](ir.html.md#ir.default_edge_extractor) for the latent deps/parent
@@ -140,3 +143,13 @@ redacted as it is.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.index.withdraw(name)
+
+Take back that the index of `name` is what its definition says, until it is built again.
+
+Its owner still searches it; whoever else its label opens it to does not
+([`ir.registry.awaits_build()`](ir.registry.html.md#ir.registry.awaits_build)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)

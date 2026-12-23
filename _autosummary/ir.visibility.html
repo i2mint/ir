@@ -172,7 +172,10 @@ corpus missing from the registry and a label that cannot be read.</p>
 to its owner, and cannot be labelled until a full build of its registered definition
 (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">build</span> <span class="pre">NAME</span></code>) has ended, since until then the index holds what the old one read. The
 same goes for an index made by an ir from before this check, and for one that Python code
-built from a source of its own. One that only a scope labels is its owner’s meanwhile.</p>
+built from a source of its own. One that only a scope labels is its owner’s meanwhile.
+A corpus also closes, until its next full build that succeeds, when a build finds that its
+source may no longer be read (a repository that has turned private), and when something in
+it was stored without redaction (<code class="docutils literal notranslate"><span class="pre">build(...,</span> <span class="pre">redact=None)</span></code>).</p>
 <p>Who is asking is for the caller to say, with <code class="docutils literal notranslate"><span class="pre">audience="relay"</span></code> or <code class="docutils literal notranslate"><span class="pre">"public"</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">find</span></code>, <code class="docutils literal notranslate"><span class="pre">related</span></code> and <code class="docutils literal notranslate"><span class="pre">link_graph</span></code>, which search what there is, leave out every
@@ -407,7 +410,7 @@ can name a scope or a path.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e962dfd9"></script>
+<script src="../_static/documentation_options.js?v=4d1a5bc0"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
