@@ -432,9 +432,21 @@ class CorpusSource:
         pattern: str = r".*\.md$",
         exclude: Callable[[str], bool] | None = None,
         strategy: IndexingStrategy | None = None,
+        metadata_keys: Iterable[str] | None = None,
+        id_key: str | None = None,
         **kwargs,
     ) -> "CorpusSource":
-        """A directory tree of text files as a corpus (lazy ``dol`` scope)."""
+        """A directory tree of text files as a corpus (lazy ``dol`` scope).
+
+        ``metadata_keys`` names the fields of each file's front matter to keep as
+        metadata a search can filter on: ``"tags"``, ``"description=about"`` (renamed)
+        or ``"url=https://example.org/{name}"`` (a pattern); see
+        :mod:`ir.front_matter`. ``id_key`` names the one that is the artifact's id
+        (default, and for a file without it: its path under ``root``). Two files of one
+        id are an error. With either, the files are read when the source is made, and a
+        ``strategy`` such as :class:`~ir.strategy.Fields` reads those fields by name,
+        the whole file as ``text`` and what follows the front matter as ``body``.
+        """
         import dol
 
         # Absolute, so the ``path`` stored for mode='grep' does not depend on the
@@ -450,6 +462,17 @@ class CorpusSource:
 
         scope = dol.filt_iter(store, filt=predicate)
 
+        if metadata_keys or id_key:
+            return cls._from_front_matter(
+                root,
+                scope,
+                name=name or root.name,
+                metadata_keys=tuple(metadata_keys or ()),
+                id_key=id_key,
+                strategy=strategy,
+                **kwargs,
+            )
+
         def metadata_of(aid, raw):
             return {"path": str(root / aid), "filename": os.path.basename(aid)}
 
@@ -458,6 +481,51 @@ class CorpusSource:
             scope=scope,
             indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
             metadata_of=metadata_of,
+            **kwargs,
+        )
+
+    @classmethod
+    def _from_front_matter(
+        cls, root, files, *, name, metadata_keys, id_key, strategy, **kwargs
+    ) -> "CorpusSource":
+        """:meth:`from_files` with fields of the files' front matter (``files``: which)."""
+        from .front_matter import lift, lifted_names, split_front_matter
+
+        names = lifted_names(metadata_keys)
+        if taken := {"path", "filename", "text", "body"} & set(names):
+            raise ValueError(
+                f"metadata_keys: {sorted(taken)} say where a file is and what it holds; "
+                f"give the field another name (e.g. 'where=path')"
+            )
+        scope: dict[str, dict] = {}
+        for rel in sorted(files):
+            text = files[rel]
+            fields, body = split_front_matter(text)
+            aid = str((id_key and fields.get(id_key)) or rel)
+            if aid in scope:
+                raise ValueError(
+                    f"two files have the id {aid!r}: {scope[aid]['filename']} and "
+                    f"{os.path.basename(rel)} (id_key={id_key!r})"
+                )
+            scope[aid] = {
+                **lift(fields, metadata_keys),
+                "path": str(root / rel),
+                "filename": os.path.basename(rel),
+                "text": text,
+                "body": body,
+            }
+        kept = ("path", "filename", *names)
+        kwargs.setdefault(
+            "change_signal",
+            records_change_signal(
+                metadata_keys=kept, read_keys=getattr(strategy, "reads", ())
+            ),
+        )
+        return cls(
+            name=name,
+            scope=scope,
+            indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
+            metadata_of=lambda aid, raw: {k: raw[k] for k in kept if k in raw},
             **kwargs,
         )
 

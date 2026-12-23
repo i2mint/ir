@@ -358,6 +358,7 @@ ir info skills                           # config, stats, policy, calibrated flo
 ir maintain --all                        # run due background work (idempotent; cron-friendly)
 ir schedule                              # install/inspect the OS job that runs it
 ir register notes files --root ~/notes --pattern '.*\.md$'  # register a custom corpus
+ir register recipes files --root ~/recipes --id-key name --metadata-keys 'tags,description=about,url=https://example.org/{name}'  # front matter as fields to filter on
 ir rm notes                              # unregister (keeps built data)
 ir eval-gen skills skills_eval.jsonl     # generate eval cases (needs aix/LLM)
 ir eval skills skills_eval.jsonl         # score retrieval on a case file

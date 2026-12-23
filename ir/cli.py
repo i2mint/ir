@@ -152,6 +152,11 @@ def register(
     ``--id-key`` / ``--text-key`` the fields holding the id and the text (defaults
     ``id`` / ``text``).
 
+    For a ``files`` corpus the same two flags read the front matter of the files (the
+    fields between two ``---`` lines): ``--metadata-keys "tags,description=about,url=https://example.org/{name}"``
+    keeps a field, a renamed one and one put into a pattern; ``--id-key name`` is the
+    field that names a file (default: its path).
+
     An ``issues`` corpus holds the issues of GitHub repositories, named with ``--repos
     acme/app,acme/tool``, and which of them block or are part of which. Its builds ask
     GitHub with the ``gh`` command. ``--allow-private`` lets it hold those of private repositories:
@@ -195,6 +200,10 @@ def register(
         if kind != "issues":
             raise ValueError("--allow-private applies to kind 'issues' only.")
         params["allow_private"] = True
+    if (metadata_keys or id_key) and kind not in ("records", "files"):
+        raise ValueError(
+            "--metadata-keys and --id-key apply to kinds 'records' and 'files' only."
+        )
     if metadata_keys:
         keys = (
             metadata_keys.split(",")
@@ -205,6 +214,8 @@ def register(
     if id_key:
         params["id_key"] = id_key
     if text_key:
+        if kind != "records":
+            raise ValueError("--text-key applies to kind 'records' only.")
         params["text_key"] = text_key
     if extra_roots:
         if kind != "reports":

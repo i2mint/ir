@@ -40,6 +40,7 @@ from typing import Any
 
 from .base import ledger_key
 from .config import excluded_patterns
+from .front_matter import written_text
 from .secret_scan import redact_secrets
 from .scopes import (
     Scope,
@@ -410,18 +411,6 @@ def _one_line(
 #: Bytes read from the head of a file to find its frontmatter.
 FRONTMATTER_HEAD_BYTES = 16_384
 
-_FM_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$")
-
-
-def _unquote(value: str) -> str:
-    """``value`` without one matched pair of YAML quotes (``''`` inside single quotes is ``'``)."""
-    v = value.strip()
-    if len(v) >= 2 and v[0] == v[-1] == "'":
-        return v[1:-1].replace("''", "'")
-    if len(v) >= 2 and v[0] == v[-1] == '"':
-        return v[1:-1]
-    return v
-
 
 def frontmatter_description(text: str) -> str:
     r"""The ``description`` of a Markdown file's YAML frontmatter (``""`` if none).
@@ -442,23 +431,7 @@ def frontmatter_description(text: str) -> str:
     >>> frontmatter_description("no frontmatter")
     ''
     """
-    lines = (text or "").lstrip("\ufeff").splitlines()
-    if not lines or lines[0].strip() != "---":
-        return ""
-    value: list[str] | None = None
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        if value is not None:
-            if line[:1] in (" ", "\t") or not line.strip():
-                value.append(line.strip())
-                continue
-            break
-        m = _FM_KEY.match(line)
-        if m and m.group(1) == "description":
-            first = m.group(2).strip()
-            value = [] if first in ("", ">", ">-", "|", "|-", ">+", "|+") else [first]
-    return _unquote(" ".join(w for w in (value or []) if w))
+    return written_text(text, "description")
 
 
 def _file_description(path: str | None) -> str:
