@@ -40,8 +40,7 @@ import sys
 from . import registry
 from .embed import EmbedderError
 from .eval import DFLT_CALIB_SENSITIVITY_WEIGHT
-from .index import build as _build
-from .index import open_corpus
+from .index import build_registered, open_corpus
 from .rerank import weights_tag
 from .sources import check_front_matter_keys
 
@@ -284,8 +283,7 @@ def visibility(name=None, level=None):
 
 def build(name, *, embedder=None, full=True):
     """Build or incrementally update a registered (or preset) corpus."""
-    source = registry.source_for(name)
-    corpus = _build(source, embedder=embedder, full=full)
+    corpus = build_registered(name, embedder=embedder, full=full)
     return f"built {name!r}: {len(corpus)} records (embedder {corpus.embedder_id})"
 
 

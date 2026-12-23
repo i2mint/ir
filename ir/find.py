@@ -310,7 +310,7 @@ def _github_id(url: str | None) -> str | None:
 
 
 def identity_keys(hit: "FindHit") -> set[str]:
-    """Keys under which two hits are the same thing: a local directory, a GitHub repo.
+    """Keys under which two hits are the same thing: a local directory, a GitHub repo or issue.
 
     A package hit (its ``path``) and a repository hit (its ``local_path``, or its URL)
     share a key when the package directory is the repository's clone, or when the
@@ -326,7 +326,17 @@ def identity_keys(hit: "FindHit") -> set[str]:
     repo = _github_id(hit.link)
     if repo:
         keys.add(f"repo:{repo}")
+    at = _ISSUE_URL.match(hit.link or "")
+    issue = f"{at[1]}#{at[2]}".lower() if at else None
+    if issue and issue == hit.id.lower():  # else it is a note about it
+        keys.add(f"issue:{issue}")
     return keys
+
+
+#: A GitHub issue or pull request: they share their numbers, and one URL leads to the other.
+_ISSUE_URL = re.compile(
+    r"https?://(?:www[.])?github[.]com/([^/\s]+/[^/\s]+)/(?:issues|pull)/(\d+)/?$"
+)
 
 
 def merge_same_thing(
@@ -897,7 +907,8 @@ def find(
                     redact=redactors.get(d.source, redact_secrets),
                     read_files=not to_others,
                 )
-                for d in _fuse_results(results, k=fetch_k)
+                # (all of them: what several scopes hold is merged into one below)
+                for d in _fuse_results(results, k=fetch_k * len(results))
             ]
             if lookup:
                 try:

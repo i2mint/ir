@@ -16,17 +16,20 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 from __future__ import annotations
 
+import inspect
 import contextlib
 import json
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
 
 from .base import Record, ledger_key
+from .config import data_dir, safe_name
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import apply_changes as apply_lexical_changes
 from .lexical_fts5 import drop_index as drop_lexical_index
@@ -116,6 +119,9 @@ def _redaction_kind(redact_id: str | None) -> str | None:
     return "default" if str(redact_id).startswith(DEFAULT_REDACT_ID) else "custom"
 
 
+#: Texts that a build gives the embedder at once.
+DFLT_BATCH_SIZE = 256
+
 #: Embedding batches a build collects before it writes them. More than one, so that
 #: artifacts of uneven size still fill most batches.
 _BATCHES_PER_WRITE = 4
@@ -195,7 +201,7 @@ def build(
     store: CorpusStore | None = None,
     embedder: Any = None,
     full: bool = True,
-    batch_size: int = 256,
+    batch_size: int = DFLT_BATCH_SIZE,
     edge_extractor: Callable | None = None,
     redact: Callable[[str], str] | None = redact_secrets,
 ) -> Corpus:
@@ -218,7 +224,7 @@ def build(
         or too much; with ``None``, what is indexed stays as it is, except an artifact
         that a stopped build left unfinished. While anything in the index is stored with
         ``None``, the corpus is its owner's, whatever its label. Artifact ids are never
-        changed.
+        changed. The links of an artifact are redacted as its records are.
     edge_extractor : an optional :data:`~ir.graph.EdgeExtractor`
         (``(artifact_id, filter_fields) -> {edge_type: [target]}``) that
         populates the corpus's semantic ``links`` graph (see :mod:`ir.graph`;
@@ -228,7 +234,8 @@ def build(
         graph never goes partially stale — while embedding stays fully
         incremental. Edges are derived state, **not** part of build identity.
         A rebuild *without* an extractor leaves existing edges untouched
-        (they are only refreshed by re-running with one, and only cleared per
+        (they are only refreshed by re-running with one, redacted when the
+        redaction changes, and only cleared per
         artifact by the ``full`` prune below) — so dropping ``edge_extractor``
         does not wipe a graph.
 
@@ -251,6 +258,50 @@ def build(
         )
 
 
+def build_registered(
+    name: str,
+    *,
+    store: CorpusStore | None = None,
+    prepare: Callable[[CorpusSource], CorpusSource] = lambda source: source,
+    **options,
+) -> Corpus:
+    """:func:`build` the registered (or preset) corpus ``name``, from what it says now.
+
+    What a source reads when it is made (the issues of a repository, say) is read once no
+    other build of the corpus runs, so the last build to end is also the last that read:
+    an older text, or a repository since closed, does not come back. (But for a first
+    build that read a repository before it was closed: nothing is there yet to say so.)
+    ``prepare`` changes the source before it is built; ``options`` are those of
+    :func:`build`.
+    """
+    from . import registry
+
+    in_its_folder = store is None or (
+        store.index_dir is not None
+        and store.index_dir.resolve() == _folder_of(name).resolve()
+    )
+    # A corpus without a folder is read first: a source that fails must not leave one,
+    # which would pass for an index.
+    first = in_its_folder and not registry.is_built(name)
+    inspect.signature(_build).bind(None, store=store, is_alone=True, **options)
+    source = prepare(registry.source_for(name)) if first else None
+    store = CorpusStore.local(name) if store is None else store
+    with _one_at_a_time(store) as is_alone:
+        if (
+            source is None or store.get_config()
+        ):  # (another first build has ended since)
+            # (this one holds the lock that ``withdraw`` takes)
+            taken_back = (
+                (lambda _name: _take_back(store)) if in_its_folder else withdraw
+            )
+            source = prepare(registry.source_for(name, withdraw=taken_back))
+        return _build(source, store=store, is_alone=is_alone, **options)
+
+
+def _folder_of(name: str) -> Path:
+    return data_dir() / "corpora" / safe_name(name)
+
+
 def withdraw(name: str) -> None:
     """Take back that the index of ``name`` is what its definition says, until it is built again.
 
@@ -259,9 +310,14 @@ def withdraw(name: str) -> None:
     """
     store = CorpusStore.local(name)
     with _one_at_a_time(store):
-        config = store.get_config()
-        if config.pop("definition", None) is not None:
-            store.set_config(config)
+        _take_back(store)
+
+
+def _take_back(store: CorpusStore) -> None:
+    """:func:`withdraw`, for who holds the lock of ``store``."""
+    config = store.get_config()
+    if config.pop("definition", None) is not None:
+        store.set_config(config)
 
 
 def _one_at_a_time(store: CorpusStore):
@@ -278,12 +334,12 @@ def _build(
     source: CorpusSource,
     *,
     store: CorpusStore,
-    embedder: Any,
-    full: bool,
-    batch_size: int,
-    edge_extractor: Callable | None,
-    redact: Callable[[str], str] | None,
     is_alone: bool,
+    embedder: Any = None,
+    full: bool = True,
+    batch_size: int = DFLT_BATCH_SIZE,
+    edge_extractor: Callable | None = None,
+    redact: Callable[[str], str] | None = redact_secrets,
 ) -> Corpus:
     """:func:`build`, while no other one runs."""
     spec = embedder if embedder is not None else source.embedder
@@ -442,7 +498,7 @@ def _build(
         every id it may hold, so a build killed in between redoes that artifact, loses
         no record, and continues after it.
         """
-        texts = [text for *_, rows in changes.values() for _k, _i, text, _m in rows]
+        texts = [text for *_, rows, _ in changes.values() for _k, _i, text, _m in rows]
         vectors = _embed_batched(emb, texts, "document", batch_size)
         if len(vectors) != len(texts):
             raise ValueError(
@@ -451,7 +507,7 @@ def _build(
         vectors = iter(vectors)
         if changes:
             mark_unfinished()
-        for artifact_id, (key, version, prev, surfaces) in changes.items():
+        for artifact_id, (key, version, prev, surfaces, edges) in changes.items():
             record_ids = [Record.make_id(artifact_id, k, i) for k, i, *_ in surfaces]
             before = (prev or {}).get("record_ids", [])
             store.set_ledger_entry(
@@ -465,6 +521,8 @@ def _build(
                     "record_ids": list(dict.fromkeys([*before, *record_ids])),
                 },
             )
+            if edges is not None:
+                store.set_links(artifact_id, edges)
             for rid, (kind, i, text, metadata) in zip(
                 record_ids, surfaces, strict=True
             ):
@@ -528,6 +586,13 @@ def _build(
         if redact and prev and prev.get("redact_id") != redact_id:
             scrub = True
             mark_unfinished()
+        if redact and (prev or {}).get("redact_id") != redact_id:
+            # Without an extractor they are not written again. (A build of an older ir
+            # that was stopped can have left some for an artifact it did not index.)
+            links = store.get_links(artifact_id)
+            cleaned = {kind: redact_values(to, redact) for kind, to in links.items()}
+            if cleaned != links:
+                store.set_links(artifact_id, cleaned)
         compare = False  # whether what is stored must be compared with a new plan
         if unchanged and redact and prev.get("redact_id") != redact_id:
             compare = may_differ(prev, raw)
@@ -554,10 +619,23 @@ def _build(
             else:
                 unchanged = False
         if not unchanged:
-            changed[artifact_id] = (key, version, prev, surfaces)
+            edges = edge_extractor(artifact_id, fields) if edge_extractor else None
+            changed[artifact_id] = (key, version, prev, surfaces, edges)
             n_waiting += len(surfaces)
-        if edge_extractor is not None:
-            store.set_links(artifact_id, edge_extractor(artifact_id, fields))
+        elif edge_extractor is not None:
+            # With ``redact=None`` its records stay as they were redacted, and so must
+            # what is linked. A custom redaction is not known here: those links stay.
+            before = (
+                None
+                if redact
+                else _redaction_kind(prev.get("redact_id", DEFAULT_REDACT_ID))
+            )
+            if before == "default":
+                fields = redact_values(
+                    dict(fields), redact_secrets, by_key=LOCATION_REDACTORS
+                )
+            if before != "custom":
+                store.set_links(artifact_id, edge_extractor(artifact_id, fields))
         if as_they_come and n_waiting >= batch_size * _BATCHES_PER_WRITE:
             write(changed)
             changed, n_waiting = {}, 0

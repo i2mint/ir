@@ -1305,7 +1305,9 @@ def _package_json_description(path: Path) -> str:
         return ""
 
 
-def _scan_packages(dirs: Iterable[Path], *, readme_chars: int) -> dict[str, dict]:
+def _scan_packages(
+    dirs: Iterable[Path], *, readme_chars: int | None
+) -> dict[str, dict]:
     """Build ``{package_name: {name, description, readme, owner, deps, path}}``.
 
     ``description`` and ``deps`` come from ``pyproject.toml``'s ``[project]``, each

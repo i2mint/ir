@@ -685,11 +685,33 @@ def _slug(name: str) -> str:
     return re.sub(r"[\s_-]+", "-", name.strip().lower())
 
 
+def other_copies(nodes: Mapping[str, dict]) -> set[str]:
+    """The nodes of an issue that another corpus holds too, where its links are.
+
+    A note about an issue (a file whose ``github_issue`` names it) is not a copy of it.
+    """
+    held = _issue_nodes(nodes)
+    return {
+        id_
+        for id_, node in nodes.items()
+        if _is_the_issue(id_, node) and held[node["issue"]] != id_
+    }
+
+
+def _is_the_issue(id_: str, node: Mapping[str, Any]) -> bool:
+    """Whether a node is its issue, and not a note about it."""
+    return id_.partition(":")[2].lower() == node.get("issue")
+
+
 def _issue_nodes(nodes: Mapping[str, dict]) -> dict[str, str]:
-    """``{issue: its node}``: an issue in several corpora has its links at the first by name."""
+    """``{issue: its node}``: an issue in several corpora has its links at the first by name.
+
+    A note about it has them only when no corpus holds the issue.
+    """
+    by_name = sorted(nodes, reverse=True)
     return {
         nodes[id_]["issue"]: id_
-        for id_ in sorted(nodes, reverse=True)
+        for id_ in sorted(by_name, key=lambda i: _is_the_issue(i, nodes[i]))
         if nodes[id_].get("issue")
     }
 

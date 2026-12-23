@@ -56,7 +56,13 @@ from .graph import (
     canonical_node_id,
     default_edge_extractor,
 )
-from .index import Corpus, build, open_corpus, open_corpus_reused
+from .index import (
+    Corpus,
+    build,
+    build_registered,
+    open_corpus,
+    open_corpus_reused,
+)
 from .maintenance import MaintenanceResult, maintain, maintain_corpus
 from .policy import (
     MaintenancePolicy,
@@ -218,7 +224,7 @@ def build_corpus(name, **kwargs):
     ``embedder`` (e.g. ``"light"`` for the numpy-only hashing embedder),
     ``full`` (prune artifacts no longer in the source), and ``batch_size``.
     """
-    return build(registry.source_for(name), **kwargs)
+    return build_registered(name, **kwargs)
 
 
 def search(corpus, query, *, audience=None, **kwargs):
