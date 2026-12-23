@@ -135,6 +135,7 @@
    synonyms
    synonyms_eval
    synopsis
+   text_files
    tiers
    tools
    visibility

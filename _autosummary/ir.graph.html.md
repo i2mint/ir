@@ -4,8 +4,8 @@ The semantic link graph — typed edges between artifacts (report 12).
 
 ir indexes artifacts that *refer to each other*: a package depends on other
 packages, a skill belongs to a parent, a chunk follows the previous one, a
-report cites another. This module models those references as \*\*typed, directed
-edges\*\* between nodes identified by `(source, artifact_id)` (ir’s canonical
+report cites another. This module models those references as **typed, directed
+edges** between nodes identified by `(source, artifact_id)` (ir’s canonical
 node identity since 0.1.16), queryable at retrieval time — the substrate the
 traversal operator (`traverse`, follow-up) walks.
 

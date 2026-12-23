@@ -35,7 +35,7 @@
 <link href="../_static/epythet.css?v=3c662399" rel="stylesheet" type="text/css"/>
 <link href="../search.html" rel="search" title="Search"/>
 <link href="../genindex.html" rel="index" title="Index"/>
-<link href="ir.tiers.html" rel="next" title="ir.tiers"/>
+<link href="ir.text_files.html" rel="next" title="ir.text_files"/>
 <link href="ir.synonyms_eval.html" rel="prev" title="ir.synonyms_eval"/>
 </head>
 <body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
@@ -123,6 +123,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms.html">ir.synonyms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms_eval.html">ir.synonyms_eval</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.text_files.html">ir.text_files</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
@@ -197,8 +198,8 @@ different grain than surface→surface within one artifact.</p>
 artifacts a predicate selects, so LLM cost is paid only where a synopsis helps —
 e.g. <code class="docutils literal notranslate"><span class="pre">with_synopsis(ir.Package(),</span> <span class="pre">when=thin_description_predicate)</span></code> synthesizes
 only for packages whose <code class="docutils literal notranslate"><span class="pre">[project].description</span></code> is empty or short (their
-README is the only topical signal), and skips the rest *without calling the
-synthesizer*. The predicate’s identity folds into <code class="docutils literal notranslate"><span class="pre">strategy_id</span></code> (<code class="docutils literal notranslate"><span class="pre">when_id</span></code>)
+README is the only topical signal), and skips the rest <em>without calling the
+synthesizer</em>. The predicate’s identity folds into <code class="docutils literal notranslate"><span class="pre">strategy_id</span></code> (<code class="docutils literal notranslate"><span class="pre">when_id</span></code>)
 like the synthesizer’s, so changing it re-processes the corpus (<code class="docutils literal notranslate"><span class="pre">strategy_id</span></code> is
 corpus-wide) and re-synthesizes every artifact the new gate selects.</p>
 <p>**Caveat — <code class="docutils literal notranslate"><span class="pre">edge_extractor</span></code>.** Eager edge ingest (<code class="docutils literal notranslate"><span class="pre">build(edge_extractor=...)</span></code>)
@@ -428,7 +429,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=de9a55b3"></script>
+<script src="../_static/documentation_options.js?v=3680f671"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

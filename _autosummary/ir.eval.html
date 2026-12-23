@@ -123,6 +123,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms.html">ir.synonyms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms_eval.html">ir.synonyms_eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.text_files.html">ir.text_files</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
@@ -158,8 +159,8 @@
 <section id="module-ir.eval">
 <span id="ir-eval"></span><h1>ir.eval<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-ir.eval">¶</a></h1>
 <p>Capability-discovery evaluation — measuring how well a corpus is <em>found</em>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">ir.eval</span></code> answers the question that the rest of <code class="docutils literal notranslate"><span class="pre">ir</span></code> raises: *does retrieval
-actually surface the right capability?* It is a thin, deterministic scoring layer
+<p><code class="docutils literal notranslate"><span class="pre">ir.eval</span></code> answers the question that the rest of <code class="docutils literal notranslate"><span class="pre">ir</span></code> raises: <em>does retrieval
+actually surface the right capability?</em> It is a thin, deterministic scoring layer
 over the substrate already in place — <code class="docutils literal notranslate"><span class="pre">ir.retrieve.search</span></code> for ranking and
 <code class="docutils literal notranslate"><span class="pre">ef.evaluation</span></code> for the metric mathematics — plus the genuinely new pieces a
 <em>capability-discovery</em> eval needs that generic retrieval evaluation does not.</p>
@@ -2101,7 +2102,7 @@ quietly fall out of sync; run this before trusting a report.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=de9a55b3"></script>
+<script src="../_static/documentation_options.js?v=3680f671"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -46,11 +46,12 @@
 - [ir.synonyms](_autosummary/ir.synonyms.html.md): The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.
 - [ir.synonyms_eval](_autosummary/ir.synonyms_eval.html.md): Replay the synonym ledger through ir.eval: keep the entries that earn their place.
 - [ir.synopsis](_autosummary/ir.synopsis.html.md): Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).
+- [ir.text_files](_autosummary/ir.text_files.html.md): A folder of text files as a corpus reads it: a file that cannot be read is skipped and named.
 - [ir.tiers](_autosummary/ir.tiers.html.md): Ordered tiers in front of the fused ranking of ir.find.find().
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 - [ir.visibility](_autosummary/ir.visibility.html.md): Who may see a corpus, and which corpora an audience may search (issue #215).
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 14:50 UTC from commit a364ced on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 23:43 UTC from commit 7a32aa2 on branch master, for ir 0....
 
 ## Optional
 

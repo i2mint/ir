@@ -123,6 +123,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms.html">ir.synonyms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms_eval.html">ir.synonyms_eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.text_files.html">ir.text_files</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
@@ -423,7 +424,9 @@ scope’s).</p>
 <dd><p>Run due background work: incremental reindex, synopsis in its downtime window.</p>
 <p>With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
-due. –dry-run reports what would run without doing it.</p>
+due. A file that cannot be read is named and skipped, and the run still succeeds; when
+most files of a corpus cannot be, that corpus failed. –dry-run reports what would run
+without doing it.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.cli.misses">
@@ -634,7 +637,7 @@ One that awaits a build of its definition is its owner’s until then, and marke
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=de9a55b3"></script>
+<script src="../_static/documentation_options.js?v=3680f671"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

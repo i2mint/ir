@@ -2,8 +2,8 @@
 
 Capability-discovery evaluation — measuring how well a corpus is *found*.
 
-`ir.eval` answers the question that the rest of `ir` raises: \*does retrieval
-actually surface the right capability?\* It is a thin, deterministic scoring layer
+`ir.eval` answers the question that the rest of `ir` raises: *does retrieval
+actually surface the right capability?* It is a thin, deterministic scoring layer
 over the substrate already in place — `ir.retrieve.search` for ranking and
 `ef.evaluation` for the metric mathematics — plus the genuinely new pieces a
 *capability-discovery* eval needs that generic retrieval evaluation does not.

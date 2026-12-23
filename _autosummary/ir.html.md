@@ -168,7 +168,7 @@ The raw artifact is a turn-pair record (see
 `priv.claude_transcripts.turn_pair_records()`): a mapping with
 `user_prompt` / `assistant_summary` / `assistant_full` plus metadata.
 
-### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None)
+### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -178,6 +178,9 @@ A built, queryable corpus: a store plus its embedder.
 strategy applied to the indexed text (e.g. `Fields(normalize=fold_text)`),
 or `None`. [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search) applies it to every query, so folded
 text is matched by a folded query.
+
+`skipped` is `{name: reason}` for the files that the build which made this object
+could not read (empty for a corpus that was opened, not built).
 
 #### search(query, \*\*kwargs)
 
@@ -351,6 +354,10 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 #### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
+what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts)
+(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -990,11 +997,15 @@ Layer an `override` dict on top of this policy (entry over defaults).
 * **Return type:**
   [`MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None)
+### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](#ir.maintain_corpus) did (or would do) for one corpus.
+
+#### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{name: reason}` of the files that could not be read; the rest is indexed.
 
 ### *class* ir.Package(`*`, chunk_size=1500, overlap=200, embed_deps=False, deps_template=None, max_tokens=None, token_model=None)
 
@@ -1279,7 +1290,9 @@ Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).
 * **Parameters:**
   * **store** ([`CorpusStore`](ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
+    embedder changed). When the registered definition or the redaction changed too,
+    the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which
     keeps the old index searchable until then).
@@ -1379,8 +1392,8 @@ leaf surfaces; on a single-surface corpus (WholeText `document`, Skill
 `capability`) the summaries are leaf-less and emitted directly, so the
 walk degrades to flat-over-summaries instead of returning nothing.
 
-The defaults keep `document` / `capability` in `summary_kinds` \*on
-purpose\* — that is what lets a WholeText / Skill corpus seed at all; the
+The defaults keep `document` / `capability` in `summary_kinds` *on
+purpose* — that is what lets a WholeText / Skill corpus seed at all; the
 structural router check (above) is what keeps those seeds from being
 silently swallowed.
 
@@ -1673,8 +1686,8 @@ Merge per-source ranked hit lists into one ranking — by rank, not score.
 
 The cross-source counterpart of the within-corpus hybrid fusion: scores
 from different (corpus, mode, embedder) tuples live on incommensurable
-scales (ir_07: “a different model re-scales everything”), so \*\*raw scores
-never cross the source boundary\*\* — within each source they order and
+scales (ir_07: “a different model re-scales everything”), so **raw scores
+never cross the source boundary** — within each source they order and
 dedup that source’s hits (one scale, sound), and across sources only ranks
 interact, via weighted Reciprocal Rank Fusion: each hit contributes
 `weights[source] / (rrf_k + rank)`.
@@ -1985,8 +1998,8 @@ only loads the model when a dense/hybrid query actually embeds. So `ir ls`,
 `ir info`, and lexical-only search open a corpus without the model-load
 cost. Pass `embedder=` to override the stored spec.
 
-Without an override the corpus is \*\*pinned to the embedder it was built
-with\*\* (its stored `embedder_id`), not re-resolved from the spec: a spec
+Without an override the corpus is **pinned to the embedder it was built
+with** (its stored `embedder_id`), not re-resolved from the spec: a spec
 like `"default"` means different models on machines with and without
 `sentence-transformers`, which would make the query vectors incompatible
 with the index.
@@ -2428,6 +2441,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`synonyms`](ir.synonyms.html.md#module-ir.synonyms)               | The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.                                         |
 | [`synonyms_eval`](ir.synonyms_eval.html.md#module-ir.synonyms_eval)     | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                         |
 | [`synopsis`](ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                                 |
+| [`text_files`](ir.text_files.html.md#module-ir.text_files)           | A folder of text files as a corpus reads it: a file that cannot be read is skipped and named.                                |
 | [`tiers`](ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](ir.find.html.md#ir.find.find). |
 | [`tools`](ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
 | [`visibility`](ir.visibility.html.md#module-ir.visibility)           | Who may see a corpus, and which corpora an audience may search (issue #215).                                                 |

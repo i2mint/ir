@@ -48,8 +48,8 @@ different grain than surface→surface within one artifact.
 artifacts a predicate selects, so LLM cost is paid only where a synopsis helps —
 e.g. `with_synopsis(ir.Package(), when=thin_description_predicate)` synthesizes
 only for packages whose `[project].description` is empty or short (their
-README is the only topical signal), and skips the rest \*without calling the
-synthesizer\*. The predicate’s identity folds into `strategy_id` (`when_id`)
+README is the only topical signal), and skips the rest *without calling the
+synthesizer*. The predicate’s identity folds into `strategy_id` (`when_id`)
 like the synthesizer’s, so changing it re-processes the corpus (`strategy_id` is
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 

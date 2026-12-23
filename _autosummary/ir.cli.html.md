@@ -214,7 +214,9 @@ Run due background work: incremental reindex, synopsis in its downtime window.
 
 With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
-due. –dry-run reports what would run without doing it.
+due. A file that cannot be read is named and skipped, and the run still succeeds; when
+most files of a corpus cannot be, that corpus failed. –dry-run reports what would run
+without doing it.
 
 ### ir.cli.misses(`*`, since='7d', window='5m', json=False)
 

@@ -123,6 +123,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms.html">ir.synonyms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms_eval.html">ir.synonyms_eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.text_files.html">ir.text_files</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
@@ -168,8 +169,8 @@ stale; <code class="docutils literal notranslate"><span class="pre">manual</span
 <li><p>when <code class="docutils literal notranslate"><span class="pre">synopsis.enabled</span></code>, the rebuild’s strategy is wrapped in
 <a class="reference internal" href="ir.html#ir.with_synopsis" title="ir.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.with_synopsis()</span></code></a>, so new / changed artifacts gain an LLM synopsis —</p>
 <blockquote>
-<div><p>and because that build may call an LLM, it is run **only inside the policy’s
-downtime window**.</p>
+<div><p>and because that build may call an LLM, it is run <strong>only inside the policy’s
+downtime window</strong>.</p>
 </div></blockquote>
 </li>
 </ul>
@@ -185,7 +186,9 @@ it writes a definition and exits, so the executor is still cron / launchd:</p>
 </div>
 <p>Because a scheduled run has nobody watching it, <a class="reference internal" href="#ir.maintenance.maintain" title="ir.maintenance.maintain"><code class="xref py py-func docutils literal notranslate"><span class="pre">maintain()</span></code></a> is fault-isolated
 per corpus: one corpus failing is recorded on its own result and the sweep carries
-on, rather than aborting and leaving the corpora after it silently unmaintained.</p>
+on, rather than aborting and leaving the corpora after it silently unmaintained.
+Within a corpus of files, one that cannot be read is skipped and named on the result;
+that is not a failure, unless most of them cannot be.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -254,11 +257,16 @@ reported as possibly stuck (an hourly job should not run for 3 hours).</p>
 </dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="ir.maintenance.MaintenanceResult">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.maintenance.</span></span><span class="sig-name descname"><span class="pre">MaintenanceResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ran</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">synopsis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">records</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/maintenance.html#MaintenanceResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.maintenance.MaintenanceResult" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.maintenance.MaintenanceResult'">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.maintenance.</span></span><span class="sig-name descname"><span class="pre">MaintenanceResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ran</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">synopsis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">records</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/maintenance.html#MaintenanceResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.maintenance.MaintenanceResult" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.maintenance.MaintenanceResult'">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
 <p>What <a class="reference internal" href="#ir.maintenance.maintain_corpus" title="ir.maintenance.maintain_corpus"><code class="xref py py-func docutils literal notranslate"><span class="pre">maintain_corpus()</span></code></a> did (or would do) for one corpus.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ir.maintenance.MaintenanceResult.skipped">
+<span class="sig-name descname"><span class="pre">skipped</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">Mapping</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">str</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">str</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">]</span></span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.maintenance.MaintenanceResult.skipped" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.maintenance.MaintenanceResult.skipped'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">reason}</span></code> of the files that could not be read; the rest is indexed.</p>
+</dd></dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.maintenance.lock_path">
@@ -338,7 +346,10 @@ Read-only: it never kills or reclaims anything.</p>
 <li><a :data-current="activeSection === '#ir.maintenance.DFLT_STALE_LOCK_AFTER'" class="reference internal" href="#ir.maintenance.DFLT_STALE_LOCK_AFTER"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_LOCK_AFTER</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.maintenance.DFLT_STUCK_INTERVALS'" class="reference internal" href="#ir.maintenance.DFLT_STUCK_INTERVALS"><code class="docutils literal notranslate"><span class="pre">DFLT_STUCK_INTERVALS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.maintenance.MaintenanceBusy'" class="reference internal" href="#ir.maintenance.MaintenanceBusy"><code class="docutils literal notranslate"><span class="pre">MaintenanceBusy</span></code></a></li>
-<li><a :data-current="activeSection === '#ir.maintenance.MaintenanceResult'" class="reference internal" href="#ir.maintenance.MaintenanceResult"><code class="docutils literal notranslate"><span class="pre">MaintenanceResult</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.maintenance.MaintenanceResult'" class="reference internal" href="#ir.maintenance.MaintenanceResult"><code class="docutils literal notranslate"><span class="pre">MaintenanceResult</span></code></a><ul>
+<li><a :data-current="activeSection === '#ir.maintenance.MaintenanceResult.skipped'" class="reference internal" href="#ir.maintenance.MaintenanceResult.skipped"><code class="docutils literal notranslate"><span class="pre">MaintenanceResult.skipped</span></code></a></li>
+</ul>
+</li>
 <li><a :data-current="activeSection === '#ir.maintenance.lock_path'" class="reference internal" href="#ir.maintenance.lock_path"><code class="docutils literal notranslate"><span class="pre">lock_path()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.maintenance.maintain'" class="reference internal" href="#ir.maintenance.maintain"><code class="docutils literal notranslate"><span class="pre">maintain()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.maintenance.maintain_corpus'" class="reference internal" href="#ir.maintenance.maintain_corpus"><code class="docutils literal notranslate"><span class="pre">maintain_corpus()</span></code></a></li>
@@ -357,7 +368,7 @@ Read-only: it never kills or reclaims anything.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=de9a55b3"></script>
+<script src="../_static/documentation_options.js?v=3680f671"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

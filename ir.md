@@ -1,4 +1,4 @@
-> built 2026-12-23 14:50 UTC from a364ced (master) · ir 0.1.147. Details: build_info.json
+> built 2026-12-23 23:43 UTC from 7a32aa2 (master) · ir 0.1.148. Details: build_info.json
 
 # index.html.md
 
@@ -40,7 +40,7 @@ Notes for the default (semantic) path:
 
 - The default embedder is `all-MiniLM-L6-v2` (384-dim, via `sentence-transformers`), **downloaded on first build** (needs network) and cached under `~/.cache/ir`. For a fast, offline, dependency-light run — tests, CI, quick experiments — pass `embedder="light"` (a numpy-only hashing embedder): `ir.build(source, embedder="light")`.
 - `ir` sets `USE_TF=0` on import so `transformers` does not pull in TensorFlow (which crashes on some numpy ABIs); import `ir` before anything that imports `transformers`.
-- Case generation (`ir.eval_gen`) and the optional LLM selector need an LLM via [`aix`](https://github.com/thorwhalen/aix) — install the extra, `pip install "ir[llm]"`. Scoring and evaluation themselves stay offline. The LLM is an *injected callable* at every seam, so it can run on a Claude subscription instead of a metered key — see [`ir_10`](misc/docs/ir_10%20--%20LLM%20Routing%20--%20Running%20Agentic%20Search%20on%20a%20Claude%20Subscription%20instead%20of%20pay-as-you-go.md) (MCP sampling for connectors / the Agent SDK for Claude Code).
+- Case generation (`ir.eval_gen`) and the optional LLM selector need an LLM via [`aix`](https://github.com/thorwhalen/aix) — install the extra, `pip install "ir[llm]"`. Scoring and evaluation themselves stay offline. The LLM is an *injected callable* at every seam, so it can run on a Claude subscription instead of a metered key — see [`ir_10`]() (MCP sampling for connectors / the Agent SDK for Claude Code).
 
 ## For agents: the agentic layer
 
@@ -98,7 +98,7 @@ assert nothing.abstained  # no tool clears the floor, so the agent is told so
 
 > If you want the **agent** — a planner, an LLM formulator that rewrites queries, and the evaluator→reformulate loop over one or more `ir` corpora — reach for **[`raglab`](https://github.com/thorwhalen/raglab)**, which is **built on top of `ir`** (`raglab` imports `ir`; `ir` never imports `raglab`, so it stays installable-light and offline-by-default).
 
-> Prefer to drive it from **Claude Code** instead of a coded agent? `ir` ships a reviewing **search subagent** and an `ir-search` **skill** (see [the agentic layer]()) — a lightweight “raglab-in-instructions” that formulates queries, *reads and judges* candidates against your real intent, filters, and reformulates, all on your Claude subscription (see [`ir_10`](misc/docs/ir_10%20--%20LLM%20Routing%20--%20Running%20Agentic%20Search%20on%20a%20Claude%20Subscription%20instead%20of%20pay-as-you-go.md)).
+> Prefer to drive it from **Claude Code** instead of a coded agent? `ir` ships a reviewing **search subagent** and an `ir-search` **skill** (see [the agentic layer]()) — a lightweight “raglab-in-instructions” that formulates queries, *reads and judges* candidates against your real intent, filters, and reformulates, all on your Claude subscription (see [`ir_10`]()).
 
 ## Install on a fresh server
 
@@ -151,7 +151,7 @@ hits = ir.search(corpus, "deploy app", mode="hybrid")  # dense | lexical | hybri
 
 Dense is exact brute-force cosine; `lexical` is Okapi BM25; `hybrid` fuses both by Reciprocal Rank Fusion (the strongest default for short, identifier-heavy capability text). Lexical/hybrid reuse [`vd`](https://github.com/i2mint/vd); dense needs only numpy.
 
-Hybrid has a second fusion, `fusion="blend"` — a magnitude-preserving score blend instead of rank-RRF. RRF discards score magnitude, which is exactly what abstention calibration needs, so `blend` separates in-scope from out-of-scope queries far better (and even beats dense); the tradeoff is lower lexical recall on terse corpora, so RRF stays the default. Use `blend` when abstention matters — see [`ir_08`](misc/docs/ir_08%20--%20Magnitude-Preserving%20Hybrid%20Fusion%20--%20Trading%20rank-RRF%20for%20abstention%20separability.md).
+Hybrid has a second fusion, `fusion="blend"` — a magnitude-preserving score blend instead of rank-RRF. RRF discards score magnitude, which is exactly what abstention calibration needs, so `blend` separates in-scope from out-of-scope queries far better (and even beats dense); the tradeoff is lower lexical recall on terse corpora, so RRF stays the default. Use `blend` when abstention matters — see [`ir_08`]().
 
 `surface_weights={"deps": 2.0}` multiplies each surface-hit’s first-stage (fused) score by its kind’s weight before the per-artifact collapse, so a high-precision surface such as `Package(embed_deps=True)`’s `deps` can outrank prose chunks. The default weighs every surface equally. Weighted scores need their own abstention floor. To sweep weights on one corpus, map it under several labels in `ir.eval.compare_indexings(..., search_kw_by_label={"deps x2": {"surface_weights": {"deps": 2.0}}})`.
 
@@ -212,9 +212,9 @@ ir.discover(
 )  # abstain by the calibrated floor
 ```
 
-Calibration separates in-scope from out-of-scope query top-scores and picks the floor that best splits them — see [`ir_07`](misc/docs/ir_07%20--%20Min-Score%20Calibration%20--%20Abstention%20floors%20from%20score-distribution%20separability.md); it works best on `dense` / `lexical` (hybrid’s RRF scores barely separate). `min_score` defaults to `None` (never abstain), so abstention stays fully opt-in.
+Calibration separates in-scope from out-of-scope query top-scores and picks the floor that best splits them — see [`ir_07`](); it works best on `dense` / `lexical` (hybrid’s RRF scores barely separate). `min_score` defaults to `None` (never abstain), so abstention stays fully opt-in.
 
-The conservative defaults (`max_k=3`, `rel=0.9`) are tuned, not guessed — see [`ir_06`](misc/docs/ir_06%20--%20Selector%20Tuning%20--%20Picking%20conservative-selector%20defaults%20from%20the%20data.md); re-tune for your own corpus with `ev.sweep_selector` / `ir sweep-select`.
+The conservative defaults (`max_k=3`, `rel=0.9`) are tuned, not guessed — see [`ir_06`](); re-tune for your own corpus with `ev.sweep_selector` / `ir sweep-select`.
 
 Selection is *relative* (ratios to the top score), so one selector works across `dense` / `hybrid` / `lexical` whose absolute scales differ by orders of magnitude. The result carries auditable `signals` and a `reason` — no opaque “confidence” float. An optional LLM selector (`make_llm_selector`, lazy on [`aix`](https://github.com/thorwhalen/aix), injectable for tests) falls back to the heuristic on any failure.
 
@@ -395,7 +395,7 @@ In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`
 
 ## Keeping an index fresh
 
-`ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like.
+`ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like. A file that cannot be read (not UTF-8, no permission) is skipped and named in the report, what was indexed of it before stays, and the run succeeds; when most files of a corpus cannot be read, that corpus is reported as failed and nothing is removed from its index.
 
 Something has to *call* it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. `ir schedule` installs that caller — a [whenthen](https://github.com/thorwhalen/whenthen) job when whenthen is installed (the fleet’s scheduler: run records, a time limit, `whenthen status`), else a launchd agent on macOS or a crontab block elsewhere — and then lets you operate it. Installing the whenthen job removes this package’s own launchd agent or cron line first, so two schedulers never run it; `--backend launchd|cron` opts out:
 
@@ -617,7 +617,7 @@ The raw artifact is a turn-pair record (see
 `priv.claude_transcripts.turn_pair_records()`): a mapping with
 `user_prompt` / `assistant_summary` / `assistant_full` plus metadata.
 
-### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None)
+### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -627,6 +627,9 @@ A built, queryable corpus: a store plus its embedder.
 strategy applied to the indexed text (e.g. `Fields(normalize=fold_text)`),
 or `None`. [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve.search) applies it to every query, so folded
 text is matched by a folded query.
+
+`skipped` is `{name: reason}` for the files that the build which made this object
+could not read (empty for a corpus that was opened, not built).
 
 #### search(query, \*\*kwargs)
 
@@ -800,6 +803,10 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 #### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
+what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)
+(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -1439,11 +1446,15 @@ Layer an `override` dict on top of this policy (entry over defaults).
 * **Return type:**
   [`MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None)
+### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](_autosummary/ir.html.md#ir.maintain_corpus) did (or would do) for one corpus.
+
+#### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{name: reason}` of the files that could not be read; the rest is indexed.
 
 ### *class* ir.Package(`*`, chunk_size=1500, overlap=200, embed_deps=False, deps_template=None, max_tokens=None, token_model=None)
 
@@ -1728,7 +1739,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
 * **Parameters:**
   * **store** ([`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
+    embedder changed). When the registered definition or the redaction changed too,
+    the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which
     keeps the old index searchable until then).
@@ -1828,8 +1841,8 @@ leaf surfaces; on a single-surface corpus (WholeText `document`, Skill
 `capability`) the summaries are leaf-less and emitted directly, so the
 walk degrades to flat-over-summaries instead of returning nothing.
 
-The defaults keep `document` / `capability` in `summary_kinds` \*on
-purpose\* — that is what lets a WholeText / Skill corpus seed at all; the
+The defaults keep `document` / `capability` in `summary_kinds` *on
+purpose* — that is what lets a WholeText / Skill corpus seed at all; the
 structural router check (above) is what keeps those seeds from being
 silently swallowed.
 
@@ -2122,8 +2135,8 @@ Merge per-source ranked hit lists into one ranking — by rank, not score.
 
 The cross-source counterpart of the within-corpus hybrid fusion: scores
 from different (corpus, mode, embedder) tuples live on incommensurable
-scales (ir_07: “a different model re-scales everything”), so \*\*raw scores
-never cross the source boundary\*\* — within each source they order and
+scales (ir_07: “a different model re-scales everything”), so **raw scores
+never cross the source boundary** — within each source they order and
 dedup that source’s hits (one scale, sound), and across sources only ranks
 interact, via weighted Reciprocal Rank Fusion: each hit contributes
 `weights[source] / (rrf_k + rank)`.
@@ -2434,8 +2447,8 @@ only loads the model when a dense/hybrid query actually embeds. So `ir ls`,
 `ir info`, and lexical-only search open a corpus without the model-load
 cost. Pass `embedder=` to override the stored spec.
 
-Without an override the corpus is \*\*pinned to the embedder it was built
-with\*\* (its stored `embedder_id`), not re-resolved from the spec: a spec
+Without an override the corpus is **pinned to the embedder it was built
+with** (its stored `embedder_id`), not re-resolved from the spec: a spec
 like `"default"` means different models on machines with and without
 `sentence-transformers`, which would make the query vectors incompatible
 with the index.
@@ -2877,6 +2890,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`synonyms`](_autosummary/ir.synonyms.html.md#module-ir.synonyms)               | The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.                                         |
 | [`synonyms_eval`](_autosummary/ir.synonyms_eval.html.md#module-ir.synonyms_eval)     | Replay the synonym ledger through `ir.eval`: keep the entries that earn their place.                                         |
 | [`synopsis`](_autosummary/ir.synopsis.html.md#module-ir.synopsis)               | Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).                                                 |
+| [`text_files`](_autosummary/ir.text_files.html.md#module-ir.text_files)           | A folder of text files as a corpus reads it: a file that cannot be read is skipped and named.                                |
 | [`tiers`](_autosummary/ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](_autosummary/ir.find.html.md#ir.find.find). |
 | [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
 | [`visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)           | Who may see a corpus, and which corpora an audience may search (issue #215).                                                 |
@@ -3369,7 +3383,9 @@ Run due background work: incremental reindex, synopsis in its downtime window.
 
 With a name, maintains that corpus; with –all (or no name), every registered
 corpus. Idempotent and safe to schedule (cron/launchd): it no-ops what is not
-due. –dry-run reports what would run without doing it.
+due. A file that cannot be read is named and skipped, and the run still succeeds; when
+most files of a corpus cannot be, that corpus failed. –dry-run reports what would run
+without doing it.
 
 ### ir.cli.misses(`*`, since='7d', window='5m', json=False)
 
@@ -3959,8 +3975,8 @@ This is what pins a corpus to its own embedder, so the *machine* querying it
 
 Capability-discovery evaluation — measuring how well a corpus is *found*.
 
-`ir.eval` answers the question that the rest of `ir` raises: \*does retrieval
-actually surface the right capability?\* It is a thin, deterministic scoring layer
+`ir.eval` answers the question that the rest of `ir` raises: *does retrieval
+actually surface the right capability?* It is a thin, deterministic scoring layer
 over the substrate already in place — `ir.retrieve.search` for ranking and
 `ef.evaluation` for the metric mathematics — plus the genuinely new pieces a
 *capability-discovery* eval needs that generic retrieval evaluation does not.
@@ -6141,8 +6157,8 @@ The semantic link graph — typed edges between artifacts (report 12).
 
 ir indexes artifacts that *refer to each other*: a package depends on other
 packages, a skill belongs to a parent, a chunk follows the previous one, a
-report cites another. This module models those references as \*\*typed, directed
-edges\*\* between nodes identified by `(source, artifact_id)` (ir’s canonical
+report cites another. This module models those references as **typed, directed
+edges** between nodes identified by `(source, artifact_id)` (ir’s canonical
 node identity since 0.1.16), queryable at retrieval time — the substrate the
 traversal operator (`traverse`, follow-up) walks.
 
@@ -6953,7 +6969,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)(name, store, embedder, embedder_id[, ...])   | A built, queryable corpus: a store plus its embedder.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None)
+### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -6963,6 +6979,9 @@ A built, queryable corpus: a store plus its embedder.
 strategy applied to the indexed text (e.g. `Fields(normalize=fold_text)`),
 or `None`. [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve.search) applies it to every query, so folded
 text is matched by a folded query.
+
+`skipped` is `{name: reason}` for the files that the build which made this object
+could not read (empty for a corpus that was opened, not built).
 
 #### search(query, \*\*kwargs)
 
@@ -6988,7 +7007,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
 * **Parameters:**
   * **store** ([`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
+    embedder changed). When the registered definition or the redaction changed too,
+    the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which
     keeps the old index searchable until then).
@@ -7045,8 +7066,8 @@ only loads the model when a dense/hybrid query actually embeds. So `ir ls`,
 `ir info`, and lexical-only search open a corpus without the model-load
 cost. Pass `embedder=` to override the stored spec.
 
-Without an override the corpus is \*\*pinned to the embedder it was built
-with\*\* (its stored `embedder_id`), not re-resolved from the spec: a spec
+Without an override the corpus is **pinned to the embedder it was built
+with** (its stored `embedder_id`), not re-resolved from the spec: a spec
 like `"default"` means different models on machines with and without
 `sentence-transformers`, which would make the query vectors incompatible
 with the index.
@@ -7795,8 +7816,8 @@ The *executing* half of ir’s maintenance story (the declarative half is
   stale; `manual` never);
 - when `synopsis.enabled`, the rebuild’s strategy is wrapped in
   [`ir.with_synopsis()`](_autosummary/ir.html.md#ir.with_synopsis), so new / changed artifacts gain an LLM synopsis —
-  > and because that build may call an LLM, it is run \*\*only inside the policy’s
-  > downtime window\*\*.
+  > and because that build may call an LLM, it is run **only inside the policy’s
+  > downtime window**.
 
 It is safe to call as often as a scheduler likes: it no-ops when nothing is due,
 and records `last_maintained` so interval policies converge. ir runs the work;
@@ -7814,6 +7835,8 @@ it writes a definition and exits, so the executor is still cron / launchd:
 Because a scheduled run has nobody watching it, [`maintain()`](_autosummary/ir.maintenance.html.md#ir.maintenance.maintain) is fault-isolated
 per corpus: one corpus failing is recorded on its own result and the sweep carries
 on, rather than aborting and leaving the corpora after it silently unmaintained.
+Within a corpus of files, one that cannot be read is skipped and named on the result;
+that is not a failure, unless most of them cannot be.
 
 ### Module Attributes
 
@@ -7857,11 +7880,15 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 Another maintenance run holds the lock.
 
-### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None)
+### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](_autosummary/ir.maintenance.html.md#ir.maintenance.maintain_corpus) did (or would do) for one corpus.
+
+#### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{name: reason}` of the files that could not be read; the rest is indexed.
 
 ### ir.maintenance.lock_path()
 
@@ -9245,8 +9272,8 @@ Merge per-source ranked hit lists into one ranking — by rank, not score.
 
 The cross-source counterpart of the within-corpus hybrid fusion: scores
 from different (corpus, mode, embedder) tuples live on incommensurable
-scales (ir_07: “a different model re-scales everything”), so \*\*raw scores
-never cross the source boundary\*\* — within each source they order and
+scales (ir_07: “a different model re-scales everything”), so **raw scores
+never cross the source boundary** — within each source they order and
 dedup that source’s hits (one scale, sound), and across sources only ranks
 interact, via weighted Reciprocal Rank Fusion: each hit contributes
 `weights[source] / (rrf_k + rank)`.
@@ -9681,8 +9708,8 @@ own `NAME=value` crontab lines. Both halves of that were wrong:
 - a block has an *interior*, and anything that lands in it (a job the user
   typed just above the end marker, or everything after a begin marker whose
   end marker got lost) is deleted the next time ir rewrites its block;
-- crontab-scope `NAME=value` lines apply to \*\*every command after them in
-  the file\*\*, so ir’s `HOME` and `PATH` would silently attach themselves
+- crontab-scope `NAME=value` lines apply to **every command after them in
+  the file**, so ir’s `HOME` and `PATH` would silently attach themselves
   to whatever job the user appends next — and detach again the next time ir
   moved its block. A cron job whose environment depends on when you last ran
   `ir schedule` is close to undiagnosable.
@@ -10360,6 +10387,10 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 #### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
+what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)
+(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -11756,8 +11787,8 @@ different grain than surface→surface within one artifact.
 artifacts a predicate selects, so LLM cost is paid only where a synopsis helps —
 e.g. `with_synopsis(ir.Package(), when=thin_description_predicate)` synthesizes
 only for packages whose `[project].description` is empty or short (their
-README is the only topical signal), and skips the rest \*without calling the
-synthesizer\*. The predicate’s identity folds into `strategy_id` (`when_id`)
+README is the only topical signal), and skips the rest *without calling the
+synthesizer*. The predicate’s identity folds into `strategy_id` (`when_id`)
 like the synthesizer’s, so changing it re-processes the corpus (`strategy_id` is
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 
@@ -11915,6 +11946,110 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 ```pycon
 >>> strat = with_synopsis(Chunked(), synthesize=lambda a: "a summary")
 ```
+
+
+# _autosummary/ir.text_files.html.md
+
+# ir.text_files
+
+A folder of text files as a corpus reads it: a file that cannot be read is skipped and named.
+
+[`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) stands between a mapping of files (`dol.TextFiles`) and a build. A
+pass over its `items()` gives every file that can be read and notes the others in
+`failures`: bytes that are not UTF-8, no permission, a file gone since the folder was
+listed. When most files cannot be read the cause is not a file, so the pass ends in an
+error, and the build removes nothing from the index.
+
+A scope tells a build what it could not read by these attributes, all optional
+([`ir.documents.DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts) has them too):
+
+- `failures`: `{name: reason}`, what is reported as skipped;
+- `held`: ids of artifacts whose earlier records are to stay;
+- `held_paths`: the same by the `path` stored with them. A file is known by it also when
+  its id is a field written in it, and the same name under another root is another file.
+
+```pycon
+>>> class Files(dict):
+...     def __getitem__(self, name):
+...         return super().__getitem__(name).decode("utf-8")
+>>> files = Files({"a.md": b"one", "b.md": b"two", "c.md": bytes([0xBF])})
+>>> texts = ReadableTexts(files, root="notes")
+>>> dict(texts.items())
+{'a.md': 'one', 'b.md': 'two'}
+>>> print(describe_skipped(texts.failures))
+1 file skipped (it cannot be read):
+  c.md: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xbf in position 0: invalid start byte
+```
+
+### Module Attributes
+
+| [`MAX_UNREAD_SHARE`](_autosummary/ir.text_files.html.md#ir.text_files.MAX_UNREAD_SHARE)   | A pass that could not read more than this share of the files is a failed one.   |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`MAX_NAMED`](_autosummary/ir.text_files.html.md#ir.text_files.MAX_NAMED)          | Skipped files that a report names; the others are counted.                      |
+
+### Functions
+
+| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named])   | How many files were skipped, and the first `max_named` with their reasons.   |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+
+### Classes
+
+| [`FrontMatterTexts`](_autosummary/ir.text_files.html.md#ir.text_files.FrontMatterTexts)(records, \*, texts)               | The records made of the files of `texts`, and which of these could not be read.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)(files, \*, root[, max_unread_share]) | `files`, but `items()` leaves out what cannot be read and notes it in `failures`. |
+
+### *class* ir.text_files.FrontMatterTexts(records, `*`, texts)
+
+Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+The records made of the files of `texts`, and which of these could not be read.
+
+### ir.text_files.MAX_NAMED *= 10*
+
+Skipped files that a report names; the others are counted.
+
+### ir.text_files.MAX_UNREAD_SHARE *= 0.5*
+
+A pass that could not read more than this share of the files is a failed one.
+
+### *class* ir.text_files.ReadableTexts(files, `*`, root, max_unread_share=0.5)
+
+Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+
+`files`, but `items()` leaves out what cannot be read and notes it in `failures`.
+
+`files` are named relative to `root`. `failures` is of the last pass. Asking for
+one file by name still raises its error.
+
+#### *property* held_paths *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+their earlier index records stay.
+
+* **Type:**
+  Files that the last pass could not read
+
+#### items()
+
+`(name, text)` of each file that can be read.
+
+Raises `RuntimeError` after the last one when most could not be.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### ir.text_files.describe_skipped(failures, `*`, max_named=10)
+
+How many files were skipped, and the first `max_named` with their reasons.
+
+```pycon
+>>> print(describe_skipped({"a.md": "OSError: x", "b.md": "OSError: y"}, max_named=1))
+2 files skipped (they cannot be read):
+  a.md: OSError: x
+  and 1 more
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/ir.tiers.html.md
@@ -12375,7 +12510,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 14:50 UTC** from commit a364ced on branch master, for **ir 0.1.147** (from pyproject.toml).
+This documentation was built on **2026-12-23 23:43 UTC** from commit 7a32aa2 on branch master, for **ir 0.1.148** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12384,7 +12519,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a364cedb94a08d756ae4dc71f91fa5a57cf6f15e |
+| Commit              | 7a32aa21ba36bf1f2cee5c13f66765e4969a7e03 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12395,15 +12530,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51360082075                                                                   |
+| Run          | 51465680422                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | a364cedb94a08d756ae4dc71f91fa5a57cf6f15e (in the history of the built commit) |
+| Event commit | 7a32aa21ba36bf1f2cee5c13f66765e4969a7e03 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -12422,14 +12557,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.147, the same as the documented version.
+Latest release: 0.1.148, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout a364cedb94a08d756ae4dc71f91fa5a57cf6f15e
-pip install "epythet==0.2.26"
+git checkout 7a32aa21ba36bf1f2cee5c13f66765e4969a7e03
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

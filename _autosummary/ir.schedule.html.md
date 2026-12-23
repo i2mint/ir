@@ -221,8 +221,8 @@ own `NAME=value` crontab lines. Both halves of that were wrong:
 - a block has an *interior*, and anything that lands in it (a job the user
   typed just above the end marker, or everything after a begin marker whose
   end marker got lost) is deleted the next time ir rewrites its block;
-- crontab-scope `NAME=value` lines apply to \*\*every command after them in
-  the file\*\*, so ir’s `HOME` and `PATH` would silently attach themselves
+- crontab-scope `NAME=value` lines apply to **every command after them in
+  the file**, so ir’s `HOME` and `PATH` would silently attach themselves
   to whatever job the user appends next — and detach again the next time ir
   moved its block. A cron job whose environment depends on when you last ran
   `ir schedule` is close to undiagnosable.

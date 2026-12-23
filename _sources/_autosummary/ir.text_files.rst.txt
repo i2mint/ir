@@ -1,0 +1,26 @@
+ir.text\_files
+==============
+
+.. automodule:: ir.text_files
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_UNREAD_SHARE
+      MAX_NAMED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      describe_skipped
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      FrontMatterTexts
+      ReadableTexts
+   

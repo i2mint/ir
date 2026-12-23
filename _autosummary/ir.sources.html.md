@@ -120,6 +120,10 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
+A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
+what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts)
+(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
+
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
 or `"url=https://example.org/{name}"` (a pattern); see

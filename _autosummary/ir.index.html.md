@@ -36,7 +36,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`Corpus`](#ir.index.Corpus)(name, store, embedder, embedder_id[, ...])   | A built, queryable corpus: a store plus its embedder.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None)
+### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -46,6 +46,9 @@ A built, queryable corpus: a store plus its embedder.
 strategy applied to the indexed text (e.g. `Fields(normalize=fold_text)`),
 or `None`. [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search) applies it to every query, so folded
 text is matched by a folded query.
+
+`skipped` is `{name: reason}` for the files that the build which made this object
+could not read (empty for a corpus that was opened, not built).
 
 #### search(query, \*\*kwargs)
 
@@ -71,7 +74,9 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
 * **Parameters:**
   * **store** ([`CorpusStore`](ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool))
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
+    embedder changed). When the registered definition or the redaction changed too,
+    the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which
     keeps the old index searchable until then).
@@ -128,8 +133,8 @@ only loads the model when a dense/hybrid query actually embeds. So `ir ls`,
 `ir info`, and lexical-only search open a corpus without the model-load
 cost. Pass `embedder=` to override the stored spec.
 
-Without an override the corpus is \*\*pinned to the embedder it was built
-with\*\* (its stored `embedder_id`), not re-resolved from the spec: a spec
+Without an override the corpus is **pinned to the embedder it was built
+with** (its stored `embedder_id`), not re-resolved from the spec: a spec
 like `"default"` means different models on machines with and without
 `sentence-transformers`, which would make the query vectors incompatible
 with the index.

@@ -11,8 +11,8 @@ The *executing* half of ir’s maintenance story (the declarative half is
   stale; `manual` never);
 - when `synopsis.enabled`, the rebuild’s strategy is wrapped in
   [`ir.with_synopsis()`](ir.html.md#ir.with_synopsis), so new / changed artifacts gain an LLM synopsis —
-  > and because that build may call an LLM, it is run \*\*only inside the policy’s
-  > downtime window\*\*.
+  > and because that build may call an LLM, it is run **only inside the policy’s
+  > downtime window**.
 
 It is safe to call as often as a scheduler likes: it no-ops when nothing is due,
 and records `last_maintained` so interval policies converge. ir runs the work;
@@ -30,6 +30,8 @@ it writes a definition and exits, so the executor is still cron / launchd:
 Because a scheduled run has nobody watching it, [`maintain()`](#ir.maintenance.maintain) is fault-isolated
 per corpus: one corpus failing is recorded on its own result and the sweep carries
 on, rather than aborting and leaving the corpora after it silently unmaintained.
+Within a corpus of files, one that cannot be read is skipped and named on the result;
+that is not a failure, unless most of them cannot be.
 
 ### Module Attributes
 
@@ -73,11 +75,15 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 Another maintenance run holds the lock.
 
-### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None)
+### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](#ir.maintenance.maintain_corpus) did (or would do) for one corpus.
+
+#### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{name: reason}` of the files that could not be read; the rest is indexed.
 
 ### ir.maintenance.lock_path()
 

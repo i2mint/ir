@@ -123,6 +123,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms.html">ir.synonyms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synonyms_eval.html">ir.synonyms_eval</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.synopsis.html">ir.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.text_files.html">ir.text_files</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
@@ -444,8 +445,8 @@ own <code class="docutils literal notranslate"><span class="pre">NAME=value</spa
 <li><p>a block has an <em>interior</em>, and anything that lands in it (a job the user
 typed just above the end marker, or everything after a begin marker whose
 end marker got lost) is deleted the next time ir rewrites its block;</p></li>
-<li><p>crontab-scope <code class="docutils literal notranslate"><span class="pre">NAME=value</span></code> lines apply to **every command after them in
-the file**, so ir’s <code class="docutils literal notranslate"><span class="pre">HOME</span></code> and <code class="docutils literal notranslate"><span class="pre">PATH</span></code> would silently attach themselves
+<li><p>crontab-scope <code class="docutils literal notranslate"><span class="pre">NAME=value</span></code> lines apply to <strong>every command after them in
+the file</strong>, so ir’s <code class="docutils literal notranslate"><span class="pre">HOME</span></code> and <code class="docutils literal notranslate"><span class="pre">PATH</span></code> would silently attach themselves
 to whatever job the user appends next — and detach again the next time ir
 moved its block. A cron job whose environment depends on when you last ran
 <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">schedule</span></code> is close to undiagnosable.</p></li>
@@ -694,7 +695,7 @@ different (or empty) set of corpora.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=de9a55b3"></script>
+<script src="../_static/documentation_options.js?v=3680f671"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

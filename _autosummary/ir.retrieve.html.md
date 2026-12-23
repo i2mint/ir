@@ -250,8 +250,8 @@ Merge per-source ranked hit lists into one ranking — by rank, not score.
 
 The cross-source counterpart of the within-corpus hybrid fusion: scores
 from different (corpus, mode, embedder) tuples live on incommensurable
-scales (ir_07: “a different model re-scales everything”), so \*\*raw scores
-never cross the source boundary\*\* — within each source they order and
+scales (ir_07: “a different model re-scales everything”), so **raw scores
+never cross the source boundary** — within each source they order and
 dedup that source’s hits (one scale, sound), and across sources only ranks
 interact, via weighted Reciprocal Rank Fusion: each hit contributes
 `weights[source] / (rrf_k + rank)`.
