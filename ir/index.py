@@ -663,6 +663,13 @@ def _build(
     # extract, a file that is not UTF-8), by artifact id or by path.
     held_ids = set(getattr(source.scope, "held", ()))
     held_paths = set(getattr(source.scope, "held_paths", ()))
+    skipped = dict(getattr(source.scope, "failures", {}))
+    # A path may be stored redacted, and then two files can have the same: there the id
+    # (the name of the file, unless it is written in it) must be that of a skipped one.
+    as_stored = {
+        redact_values({"path": p}, redact, by_key=by_key)["path"]
+        for p in (held_paths if redact else ())
+    }
 
     def is_held(entry) -> bool:
         """Whether ``entry``, which this build did not see, is of a file it could not read.
@@ -672,9 +679,11 @@ def _build(
         """
         if entry.get("embedder_id") != emb_id:
             return False
-        return entry.get("artifact_id") in held_ids or any(
-            store.meta[rid].get("metadata", {}).get("path") in held_paths
-            for rid in (entry.get("record_ids", []) if held_paths else [])
+        artifact_id = entry.get("artifact_id")
+        paths = held_paths | as_stored if artifact_id in skipped else held_paths
+        return artifact_id in held_ids or any(
+            store.meta[rid].get("metadata", {}).get("path") in paths
+            for rid in (entry.get("record_ids", []) if paths else [])
             if rid in stored_ids
         )
 
@@ -719,7 +728,6 @@ def _build(
         config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
-    skipped = dict(getattr(source.scope, "failures", {}))
     return Corpus(source.name, store, emb, emb_id, query_normalize, skipped)
 
 

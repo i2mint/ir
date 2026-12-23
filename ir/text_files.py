@@ -133,5 +133,4 @@ def _listed(failures: Mapping[str, str], max_named: int) -> str:
     lines = [f"  {name}: {failures[name]}" for name in sorted(failures)[:max_named]]
     if len(failures) > len(lines):
         lines.append(f"  and {len(failures) - len(lines)} more")
-    # A file name need not be valid text, and must not stop the report.
-    return "\n".join(lines).encode("utf-8", "backslashreplace").decode("utf-8")
+    return "\n".join(lines)

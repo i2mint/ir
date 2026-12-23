@@ -1,6 +1,7 @@
 """A file of a ``files`` corpus that cannot be read is skipped and named; the rest is indexed."""
 
 import os
+import re
 import sys
 
 import pytest
@@ -264,6 +265,34 @@ def test_an_artifact_whose_records_a_killed_build_did_not_write_goes(
     assert "apples.md" not in _artifacts(store)
 
 
+def test_what_a_killed_first_build_wrote_of_it_stays(folder, monkeypatch):
+    store = CorpusStore.memory()
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        _killed_at(patch, "set_ledger_entry", "apples.md")
+        _build(folder, store)
+    (folder / "apples.md").write_bytes(NOT_UTF8)
+    corpus = _build(folder, store)
+    assert "apples.md" in _artifacts(store) and len(corpus) == 4
+
+
+def _digits_hidden(text):
+    return re.sub(r"\d", "#", text)
+
+
+def test_they_stay_when_the_path_is_stored_redacted(tmp_path):
+    root = tmp_path / "notes"
+    root.mkdir()
+    for n in range(1, 6):
+        (root / f"day{n}.md").write_text(f"day {n}", encoding="utf-8")
+    source = ir.CorpusSource.from_files(root, name="notes")
+    store = CorpusStore.memory()
+    ir.build(source, store=store, embedder="light", redact=_digits_hidden)
+    (root / "day1.md").unlink()  # stored under the same path as the next, but gone
+    (root / "day2.md").write_bytes(NOT_UTF8)
+    ir.build(source, store=store, embedder="light", redact=_digits_hidden)
+    assert _artifacts(store) == {"day2.md", "day3.md", "day4.md", "day5.md"}
+
+
 def test_a_source_built_twice_reports_its_last_pass(folder):
     source = ir.CorpusSource.from_files(folder, name="notes")
     store = CorpusStore.memory()
@@ -360,8 +389,20 @@ def test_a_long_list_is_cut_and_counted():
     assert "024.md" not in text and "15 more" in text
 
 
-def test_a_name_that_is_not_valid_text_can_be_reported():
-    from ir.text_files import describe_skipped
+def test_a_name_that_the_output_cannot_encode_is_reported(
+    isolated, folder, monkeypatch
+):
+    import io
 
-    text = describe_skipped({"bad\udcff.md": "OSError: x"})
-    assert "bad\\udcff.md" in text and text.encode("utf-8")
+    from ir.__main__ import main
+
+    (folder / "\u65e5\u672c.md").write_bytes(NOT_UTF8)
+    registry.register("notes", "files", embedder="light", root=str(folder))
+    written = io.BytesIO()
+    out = io.TextIOWrapper(written, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(sys, "argv", ["ir", "maintain", "--all"])
+    assert not main()
+    out.flush()
+    assert b"1 file skipped" in written.getvalue()
+    assert rb"\u65e5\u672c.md: UnicodeDecodeError" in written.getvalue()
