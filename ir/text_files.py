@@ -95,7 +95,7 @@ class ReadableTexts(Mapping):
         if len(self.failures) > self.max_unread_share * n_files:
             raise RuntimeError(
                 f"{len(self.failures)} of {n_files} files cannot be read, so nothing is "
-                f"removed from the index; {describe_skipped(self.failures)}"
+                f"removed from the index:\n{_listed(self.failures, MAX_NAMED)}"
             )
 
 
@@ -124,8 +124,14 @@ def describe_skipped(failures: Mapping[str, str], *, max_named: int = MAX_NAMED)
       and 1 more
     """
     n = len(failures)
-    named = [f"  {name}: {failures[name]}" for name in sorted(failures)[:max_named]]
-    if n > len(named):
-        named.append(f"  and {n - len(named)} more")
     which = "file skipped (it" if n == 1 else "files skipped (they"
-    return "\n".join([f"{n} {which} cannot be read):", *named])
+    return f"{n} {which} cannot be read):\n{_listed(failures, max_named)}"
+
+
+def _listed(failures: Mapping[str, str], max_named: int) -> str:
+    """One line for each of the first ``max_named``, and how many more there are."""
+    lines = [f"  {name}: {failures[name]}" for name in sorted(failures)[:max_named]]
+    if len(failures) > len(lines):
+        lines.append(f"  and {len(failures) - len(lines)} more")
+    # A file name need not be valid text, and must not stop the report.
+    return "\n".join(lines).encode("utf-8", "backslashreplace").decode("utf-8")

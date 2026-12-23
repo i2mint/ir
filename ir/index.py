@@ -217,8 +217,8 @@ def build(
     embedder : override the source's embedder spec.
     full : when True (default), prune artifacts no longer in the source. What was indexed
         of a file that cannot be read now stays until it can be or is gone (unless the
-        embedder changed). When the registered definition changed too, the corpus is its
-        owner's until then, whatever its label.
+        embedder changed). When the registered definition or the redaction changed too,
+        the corpus is its owner's until then, whatever its label.
     batch_size : embedding batch size. Artifacts are embedded and written every few
         batches, so a build that is killed, or whose source raises, is continued by the
         next one (all at the end when the embedder or the normalizer changed, which
@@ -523,6 +523,10 @@ def _build(
                     **(prev or {"artifact_id": artifact_id}),
                     "version": None,
                     "strategy_id": None,
+                    # (``None`` while it may hold the vectors of two)
+                    "embedder_id": emb_id
+                    if (prev or {}).get("embedder_id", emb_id) == emb_id
+                    else None,
                     # (what it was stored with, or is about to be: the less redacted)
                     "redact_id": redact_id and (prev or {}).get("redact_id", redact_id),
                     "record_ids": list(dict.fromkeys([*before, *record_ids])),
@@ -659,11 +663,6 @@ def _build(
     # extract, a file that is not UTF-8), by artifact id or by path.
     held_ids = set(getattr(source.scope, "held", ()))
     held_paths = set(getattr(source.scope, "held_paths", ()))
-    if redact:  # as they are stored
-        held_paths = {
-            redact_values({"path": p}, redact, by_key=by_key)["path"]
-            for p in held_paths
-        }
 
     def is_held(entry) -> bool:
         """Whether ``entry``, which this build did not see, is of a file it could not read.
@@ -671,7 +670,7 @@ def _build(
         Its records stay until the file is read again or gone. Not those of another
         embedder: the vectors of two cannot be searched together.
         """
-        if entry.get("embedder_id", held.get("embedder_id")) != emb_id:
+        if entry.get("embedder_id") != emb_id:
             return False
         return entry.get("artifact_id") in held_ids or any(
             store.meta[rid].get("metadata", {}).get("path") in held_paths
@@ -684,8 +683,10 @@ def _build(
             if entry.get("artifact_id") in seen:
                 continue
             if is_held(entry):
-                # What an earlier definition let in cannot be compared with the file.
-                is_whole = is_whole and not is_redefined
+                # What was let in by an earlier definition, or by another redaction,
+                # cannot be compared with the file.
+                if is_redefined or (redact and entry.get("redact_id") != redact_id):
+                    is_whole = False
             else:
                 mark_unfinished()
                 for rid in entry.get("record_ids", []):

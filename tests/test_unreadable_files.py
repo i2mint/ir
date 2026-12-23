@@ -124,7 +124,8 @@ def test_a_broken_link_does_not_stop_the_build(folder):
         (folder / "dangling.md").symlink_to(folder / "nowhere.md")
     except OSError:
         pytest.skip("no symbolic links here")
-    assert len(_build(folder, CorpusStore.memory())) == 4
+    corpus = _build(folder, CorpusStore.memory())
+    assert len(corpus) == 4 and corpus.skipped == {}  # it is not listed at all
 
 
 # ----- a corpus that is broken, not a file ----------------------------------------- #
@@ -212,6 +213,63 @@ def test_they_go_when_the_embedder_is_another(folder):
     assert len(ir.search(corpus, "candles", k=3)) == 3
 
 
+def _killed_at(monkeypatch, method, artifact_id):
+    """Stop a build where ``method`` of the store is called to finish ``artifact_id``."""
+    real = getattr(CorpusStore, method)
+
+    def killed(store, *args):
+        what = args[-1]
+        of, version = (
+            (what["artifact_id"], what["version"])
+            if isinstance(what, dict)
+            else (what.artifact_id, "")
+        )
+        if of == artifact_id and version is not None:
+            raise KeyboardInterrupt
+        return real(store, *args)
+
+    monkeypatch.setattr(CorpusStore, method, killed)
+
+
+def test_they_go_when_a_killed_build_mixed_the_vectors_of_two_embedders(
+    folder, monkeypatch
+):
+    def other(texts, **_kwargs):
+        return [[1.0, float(len(text)), 2.0] for text in texts]
+
+    store = CorpusStore.memory()
+    _build(folder, store)
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        _killed_at(patch, "set_ledger_entry", "apples.md")
+        _build(folder, store, embedder=other)
+    (folder / "apples.md").write_bytes(NOT_UTF8)
+    corpus = _build(folder, store)
+    assert _artifacts(store) == {"bridges.md", "candles.md", "sub/dolphins.md"}
+    assert len(ir.search(corpus, "candles", mode="dense", k=3)) == 3
+
+
+def test_an_artifact_whose_records_a_killed_build_did_not_write_goes(
+    folder, monkeypatch
+):
+    store = CorpusStore.memory()
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        _killed_at(patch, "put_record", "apples.md")
+        _build(folder, store)
+    assert "apples.md" in _artifacts(store)
+    (folder / "apples.md").write_bytes(NOT_UTF8)
+    _build(folder, store)
+    assert "apples.md" not in _artifacts(store)
+
+
+def test_a_source_built_twice_reports_its_last_pass(folder):
+    source = ir.CorpusSource.from_files(folder, name="notes")
+    store = CorpusStore.memory()
+    (folder / "apples.md").write_bytes(NOT_UTF8)
+    assert ir.build(source, store=store, embedder="light").skipped
+    (folder / "apples.md").write_text("apples again", encoding="utf-8")
+    assert ir.build(source, store=store, embedder="light").skipped == {}
+
+
 def test_they_go_when_the_corpus_reads_another_folder(isolated, folder):
     # The same name under another root is another file: nothing of the old one may pass
     # for what the new definition reads.
@@ -253,6 +311,27 @@ def test_kept_from_an_earlier_definition_they_keep_the_corpus_closed(isolated, f
     assert not registry.awaits_build("notes", registry.get("notes"))
 
 
+def test_kept_from_another_redaction_they_keep_the_corpus_closed(isolated, folder):
+    from ir import cli
+    from ir.index import build_registered
+
+    def earlier(text):
+        return text
+
+    earlier.redact_id = "secrets-earlier"
+    registry.register("notes", "files", embedder="light", root=str(folder))
+    build_registered("notes", redact=earlier)
+    apples = (folder / "apples.md").read_bytes()
+    (folder / "apples.md").write_bytes(NOT_UTF8)
+    for _ in range(2):
+        cli.build("notes")
+        assert "apples.md" in _artifacts(CorpusStore.local("notes"))
+        assert registry.awaits_build("notes", registry.get("notes"))
+    (folder / "apples.md").write_bytes(apples)
+    cli.build("notes")
+    assert not registry.awaits_build("notes", registry.get("notes"))
+
+
 def test_a_document_that_fails_is_reported_like_a_text_file(isolated, tmp_path):
     root = tmp_path / "papers"
     root.mkdir()
@@ -276,3 +355,10 @@ def test_a_long_list_is_cut_and_counted():
     text = str(MaintenanceResult("notes", True, "reindexed", skipped=skipped))
     assert "25 files skipped" in text and "000.md" in text
     assert "024.md" not in text and "15 more" in text
+
+
+def test_a_name_that_is_not_valid_text_can_be_reported():
+    from ir.text_files import describe_skipped
+
+    text = describe_skipped({"bad\udcff.md": "OSError: x"})
+    assert "bad\\udcff.md" in text and text.encode("utf-8")
