@@ -95,6 +95,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.eval_gen.html">ir.eval_gen</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.find.html">ir.find</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.formulate.html">ir.formulate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.front_matter.html">ir.front_matter</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.improve.html">ir.improve</a></li>
@@ -678,8 +679,16 @@ read is skipped, not fatal: see <a class="reference internal" href="ir.documents
 </dd></dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="ir.CorpusSource.from_files">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.*\\.md$'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.CorpusSource.from_files" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.CorpusSource.from_files'">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pattern</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.*\\.md$'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/sources.html#CorpusSource.from_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.CorpusSource.from_files" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.CorpusSource.from_files'">¶</a></dt>
 <dd><p>A directory tree of text files as a corpus (lazy <code class="docutils literal notranslate"><span class="pre">dol</span></code> scope).</p>
+<p><code class="docutils literal notranslate"><span class="pre">metadata_keys</span></code> names the fields of each file’s front matter to keep as
+metadata a search can filter on: <code class="docutils literal notranslate"><span class="pre">"tags"</span></code>, <code class="docutils literal notranslate"><span class="pre">"description=about"</span></code> (renamed)
+or <code class="docutils literal notranslate"><span class="pre">"url=https://example.org/{name}"</span></code> (a pattern); see
+<a class="reference internal" href="ir.front_matter.html#module-ir.front_matter" title="ir.front_matter"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.front_matter</span></code></a>. <code class="docutils literal notranslate"><span class="pre">id_key</span></code> names the one that is the artifact’s id
+(default, and for a file without it: its path under <code class="docutils literal notranslate"><span class="pre">root</span></code>). Two files of one
+id are an error. With either, the files are read when the source is made, and a
+<code class="docutils literal notranslate"><span class="pre">strategy</span></code> such as <a class="reference internal" href="ir.strategy.html#ir.strategy.Fields" title="ir.strategy.Fields"><code class="xref py py-class docutils literal notranslate"><span class="pre">Fields</span></code></a> reads by name the fields kept,
+and the whole file as <code class="docutils literal notranslate"><span class="pre">text</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="ir.sources.html#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -3011,94 +3020,97 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 <tr class="row-odd"><td><p><a class="reference internal" href="ir.formulate.html#module-ir.formulate" title="ir.formulate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">formulate</span></code></a></p></td>
 <td><p>Query formulation — the Formulator seam (ir_09 §3).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.graph.html#module-ir.graph" title="ir.graph"><code class="xref py py-obj docutils literal notranslate"><span class="pre">graph</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.front_matter.html#module-ir.front_matter" title="ir.front_matter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">front_matter</span></code></a></p></td>
+<td><p>The fields at the head of a Markdown file, read without a YAML parser.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.graph.html#module-ir.graph" title="ir.graph"><code class="xref py py-obj docutils literal notranslate"><span class="pre">graph</span></code></a></p></td>
 <td><p>The semantic link graph — typed edges between artifacts (report 12).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.grep.html#module-ir.grep" title="ir.grep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grep</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.grep.html#module-ir.grep" title="ir.grep"><code class="xref py py-obj docutils literal notranslate"><span class="pre">grep</span></code></a></p></td>
 <td><p>The grep Retriever leaf: an index-free first stage over a corpus's raw files.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.improve.html#module-ir.improve" title="ir.improve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">improve</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.improve.html#module-ir.improve" title="ir.improve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">improve</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">improve</span></code>: turn the query log's misses into fixes, measured before and after.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.index.html#module-ir.index" title="ir.index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">index</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.index.html#module-ir.index" title="ir.index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">index</span></code></a></p></td>
 <td><p>The indexing pipeline and incremental maintenance.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.issues.html#module-ir.issues" title="ir.issues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">issues</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.issues.html#module-ir.issues" title="ir.issues"><code class="xref py py-obj docutils literal notranslate"><span class="pre">issues</span></code></a></p></td>
 <td><p>GitHub issues as records of a corpus, with the relations GitHub itself keeps between them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.lexical_fts5.html#module-ir.lexical_fts5" title="ir.lexical_fts5"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lexical_fts5</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.lexical_fts5.html#module-ir.lexical_fts5" title="ir.lexical_fts5"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lexical_fts5</span></code></a></p></td>
 <td><p>A persisted, incremental lexical backend on SQLite FTS5 (<code class="docutils literal notranslate"><span class="pre">search(lexical="fts5")</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.links.html#module-ir.links" title="ir.links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.links.html#module-ir.links" title="ir.links"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links</span></code></a></p></td>
 <td><p>Typed links between indexed things, read from what they already say (issue #241).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.links_page.html#module-ir.links_page" title="ir.links_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links_page</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.links_page.html#module-ir.links_page" title="ir.links_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">links_page</span></code></a></p></td>
 <td><p>One web page to look around the links between indexed things (issue #241).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.maintenance.html#module-ir.maintenance" title="ir.maintenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintenance</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.maintenance.html#module-ir.maintenance" title="ir.maintenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">maintenance</span></code></a></p></td>
 <td><p>Idempotent background-work runner — <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code> (issue #58).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.miss.html#module-ir.miss" title="ir.miss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">miss</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.miss.html#module-ir.miss" title="ir.miss"><code class="xref py py-obj docutils literal notranslate"><span class="pre">miss</span></code></a></p></td>
 <td><p>Lexical miss signals: did a keyword search actually find what was asked for?</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.policy.html#module-ir.policy" title="ir.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.policy.html#module-ir.policy" title="ir.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
 <td><p>Per-corpus policy — how a corpus is segmented/stored and what background work it gets.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.querylog.html#module-ir.querylog" title="ir.querylog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">querylog</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.querylog.html#module-ir.querylog" title="ir.querylog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">querylog</span></code></a></p></td>
 <td><p>The query log: one record per search, the explicit feedback on it, and the miss report.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.registry.html#module-ir.registry" title="ir.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.registry.html#module-ir.registry" title="ir.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a></p></td>
 <td><p>Named-corpus registry — persistent, reusable corpus definitions.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.related.html#module-ir.related" title="ir.related"><code class="xref py py-obj docutils literal notranslate"><span class="pre">related</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.related.html#module-ir.related" title="ir.related"><code class="xref py py-obj docutils literal notranslate"><span class="pre">related</span></code></a></p></td>
 <td><p>What is related to what a search finds: the search picks the start, the links go on (issue #241).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.requirements.html#module-ir.requirements" title="ir.requirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">requirements</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.requirements.html#module-ir.requirements" title="ir.requirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">requirements</span></code></a></p></td>
 <td><p>Dependency check for <code class="docutils literal notranslate"><span class="pre">ir</span></code>: name what is missing and how to install it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.rerank.html#module-ir.rerank" title="ir.rerank"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rerank</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.rerank.html#module-ir.rerank" title="ir.rerank"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rerank</span></code></a></p></td>
 <td><p>The precision stage: a cross-encoder rerank over the first-stage candidates.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.retrieve.html#module-ir.retrieve" title="ir.retrieve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retrieve</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.retrieve.html#module-ir.retrieve" title="ir.retrieve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retrieve</span></code></a></p></td>
 <td><p>Retrieval — hard metadata filtering + dense / lexical / hybrid ranking.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.schedule.html#module-ir.schedule" title="ir.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.schedule.html#module-ir.schedule" title="ir.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a></p></td>
 <td><p>Install and operate the OS job that runs <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code> — <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">schedule</span></code> (issue #75).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.scopes.html#module-ir.scopes" title="ir.scopes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scopes</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.scopes.html#module-ir.scopes" title="ir.scopes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scopes</span></code></a></p></td>
 <td><p>Named search scopes: the words a person or an assistant uses instead of corpus names.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.search_defaults.html#module-ir.search_defaults" title="ir.search_defaults"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search_defaults</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.search_defaults.html#module-ir.search_defaults" title="ir.search_defaults"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search_defaults</span></code></a></p></td>
 <td><p>Per-corpus search defaults: what <code class="docutils literal notranslate"><span class="pre">search</span></code> / <code class="docutils literal notranslate"><span class="pre">discover</span></code> use when the caller says nothing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.secret_scan.html#module-ir.secret_scan" title="ir.secret_scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">secret_scan</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.secret_scan.html#module-ir.secret_scan" title="ir.secret_scan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">secret_scan</span></code></a></p></td>
 <td><p>Find and redact credential-shaped strings in text that is about to be indexed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.sources.html#module-ir.sources" title="ir.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.sources.html#module-ir.sources" title="ir.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
 <td><p>Defining a corpus source — an abstract strategy plus parameters.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.store.html#module-ir.store" title="ir.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.store.html#module-ir.store" title="ir.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
 <td><p>Persistence for <code class="docutils literal notranslate"><span class="pre">ir</span></code> — the repository layer over <code class="docutils literal notranslate"><span class="pre">dol</span></code> key-value views.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.strategy.html#module-ir.strategy" title="ir.strategy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">strategy</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.strategy.html#module-ir.strategy" title="ir.strategy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">strategy</span></code></a></p></td>
 <td><p>Indexing strategies — the "what do we index?" seam.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.synonyms.html#module-ir.synonyms" title="ir.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.synonyms.html#module-ir.synonyms" title="ir.synonyms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms</span></code></a></p></td>
 <td><p>The synonym ledger: corpus vocabulary an agent learns, for keyword and regex search.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.synonyms_eval.html#module-ir.synonyms_eval" title="ir.synonyms_eval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_eval</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.synonyms_eval.html#module-ir.synonyms_eval" title="ir.synonyms_eval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synonyms_eval</span></code></a></p></td>
 <td><p>Replay the synonym ledger through <code class="docutils literal notranslate"><span class="pre">ir.eval</span></code>: keep the entries that earn their place.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.synopsis.html#module-ir.synopsis" title="ir.synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synopsis</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.synopsis.html#module-ir.synopsis" title="ir.synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synopsis</span></code></a></p></td>
 <td><p>Synopsis surfaces — LLM-derived summaries as an indexed surface (report 12).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.tiers.html#module-ir.tiers" title="ir.tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tiers</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.tiers.html#module-ir.tiers" title="ir.tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tiers</span></code></a></p></td>
 <td><p>Ordered tiers in front of the fused ranking of <a class="reference internal" href="ir.find.html#ir.find.find" title="ir.find.find"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.find.find()</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ir.tools.html#module-ir.tools" title="ir.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ir.tools.html#module-ir.tools" title="ir.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>Agent-callable tool surface over <code class="docutils literal notranslate"><span class="pre">ir</span></code> — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ir.visibility.html#module-ir.visibility" title="ir.visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="ir.visibility.html#module-ir.visibility" title="ir.visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility</span></code></a></p></td>
 <td><p>Who may see a corpus, and which corpora an audience may search (issue #215).</p></td>
 </tr>
 </tbody>
@@ -3303,7 +3315,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=4d1a5bc0"></script>
+<script src="../_static/documentation_options.js?v=7ae2d1aa"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

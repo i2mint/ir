@@ -251,6 +251,11 @@ callable yielding its record mappings (e.g. `--records annals.records:records`),
 `--id-key` / `--text-key` the fields holding the id and the text (defaults
 `id` / `text`).
 
+For a `files` corpus the same two flags read the front matter of the files (the
+fields between two `---` lines): `--metadata-keys "tags,description=about,url=https://example.org/{name}"`
+keeps a field, a renamed one and one put into a pattern (which cannot hold a comma
+here); `--id-key name` is the field that names a file (default: its path).
+
 An `issues` corpus holds the issues of GitHub repositories, named with `--repos
 acme/app,acme/tool`, and which of them block or are part of which. Its builds ask
 GitHub with the `gh` command. `--allow-private` lets it hold those of private repositories:

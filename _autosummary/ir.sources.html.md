@@ -24,6 +24,7 @@ Smart-default constructors cover the common ways to define a source:
 |---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DFLT_SESSIONS_SINCE_DAYS`](#ir.sources.DFLT_SESSIONS_SINCE_DAYS) | Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](#ir.sources.CorpusSource.from_claude_sessions).                                                        |
 | [`MIN_SCAN_FRACTION`](#ir.sources.MIN_SCAN_FRACTION)        | A skill re-scan finding less than this share of the cached index is incomplete.                                                                                                  |
+| [`RESERVED_FIELDS`](#ir.sources.RESERVED_FIELDS)          | they say where a file is, what it holds.                                                                                                                                         |
 | [`MCP_TOOL_PARAM_KEYS`](#ir.sources.MCP_TOOL_PARAM_KEYS)      | Fields a tool record may carry its parameter schema under, in lookup order: fastmcp's `parameters`, the MCP wire format's `inputSchema`, and the Anthropic API's `input_schema`. |
 | [`REPORT_DOC_GLOBS`](#ir.sources.REPORT_DOC_GLOBS)         | The two per-project doc-tree roots reports are drawn from (relative globs).                                                                                                      |
 | [`REPO_DOC_SUBDIRS`](#ir.sources.REPO_DOC_SUBDIRS)         | The doc-tree roots inside a repo (relative to the repo folder).                                                                                                                  |
@@ -32,8 +33,9 @@ Smart-default constructors cover the common ways to define a source:
 
 ### Functions
 
-| [`content_hash_signal`](#ir.sources.content_hash_signal)(artifact_id, raw)           | Default change signal: a content hash of the raw payload.                         |
+| [`check_front_matter_keys`](#ir.sources.check_front_matter_keys)(metadata_keys)          | The names `metadata_keys` keep fields under; raises when one cannot be used.      |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`content_hash_signal`](#ir.sources.content_hash_signal)(artifact_id, raw)           | Default change signal: a content hash of the raw payload.                         |
 | [`iter_companion_repos`](#ir.sources.iter_companion_repos)(root)                      | Yield private companion repos `<root>/_name`: git repos named with a leading `_`. |
 | [`iter_extra_report_files`](#ir.sources.iter_extra_report_files)(extra_roots, \*[, ...]) | Yield `(path, folder)` for the report files of the extra roots.                   |
 | [`iter_pocket_repos`](#ir.sources.iter_pocket_repos)(root)                         | Yield repos one level deeper than usual: `<letter>/<pocket>/<repo>`.              |
@@ -114,9 +116,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+`metadata_keys` names the fields of each file’s front matter to keep as
+metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
+or `"url=https://example.org/{name}"` (a pattern); see
+[`ir.front_matter`](ir.front_matter.html.md#module-ir.front_matter). `id_key` names the one that is the artifact’s id
+(default, and for a file without it: its path under `root`). Two files of one
+id are an error. With either, the files are read when the source is made, and a
+`strategy` such as [`Fields`](ir.strategy.html.md#ir.strategy.Fields) reads by name the fields kept,
+and the whole file as `text`.
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
@@ -305,6 +316,20 @@ The two per-project doc-tree roots reports are drawn from (relative globs).
 ### ir.sources.REPO_DOC_SUBDIRS *= ('docs', 'misc/docs')*
 
 The doc-tree roots inside a repo (relative to the repo folder).
+
+### ir.sources.RESERVED_FIELDS *= frozenset({'filename', 'local_path', 'path', 'skill_path', 'text'})*
+
+they say where a file is, what it holds.
+
+* **Type:**
+  Names a front matter field cannot be kept under
+
+### ir.sources.check_front_matter_keys(metadata_keys)
+
+The names `metadata_keys` keep fields under; raises when one cannot be used.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.sources.content_hash_signal(artifact_id, raw)
 

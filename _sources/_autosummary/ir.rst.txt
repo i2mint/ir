@@ -107,6 +107,7 @@
    eval_gen
    find
    formulate
+   front_matter
    graph
    grep
    improve

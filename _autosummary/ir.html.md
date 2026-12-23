@@ -348,9 +348,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+`metadata_keys` names the fields of each file’s front matter to keep as
+metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
+or `"url=https://example.org/{name}"` (a pattern); see
+[`ir.front_matter`](ir.front_matter.html.md#module-ir.front_matter). `id_key` names the one that is the artifact’s id
+(default, and for a file without it: its path under `root`). Two files of one
+id are an error. With either, the files are read when the source is made, and a
+`strategy` such as [`Fields`](ir.strategy.html.md#ir.strategy.Fields) reads by name the fields kept,
+and the whole file as `text`.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
@@ -2386,6 +2395,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`eval_gen`](ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](ir.eval.html.md#module-ir.eval).       |
 | [`find`](ir.find.html.md#module-ir.find)                       | `find`: scoped, federated search for people and assistants, with a query log.                                                |
 | [`formulate`](ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                          |
+| [`front_matter`](ir.front_matter.html.md#module-ir.front_matter)       | The fields at the head of a Markdown file, read without a YAML parser.                                                       |
 | [`graph`](ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                         |
 | [`grep`](ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                                |
 | [`improve`](ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |

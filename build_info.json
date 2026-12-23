@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T07:29:22Z",
+  "built_at": "2026-12-23T10:48:13Z",
   "package": {
     "name": "ir",
-    "version": "0.1.145",
+    "version": "0.1.146",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "bf30da720b32de8ae076ca6f8577069bcf320b22",
-    "short_commit": "bf30da7",
+    "commit": "d1ac2856daa28237ff8060d7c4d6b76f9f456935",
+    "short_commit": "d1ac285",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/bf30da720b32de8ae076ca6f8577069bcf320b22",
+    "commit_url": "https://github.com/i2mint/ir/commit/d1ac2856daa28237ff8060d7c4d6b76f9f456935",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "bf30da720b32de8ae076ca6f8577069bcf320b22",
+    "sha": "d1ac2856daa28237ff8060d7c4d6b76f9f456935",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "51275783007",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/51275783007",
+    "run_id": "51312662202",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/51312662202",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 42,
-    "objects_documented": 824
+    "modules_documented": 43,
+    "objects_documented": 831
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.145",
+    "latest": "0.1.146",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout bf30da720b32de8ae076ca6f8577069bcf320b22\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout d1ac2856daa28237ff8060d7c4d6b76f9f456935\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -125,6 +125,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.eval_gen.html">ir.eval_gen</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.find.html">ir.find</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.formulate.html">ir.formulate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.front_matter.html">ir.front_matter</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.grep.html">ir.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.improve.html">ir.improve</a></li>
@@ -219,7 +220,7 @@
 </span><span id="line-12"><span class="sd">- ``reports``  → :meth:`CorpusSource.from_md_reports`</span>
 </span><span id="line-13"><span class="sd">- ``sessions`` → :meth:`CorpusSource.from_claude_sessions`</span>
 </span><span id="line-14"><span class="sd">- ``files``    → :meth:`CorpusSource.from_files` (needs ``root``; optional</span>
-</span><span id="line-15"><span class="sd">  ``pattern``)</span>
+</span><span id="line-15"><span class="sd">  ``pattern`` / ``metadata_keys`` / ``id_key``)</span>
 </span><span id="line-16"><span class="sd">- ``records``  → :meth:`CorpusSource.from_records` (needs ``fetcher``, a</span>
 </span><span id="line-17"><span class="sd">  ``"module:attr"`` reference; optional ``metadata_keys`` / ``id_key`` /</span>
 </span><span id="line-18"><span class="sd">  ``text_key``) — the seam for a corpus whose records another package owns</span>
@@ -682,7 +683,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=4d1a5bc0"></script>
+    <script src="../../_static/documentation_options.js?v=7ae2d1aa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

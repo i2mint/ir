@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-23 07:29 UTC** from commit bf30da7 on branch master, for **ir 0.1.145** (from pyproject.toml).
+This documentation was built on **2026-12-23 10:48 UTC** from commit d1ac285 on branch master, for **ir 0.1.146** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | bf30da720b32de8ae076ca6f8577069bcf320b22 |
+| Commit              | d1ac2856daa28237ff8060d7c4d6b76f9f456935 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51275783007                                                                   |
+| Run          | 51312662202                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | bf30da720b32de8ae076ca6f8577069bcf320b22 (in the history of the built commit) |
+| Event commit | d1ac2856daa28237ff8060d7c4d6b76f9f456935 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.145, the same as the documented version.
+Latest release: 0.1.146, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout bf30da720b32de8ae076ca6f8577069bcf320b22
+git checkout d1ac2856daa28237ff8060d7c4d6b76f9f456935
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -14,7 +14,7 @@ Presets map to [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource) cons
 - `reports`  → `CorpusSource.from_md_reports()`
 - `sessions` → `CorpusSource.from_claude_sessions()`
 - `files`    → `CorpusSource.from_files()` (needs `root`; optional
-  `pattern`)
+  `pattern` / `metadata_keys` / `id_key`)
 - `records`  → `CorpusSource.from_records()` (needs `fetcher`, a
   `"module:attr"` reference; optional `metadata_keys` / `id_key` /
   `text_key`) — the seam for a corpus whose records another package owns

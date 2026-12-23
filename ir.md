@@ -1,4 +1,4 @@
-> built 2026-12-23 07:29 UTC from bf30da7 (master) · ir 0.1.145. Details: build_info.json
+> built 2026-12-23 10:48 UTC from d1ac285 (master) · ir 0.1.146. Details: build_info.json
 
 # index.html.md
 
@@ -353,6 +353,7 @@ ir info skills                           # config, stats, policy, calibrated flo
 ir maintain --all                        # run due background work (idempotent; cron-friendly)
 ir schedule                              # install/inspect the OS job that runs it
 ir register notes files --root ~/notes --pattern '.*\.md$'  # register a custom corpus
+ir register recipes files --root ~/recipes --id-key name --metadata-keys 'tags,description=about,url=https://example.org/{name}'  # front matter as fields to filter on
 ir rm notes                              # unregister (keeps built data)
 ir eval-gen skills skills_eval.jsonl     # generate eval cases (needs aix/LLM)
 ir eval skills skills_eval.jsonl         # score retrieval on a case file
@@ -796,9 +797,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+`metadata_keys` names the fields of each file’s front matter to keep as
+metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
+or `"url=https://example.org/{name}"` (a pattern); see
+[`ir.front_matter`](_autosummary/ir.front_matter.html.md#module-ir.front_matter). `id_key` names the one that is the artifact’s id
+(default, and for a file without it: its path under `root`). Two files of one
+id are an error. With either, the files are read when the source is made, and a
+`strategy` such as [`Fields`](_autosummary/ir.strategy.html.md#ir.strategy.Fields) reads by name the fields kept,
+and the whole file as `text`.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -2834,6 +2844,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`eval_gen`](_autosummary/ir.eval_gen.html.md#module-ir.eval_gen)               | LLM-backed generation of evaluation cases for [`ir.eval`](_autosummary/ir.eval.html.md#module-ir.eval).       |
 | [`find`](_autosummary/ir.find.html.md#module-ir.find)                       | `find`: scoped, federated search for people and assistants, with a query log.                                                |
 | [`formulate`](_autosummary/ir.formulate.html.md#module-ir.formulate)             | Query formulation — the Formulator seam (ir_09 §3).                                                                          |
+| [`front_matter`](_autosummary/ir.front_matter.html.md#module-ir.front_matter)       | The fields at the head of a Markdown file, read without a YAML parser.                                                       |
 | [`graph`](_autosummary/ir.graph.html.md#module-ir.graph)                     | The semantic link graph — typed edges between artifacts (report 12).                                                         |
 | [`grep`](_autosummary/ir.grep.html.md#module-ir.grep)                       | The grep Retriever leaf: an index-free first stage over a corpus's raw files.                                                |
 | [`improve`](_autosummary/ir.improve.html.md#module-ir.improve)                 | `improve`: turn the query log's misses into fixes, measured before and after.                                                |
@@ -3389,6 +3400,11 @@ callable yielding its record mappings (e.g. `--records annals.records:records`),
 `--metadata-keys a,b` the record fields kept as filterable metadata, and
 `--id-key` / `--text-key` the fields holding the id and the text (defaults
 `id` / `text`).
+
+For a `files` corpus the same two flags read the front matter of the files (the
+fields between two `---` lines): `--metadata-keys "tags,description=about,url=https://example.org/{name}"`
+keeps a field, a renamed one and one put into a pattern (which cannot hold a comma
+here); `--id-key name` is the field that names a file (default: its path).
 
 An `issues` corpus holds the issues of GitHub repositories, named with `--repos
 acme/app,acme/tool`, and which of them block or are part of which. Its builds ask
@@ -6011,6 +6027,107 @@ multi-query fan-out width. Any error or empty reply falls back to `fallback`
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
+# _autosummary/ir.front_matter.html.md
+
+# ir.front_matter
+
+The fields at the head of a Markdown file, read without a YAML parser.
+
+Notes, agents and catalogue cards often begin with a block of fields between two
+`---` lines. [`split_front_matter()`](_autosummary/ir.front_matter.html.md#ir.front_matter.split_front_matter) reads it into a dict, and [`lift()`](_autosummary/ir.front_matter.html.md#ir.front_matter.lift) picks
+the fields a corpus keeps, renamed or put into a pattern:
+
+```pycon
+>>> fields, body = split_front_matter('''---
+... name: acme/rope
+... about: Ropes: strong ones.
+... tags: [knots, "sails, big"]
+... stars: 12
+... ---
+... # Rope
+... ''')
+>>> fields
+{'name': 'acme/rope', 'about': 'Ropes: strong ones.', 'tags': ['knots', 'sails, big'], 'stars': 12}
+>>> body
+'# Rope\n'
+>>> lift(fields, ["tags", "description=about", "url=https://example.org/{name}", "gone"])
+{'tags': ['knots', 'sails, big'], 'description': 'Ropes: strong ones.', 'url': 'https://example.org/acme/rope'}
+```
+
+It reads the flat part of YAML that people write by hand, and more kindly than YAML
+does: a value may hold `: `` or start with a backtick. Whole numbers are numbers; a
+decimal stays text, since ``1.10` is as often a version. A nested mapping is not read.
+
+### Functions
+
+| [`lift`](_autosummary/ir.front_matter.html.md#ir.front_matter.lift)(fields, keys)       | The `keys` of `fields`, each `name`, `name=other` or `name=pattern {other}`.        |
+|---------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`lifted_names`](_autosummary/ir.front_matter.html.md#ir.front_matter.lifted_names)(keys)       | The names [`lift()`](_autosummary/ir.front_matter.html.md#ir.front_matter.lift) gives its fields. |
+| [`split_front_matter`](_autosummary/ir.front_matter.html.md#ir.front_matter.split_front_matter)(text) | `(fields, body)` of a Markdown text (`({}, text)` when it has no front matter).     |
+| [`unquote`](_autosummary/ir.front_matter.html.md#ir.front_matter.unquote)(value)           | `value` without one matched pair of YAML quotes (`''` inside single quotes is `'`). |
+| [`written_text`](_autosummary/ir.front_matter.html.md#ir.front_matter.written_text)(text, key)  | The text of one field as it is written, never a list or a number (`""` if none).    |
+
+### ir.front_matter.lift(fields, keys)
+
+The `keys` of `fields`, each `name`, `name=other` or `name=pattern {other}`.
+
+A key whose field is missing or empty is left out, also when a pattern names it.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### ir.front_matter.lifted_names(keys)
+
+The names [`lift()`](_autosummary/ir.front_matter.html.md#ir.front_matter.lift) gives its fields.
+
+```pycon
+>>> lifted_names(["tags", "description=about"])
+['tags', 'description']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.front_matter.split_front_matter(text)
+
+`(fields, body)` of a Markdown text (`({}, text)` when it has no front matter).
+
+`text` must start at the top of the file: a `---` rule further down is not front
+matter, and neither is a block that is never closed.
+
+```pycon
+>>> split_front_matter("---\ntags:\n- a\n- b\nnote: >-\n  two\n  lines\n---\nbody")
+({'tags': ['a', 'b'], 'note': 'two lines'}, 'body')
+>>> split_front_matter("no fields here")
+({}, 'no fields here')
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.front_matter.unquote(value)
+
+`value` without one matched pair of YAML quotes (`''` inside single quotes is `'`).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### ir.front_matter.written_text(text, key)
+
+The text of one field as it is written, never a list or a number (`""` if none).
+
+Unlike [`split_front_matter()`](_autosummary/ir.front_matter.html.md#ir.front_matter.split_front_matter) it reads the head of a file that was cut off before
+the end of its front matter.
+
+```pycon
+>>> written_text("---\nnote: >-\n  two\n  lines\nother: 1", "note")
+'two lines'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/ir.graph.html.md
 
 # ir.graph
@@ -8206,7 +8323,7 @@ Presets map to [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.Corpu
 - `reports`  → `CorpusSource.from_md_reports()`
 - `sessions` → `CorpusSource.from_claude_sessions()`
 - `files`    → `CorpusSource.from_files()` (needs `root`; optional
-  `pattern`)
+  `pattern` / `metadata_keys` / `id_key`)
 - `records`  → `CorpusSource.from_records()` (needs `fetcher`, a
   `"module:attr"` reference; optional `metadata_keys` / `id_key` /
   `text_key`) — the seam for a corpus whose records another package owns
@@ -10101,6 +10218,7 @@ Smart-default constructors cover the common ways to define a source:
 |---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DFLT_SESSIONS_SINCE_DAYS`](_autosummary/ir.sources.html.md#ir.sources.DFLT_SESSIONS_SINCE_DAYS) | Default look-back window (days) for [`CorpusSource.from_claude_sessions()`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource.from_claude_sessions).                                                        |
 | [`MIN_SCAN_FRACTION`](_autosummary/ir.sources.html.md#ir.sources.MIN_SCAN_FRACTION)        | A skill re-scan finding less than this share of the cached index is incomplete.                                                                                                  |
+| [`RESERVED_FIELDS`](_autosummary/ir.sources.html.md#ir.sources.RESERVED_FIELDS)          | they say where a file is, what it holds.                                                                                                                                         |
 | [`MCP_TOOL_PARAM_KEYS`](_autosummary/ir.sources.html.md#ir.sources.MCP_TOOL_PARAM_KEYS)      | Fields a tool record may carry its parameter schema under, in lookup order: fastmcp's `parameters`, the MCP wire format's `inputSchema`, and the Anthropic API's `input_schema`. |
 | [`REPORT_DOC_GLOBS`](_autosummary/ir.sources.html.md#ir.sources.REPORT_DOC_GLOBS)         | The two per-project doc-tree roots reports are drawn from (relative globs).                                                                                                      |
 | [`REPO_DOC_SUBDIRS`](_autosummary/ir.sources.html.md#ir.sources.REPO_DOC_SUBDIRS)         | The doc-tree roots inside a repo (relative to the repo folder).                                                                                                                  |
@@ -10109,8 +10227,9 @@ Smart-default constructors cover the common ways to define a source:
 
 ### Functions
 
-| [`content_hash_signal`](_autosummary/ir.sources.html.md#ir.sources.content_hash_signal)(artifact_id, raw)           | Default change signal: a content hash of the raw payload.                         |
+| [`check_front_matter_keys`](_autosummary/ir.sources.html.md#ir.sources.check_front_matter_keys)(metadata_keys)          | The names `metadata_keys` keep fields under; raises when one cannot be used.      |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`content_hash_signal`](_autosummary/ir.sources.html.md#ir.sources.content_hash_signal)(artifact_id, raw)           | Default change signal: a content hash of the raw payload.                         |
 | [`iter_companion_repos`](_autosummary/ir.sources.html.md#ir.sources.iter_companion_repos)(root)                      | Yield private companion repos `<root>/_name`: git repos named with a leading `_`. |
 | [`iter_extra_report_files`](_autosummary/ir.sources.html.md#ir.sources.iter_extra_report_files)(extra_roots, \*[, ...]) | Yield `(path, folder)` for the report files of the extra roots.                   |
 | [`iter_pocket_repos`](_autosummary/ir.sources.html.md#ir.sources.iter_pocket_repos)(root)                         | Yield repos one level deeper than usual: `<letter>/<pocket>/<repo>`.              |
@@ -10191,9 +10310,18 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
+
+`metadata_keys` names the fields of each file’s front matter to keep as
+metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
+or `"url=https://example.org/{name}"` (a pattern); see
+[`ir.front_matter`](_autosummary/ir.front_matter.html.md#module-ir.front_matter). `id_key` names the one that is the artifact’s id
+(default, and for a file without it: its path under `root`). Two files of one
+id are an error. With either, the files are read when the source is made, and a
+`strategy` such as [`Fields`](_autosummary/ir.strategy.html.md#ir.strategy.Fields) reads by name the fields kept,
+and the whole file as `text`.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -10382,6 +10510,20 @@ The two per-project doc-tree roots reports are drawn from (relative globs).
 ### ir.sources.REPO_DOC_SUBDIRS *= ('docs', 'misc/docs')*
 
 The doc-tree roots inside a repo (relative to the repo folder).
+
+### ir.sources.RESERVED_FIELDS *= frozenset({'filename', 'local_path', 'path', 'skill_path', 'text'})*
+
+they say where a file is, what it holds.
+
+* **Type:**
+  Names a front matter field cannot be kept under
+
+### ir.sources.check_front_matter_keys(metadata_keys)
+
+The names `metadata_keys` keep fields under; raises when one cannot be used.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### ir.sources.content_hash_signal(artifact_id, raw)
 
@@ -12186,7 +12328,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 07:29 UTC** from commit bf30da7 on branch master, for **ir 0.1.145** (from pyproject.toml).
+This documentation was built on **2026-12-23 10:48 UTC** from commit d1ac285 on branch master, for **ir 0.1.146** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12195,7 +12337,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | bf30da720b32de8ae076ca6f8577069bcf320b22 |
+| Commit              | d1ac2856daa28237ff8060d7c4d6b76f9f456935 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12206,9 +12348,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51275783007                                                                   |
+| Run          | 51312662202                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | bf30da720b32de8ae076ca6f8577069bcf320b22 (in the history of the built commit) |
+| Event commit | d1ac2856daa28237ff8060d7c4d6b76f9f456935 (in the history of the built commit) |
 
 ## Tools
 
@@ -12233,13 +12375,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.145, the same as the documented version.
+Latest release: 0.1.146, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout bf30da720b32de8ae076ca6f8577069bcf320b22
+git checkout d1ac2856daa28237ff8060d7c4d6b76f9f456935
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

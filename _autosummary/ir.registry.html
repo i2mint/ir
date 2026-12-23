@@ -95,6 +95,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.eval_gen.html">ir.eval_gen</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.find.html">ir.find</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.formulate.html">ir.formulate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.front_matter.html">ir.front_matter</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.graph.html">ir.graph</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.grep.html">ir.grep</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.improve.html">ir.improve</a></li>
@@ -168,7 +169,7 @@ under the config dir (<code class="docutils literal notranslate"><span class="pr
 <li><p><code class="docutils literal notranslate"><span class="pre">reports</span></code>  → <code class="xref py py-meth docutils literal notranslate"><span class="pre">CorpusSource.from_md_reports()</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sessions</span></code> → <code class="xref py py-meth docutils literal notranslate"><span class="pre">CorpusSource.from_claude_sessions()</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">files</span></code>    → <code class="xref py py-meth docutils literal notranslate"><span class="pre">CorpusSource.from_files()</span></code> (needs <code class="docutils literal notranslate"><span class="pre">root</span></code>; optional
-<code class="docutils literal notranslate"><span class="pre">pattern</span></code>)</p></li>
+<code class="docutils literal notranslate"><span class="pre">pattern</span></code> / <code class="docutils literal notranslate"><span class="pre">metadata_keys</span></code> / <code class="docutils literal notranslate"><span class="pre">id_key</span></code>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">records</span></code>  → <code class="xref py py-meth docutils literal notranslate"><span class="pre">CorpusSource.from_records()</span></code> (needs <code class="docutils literal notranslate"><span class="pre">fetcher</span></code>, a
 <code class="docutils literal notranslate"><span class="pre">"module:attr"</span></code> reference; optional <code class="docutils literal notranslate"><span class="pre">metadata_keys</span></code> / <code class="docutils literal notranslate"><span class="pre">id_key</span></code> /
 <code class="docutils literal notranslate"><span class="pre">text_key</span></code>) — the seam for a corpus whose records another package owns</p></li>
@@ -442,7 +443,7 @@ default — unchanged behavior.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=4d1a5bc0"></script>
+<script src="../_static/documentation_options.js?v=7ae2d1aa"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

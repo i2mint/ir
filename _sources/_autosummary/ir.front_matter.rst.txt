@@ -1,0 +1,16 @@
+ir.front\_matter
+================
+
+.. automodule:: ir.front_matter
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      lift
+      lifted_names
+      split_front_matter
+      unquote
+      written_text
+   

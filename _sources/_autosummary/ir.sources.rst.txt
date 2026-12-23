@@ -11,6 +11,7 @@ ir.sources
       DFLT_EXCLUDE_DIRS
       DFLT_SESSIONS_SINCE_DAYS
       MIN_SCAN_FRACTION
+      RESERVED_FIELDS
       MCP_TOOL_PARAM_KEYS
       REPORT_DOC_GLOBS
       REPO_DOC_SUBDIRS
@@ -21,6 +22,7 @@ ir.sources
 
    .. autosummary::
    
+      check_front_matter_keys
       content_hash_signal
       iter_companion_repos
       iter_extra_report_files

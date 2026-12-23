@@ -16,6 +16,7 @@
 - [ir.eval_gen](ir.eval_gen.html.md): LLM-backed generation of evaluation cases for ir.eval.
 - [ir.find](ir.find.html.md): find: scoped, federated search for people and assistants, with a query log.
 - [ir.formulate](ir.formulate.html.md): Query formulation — the Formulator seam (ir_09 §3).
+- [ir.front_matter](ir.front_matter.html.md): The fields at the head of a Markdown file, read without a YAML parser.
 - [ir.graph](ir.graph.html.md): The semantic link graph — typed edges between artifacts (report 12).
 - [ir.grep](ir.grep.html.md): The grep Retriever leaf: an index-free first stage over a corpus’s raw files.
 - [ir.improve](ir.improve.html.md): improve: turn the query log’s misses into fixes, measured before and after.
