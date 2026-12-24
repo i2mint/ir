@@ -272,6 +272,22 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
         return True
 
 
+def closed_by(name: str, entry: Mapping[str, Any]) -> list[str]:
+    """The files (some, when there are many) that keep ``name`` awaiting a build.
+
+    They could not be read by the last build of this definition, which kept what an
+    earlier one had indexed of them: building again opens nothing until each can be read
+    or is gone. Empty when a build is what it takes.
+    """
+    from .store import CorpusStore
+
+    try:
+        said = CorpusStore.local(name).get_config().get("closed_by") or {}
+        return list(said["files"]) if said["definition"] == definition_id(entry) else []
+    except Exception:  # as in ``awaits_build``
+        return []
+
+
 def registered() -> dict[str, Any]:
     """All registered corpus definitions, keyed by name."""
     return _load()

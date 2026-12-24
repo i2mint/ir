@@ -398,6 +398,53 @@ def test_a_record_that_cannot_be_read_does_not_stop_a_removal(isolated):
     assert _artifacts(store) == {"b.md"}
 
 
+# ----- a corpus that a file keeps closed ---------------------------------------------- #
+
+
+def test_ir_visibility_names_the_file_that_keeps_a_corpus_closed(isolated):
+    from ir import cli
+
+    root = _write(isolated / "notes", "a.md", "b.md", "c.md")
+    options = {"embedder": "light", "root": str(root)}
+    registry.register("notes", "files", metadata_keys=["client"], **options)
+    cli.build("notes")
+    assert "first" not in cli.visibility("notes")
+
+    (root / "a.md").write_bytes(b"\xff")
+    cli.build("notes")  # of the same definition: a file held back closes nothing
+    assert "first" not in cli.visibility("notes")
+
+    registry.register("notes", "files", **options)
+    assert cli.visibility("notes").endswith("notes  (first: ir build notes)")
+    cli.build("notes")
+    waits = f"(first: {root / 'a.md'} readable or gone, then ir build notes)"
+    assert cli.visibility("notes").endswith(waits)
+
+    # another definition: whether the file matters to it, a build will tell
+    registry.register("notes", "files", pattern="b", **options)
+    assert cli.visibility("notes").endswith("notes  (first: ir build notes)")
+    registry.register("notes", "files", **options)
+    (root / "a.md").unlink()
+    assert cli.visibility("notes").endswith(waits)
+    cli.build("notes")
+    assert "first" not in cli.visibility("notes")
+
+
+def test_the_file_is_named_as_the_index_would_store_it(isolated):
+    from ir import cli
+
+    token = "ghp_" + "a1B2" * 9
+    root = _write(isolated / "notes", f"{token}.md", "b.md", "c.md")
+    options = {"embedder": "light", "root": str(root)}
+    registry.register("notes", "files", metadata_keys=["client"], **options)
+    cli.build("notes")
+    (root / f"{token}.md").write_bytes(b"\xff")
+    registry.register("notes", "files", **options)
+    cli.build("notes")
+    said = cli.visibility("notes")
+    assert "readable or gone" in said and token not in said
+
+
 # ----- a file name that is not text --------------------------------------------------- #
 
 

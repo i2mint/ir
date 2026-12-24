@@ -44,6 +44,7 @@ from .secret_scan import (
 from .sources import CorpusSource
 from .store import _TORN_RECORD_ERRORS, CorpusStore
 from .strategy import is_simple_param, normalizing_strategy
+from .text_files import MAX_NAMED
 
 
 def _strategy_id(strategy) -> str:
@@ -748,6 +749,9 @@ def _build(
 
     if full:
         kept: set[Path] = set()  # what is held, and the folders it is in
+        closed_by: set[str] = (
+            set()
+        )  # what keeps the index from being that of the definition
         for key, entry in store.ledger_items():
             if entry.get("artifact_id") in seen:
                 continue
@@ -758,6 +762,8 @@ def _build(
                 # cannot be compared with the file.
                 if is_redefined or (redact and entry.get("redact_id") != redact_id):
                     is_whole = False
+                    shown = redact_values({"path": path}, redact or str, by_key=by_key)
+                    closed_by.update(shown.values())
             else:
                 mark_unfinished()
                 for rid in entry.get("record_ids", []):
@@ -768,6 +774,11 @@ def _build(
         for name, reason in lost_links.items() if root else ():
             if root / name in kept:
                 skipped[name] = reason
+        if source.definition and closed_by:
+            config["closed_by"] = {
+                "definition": source.definition,
+                "files": sorted(closed_by)[:MAX_NAMED],
+            }
     if full and is_redefined:
         # Records that no ledger entry names: two builds of an older ir at once left them.
         named = {
