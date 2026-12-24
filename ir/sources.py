@@ -453,6 +453,7 @@ class CorpusSource:
         strategy: IndexingStrategy | None = None,
         metadata_keys: Iterable[str] | None = None,
         id_key: str | None = None,
+        exclude_nested_repos: bool = False,
         **kwargs,
     ) -> "CorpusSource":
         """A directory tree of text files as a corpus (lazy ``dol`` scope).
@@ -462,6 +463,9 @@ class CorpusSource:
         :class:`ir.text_files.ReadableTexts` (kept as ``source.scope``) and its
         ``failures``. When most files cannot be read, the build fails. So it does when
         ``root`` is missing or cannot be listed, unless nothing is indexed yet.
+
+        ``exclude_nested_repos`` leaves out each folder under ``root`` that is a git
+        repository or a worktree of one (``root`` itself may be one).
 
         ``metadata_keys`` names the fields of each file's front matter to keep as
         metadata a search can filter on: ``"tags"``, ``"description=about"`` (renamed)
@@ -484,7 +488,10 @@ class CorpusSource:
                 return False
             return not (exclude and exclude(k))
 
-        scope = ReadableTexts(TextFolder(root, keep=predicate), root=root)
+        scope = ReadableTexts(
+            TextFolder(root, keep=predicate, exclude_nested_repos=exclude_nested_repos),
+            root=root,
+        )
 
         if metadata_keys or id_key:
             return cls._from_front_matter(
