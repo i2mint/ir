@@ -503,7 +503,8 @@ def _build(
         if not isinstance(path, str):
             return False
         now = redact_values({"path": path}, redact or str, by_key=by_key).values()
-        return any(stored not in now for stored in stored_paths(entry))
+        first = {"record_ids": entry.get("record_ids", [])[:1]}  # (they share it)
+        return any(stored not in now for stored in stored_paths(first))
 
     def surfaces_to_store(plan, fields) -> list[tuple[str, int, str, dict]]:
         """``(kind, index, text, metadata)`` of each surface, redacted, as stored."""
@@ -622,7 +623,10 @@ def _build(
             else:  # it stays redacted, so it cannot be compared
                 is_whole = False
         elif unchanged:
-            unchanged = not has_moved(prev, artifact_id, raw)
+            # (a strategy may store a path of its own, so what it gives now decides)
+            unchanged = not has_moved(prev, artifact_id, raw) or says_the_same(
+                prev, artifact_id, raw
+            )
         # Indexed under other redaction (or none): look once, redo only if needed.
         # Whatever was indexed before may sit in a derived lexical index, so that is
         # dropped once, whether or not this artifact changed.

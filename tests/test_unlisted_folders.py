@@ -294,15 +294,18 @@ def test_a_file_that_the_system_says_nothing_of_is_named(folder, monkeypatch, er
     assert set(corpus.skipped) == {"apples.md"} and _artifacts(store) == ALL
 
 
+@pytest.mark.parametrize("pattern", [r".*\.md$", ".*"])
 def test_a_folder_that_the_system_says_nothing_of_keeps_its_records(
-    folder, monkeypatch
+    folder, monkeypatch, pattern
 ):
     store = CorpusStore.memory()
-    _build(folder, store)
+    _build(folder, store, pattern=pattern)
     _say_nothing_of(monkeypatch, "deep", error=PermissionError())
-    corpus = _build(folder, store)
-    assert set(corpus.skipped) == {os.path.join("sub", "")}
-    assert _artifacts(store) == ALL
+    (folder / "sub" / "candles.md").unlink()
+    corpus = _build(folder, store, pattern=pattern)
+    [name] = corpus.skipped
+    assert name.rstrip(os.sep) == os.path.join("sub", "deep")
+    assert _artifacts(store) == ALL - {"sub/candles.md"}
 
 
 def test_a_linked_folder_is_entered(folder, tmp_path):

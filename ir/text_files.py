@@ -94,8 +94,8 @@ class TextFolder(Mapping):
                         else _reason(error)
                     )
                     continue
-                if not self.keep(name):  # a folder, maybe: this one cannot be entered
-                    self.unlisted[folder or name] = _reason(error)
+                if not self.keep(name):  # a folder, maybe
+                    self.unlisted[name] = _reason(error)
                 is_folder, is_file = False, True  # reading it will tell
             if is_folder:
                 yield from self._files_of(name)
@@ -169,7 +169,8 @@ class ReadableTexts(Mapping):
         return _HeldPaths(
             (str(self.root / name) for name in self._unread),
             root=self.root,
-            places={*self._unlisted, *self.lost_links},
+            # (what could not be read as a file may be a folder)
+            places={*self._unlisted, *self.lost_links, *self._unread},
             keep=getattr(self.files, "keep", lambda _name: True),
         )
 

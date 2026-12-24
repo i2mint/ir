@@ -349,8 +349,17 @@ def test_a_path_stored_redacted_is_not_one_that_moved(tmp_path):
     assert token not in str([store.meta[rid] for rid in store.record_ids()])
 
 
-def test_a_folder_that_did_not_move_is_not_indexed_again(tmp_path):
-    root = _write(tmp_path / "n", "a.pdf", "b.pdf")
+class _OwnPath(ir.IndexingStrategy):
+    """Stores a ``path`` that is not the one of the source."""
+
+    def decompose(self, artifact_id, raw, metadata=None):
+        plan = ir.Chunked().decompose(artifact_id, raw, metadata)
+        return dataclasses.replace(plan, filter_fields={"path": artifact_id})
+
+
+@pytest.mark.parametrize("strategy", [None, _OwnPath()])
+def test_a_folder_that_did_not_move_is_not_indexed_again(tmp_path, strategy):
+    root = _write(tmp_path / "n", "a.md", "b.md")
     embedded = []
 
     def embedder(texts):
@@ -360,9 +369,10 @@ def test_a_folder_that_did_not_move_is_not_indexed_again(tmp_path):
 
     embedder.embedder_id = "counting"
     store = CorpusStore.memory()
-    for expected in (True, False):
+    for expected in (True, False, False):
         embedded.clear()
-        ir.build(_documents(root), store=store, embedder=embedder)
+        source = ir.CorpusSource.from_files(root, name="n", strategy=strategy)
+        ir.build(source, store=store, embedder=embedder)
         assert any("about" in text for text in embedded) == expected
 
 
