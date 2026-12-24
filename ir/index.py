@@ -216,8 +216,9 @@ def build(
     store : the persistence backend (default: file-backed under XDG data dir).
     embedder : override the source's embedder spec.
     full : when True (default), prune artifacts no longer in the source. What was indexed
-        of a file that cannot be read now stays until it can be or is gone (unless the
-        embedder changed). When the registered definition or the redaction changed too,
+        of a file or a folder that cannot be read now stays until it can be or is gone
+        (unless the embedder changed); a missing source folder fails the build when
+        anything is indexed. When the registered definition or the redaction changed too,
         the corpus is its owner's until then, whatever its label.
     batch_size : embedding batch size. Artifacts are embedded and written every few
         batches, so a build that is killed, or whose source raises, is continued by the
@@ -651,6 +652,13 @@ def _build(
             write(changed)
             changed, n_waiting = {}, 0
 
+    unlisted_root = getattr(source.scope, "unlisted_root", None)
+    if unlisted_root and stored_ids:
+        raise RuntimeError(
+            f"the folder cannot be read, so nothing is removed from the index: "
+            f"{unlisted_root}"
+        )
+
     write(changed)
 
     if scrub or held.get("unfinished"):
@@ -662,16 +670,9 @@ def _build(
     # A scope may name what it could not read this time (a document that failed to
     # extract, a file that is not UTF-8), by artifact id or by path.
     held_ids = set(getattr(source.scope, "held", ()))
-    held_paths = set(getattr(source.scope, "held_paths", ()))
+    held_paths = getattr(source.scope, "held_paths", ())
+    root = getattr(source.scope, "root", None)
     skipped = dict(getattr(source.scope, "failures", {}))
-    # A path may be stored redacted (looked for as this build would store it), and then
-    # two files can have the same: there the id, which is the name of the file unless it
-    # is written in it, must be that of a skipped one.
-    as_stored = {
-        path
-        for p in (held_paths if redact else ())
-        for path in redact_values({"path": p}, redact, by_key=by_key).values()
-    }
 
     def is_held(entry) -> bool:
         """Whether ``entry``, which this build did not see, is of a file it could not read.
@@ -682,11 +683,21 @@ def _build(
         if entry.get("embedder_id") != emb_id:
             return False
         artifact_id = entry.get("artifact_id")
-        paths = held_paths | as_stored if artifact_id in skipped else held_paths
-        return artifact_id in held_ids or any(
-            store.meta[rid].get("metadata", {}).get("path") in paths
-            for rid in (entry.get("record_ids", []) if paths else [])
+        if artifact_id in held_ids:
+            return True
+        paths = {
+            store.meta[rid].get("metadata", {}).get("path")
+            for rid in entry.get("record_ids", [])
             if rid in stored_ids
+        }
+        if any(path in held_paths for path in paths):
+            return True
+        # A path may be stored redacted (looked for as this build would store it), and then
+        # two files can have the same: there the id, which is the name of the file unless
+        # it is written in it, must be that of a skipped one.
+        path = str(Path(root) / artifact_id) if redact and root else None
+        return path in held_paths and not paths.isdisjoint(
+            redact_values({"path": path}, redact, by_key=by_key).values()
         )
 
     if full:

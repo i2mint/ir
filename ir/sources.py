@@ -457,9 +457,11 @@ class CorpusSource:
     ) -> "CorpusSource":
         """A directory tree of text files as a corpus (lazy ``dol`` scope).
 
-        A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
-        what was indexed of it before stays: see :class:`ir.text_files.ReadableTexts`
-        (kept as ``source.scope``) and its ``failures``. When most cannot be, the build fails.
+        A file that cannot be read (not UTF-8, no permission) or a sub-folder that cannot
+        be listed is skipped, not fatal, and what was indexed of it before stays: see
+        :class:`ir.text_files.ReadableTexts` (kept as ``source.scope``) and its
+        ``failures``. When most files cannot be read, the build fails. So it does when
+        ``root`` is missing or cannot be listed, unless nothing is indexed yet.
 
         ``metadata_keys`` names the fields of each file's front matter to keep as
         metadata a search can filter on: ``"tags"``, ``"description=about"`` (renamed)
@@ -470,22 +472,19 @@ class CorpusSource:
         ``strategy`` such as :class:`~ir.strategy.Fields` reads by name the fields kept,
         and the whole file as ``text``.
         """
-        import dol
-
-        from .text_files import ReadableTexts
+        from .text_files import ReadableTexts, TextFolder
 
         # Absolute, so the ``path`` stored for mode='grep' does not depend on the
         # working directory the corpus was built from.
         root = Path(root).expanduser().absolute()
         keep = re.compile(pattern)
-        store = dol.TextFiles(str(root))
 
         def predicate(k: str) -> bool:
             if not keep.search(k):
                 return False
             return not (exclude and exclude(k))
 
-        scope = ReadableTexts(dol.filt_iter(store, filt=predicate), root=root)
+        scope = ReadableTexts(TextFolder(root, keep=predicate), root=root)
 
         if metadata_keys or id_key:
             return cls._from_front_matter(
