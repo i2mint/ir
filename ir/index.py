@@ -653,7 +653,7 @@ def _build(
             changed, n_waiting = {}, 0
 
     unlisted_root = getattr(source.scope, "unlisted_root", None)
-    if unlisted_root and stored_ids:
+    if unlisted_root and full and stored_ids:
         raise RuntimeError(
             f"the folder cannot be read, so nothing is removed from the index: "
             f"{unlisted_root}"
@@ -670,41 +670,54 @@ def _build(
     # A scope may name what it could not read this time (a document that failed to
     # extract, a file that is not UTF-8), by artifact id or by path.
     held_ids = set(getattr(source.scope, "held", ()))
-    held_paths = getattr(source.scope, "held_paths", ())
+    held_paths = getattr(source.scope, "held_paths", None)
+    lost_links = dict(getattr(source.scope, "lost_links", {}))
     root = getattr(source.scope, "root", None)
     skipped = dict(getattr(source.scope, "failures", {}))
 
-    def is_held(entry) -> bool:
-        """Whether ``entry``, which this build did not see, is of a file it could not read.
+    def held_as(entry) -> str | None:
+        """The path (or id) of the file of ``entry``, which this build did not see, if it is
+        one that could not be read; else ``None``.
 
         Its records stay until the file is read again or gone. Not those of another
         embedder: the vectors of two cannot be searched together.
         """
         if entry.get("embedder_id") != emb_id:
-            return False
+            return None
+        if held_paths is None and not held_ids:
+            return None
         artifact_id = entry.get("artifact_id")
-        if artifact_id in held_ids:
-            return True
-        paths = {
+        stored = [
             store.meta[rid].get("metadata", {}).get("path")
             for rid in entry.get("record_ids", [])
             if rid in stored_ids
-        }
-        if any(path in held_paths for path in paths):
-            return True
+        ]
+        paths = [path for path in stored if isinstance(path, str)]
+        if artifact_id in held_ids:
+            if held_paths is None or (stored and not paths):
+                return artifact_id
+        if held_paths is None:
+            return None
+        for path in paths:
+            if path in held_paths:
+                return path
         # A path may be stored redacted (looked for as this build would store it), and then
         # two files can have the same: there the id, which is the name of the file unless
         # it is written in it, must be that of a skipped one.
         path = str(Path(root) / artifact_id) if redact and root else None
-        return path in held_paths and not paths.isdisjoint(
-            redact_values({"path": path}, redact, by_key=by_key).values()
-        )
+        if path is None or path not in held_paths:
+            return None
+        as_stored = redact_values({"path": path}, redact, by_key=by_key).values()
+        return path if any(p in as_stored for p in paths) else None
 
     if full:
+        kept: set[Path] = set()  # what is held, and the folders it is in
         for key, entry in store.ledger_items():
             if entry.get("artifact_id") in seen:
                 continue
-            if is_held(entry):
+            path = held_as(entry)
+            if path is not None:
+                kept.update((Path(path), *Path(path).parents))
                 # What was let in by an earlier definition, or by another redaction,
                 # cannot be compared with the file.
                 if is_redefined or (redact and entry.get("redact_id") != redact_id):
@@ -716,6 +729,9 @@ def _build(
                 rewritten.update(entry.get("record_ids", []))
                 store.delete_links(entry.get("artifact_id", ""))
                 store.delete_ledger_entry(key)
+        for name, reason in lost_links.items():
+            if Path(root, name) in kept:
+                skipped[name] = reason
     if full and is_redefined:
         # Records that no ledger entry names: two builds of an older ir at once left them.
         named = {

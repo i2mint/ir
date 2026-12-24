@@ -90,6 +90,16 @@ def test_a_missing_folder_of_an_empty_index_is_said_and_no_failure(
     assert _artifacts(CorpusStore.local("notes")) == ALL
 
 
+def test_a_build_that_removes_nothing_names_a_missing_folder(folder):
+    store = CorpusStore.memory()
+    _build(folder, store)
+    away = folder.rename(folder.with_name("away"))
+    source = ir.CorpusSource.from_files(folder, name="notes")
+    corpus = ir.build(source, store=store, embedder="light", full=False)
+    assert list(corpus.skipped.values()) == ["no such folder"]
+    assert _artifacts(store) == ALL and away.is_dir()
+
+
 @needs_permissions
 def test_a_folder_that_cannot_be_listed_fails_the_run_too(folder):
     store = CorpusStore.memory()
@@ -239,6 +249,45 @@ def test_the_listing_is_that_of_the_folder(folder):
     assert "x.txt" not in texts and "nowhere.md" not in texts
     with pytest.raises(KeyError):
         texts["x.txt"]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_what_is_no_file_is_not_listed(folder):
+    os.mkfifo(folder / "pipe.md")  # reading it would wait for ever
+    source = ir.CorpusSource.from_files(folder, name="notes")
+    assert len(source.scope) == 4 and "pipe.md" not in list(source.scope)
+
+
+@pytest.mark.parametrize("error", [OSError(5, "Input/output error"), PermissionError()])
+def test_a_file_that_the_system_says_nothing_of_is_named(folder, monkeypatch, error):
+    # also on a file system that gives no type with the name
+    store = CorpusStore.memory()
+    _build(folder, store)
+    scandir = os.scandir
+
+    class Mute:
+        def __init__(self, entry):
+            self.name, self.path = entry.name, entry.path
+
+        def _fail(self):
+            raise error
+
+        is_dir = is_file = is_symlink = _fail
+
+    class Listing(list):
+        __enter__ = list.__iter__
+
+        def __exit__(self, *_):
+            return None
+
+    def listing(path):
+        with scandir(path) as entries:
+            return Listing(Mute(e) if e.name == "apples.md" else e for e in entries)
+
+    monkeypatch.setattr("ir.text_files.os.scandir", listing)
+    (folder / "apples.md").write_bytes(b"\xff")
+    corpus = _build(folder, store)
+    assert set(corpus.skipped) == {"apples.md"} and _artifacts(store) == ALL
 
 
 def test_a_linked_folder_is_entered(folder, tmp_path):

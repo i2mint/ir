@@ -14,10 +14,13 @@ A scope tells a build what it could not read by these attributes, all optional
 - ``held``: ids of artifacts whose earlier records are to stay;
 - ``held_paths``: the same by the ``path`` stored with them, as a container to ask with
   ``in``. A file is known by it also when its id is a field written in it, and the same name
-  under another root is another file;
+  under another root is another file. With it, ``held`` is only for records without a path;
+- ``lost_links``: ``{name: reason}``, links that cannot be followed. ``held_paths`` has
+  them, and they are reported only when the index holds something of them;
 - ``root``: the folder that the ids are relative to, unless they are written in the files;
 - ``unlisted_root``: why the whole folder could not be listed (it is not there, say), or
-  ``None``. A build then fails if the index holds anything, and is an empty one if not.
+  ``None``. A ``full`` build then fails if the index holds anything, and is an empty one
+  if not.
 
 >>> class Files(dict):
 ...     def __getitem__(self, name):
@@ -34,7 +37,6 @@ A scope tells a build what it could not read by these attributes, all optional
 from __future__ import annotations
 
 import os
-import stat
 from collections.abc import Callable, Container, Iterator, Mapping
 from pathlib import Path
 
@@ -51,9 +53,9 @@ _MAX_REASON = 300
 class TextFolder(Mapping):
     """``{path relative to root: text}`` of the files under ``root`` that ``keep`` accepts.
 
-    Files and folders whose name starts with a dot are left out; links are followed.
-    ``unlisted`` is ``{relative path: reason}`` of the folders that the last listing could
-    not list, ``""`` being ``root`` itself.
+    Files and folders whose name starts with a dot are left out; links are followed. Of the
+    last listing, by relative path and with the reason: ``unlisted``, the folders it could
+    not list (``""`` is ``root`` itself), and ``lost_links``, those it could not follow.
     """
 
     def __init__(self, root: str | Path, *, keep: Callable[[str], bool]):
@@ -62,33 +64,41 @@ class TextFolder(Mapping):
         self.root = Path(root)
         self.keep = keep
         self.unlisted: dict[str, str] = {}
+        self.lost_links: dict[str, str] = {}
         self._texts = dol.TextFiles(str(root))
 
     def __iter__(self) -> Iterator[str]:
-        self.unlisted = {}
-        for base, folders, names in os.walk(
-            self.root, onerror=self._note_unlisted, followlinks=True
-        ):
-            folders[:] = [name for name in folders if not name.startswith(".")]
-            folder = self._name_of(base)
-            for name in names:
-                key = os.path.join(folder, name)
-                if (
-                    not name.startswith(".")
-                    and self.keep(key)
-                    and _may_be_a_file(os.path.join(base, name))
-                ):
-                    yield key
+        self.unlisted, self.lost_links = {}, {}
+        yield from self._files_of("")
 
-    def _name_of(self, folder: str) -> str:
-        """``folder`` relative to the root; ``""`` for the root."""
-        name = os.path.relpath(folder, self.root)
-        return "" if name == os.curdir else name
-
-    def _note_unlisted(self, error: OSError) -> None:
-        folder = self._name_of(error.filename)
-        gone = not folder and isinstance(error, FileNotFoundError)
-        self.unlisted[folder] = "no such folder" if gone else _reason(error)
+    def _files_of(self, folder: str) -> Iterator[str]:
+        """The files in ``folder`` (relative to the root) and in the folders under it."""
+        try:
+            with os.scandir(self.root / folder) as found:
+                entries = [e for e in found if not e.name.startswith(".")]
+        except OSError as error:
+            gone = not folder and isinstance(error, FileNotFoundError)
+            self.unlisted[folder] = "no such folder" if gone else _reason(error)
+            return
+        for entry in entries:
+            name = os.path.join(folder, entry.name)
+            try:
+                is_folder, is_file = entry.is_dir(), entry.is_file()
+                if not is_folder and not is_file and _is_link(entry):
+                    os.stat(entry.path)
+            except OSError as error:
+                if _is_link(entry):
+                    self.lost_links[name] = (
+                        "a link that leads nowhere"
+                        if isinstance(error, FileNotFoundError)
+                        else _reason(error)
+                    )
+                    continue
+                is_folder, is_file = False, True  # reading it will tell
+            if is_folder:
+                yield from self._files_of(name)
+            elif is_file and self.keep(name):
+                yield name
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
@@ -102,31 +112,29 @@ class TextFolder(Mapping):
         return self._texts[name]
 
 
-def _may_be_a_file(path: str) -> bool:
-    """Whether ``path`` is a file, or something that reading it will have to tell."""
+def _is_link(entry: os.DirEntry) -> bool:
     try:
-        return stat.S_ISREG(os.stat(path).st_mode)
-    except PermissionError:
-        return True
-    except (OSError, ValueError):  # a link that leads nowhere, or gone by now
+        return entry.is_symlink()
+    except OSError:  # a file system that does not say it with the name
         return False
 
 
 class _HeldPaths(Container):
-    """The paths of the ``files`` under ``root``, and of what ``keep`` accepts in ``folders``."""
+    """The ``files`` (full paths), and what ``keep`` accepts of ``root`` at or under ``places``."""
 
-    def __init__(self, root: Path, *, files, folders, keep: Callable[[str], bool]):
+    def __init__(self, files, *, root: Path, places, keep: Callable[[str], bool]):
+        self.files, self.places = frozenset(files), frozenset(places)
         self.root, self.keep = root, keep
-        self.files, self.folders = frozenset(files), frozenset(folders)
 
     def __contains__(self, path: object) -> bool:
+        if path in self.files:
+            return True
         try:
             name = Path(path).relative_to(self.root)
         except (TypeError, ValueError):  # no path, or one of another folder
             return False
-        return str(name) in self.files or (
-            any(str(folder) in self.folders for folder in name.parents)
-            and self.keep(str(name))
+        return any(str(p) in self.places for p in (name, *name.parents)) and bool(
+            self.keep(str(name))
         )
 
 
@@ -149,6 +157,7 @@ class ReadableTexts(Mapping):
         self.root = Path(root)
         self.max_unread_share = max_unread_share
         self.failures: dict[str, str] = {}
+        self.lost_links: dict[str, str] = {}
         self._unread: dict[str, str] = {}
         self._unlisted: dict[str, str] = {}
 
@@ -156,9 +165,9 @@ class ReadableTexts(Mapping):
     def held_paths(self) -> Container[str]:
         """What the last pass could not read: the earlier index records of it stay."""
         return _HeldPaths(
-            self.root,
-            files=self._unread,
-            folders=self._unlisted,
+            (str(self.root / name) for name in self._unread),
+            root=self.root,
+            places={*self._unlisted, *self.lost_links},
             keep=getattr(self.files, "keep", lambda _name: True),
         )
 
@@ -186,17 +195,19 @@ class ReadableTexts(Mapping):
         Raises ``RuntimeError`` after the last one when most could not be.
         """
         self.failures = self._unread = unread = {}
-        self._unlisted = {}
+        self._unlisted, self.lost_links = {}, {}
         n_files = 0
         for name in self.files:
             n_files += 1
             try:
+                name.encode()  # an id that cannot be stored (a name of other bytes)
                 text = self.files[name]
             except (KeyError, OSError, ValueError) as error:
                 unread[name] = _reason(error)
                 continue
             yield name, text
         self._unlisted = dict(getattr(self.files, "unlisted", {}))
+        self.lost_links = dict(getattr(self.files, "lost_links", {}))
         self.failures = unread | {
             os.path.join(folder or str(self.root), ""): reason
             for folder, reason in self._unlisted.items()
@@ -208,12 +219,13 @@ class ReadableTexts(Mapping):
             )
 
 
-class FrontMatterTexts(dict):
+class TextRecords(dict):
     """The records made of the files of ``texts``, and which of these could not be read."""
 
     def __init__(self, records: Mapping[str, dict], *, texts: ReadableTexts):
         super().__init__(records)
         self.failures = dict(texts.failures)
+        self.lost_links = dict(texts.lost_links)
         self.held_paths = texts.held_paths
         self.root = texts.root
         self.unlisted_root = texts.unlisted_root

@@ -14,7 +14,7 @@ file mapping:
 - **A file that cannot be read does not fail the build, nor drop what was indexed.** A
   scanned PDF with no text, a password-protected file or a corrupt one is skipped and
   listed in :attr:`DocumentTexts.failures` with the reason; its earlier index records
-  stay (:attr:`DocumentTexts.held`) until the file is gone from the folder. A missing
+  stay (:attr:`DocumentTexts.held_paths`) until the file is gone from the folder. A missing
   converter (``ImportError``), or every file failing, stops the build instead.
 
 ``exclude`` is applied to folders (their relative path with a trailing ``/``) and to
@@ -117,7 +117,8 @@ class DocumentTexts(Mapping):
 
     ``failures`` maps the relative path of each file that could not be extracted (or
     that held no text) to the reason; it is reset by each pass over the folder.
-    ``held`` is the same set of paths, for the build to keep their earlier records.
+    ``held`` is the same set of paths and ``held_paths`` that of the full ones, for the
+    build to keep their earlier records (:mod:`ir.text_files`).
     """
 
     def __init__(
@@ -151,6 +152,11 @@ class DocumentTexts(Mapping):
     def held(self) -> frozenset[str]:
         """Paths that failed this pass: their earlier index records are kept."""
         return frozenset(self.failures)
+
+    @property
+    def held_paths(self) -> frozenset[str]:
+        """The same as full paths, which tell a file from one of that name elsewhere."""
+        return frozenset(str(self.root / rel) for rel in self.failures)
 
     # ----- the folder walk ------------------------------------------------ #
 
