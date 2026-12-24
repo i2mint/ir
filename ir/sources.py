@@ -457,9 +457,11 @@ class CorpusSource:
     ) -> "CorpusSource":
         """A directory tree of text files as a corpus (lazy ``dol`` scope).
 
-        A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
-        what was indexed of it before stays: see :class:`ir.text_files.ReadableTexts`
-        (kept as ``source.scope``) and its ``failures``. When most cannot be, the build fails.
+        A file that cannot be read (not UTF-8, no permission) or a sub-folder that cannot
+        be listed is skipped, not fatal, and what was indexed of it before stays: see
+        :class:`ir.text_files.ReadableTexts` (kept as ``source.scope``) and its
+        ``failures``. When most files cannot be read, the build fails. So it does when
+        ``root`` is missing or cannot be listed, unless nothing is indexed yet.
 
         ``metadata_keys`` names the fields of each file's front matter to keep as
         metadata a search can filter on: ``"tags"``, ``"description=about"`` (renamed)
@@ -470,22 +472,19 @@ class CorpusSource:
         ``strategy`` such as :class:`~ir.strategy.Fields` reads by name the fields kept,
         and the whole file as ``text``.
         """
-        import dol
-
-        from .text_files import ReadableTexts
+        from .text_files import ReadableTexts, TextFolder
 
         # Absolute, so the ``path`` stored for mode='grep' does not depend on the
         # working directory the corpus was built from.
         root = Path(root).expanduser().absolute()
         keep = re.compile(pattern)
-        store = dol.TextFiles(str(root))
 
         def predicate(k: str) -> bool:
             if not keep.search(k):
                 return False
             return not (exclude and exclude(k))
 
-        scope = ReadableTexts(dol.filt_iter(store, filt=predicate), root=root)
+        scope = ReadableTexts(TextFolder(root, keep=predicate), root=root)
 
         if metadata_keys or id_key:
             return cls._from_front_matter(
@@ -515,7 +514,7 @@ class CorpusSource:
     ) -> "CorpusSource":
         """:meth:`from_files` with fields of the files' front matter (``files``: which)."""
         from .front_matter import lift, split_front_matter
-        from .text_files import FrontMatterTexts
+        from .text_files import TextRecords
 
         if not isinstance(metadata_keys, str):
             metadata_keys = tuple(metadata_keys)
@@ -544,7 +543,7 @@ class CorpusSource:
         kwargs.setdefault("change_signal", records_change_signal(metadata_keys=kept))
         return cls(
             name=name,
-            scope=FrontMatterTexts(scope, texts=files),
+            scope=TextRecords(scope, texts=files),
             indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
             metadata_of=lambda aid, raw: {k: raw[k] for k in kept if k in raw},
             **kwargs,
@@ -633,7 +632,13 @@ class CorpusSource:
         plus the local ``ir`` exclude file; a file under the projects root keeps
         its relative id, any other is known by its absolute path, and its project
         is the root's folder name.
+
+        A report that cannot be opened is skipped and what was indexed of it stays, as in
+        :meth:`from_files` (bytes that are not UTF-8 are left out of its text). Not so a
+        folder that is missing or cannot be listed: its reports leave the index.
         """
+        from .text_files import ReadableTexts, TextRecords
+
         root = Path(projects_root or _projects_root()).expanduser().absolute()
         exclude = DFLT_EXCLUDE_DIRS if exclude_dirs is None else frozenset(exclude_dirs)
         scope: dict[str, dict] = {}
@@ -655,18 +660,18 @@ class CorpusSource:
             and not _is_under_excluded(path, patterns, root=root)
         ]
         taken: set[Path] = set()
+        files: dict[str, tuple] = {}
         for path, extra_root in _symlinks_last(found):
-            rel = report_id(path, root)
             real = path.resolve()
             if real in taken:  # a root overlapping the doc trees, or another root
                 continue
             taken.add(real)
-            try:
-                text = path.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
-                continue
+            files[report_id(path, root)] = path, extra_root
+        texts = ReadableTexts(_ReportTexts(files), root=root)
+        for rel, text in texts.items():
             if not text.strip():
                 continue
+            path, extra_root = files[rel]
             scope[rel] = {"text": text}
             meta[rel] = {
                 "project": _project_of(rel, root)
@@ -678,7 +683,7 @@ class CorpusSource:
 
         return cls(
             name=name,
-            scope=scope,
+            scope=TextRecords(scope, texts=texts),
             indexing_strategy=strategy or Chunked(max_tokens=DFLT_CHUNK_MAX_TOKENS),
             metadata_of=lambda aid, raw: meta.get(aid, {}),
             **kwargs,
@@ -1143,6 +1148,14 @@ def _is_under_excluded(
         if any(fnmatch.fnmatch(t, p) for t in texts for p in patterns):
             return True
     return False
+
+
+class _ReportTexts(dict):
+    """``{id: (path, extra root)}`` of reports, that gives the text of one when asked for it."""
+
+    def __getitem__(self, rel: str) -> str:
+        path, _extra_root = super().__getitem__(rel)
+        return path.read_text(encoding="utf-8", errors="ignore")
 
 
 def _symlinks_last(found: Iterable[tuple]) -> list[tuple]:
