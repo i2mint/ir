@@ -367,6 +367,17 @@ def _ranked_among(
     return [(ids[row], score) for row, score in ranked]
 
 
+def _ranked(db: sqlite3.Connection, expr: str, fetch: int) -> list[tuple[str, float]]:
+    """The best ``fetch`` ``(record_id, score)`` of the whole index for ``expr``."""
+    rows = db.execute(
+        f"SELECT rec.record_id, CAST(printf('{_SCORE}', bm25(fts)) AS REAL) AS s "
+        "FROM fts JOIN rec ON rec.rowid=fts.rowid "
+        "WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?",
+        (expr, fetch),
+    ).fetchall()
+    return [(rid, -float(s)) for rid, s in rows]
+
+
 def fts5_backend(
     corpus,
     ids: Sequence[str],
@@ -395,11 +406,6 @@ def fts5_backend(
                 :fetch
             ]
     with lock:
-        rows = db.execute(
-            f"SELECT rec.record_id, CAST(printf('{_SCORE}', bm25(fts)) AS REAL) AS s "
-            "FROM fts JOIN rec ON rec.rowid=fts.rowid "
-            "WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?",
-            (expr, fetch),
-        ).fetchall()
+        ranked = _ranked(db, expr, fetch)
     current = set(ids)  # never trust the file to equal `ids`
-    return [(rid, -float(s)) for rid, s in rows if rid in current]
+    return [(rid, score) for rid, score in ranked if rid in current]

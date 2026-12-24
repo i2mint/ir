@@ -1346,11 +1346,30 @@ def synonyms_replay(name, *, apply=False, mode="lexical"):
     return "\n".join(lines)
 
 
+def word_index(name, *, drop=False):
+    """Keep corpus NAME's word index on disk, so a lexical search answers at once.
+
+    For a corpus of many thousand records: without it, every new process reads them all
+    before its first lexical search (minutes for a few hundred thousand), and ``ir find``
+    reports the scope as not searched. Built once here, then brought up to date at the end
+    of each build. Takes disk: about twice the corpus's text. ``--drop`` deletes it
+    and goes back to indexing in memory. See :func:`ir.keep_word_index`.
+    """
+    from .index import keep_word_index
+
+    done = keep_word_index(name, keep=not drop)
+    if drop:
+        return f"{name!r}: the word index is deleted"
+    counts = ", ".join(f"{n} {what}" for what, n in done.items() if n) or "no change"
+    return f"{name!r}: the word index is kept on disk ({counts})"
+
+
 COMMANDS = [
     ls,
     register,
     visibility,
     build,
+    word_index,
     search,
     discover,
     coverage,

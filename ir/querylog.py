@@ -32,6 +32,7 @@ import os
 import re
 import time
 import uuid
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -299,7 +300,10 @@ class MissReport:
       session) within ``window_s`` of each other, oldest first, where each search after
       the first follows a miss or shares a word with the one before: the person asked
       again;
-    - ``feedback``: each explicit feedback record, with its search under ``"search"``.
+    - ``feedback``: each explicit feedback record, with its search under ``"search"``;
+    - ``cut_short``: ``{scope: searches}`` in which that scope was asked and did not
+      answer within its time budget. Such a search often has hits from its other scopes,
+      so it is not in ``failed``, though what was wanted may be in the silent one.
     """
 
     since_s: float
@@ -308,6 +312,7 @@ class MissReport:
     failed: list[dict] = field(default_factory=list)
     chains: list[list[dict]] = field(default_factory=list)
     feedback: list[dict] = field(default_factory=list)
+    cut_short: dict[str, int] = field(default_factory=dict)
 
     @property
     def n_misses(self) -> int:
@@ -326,6 +331,7 @@ class MissReport:
             "failed": self.failed,
             "chains": self.chains,
             "feedback": self.feedback,
+            "cut_short": self.cut_short,
         }
 
     def __str__(self) -> str:
@@ -333,6 +339,12 @@ class MissReport:
             f"{self.n_searches} searches, {self.n_misses} implicated in a miss "
             f"(last {_human(self.since_s)})"
         ]
+        if self.cut_short:
+            scopes = sorted(self.cut_short.items())
+            lines.append(
+                "not answered in time: "
+                + ", ".join(f"{scope} in {n} searches" for scope, n in scopes)
+            )
         if self.failed:
             lines.append(f"\nfailed ({len(self.failed)}):")
             for r in self.failed:
@@ -463,6 +475,7 @@ def misses(
         window_s=window_s,
         n_searches=len(searches),
         failed=[r for r in searches if _is_miss(r)],
+        cut_short=dict(Counter(s for r in searches for s in r.get("timed_out") or ())),
         chains=_chains(searches, window_s, flagged),
         feedback=[
             {**f, "search": by_id.get(f.get("query_id"))} for f in feedback_records

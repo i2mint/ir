@@ -60,6 +60,7 @@ from .index import (
     Corpus,
     build,
     build_registered,
+    keep_word_index,
     open_corpus,
     open_corpus_reused,
 )
@@ -155,6 +156,7 @@ __all__ = [
     "CorpusStore",
     "Corpus",
     "build",
+    "keep_word_index",
     "open_corpus",
     "reports_coverage",
     "CoverageReport",

@@ -123,6 +123,9 @@ those misses into ledger entries, cases and proposals (the `search-improve` skil
   rebuild to fix: `ir build <corpus>`. If a search still comes up empty for
   something you believe exists, cross-check with `rg`. (The `reports` corpus
   indexes nested subdirs — if yours predates that, rebuild once.)
+- **"INCOMPLETE: … NOT searched" in the first line of `ir find`** means a scope did not
+  answer in time: say so, never "nothing exists". If it is a large corpus searched by
+  words, `ir word-index <corpus>` (once) keeps its index on disk and fixes it.
 - **Abstention is opt-in.** `ir discover … --min-score auto` abstains when nothing
   clears the corpus's calibrated floor (needs a prior `ir calibrate-min-score`).
 

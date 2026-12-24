@@ -57,6 +57,9 @@ _PACKED_FORMAT = 1
 #: token comparison has no clock resolution to fall through.
 _WRITE_STAMP_FILE = "write-stamp"
 
+#: ``CorpusStore._watched_stamp`` before :meth:`CorpusStore.watch_writes`.
+_NOT_WATCHED = object()
+
 #: Default of ``CorpusStore._save_packed(write_stamp=...)``: "the result was
 #: built from the corpus as it is now", i.e. stamp it with the current token.
 _CURRENT_STAMP = object()
@@ -311,6 +314,8 @@ class CorpusStore:
         self._packed_dir = Path(packed_dir) if packed_dir is not None else None
         self._packed_stale = False
         self._packed_dir_ready = False
+        self._watched_stamp: str | None | object = _NOT_WATCHED
+        self._saw_another_writer = False
 
     @property
     def index_dir(self) -> Path | None:
@@ -323,6 +328,19 @@ class CorpusStore:
         ``None`` for an in-memory store, or before the first stamped write.
         """
         return self._read_write_stamp()
+
+    def watch_writes(self) -> str | None:
+        """The write stamp now; :meth:`is_only_writer` then says whether another wrote since."""
+        self._watched_stamp = self._read_write_stamp()
+        self._saw_another_writer = False
+        return self._watched_stamp
+
+    def is_only_writer(self) -> bool:
+        """Whether every record written since :meth:`watch_writes` was written through this store."""
+        return (
+            not self._saw_another_writer
+            and self._read_write_stamp() == self._watched_stamp
+        )
 
     # ----- factories ------------------------------------------------------ #
 
@@ -400,6 +418,17 @@ class CorpusStore:
     def __len__(self) -> int:
         """The number of records stored."""
         return len(self.meta)
+
+    def is_empty(self) -> bool:
+        """Whether no record is stored, without counting them (a listing per search)."""
+        root = None if self._packed_dir is None else self._packed_dir.parent / "meta"
+        if root is None:
+            return not len(self.meta)
+        try:
+            with os.scandir(root) as entries:
+                return next(entries, None) is None
+        except OSError:
+            return True
 
     # ----- ledger --------------------------------------------------------- #
 
@@ -675,13 +704,16 @@ class CorpusStore:
         in flight can hold, unless it began before any stamped write), and the
         packed set with it (``sig.json`` first).
         """
+        token = uuid.uuid4().hex
+        if self._watched_stamp is not _NOT_WATCHED:
+            if self._read_write_stamp() != self._watched_stamp:
+                self._saw_another_writer = True
+            self._watched_stamp = token
         try:
             if not self._packed_dir_ready:
                 self._packed_dir.mkdir(parents=True, exist_ok=True)
                 self._packed_dir_ready = True
-            _write_atomically(
-                self._write_stamp_path(), uuid.uuid4().hex.encode("ascii")
-            )
+            _write_atomically(self._write_stamp_path(), token.encode("ascii"))
         except OSError as error:
             self._packed_dir_ready = False
             logger.warning(

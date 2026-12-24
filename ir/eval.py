@@ -885,6 +885,7 @@ def evaluate_selection(
         a :class:`SelectionReport`.
     """
     corpus = _as_corpus(corpus)
+    search_kw = _on_the_scale_of_floors(search_kw, mode=mode, floors=[min_score])
     scored = _retrieve_for_cases(
         corpus, cases, mode=mode, k=k, surfaces=surfaces, **search_kw
     )
@@ -898,6 +899,17 @@ def evaluate_selection(
         mode=mode,
         k=k,
     )
+
+
+def _on_the_scale_of_floors(search_kw: dict, *, mode: str, floors: Iterable) -> dict:
+    """``search_kw`` for a retrieval judged by ``floors``: as :func:`ir.discover` would search.
+
+    A lexical floor is on the ``"bm25"`` scale, not on that of a kept word index.
+    """
+    has_floor = any(floor is not None for floor in floors)
+    if has_floor and mode == "lexical" and search_kw.get("lexical") is None:
+        return {**search_kw, "lexical": "bm25"}
+    return search_kw
 
 
 def _retrieve_for_cases(
@@ -1313,6 +1325,7 @@ def sweep_selector(
             f"unknown objective {objective!r}; expected one of {SWEEP_METRICS}"
         )
     corpus = _as_corpus(corpus)
+    search_kw = _on_the_scale_of_floors(search_kw, mode=mode, floors=min_score_grid)
     scored = _retrieve_for_cases(
         corpus, cases, mode=mode, k=k, surfaces=surfaces, **search_kw
     )
@@ -1655,6 +1668,9 @@ def calibrate_min_score(
             "functools.partial or bare instance would collide with any other): set a "
             "`rerank_id` attribute on it, e.g. `reranker.rerank_id = 'my-model-v1'`."
         )
+    search_kw = _on_the_scale_of_floors(
+        search_kw, mode=mode, floors=[0.0]
+    )  # (one is what this looks for)
     scored = _retrieve_for_cases(
         corpus, cases, mode=mode, k=k, surfaces=surfaces, **search_kw
     )

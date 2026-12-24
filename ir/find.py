@@ -174,6 +174,13 @@ class FindResult:
 
     def __str__(self) -> str:
         lines = []
+        if (
+            self.timed_out
+        ):  # first: a cut-off answer read as a whole one is a wrong "no"
+            lines.append(
+                f"INCOMPLETE: {', '.join(self.timed_out)} NOT searched (no answer in "
+                "time). What is not listed here may still exist."
+            )
         for i, h in enumerate(self.hits, 1):
             names = " | ".join(h.ids or (h.id,))
             where = " · ".join(x for x in (h.link, h.local_path) if x)
@@ -232,7 +239,27 @@ def open_built_corpus(name: str) -> Any | None:
     from .index import open_corpus_reused
 
     corpus = open_corpus_reused(name)
-    return corpus if len(corpus) else None
+    return None if _is_empty(corpus) else corpus
+
+
+def _is_empty(corpus: Any) -> bool:
+    is_empty = getattr(getattr(corpus, "store", None), "is_empty", None)
+    return is_empty() if callable(is_empty) else not len(corpus)
+
+
+def _is_one_scale(corpora: Iterable[Any], *, restricted: bool) -> bool:
+    """Whether a word search scores ``corpora`` alike: all by their kept index, or none.
+
+    A ``restricted`` search uses no kept index (:func:`ir.search`).
+    """
+    from .index import keeps_word_index
+    from .word_index import answers
+
+    def is_from_index(corpus) -> bool:
+        store = getattr(corpus, "store", None)
+        return keeps_word_index(store) and answers(store.index_dir)
+
+    return restricted or len({is_from_index(c) for c in corpora}) <= 1
 
 
 def federated_discover(corpora: Sequence[Any], query: str, *, k: int, mode: str, **kw):
@@ -614,18 +641,32 @@ def corpus_modes(
     }
 
 
-def _fuse_results(results: Sequence[Any], *, k: int, rrf_k: int = 60) -> list[Any]:
-    """Rank-fuse the committed disclosures of several engine results (RRF, ordinal)."""
+def _fuse_results(
+    results: Sequence[Any], *, k: int, rrf_k: int = 60, by_strength: bool = False
+) -> list[Any]:
+    """Merge the committed disclosures of several engine results, by rank (RRF, ordinal).
+
+    Results of different scopes share no item, so this takes the first of each scope, then
+    the second of each, and so on. Who goes first among equals is then the order of the
+    scopes, whatever they found. ``by_strength`` lets the match decide instead: the same
+    rounds, each one from the best to the weakest score. Only for scores on one scale, which
+    word (BM25) scores roughly are and the scores of a model or of a fusion are not.
+    Measured on 98 known-answer questions (i2mint/ir#268): MRR 0.44 to 0.53 and 0.80 to
+    0.81, better both for things one scope holds and for things several hold.
+    """
     if len(results) == 1:
         return list(results[0].results)
     scored: dict[tuple, list] = {}
     for result in results:
         for rank, d in enumerate(result.results):
             key = (d.source, d.artifact_id)
-            entry = scored.setdefault(key, [0.0, d])
+            entry = scored.setdefault(key, [0.0, 0.0, d])
             entry[0] += 1.0 / (rrf_k + rank + 1)
-    fused = sorted(scored.values(), key=lambda e: -e[0])
-    return [d for _, d in fused[:k]]
+            if by_strength:  # the score its corpus gave, not the one of a fusion
+                own = (d.metadata or {}).get("source_score", d.score)
+                entry[1] = max(entry[1], float(own))
+    fused = sorted(scored.values(), key=lambda e: (-e[0], -e[1]))
+    return [d for *_, d in fused[:k]]
 
 
 #: Embedders whose model this process has already loaded (see :func:`_first_load`).
@@ -908,7 +949,13 @@ def find(
                     read_files=not to_others,
                 )
                 # (all of them: what several scopes hold is merged into one below)
-                for d in _fuse_results(results, k=fetch_k * len(results))
+                for d in _fuse_results(
+                    results,
+                    k=fetch_k * len(results),
+                    by_strength=set(modes.values()) == {"lexical"}
+                    and len(variants) == 1  # (their scores come from ranks)
+                    and _is_one_scale(opened.values(), restricted=bool(doc_filter)),
+                )
             ]
             if lookup:
                 try:

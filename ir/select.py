@@ -1320,6 +1320,9 @@ def discover(
         loader = _no_body
     rerank_id = _rerank_tag_of(search_kw)
     min_score = _drop_auto_floor_if_rescaled(min_score, search_kw)
+    if min_score is not None and mode == "lexical" and search_kw.get("lexical") is None:
+        # A floor is a number on the scale of these scores, not of a kept word index's.
+        search_kw["lexical"] = "bm25"
     if isinstance(corpus, (list, tuple)):
         return _discover_federated(
             list(corpus),
@@ -1373,7 +1376,7 @@ def discover(
         if (
             not rerank_id
             and mode in ("lexical", "hybrid")
-            and search_kw.get("lexical", "bm25") != "bm25"
+            and (search_kw.get("lexical") or "bm25") != "bm25"
         ):
             raise ValueError(
                 f"min_score='auto' has no calibrated floor for lexical="
