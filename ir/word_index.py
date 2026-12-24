@@ -176,14 +176,15 @@ def refresh(
     write_stamp: Callable[[], str | None],
     changed: Collection[str] | None = None,
     since: str | None = None,
+    until: str | None = None,
     is_alone: bool = False,
 ) -> dict:
     """Make the index agree with the store's records; ``{added, changed, removed}``.
 
     Writes the file if there is none. ``changed`` are the records a build removed or
-    rewrote after the store had the write stamp ``since``: when the index is signed with
-    that stamp, only those and the ones it lacks are read. Give them only when nothing else
-    wrote in between. Without them every record is read and compared, and the file is
+    rewrote between the write stamps ``since`` and ``until``, when nothing else wrote: if
+    the index is signed with the first and the store still has the second, only those and
+    the ones it lacks are read. Without them every record is read and compared, and the file is
     checked. A file that SQLite cannot read is written anew. ``is_alone``: see :func:`drop`.
 
     A record that cannot be read is left out. The index is then not signed, nor when a
@@ -196,7 +197,7 @@ def refresh(
     stamp, signed = write_stamp(), signature(index_dir) if is_sound else None
     if stamp and signed == stamp and changed is not None and not changed:
         return {"added": 0, "changed": 0, "removed": 0}
-    known = changed if signed and signed == since else None
+    known = changed if signed and signed == since and stamp == until else None
     target = index_dir / INDEX_FILENAME
     draft = index_dir / f"{INDEX_FILENAME}.{uuid.uuid4().hex}.draft"
 

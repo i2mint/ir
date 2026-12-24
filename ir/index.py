@@ -143,8 +143,9 @@ def _refresh_word_index_after_build(
     when nothing else wrote meanwhile; otherwise every record is compared.
     """
     known = {}
+    until = store.write_stamp()  # (before asking: a later write changes the stamp)
     if is_alone and store.is_only_writer():
-        known = {"changed": changed, "since": since}
+        known = {"changed": changed, "since": since, "until": until}
     try:
         _refresh_word_index(store, is_alone=is_alone, **known)
     except (sqlite3.Error, RuntimeError, OSError) as error:

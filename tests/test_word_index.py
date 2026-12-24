@@ -296,6 +296,25 @@ def test_a_write_by_another_during_a_build_is_not_signed_away(
     assert b"xyzzy" not in _bytes(store)
 
 
+def test_a_write_just_before_the_index_is_refreshed_is_not_signed_away(
+    notes, monkeypatch
+):
+    """After the build asked whether it was alone, and before the refresh reads the stamp."""
+    store = _bread_with_a_secret(notes)
+    (notes / "bells.md").write_text("# Bells\n\nCasting a bronze bell.")
+    remove_drafts = word_index._remove_drafts
+
+    def and_another_writes(*args, **kw):
+        remove_drafts(*args, **kw)
+        _rewrite(CorpusStore.local("notes"), "xyzzysecret", "a zeppelin")
+
+    with monkeypatch.context() as m:
+        m.setattr(word_index, "_remove_drafts", and_another_writes)
+        ir.build_corpus("notes", embedder="light")
+    assert _found("zeppelin") == ["bread.md"]
+    assert b"xyzzy" not in _bytes(store)
+
+
 def test_the_store_says_whether_it_was_the_only_one_to_write(notes):
     mine, other = CorpusStore.local("notes"), CorpusStore.local("notes")
     mine.watch_writes()
