@@ -263,6 +263,122 @@ def test_a_folder_that_cannot_be_written_can_be_searched(notes, no_loading):
         folder.chmod(0o755)
 
 
+def _bread_with_a_secret(notes):
+    (notes / "bread.md").write_text("# Bread\n\nThe safe opens with xyzzysecret.")
+    ir.build_corpus("notes", embedder="light")
+    ir.keep_word_index("notes")
+    return CorpusStore.local("notes")
+
+
+@pytest.mark.parametrize("has_lock", [True, False])
+def test_a_write_by_another_during_a_build_is_not_signed_away(
+    notes, monkeypatch, has_lock
+):
+    """The build's own list of changes does not name what another process wrote."""
+    from contextlib import nullcontext
+
+    from ir import index
+
+    store = _bread_with_a_secret(notes)
+    refresh = index._refresh_word_index_after_build
+
+    def after_another_wrote(*args, **kw):
+        _rewrite(CorpusStore.local("notes"), "xyzzysecret", "a zeppelin")
+        refresh(*args, **kw)
+
+    (notes / "bells.md").write_text("# Bells\n\nCasting a bronze bell.")
+    with monkeypatch.context() as m:
+        m.setattr(index, "_refresh_word_index_after_build", after_another_wrote)
+        if not has_lock:
+            m.setattr(index, "_one_at_a_time", lambda store: nullcontext(False))
+        ir.build_corpus("notes", embedder="light")
+    assert _found("zeppelin") == ["bread.md"] and _found("bronze") == ["bells.md"]
+    assert b"xyzzy" not in _bytes(store)
+
+
+def test_the_store_says_whether_it_was_the_only_one_to_write(notes):
+    mine, other = CorpusStore.local("notes"), CorpusStore.local("notes")
+    mine.watch_writes()
+    _rewrite(mine, "Kites", "Kites again")
+    assert mine.is_only_writer()
+    _rewrite(other, "Bread", "Bread again")
+    assert not mine.is_only_writer()
+    _rewrite(mine, "Kites", "Kites once more")  # its own stamp is the last one again
+    assert not mine.is_only_writer()
+    mine.watch_writes()
+    assert mine.is_only_writer()
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_the_draft_of_a_killed_build_goes_with_the_next_one_or_the_index(notes, keep):
+    store = _bread_with_a_secret(notes)
+    left = store.index_dir / f"{word_index.INDEX_FILENAME}.0123.draft"
+    left.write_bytes(b"xyzzysecret")
+    if keep:
+        ir.build_corpus("notes", embedder="light")  # nothing changed
+    else:
+        ir.keep_word_index("notes", keep=False)
+    assert not left.exists()
+
+
+def test_a_draft_that_may_be_in_use_is_left_alone(tmp_path):
+    draft = tmp_path / f"{word_index.INDEX_FILENAME}.0123.draft"
+    draft.write_bytes(b"")
+    word_index.drop(tmp_path)
+    assert draft.exists()
+    os.utime(draft, (0, 0))
+    word_index.drop(tmp_path)
+    assert not draft.exists()
+
+
+def test_removed_records_do_not_crowd_out_those_there(notes):
+    """Records a stopped build deleted are still in the index, and rank first."""
+    for i in range(12):
+        (notes / f"m{i}.md").write_text("moon moon moon")
+    ir.build_corpus("notes", embedder="light")
+    ir.keep_word_index("notes")
+    store = CorpusStore.local("notes")
+    for rid in list(store.record_ids()):
+        if store.meta[rid]["artifact_id"].startswith("m"):
+            store.delete_record(rid)
+    assert _found("moon", k=2, fetch_k=2) == ["tides.md"]
+
+
+def test_damage_inside_the_file_is_found_and_repaired(notes):
+    """The words are damaged, the signature is not."""
+    import sqlite3
+
+    ir.keep_word_index("notes")
+    store = CorpusStore.local("notes")
+    path = word_index.index_path(store.index_dir)
+    db = sqlite3.connect(path)
+    with db:
+        db.execute("UPDATE fts_data SET block = zeroblob(8) WHERE id > 10")
+    db.close()
+    assert word_index.signature(store.index_dir) == store.write_stamp()
+    ir.keep_word_index("notes")
+    assert word_index.ranked(store.index_dir, "moon", fetch=5)
+
+
+def test_a_build_ends_well_though_the_old_index_can_be_neither_written_nor_dropped(
+    notes, monkeypatch
+):
+    ir.keep_word_index("notes")
+    (notes / "bells.md").write_text("# Bells\n\nCasting a bronze bell.")
+
+    def refuse(*a, **kw):
+        raise PermissionError("in use")
+
+    with monkeypatch.context() as m:
+        m.setattr(word_index, "refresh", refuse)
+        m.setattr(word_index, "drop", refuse)
+        with pytest.warns(UserWarning, match="in use"):
+            ir.build_corpus("notes", embedder="light")
+    assert not CorpusStore.local("notes").get_config().get("unfinished")
+    ir.build_corpus("notes", embedder="light")
+    assert _found("bronze") == ["bells.md"]
+
+
 # --- what else a kept index must not change --------------------------------------- #
 
 
@@ -291,7 +407,11 @@ def test_the_choice_is_not_in_what_an_older_version_reads(notes):
 
 @pytest.mark.parametrize("corpora", ["notes", ["notes"]])
 def test_a_calibrated_floor_judges_the_scores_it_was_calibrated_on(notes, corpora):
-    from ir.eval import DiscoveryCase, _retrieve_for_cases
+    from ir.eval import (
+        DiscoveryCase,
+        _on_the_scale_of_floors,
+        _retrieve_for_cases,
+    )
 
     corpus = ir.open_corpus("notes")
     before = ir.search(corpus, "moon", mode="lexical")[0].score
@@ -301,8 +421,12 @@ def test_a_calibrated_floor_judges_the_scores_it_was_calibrated_on(notes, corpor
     floor = {"notes": before} if isinstance(corpora, list) else before
     assert ir.discover(corpora, "moon", mode="lexical", min_score=floor).results
     case = DiscoveryCase(query="moon", gold=("tides.md",))
+    on_scale = _on_the_scale_of_floors({}, mode="lexical", floors=[None, 1.0])
+    assert on_scale == {"lexical": "bm25"}
+    assert _on_the_scale_of_floors({}, mode="lexical", floors=[None]) == {}
+    assert _on_the_scale_of_floors({}, mode="hybrid", floors=[1.0]) == {}
     ((_, hits),) = _retrieve_for_cases(
-        corpus, [case], mode="lexical", k=3, surfaces=None
+        corpus, [case], mode="lexical", k=3, surfaces=None, **on_scale
     )
     assert hits[0].score == before
 
@@ -437,3 +561,6 @@ def test_strengths_on_two_scales_are_not_compared(notes, monkeypatch):
         ir.keep_word_index(name)
         find("moon", scope="all", scopes=scopes, log=None)
     assert asked == [False, True]
+    word_index.drop(CorpusStore.local("more").index_dir)  # kept, but not there
+    find("moon", scope="all", scopes=scopes, log=None)
+    assert asked[-1] is False

@@ -122,9 +122,10 @@ def keeps_word_index(store: CorpusStore) -> bool:
     return bool(config.get(_WORD_INDEX_KEY, {}).get("keep"))
 
 
-def _refresh_word_index(store: CorpusStore, **known) -> dict:
+def _refresh_word_index(store: CorpusStore, *, is_alone: bool, **known) -> dict:
     return word_index.refresh(
         store.index_dir,
+        is_alone=is_alone,
         record_ids=store.record_ids,
         text_of=lambda rid: store.meta[rid]["text"],
         write_stamp=store.write_stamp,
@@ -132,16 +133,23 @@ def _refresh_word_index(store: CorpusStore, **known) -> dict:
     )
 
 
-def _refresh_word_index_after_build(store: CorpusStore, **known) -> None:
+def _refresh_word_index_after_build(
+    store: CorpusStore, *, is_alone: bool, changed: set, since: str | None
+) -> None:
     """:func:`_refresh_word_index`; when that fails, no index rather than a failed build.
 
     The records are what a build is for. Without the file they are searched themselves,
-    and the next build writes it again.
+    and the next build writes it again. What this build changed is all that changed only
+    when nothing else wrote meanwhile; otherwise every record is compared.
     """
+    known = {}
+    if is_alone and store.is_only_writer():
+        known = {"changed": changed, "since": since}
     try:
-        _refresh_word_index(store, **known)
+        _refresh_word_index(store, is_alone=is_alone, **known)
     except (sqlite3.Error, RuntimeError, OSError) as error:
-        word_index.drop(store.index_dir)
+        with contextlib.suppress(OSError):  # (Windows, while a search has it open)
+            word_index.drop(store.index_dir, is_alone=is_alone)
         warnings.warn(
             f"the word index could not be written ({error}); lexical searches load all "
             "the records until a build writes it",
@@ -166,19 +174,20 @@ def keep_word_index(name: str, *, keep: bool = True) -> dict:
 
     ``keep=False`` goes back to indexing in memory and deletes the file. Returns what was
     ``{added, changed, removed}``. The choice is stored with the corpus's data, so
-    registering it again keeps it.
+    registering it again keeps it. Keeping an index there is already compares it with every
+    record and checks the file.
     """
     from .registry import is_built
 
     if not is_built(name):
         raise ValueError(f"corpus {name!r} is not built here: `ir build {name}` first")
     store = CorpusStore.local(name)
-    with _one_at_a_time(store):
+    with _one_at_a_time(store) as is_alone:
         if not keep:
             store.config[_WORD_INDEX_KEY] = {"keep": False}
-            word_index.drop(store.index_dir)
+            word_index.drop(store.index_dir, is_alone=is_alone)
             return {"added": 0, "changed": 0, "removed": 0}
-        done = _refresh_word_index(store)
+        done = _refresh_word_index(store, is_alone=is_alone)
         store.config[_WORD_INDEX_KEY] = {"keep": True}
         return done
 
@@ -460,7 +469,7 @@ def _build(
 
     held = store.get_config()
     # What a kept word index is signed with, if it is current.
-    stamp_before = store.write_stamp()
+    stamp_before = store.watch_writes()
     # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
@@ -783,7 +792,7 @@ def _build(
         # words that a stopped build removed. It is derived, and the next lexical="fts5"
         # search rebuilds it.
         drop_lexical_index(store.index_dir)
-        word_index.drop(store.index_dir)
+        word_index.drop(store.index_dir, is_alone=is_alone)
 
     # A scope may name what it could not read this time (a document that failed to
     # extract, a file that is not UTF-8), by artifact id or by path.
@@ -875,7 +884,9 @@ def _build(
         store.index_dir, rewritten, text_of=lambda rid: store.meta[rid]["text"]
     )
     if keeps_word_index(store):
-        _refresh_word_index_after_build(store, changed=rewritten, since=stamp_before)
+        _refresh_word_index_after_build(
+            store, is_alone=is_alone, changed=rewritten, since=stamp_before
+        )
 
     # What a reader of the source files must apply to show what the index may.
     config["redact"] = redaction_of(store) if len(store.ledger) else "default"

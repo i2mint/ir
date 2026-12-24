@@ -42,7 +42,7 @@ INDEX_FILENAME = "word_index.sqlite"
 #: Records read into memory at once while an index is written.
 _BATCH = 5000
 
-#: A draft this old (seconds) was left by a process that was killed.
+#: A draft this old (seconds) was left by a killed process, though others may be writing.
 _STALE_DRAFT_S = 24 * 3600
 
 #: How long (seconds) to wait for a file that Windows will not replace while a search has it open.
@@ -76,6 +76,11 @@ def _reading(path: Path):
         yield db
     finally:
         db.close()
+
+
+def _is_of_this_version(db: sqlite3.Connection) -> bool:
+    layout = db.execute("SELECT layout FROM meta").fetchone()
+    return layout == (f"{SCHEMA_VERSION}:{TOKENIZER}",)
 
 
 def signature(index_dir: str | Path) -> str | None:
@@ -131,8 +136,7 @@ def ranked(
         return None
     try:
         with _reading(path) as db:
-            layout = db.execute("SELECT layout FROM meta").fetchone()
-            if layout != (f"{SCHEMA_VERSION}:{TOKENIZER}",):
+            if not _is_of_this_version(db):
                 return None
             expr = query_expression(query)
             return _ranked(db, expr, fetch) if expr else []
@@ -140,9 +144,27 @@ def ranked(
         return None
 
 
-def drop(index_dir: str | Path | None) -> None:
-    """Delete the index file; it is derived from the records."""
+def answers(index_dir: str | Path | None) -> bool:
+    """Whether :func:`ranked` can answer from the index: there is one, and it can be read."""
+    path = index_path(index_dir)
+    if path is None:
+        return False
+    try:
+        with _reading(path) as db:
+            db.execute("SELECT rowid FROM fts WHERE fts MATCH 'a' LIMIT 1").fetchone()
+            return _is_of_this_version(db)
+    except sqlite3.Error:
+        return False
+
+
+def drop(index_dir: str | Path | None, *, is_alone: bool = False) -> None:
+    """Delete the index file; it is derived from the records.
+
+    ``is_alone``: no other process is writing one, so any draft was left by a killed one,
+    and goes too.
+    """
     if index_dir is not None:
+        _remove_drafts(Path(index_dir), is_alone=is_alone)
         _retrying(lambda: (Path(index_dir) / INDEX_FILENAME).unlink(missing_ok=True))
 
 
@@ -154,22 +176,25 @@ def refresh(
     write_stamp: Callable[[], str | None],
     changed: Collection[str] | None = None,
     since: str | None = None,
+    is_alone: bool = False,
 ) -> dict:
     """Make the index agree with the store's records; ``{added, changed, removed}``.
 
     Writes the file if there is none. ``changed`` are the records a build removed or
     rewrote after the store had the write stamp ``since``: when the index is signed with
-    that stamp, only those and the ones it lacks are read. Otherwise every record is read
-    and compared. A file that SQLite cannot read is written anew.
+    that stamp, only those and the ones it lacks are read. Give them only when nothing else
+    wrote in between. Without them every record is read and compared, and the file is
+    checked. A file that SQLite cannot read is written anew. ``is_alone``: see :func:`drop`.
 
     A record that cannot be read is left out. The index is then not signed, nor when a
     record was written meanwhile, so that the next build compares it in full.
     """
     index_dir = Path(index_dir)
     index_dir.mkdir(parents=True, exist_ok=True)
-    _remove_stale_drafts(index_dir)
-    stamp, signed = write_stamp(), signature(index_dir)
-    if stamp and signed == stamp and not changed:
+    _remove_drafts(index_dir, is_alone=is_alone)
+    is_sound = answers(index_dir)
+    stamp, signed = write_stamp(), signature(index_dir) if is_sound else None
+    if stamp and signed == stamp and changed is not None and not changed:
         return {"added": 0, "changed": 0, "removed": 0}
     known = changed if signed and signed == since else None
     target = index_dir / INDEX_FILENAME
@@ -181,11 +206,12 @@ def refresh(
         )
         is_current = is_whole and stamp and write_stamp() == stamp
         _sign(draft, stamp if is_current else None)
+        _to_disk(draft)  # before it takes the place of a whole one
         _retrying(lambda: os.replace(draft, target))
         return done
 
     try:
-        if target.exists():
+        if is_sound:
             shutil.copyfile(target, draft)
             try:
                 return write()
@@ -219,6 +245,8 @@ def _update(
         # Nobody else has this file, and it is thrown away if anything goes wrong.
         db.execute("PRAGMA journal_mode=OFF")
         db.execute("PRAGMA synchronous=OFF")
+        if changed is None:  # (raises if the words and their index disagree)
+            db.execute("INSERT INTO fts(fts) VALUES('integrity-check')")
         have = {rid: (rowid, st) for rowid, rid, st in db.execute("SELECT * FROM rec")}
         wanted = dict.fromkeys(record_ids)
         gone = [rowid for rid, (rowid, _) in have.items() if rid not in wanted]
@@ -261,10 +289,16 @@ def _sign(path: Path, stamp: str | None) -> None:
         db.close()
 
 
-def _remove_stale_drafts(index_dir: Path) -> None:
+def _to_disk(path: Path) -> None:
+    with open(path, "r+b") as file:
+        os.fsync(file.fileno())
+
+
+def _remove_drafts(index_dir: Path, *, is_alone: bool) -> None:
+    """Delete what killed processes left: a copy of the index, with its text."""
     for draft in index_dir.glob(f"{INDEX_FILENAME}.*.draft*"):
         with contextlib.suppress(OSError):
-            if time.time() - draft.stat().st_mtime > _STALE_DRAFT_S:
+            if is_alone or time.time() - draft.stat().st_mtime > _STALE_DRAFT_S:
                 draft.unlink()
 
 

@@ -327,8 +327,8 @@ def _from_word_index(store, query, *, fetch):
     """``(ranked, metas by record id)`` from the word index a corpus keeps on disk.
 
     ``(None, {})`` when there is none that can answer (:mod:`ir.word_index`), and the
-    records have to be loaded. Reads the records it returns and no other; one deleted
-    since the index was written is left out.
+    records have to be loaded. Reads the records it returns and no other. One deleted
+    since the index was written is left out, and the next ones are asked for in its place.
     """
     from .index import keeps_word_index
     from .store import _TORN_RECORD_ERRORS
@@ -336,16 +336,22 @@ def _from_word_index(store, query, *, fetch):
 
     if not keeps_word_index(store):
         return None, {}
-    ranked = ranked_by_word_index(store.index_dir, query, fetch=fetch)
-    if ranked is None:
-        return None, {}
-    metas = {}
-    for rid, _score in ranked:
-        try:
-            metas[rid] = store.meta[rid]
-        except _TORN_RECORD_ERRORS:
-            continue
-    return [(rid, score) for rid, score in ranked if rid in metas], metas
+    metas: dict = {}
+    asked = fetch
+    while True:
+        ranked = ranked_by_word_index(store.index_dir, query, fetch=asked)
+        if ranked is None:
+            return None, {}
+        for rid, _score in ranked:
+            if rid not in metas:
+                try:
+                    metas[rid] = store.meta[rid]
+                except _TORN_RECORD_ERRORS:
+                    metas[rid] = None
+        there = [(rid, score) for rid, score in ranked if metas[rid] is not None]
+        if len(there) >= fetch or len(ranked) < asked:
+            return there[:fetch], {rid: metas[rid] for rid, _ in there[:fetch]}
+        asked *= 4
 
 
 def _lexical_options(lexical, lexical_options, bm25):

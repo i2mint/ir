@@ -253,9 +253,13 @@ def _is_one_scale(corpora: Iterable[Any], *, restricted: bool) -> bool:
     A ``restricted`` search uses no kept index (:func:`ir.search`).
     """
     from .index import keeps_word_index
+    from .word_index import answers
 
-    kept = {keeps_word_index(getattr(c, "store", None)) for c in corpora}
-    return restricted or len(kept) <= 1
+    def is_from_index(corpus) -> bool:
+        store = getattr(corpus, "store", None)
+        return keeps_word_index(store) and answers(store.index_dir)
+
+    return restricted or len({is_from_index(c) for c in corpora}) <= 1
 
 
 def federated_discover(corpora: Sequence[Any], query: str, *, k: int, mode: str, **kw):
