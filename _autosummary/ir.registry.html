@@ -195,40 +195,43 @@ auto-registered with defaults on first use, so <code class="docutils literal not
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.built_presets" title="ir.registry.built_presets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">built_presets</span></code></a>()</p></td>
 <td><p>The presets with a built corpus on this machine, registered or not.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.definition_id" title="ir.registry.definition_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">definition_id</span></code></a>(entry)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.closed_by" title="ir.registry.closed_by"><code class="xref py py-obj docutils literal notranslate"><span class="pre">closed_by</span></code></a>(name, entry)</p></td>
+<td><p>The files that keep <code class="docutils literal notranslate"><span class="pre">name</span></code> awaiting a build (the first, and how many more).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.definition_id" title="ir.registry.definition_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">definition_id</span></code></a>(entry)</p></td>
 <td><p>What <code class="docutils literal notranslate"><span class="pre">entry</span></code> says a build is to read, as a digest that a full build leaves in its index.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.get" title="ir.registry.get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.get" title="ir.registry.get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get</span></code></a>(name)</p></td>
 <td><p>The registry entry for <em>name</em>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.is_built" title="ir.registry.is_built"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_built</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.is_built" title="ir.registry.is_built"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_built</span></code></a>(name)</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">name</span></code> has a folder, which its first build makes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.policy_for" title="ir.registry.policy_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy_for</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.policy_for" title="ir.registry.policy_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy_for</span></code></a>(name)</p></td>
 <td><p>The effective <a class="reference internal" href="ir.policy.html#ir.policy.MaintenancePolicy" title="ir.policy.MaintenancePolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">ir.policy.MaintenancePolicy</span></code></a> for corpus <em>name</em>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.register" title="ir.registry.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, embedder, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.register" title="ir.registry.register"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register</span></code></a>(name, kind, *[, embedder, ...])</p></td>
 <td><p>Register (or overwrite) a named corpus definition.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.registered" title="ir.registry.registered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registered</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.registered" title="ir.registry.registered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registered</span></code></a>()</p></td>
 <td><p>All registered corpus definitions, keyed by name.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.retriever_for" title="ir.registry.retriever_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retriever_for</span></code></a>(name, **search_defaults)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.retriever_for" title="ir.registry.retriever_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retriever_for</span></code></a>(name, **search_defaults)</p></td>
 <td><p>A <a class="reference internal" href="ir.retrieve.html#ir.retrieve.Retriever" title="ir.retrieve.Retriever"><code class="xref py py-data docutils literal notranslate"><span class="pre">Retriever</span></code></a> bound to the registered corpus <em>name</em>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.retrievers" title="ir.registry.retrievers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retrievers</span></code></a>(**search_defaults)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.retrievers" title="ir.registry.retrievers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retrievers</span></code></a>(**search_defaults)</p></td>
 <td><p>A lazy <code class="docutils literal notranslate"><span class="pre">Mapping[name,</span> <span class="pre">Retriever]</span></code> view over the registry (ir_09 §8).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.set_visibility" title="ir.registry.set_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_visibility</span></code></a>(name, visibility)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.set_visibility" title="ir.registry.set_visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_visibility</span></code></a>(name, visibility)</p></td>
 <td><p>Label the corpus <code class="docutils literal notranslate"><span class="pre">name</span></code> with the widest audience it is for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.source_for" title="ir.registry.source_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_for</span></code></a>(name, *[, withdraw])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.source_for" title="ir.registry.source_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_for</span></code></a>(name, *[, withdraw])</p></td>
 <td><p>Resolve <em>name</em> to a source, auto-registering a preset if needed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.source_from_entry" title="ir.registry.source_from_entry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_from_entry</span></code></a>(name, entry)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.source_from_entry" title="ir.registry.source_from_entry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_from_entry</span></code></a>(name, entry)</p></td>
 <td><p>Reconstruct a <code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code> from a registry entry.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.registry.unregister" title="ir.registry.unregister"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unregister</span></code></a>(name)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.registry.unregister" title="ir.registry.unregister"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unregister</span></code></a>(name)</p></td>
 <td><p>Remove <em>name</em> from the registry (does not delete built data).</p></td>
 </tr>
 </tbody>
@@ -255,6 +258,19 @@ built from a source of its own, and one that cannot be read all await a build.</
 <dt class="sig sig-object py" id="ir.registry.built_presets">
 <span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">built_presets</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#built_presets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.built_presets" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.built_presets'">¶</a></dt>
 <dd><p>The presets with a built corpus on this machine, registered or not.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.registry.closed_by">
+<span class="sig-prename descclassname"><span class="pre">ir.registry.</span></span><span class="sig-name descname"><span class="pre">closed_by</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/registry.html#closed_by"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.registry.closed_by" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.registry.closed_by'">¶</a></dt>
+<dd><p>The files that keep <code class="docutils literal notranslate"><span class="pre">name</span></code> awaiting a build (the first, and how many more).</p>
+<p>They could not be read by the last build of this definition, which kept what an
+earlier one had indexed of them: building again opens nothing until each can be read
+or is gone. Empty when a build is what it takes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
@@ -435,6 +451,7 @@ default — unchanged behavior.</p>
 <li><a :data-current="activeSection === '#ir.registry.PARAMETRIC_KINDS'" class="reference internal" href="#ir.registry.PARAMETRIC_KINDS"><code class="docutils literal notranslate"><span class="pre">PARAMETRIC_KINDS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.awaits_build'" class="reference internal" href="#ir.registry.awaits_build"><code class="docutils literal notranslate"><span class="pre">awaits_build()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.built_presets'" class="reference internal" href="#ir.registry.built_presets"><code class="docutils literal notranslate"><span class="pre">built_presets()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.registry.closed_by'" class="reference internal" href="#ir.registry.closed_by"><code class="docutils literal notranslate"><span class="pre">closed_by()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.definition_id'" class="reference internal" href="#ir.registry.definition_id"><code class="docutils literal notranslate"><span class="pre">definition_id()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.get'" class="reference internal" href="#ir.registry.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.registry.is_built'" class="reference internal" href="#ir.registry.is_built"><code class="docutils literal notranslate"><span class="pre">is_built()</span></code></a></li>
@@ -460,7 +477,7 @@ default — unchanged behavior.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=92f87268"></script>
+<script src="../_static/documentation_options.js?v=d5a49123"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

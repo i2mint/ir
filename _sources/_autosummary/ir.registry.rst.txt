@@ -16,6 +16,7 @@ ir.registry
    
       awaits_build
       built_presets
+      closed_by
       definition_id
       get
       is_built

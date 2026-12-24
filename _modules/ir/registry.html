@@ -499,191 +499,213 @@
 
 </span><span id="line-273">
 </span><span id="line-274">
+<div class="viewcode-block" id="closed_by">
+<a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.closed_by">[docs]</a>
+</span><span id="line-275"><span class="k">def</span><span class="w"> </span><span class="nf">closed_by</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-276"><span class="w">    </span><span class="sd">"""The files that keep ``name`` awaiting a build (the first, and how many more).</span>
+</span><span id="line-277">
+</span><span id="line-278"><span class="sd">    They could not be read by the last build of this definition, which kept what an</span>
+</span><span id="line-279"><span class="sd">    earlier one had indexed of them: building again opens nothing until each can be read</span>
+</span><span id="line-280"><span class="sd">    or is gone. Empty when a build is what it takes.</span>
+</span><span id="line-281"><span class="sd">    """</span>
+</span><span id="line-282">    <span class="kn">from</span><span class="w"> </span><span class="nn">.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorpusStore</span>
+</span><span id="line-283">
+</span><span id="line-284">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-285">        <span class="n">said</span> <span class="o">=</span> <span class="n">CorpusStore</span><span class="o">.</span><span class="n">local</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">get_config</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closed_by"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-286">        <span class="k">if</span> <span class="n">said</span><span class="p">[</span><span class="s2">"definition"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">definition_id</span><span class="p">(</span><span class="n">entry</span><span class="p">):</span>
+</span><span id="line-287">            <span class="k">return</span> <span class="p">[]</span>
+</span><span id="line-288">        <span class="n">n_more</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="s2">"n_files"</span><span class="p">]</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">said</span><span class="p">[</span><span class="s2">"files"</span><span class="p">])</span>
+</span><span id="line-289">        <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">said</span><span class="p">[</span><span class="s2">"files"</span><span class="p">],</span> <span class="o">*</span><span class="p">([</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n_more</span><span class="si">}</span><span class="s2"> more"</span><span class="p">]</span> <span class="k">if</span> <span class="n">n_more</span> <span class="k">else</span> <span class="p">[])]</span>
+</span><span id="line-290">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># as in ``awaits_build``</span>
+</span><span id="line-291">        <span class="k">return</span> <span class="p">[]</span></div>
+
+</span><span id="line-292">
+</span><span id="line-293">
 <div class="viewcode-block" id="registered">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.registered">[docs]</a>
-</span><span id="line-275"><span class="k">def</span><span class="w"> </span><span class="nf">registered</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-276"><span class="w">    </span><span class="sd">"""All registered corpus definitions, keyed by name."""</span>
-</span><span id="line-277">    <span class="k">return</span> <span class="n">_load</span><span class="p">()</span></div>
+</span><span id="line-294"><span class="k">def</span><span class="w"> </span><span class="nf">registered</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-295"><span class="w">    </span><span class="sd">"""All registered corpus definitions, keyed by name."""</span>
+</span><span id="line-296">    <span class="k">return</span> <span class="n">_load</span><span class="p">()</span></div>
 
-</span><span id="line-278">
-</span><span id="line-279">
+</span><span id="line-297">
+</span><span id="line-298">
 <div class="viewcode-block" id="get">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.get">[docs]</a>
-</span><span id="line-280"><span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-281"><span class="w">    </span><span class="sd">"""The registry entry for *name*, or ``None``."""</span>
-</span><span id="line-282">    <span class="k">return</span> <span class="n">_load</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
+</span><span id="line-299"><span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-300"><span class="w">    </span><span class="sd">"""The registry entry for *name*, or ``None``."""</span>
+</span><span id="line-301">    <span class="k">return</span> <span class="n">_load</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
 
-</span><span id="line-283">
-</span><span id="line-284">
+</span><span id="line-302">
+</span><span id="line-303">
 <div class="viewcode-block" id="unregister">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.unregister">[docs]</a>
-</span><span id="line-285"><span class="k">def</span><span class="w"> </span><span class="nf">unregister</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-286"><span class="w">    </span><span class="sd">"""Remove *name* from the registry (does not delete built data)."""</span>
-</span><span id="line-287">    <span class="n">entries</span> <span class="o">=</span> <span class="n">_load</span><span class="p">()</span>
-</span><span id="line-288">    <span class="n">entries</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-289">    <span class="n">_save</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span></div>
+</span><span id="line-304"><span class="k">def</span><span class="w"> </span><span class="nf">unregister</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-305"><span class="w">    </span><span class="sd">"""Remove *name* from the registry (does not delete built data)."""</span>
+</span><span id="line-306">    <span class="n">entries</span> <span class="o">=</span> <span class="n">_load</span><span class="p">()</span>
+</span><span id="line-307">    <span class="n">entries</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-308">    <span class="n">_save</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span></div>
 
-</span><span id="line-290">
-</span><span id="line-291">
+</span><span id="line-309">
+</span><span id="line-310">
 <div class="viewcode-block" id="source_from_entry">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.source_from_entry">[docs]</a>
-</span><span id="line-292"><span class="k">def</span><span class="w"> </span><span class="nf">source_from_entry</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CorpusSource</span><span class="p">:</span>
-</span><span id="line-293"><span class="w">    </span><span class="sd">"""Reconstruct a :class:`CorpusSource` from a registry entry.</span>
-</span><span id="line-294">
-</span><span id="line-295"><span class="sd">    A persisted ``strategy`` spec (registry v2) is reconstructed and passed to</span>
-</span><span id="line-296"><span class="sd">    the preset constructor, so a corpus's segmentation survives across rebuilds.</span>
-</span><span id="line-297"><span class="sd">    A v1 entry (no ``strategy``) passes ``strategy=None`` and keeps the preset's</span>
-</span><span id="line-298"><span class="sd">    default — unchanged behavior.</span>
-</span><span id="line-299"><span class="sd">    """</span>
-</span><span id="line-300">    <span class="kn">from</span><span class="w"> </span><span class="nn">.strategy</span><span class="w"> </span><span class="kn">import</span> <span class="n">strategy_from_spec</span>
-</span><span id="line-301">
-</span><span id="line-302">    <span class="n">kind</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span>
-</span><span id="line-303">    <span class="n">params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{}))</span>
-</span><span id="line-304">    <span class="n">embedder</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)</span>
-</span><span id="line-305">    <span class="n">strategy</span> <span class="o">=</span> <span class="n">strategy_from_spec</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">))</span>
-</span><span id="line-306">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"skills"</span><span class="p">:</span>
-</span><span id="line-307">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_skills</span><span class="p">(</span>
-</span><span id="line-308">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-309">        <span class="p">)</span>
-</span><span id="line-310">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"packages"</span><span class="p">:</span>
-</span><span id="line-311">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_packages</span><span class="p">(</span>
-</span><span id="line-312">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-313">        <span class="p">)</span>
-</span><span id="line-314">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"reports"</span><span class="p">:</span>
-</span><span id="line-315">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_md_reports</span><span class="p">(</span>
-</span><span id="line-316">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-317">        <span class="p">)</span>
-</span><span id="line-318">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"sessions"</span><span class="p">:</span>
-</span><span id="line-319">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_claude_sessions</span><span class="p">(</span>
-</span><span id="line-320">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-321">        <span class="p">)</span>
-</span><span id="line-322">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"records"</span><span class="p">:</span>
-</span><span id="line-323">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_records</span><span class="p">(</span>
-</span><span id="line-324">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-325">        <span class="p">)</span>
-</span><span id="line-326">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issues"</span><span class="p">:</span>
-</span><span id="line-327">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_github_issues</span><span class="p">(</span>
-</span><span id="line-328">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-329">        <span class="p">)</span>
-</span><span id="line-330">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"files"</span><span class="p">:</span>
-</span><span id="line-331">        <span class="n">root</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"root"</span><span class="p">)</span>
-</span><span id="line-332">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_files</span><span class="p">(</span>
-</span><span id="line-333">            <span class="n">root</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
-</span><span id="line-334">        <span class="p">)</span>
-</span><span id="line-335">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown corpus kind </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span></div>
+</span><span id="line-311"><span class="k">def</span><span class="w"> </span><span class="nf">source_from_entry</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CorpusSource</span><span class="p">:</span>
+</span><span id="line-312"><span class="w">    </span><span class="sd">"""Reconstruct a :class:`CorpusSource` from a registry entry.</span>
+</span><span id="line-313">
+</span><span id="line-314"><span class="sd">    A persisted ``strategy`` spec (registry v2) is reconstructed and passed to</span>
+</span><span id="line-315"><span class="sd">    the preset constructor, so a corpus's segmentation survives across rebuilds.</span>
+</span><span id="line-316"><span class="sd">    A v1 entry (no ``strategy``) passes ``strategy=None`` and keeps the preset's</span>
+</span><span id="line-317"><span class="sd">    default — unchanged behavior.</span>
+</span><span id="line-318"><span class="sd">    """</span>
+</span><span id="line-319">    <span class="kn">from</span><span class="w"> </span><span class="nn">.strategy</span><span class="w"> </span><span class="kn">import</span> <span class="n">strategy_from_spec</span>
+</span><span id="line-320">
+</span><span id="line-321">    <span class="n">kind</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span>
+</span><span id="line-322">    <span class="n">params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{}))</span>
+</span><span id="line-323">    <span class="n">embedder</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"embedder"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)</span>
+</span><span id="line-324">    <span class="n">strategy</span> <span class="o">=</span> <span class="n">strategy_from_spec</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">))</span>
+</span><span id="line-325">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"skills"</span><span class="p">:</span>
+</span><span id="line-326">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_skills</span><span class="p">(</span>
+</span><span id="line-327">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-328">        <span class="p">)</span>
+</span><span id="line-329">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"packages"</span><span class="p">:</span>
+</span><span id="line-330">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_packages</span><span class="p">(</span>
+</span><span id="line-331">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-332">        <span class="p">)</span>
+</span><span id="line-333">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"reports"</span><span class="p">:</span>
+</span><span id="line-334">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_md_reports</span><span class="p">(</span>
+</span><span id="line-335">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-336">        <span class="p">)</span>
+</span><span id="line-337">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"sessions"</span><span class="p">:</span>
+</span><span id="line-338">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_claude_sessions</span><span class="p">(</span>
+</span><span id="line-339">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-340">        <span class="p">)</span>
+</span><span id="line-341">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"records"</span><span class="p">:</span>
+</span><span id="line-342">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_records</span><span class="p">(</span>
+</span><span id="line-343">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-344">        <span class="p">)</span>
+</span><span id="line-345">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issues"</span><span class="p">:</span>
+</span><span id="line-346">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_github_issues</span><span class="p">(</span>
+</span><span id="line-347">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-348">        <span class="p">)</span>
+</span><span id="line-349">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"files"</span><span class="p">:</span>
+</span><span id="line-350">        <span class="n">root</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"root"</span><span class="p">)</span>
+</span><span id="line-351">        <span class="k">return</span> <span class="n">CorpusSource</span><span class="o">.</span><span class="n">from_files</span><span class="p">(</span>
+</span><span id="line-352">            <span class="n">root</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">embedder</span><span class="o">=</span><span class="n">embedder</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span>
+</span><span id="line-353">        <span class="p">)</span>
+</span><span id="line-354">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown corpus kind </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span></div>
 
-</span><span id="line-336">
-</span><span id="line-337">
+</span><span id="line-355">
+</span><span id="line-356">
 <div class="viewcode-block" id="policy_for">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.policy_for">[docs]</a>
-</span><span id="line-338"><span class="k">def</span><span class="w"> </span><span class="nf">policy_for</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-339"><span class="w">    </span><span class="sd">"""The effective :class:`ir.policy.MaintenancePolicy` for corpus *name*.</span>
-</span><span id="line-340">
-</span><span id="line-341"><span class="sd">    Resolves the registered entry's ``maintenance`` over its kind's smart default</span>
-</span><span id="line-342"><span class="sd">    over the global default (see :func:`ir.policy.resolve_policy`). An unregistered</span>
-</span><span id="line-343"><span class="sd">    name resolves to the global default policy.</span>
-</span><span id="line-344"><span class="sd">    """</span>
-</span><span id="line-345">    <span class="kn">from</span><span class="w"> </span><span class="nn">.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_policy</span>
-</span><span id="line-346">
-</span><span id="line-347">    <span class="k">return</span> <span class="n">resolve_policy</span><span class="p">(</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span></div>
+</span><span id="line-357"><span class="k">def</span><span class="w"> </span><span class="nf">policy_for</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-358"><span class="w">    </span><span class="sd">"""The effective :class:`ir.policy.MaintenancePolicy` for corpus *name*.</span>
+</span><span id="line-359">
+</span><span id="line-360"><span class="sd">    Resolves the registered entry's ``maintenance`` over its kind's smart default</span>
+</span><span id="line-361"><span class="sd">    over the global default (see :func:`ir.policy.resolve_policy`). An unregistered</span>
+</span><span id="line-362"><span class="sd">    name resolves to the global default policy.</span>
+</span><span id="line-363"><span class="sd">    """</span>
+</span><span id="line-364">    <span class="kn">from</span><span class="w"> </span><span class="nn">.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_policy</span>
+</span><span id="line-365">
+</span><span id="line-366">    <span class="k">return</span> <span class="n">resolve_policy</span><span class="p">(</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span></div>
 
-</span><span id="line-348">
-</span><span id="line-349">
+</span><span id="line-367">
+</span><span id="line-368">
 <div class="viewcode-block" id="source_for">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.source_for">[docs]</a>
-</span><span id="line-350"><span class="k">def</span><span class="w"> </span><span class="nf">source_for</span><span class="p">(</span>
-</span><span id="line-351">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">withdraw</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-352"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CorpusSource</span><span class="p">:</span>
-</span><span id="line-353"><span class="w">    </span><span class="sd">"""Resolve *name* to a source, auto-registering a preset if needed.</span>
-</span><span id="line-354">
-</span><span id="line-355"><span class="sd">    When the corpus may no longer hold what it reads (:class:`ir.issues.Withheld`: a</span>
-</span><span id="line-356"><span class="sd">    repository that has turned private), the index made of it stays, and is its owner's</span>
-</span><span id="line-357"><span class="sd">    until a full build of it succeeds, whatever its label. ``withdraw`` is what says so</span>
-</span><span id="line-358"><span class="sd">    of the index (default: :func:`ir.index.withdraw`, which waits for a build that runs).</span>
-</span><span id="line-359">
-</span><span id="line-360"><span class="sd">    To build it, :func:`ir.index.build_registered` reads it at the right time.</span>
-</span><span id="line-361"><span class="sd">    """</span>
-</span><span id="line-362">    <span class="n">entry</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-363">    <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-364">        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PRESETS</span><span class="p">:</span>
-</span><span id="line-365">            <span class="n">entry</span> <span class="o">=</span> <span class="n">register</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span id="line-366">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-367">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
-</span><span id="line-368">                <span class="sa">f</span><span class="s2">"Corpus </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not registered. Register it with "</span>
-</span><span id="line-369">                <span class="sa">f</span><span class="s2">"`ir register`, or use a preset name: </span><span class="si">{</span><span class="n">PRESETS</span><span class="si">}</span><span class="s2">."</span>
-</span><span id="line-370">            <span class="p">)</span>
-</span><span id="line-371">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-372">        <span class="n">source</span> <span class="o">=</span> <span class="n">source_from_entry</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span>
-</span><span id="line-373">    <span class="k">except</span> <span class="p">(</span>
-</span><span id="line-374">        <span class="ne">PermissionError</span>
-</span><span id="line-375">    <span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># not one of a file, which says nothing of who may see it</span>
-</span><span id="line-376">        <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">index</span>
-</span><span id="line-377">        <span class="kn">from</span><span class="w"> </span><span class="nn">.issues</span><span class="w"> </span><span class="kn">import</span> <span class="n">Withheld</span>
+</span><span id="line-369"><span class="k">def</span><span class="w"> </span><span class="nf">source_for</span><span class="p">(</span>
+</span><span id="line-370">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">withdraw</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-371"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CorpusSource</span><span class="p">:</span>
+</span><span id="line-372"><span class="w">    </span><span class="sd">"""Resolve *name* to a source, auto-registering a preset if needed.</span>
+</span><span id="line-373">
+</span><span id="line-374"><span class="sd">    When the corpus may no longer hold what it reads (:class:`ir.issues.Withheld`: a</span>
+</span><span id="line-375"><span class="sd">    repository that has turned private), the index made of it stays, and is its owner's</span>
+</span><span id="line-376"><span class="sd">    until a full build of it succeeds, whatever its label. ``withdraw`` is what says so</span>
+</span><span id="line-377"><span class="sd">    of the index (default: :func:`ir.index.withdraw`, which waits for a build that runs).</span>
 </span><span id="line-378">
-</span><span id="line-379">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">Withheld</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_built</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-</span><span id="line-380">            <span class="p">(</span><span class="n">withdraw</span> <span class="ow">or</span> <span class="n">index</span><span class="o">.</span><span class="n">withdraw</span><span class="p">)(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-381">        <span class="k">raise</span>
-</span><span id="line-382">    <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">definition</span><span class="o">=</span><span class="n">definition_id</span><span class="p">(</span><span class="n">entry</span><span class="p">))</span></div>
+</span><span id="line-379"><span class="sd">    To build it, :func:`ir.index.build_registered` reads it at the right time.</span>
+</span><span id="line-380"><span class="sd">    """</span>
+</span><span id="line-381">    <span class="n">entry</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-382">    <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-383">        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PRESETS</span><span class="p">:</span>
+</span><span id="line-384">            <span class="n">entry</span> <span class="o">=</span> <span class="n">register</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span id="line-385">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-386">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
+</span><span id="line-387">                <span class="sa">f</span><span class="s2">"Corpus </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not registered. Register it with "</span>
+</span><span id="line-388">                <span class="sa">f</span><span class="s2">"`ir register`, or use a preset name: </span><span class="si">{</span><span class="n">PRESETS</span><span class="si">}</span><span class="s2">."</span>
+</span><span id="line-389">            <span class="p">)</span>
+</span><span id="line-390">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-391">        <span class="n">source</span> <span class="o">=</span> <span class="n">source_from_entry</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span>
+</span><span id="line-392">    <span class="k">except</span> <span class="p">(</span>
+</span><span id="line-393">        <span class="ne">PermissionError</span>
+</span><span id="line-394">    <span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># not one of a file, which says nothing of who may see it</span>
+</span><span id="line-395">        <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">index</span>
+</span><span id="line-396">        <span class="kn">from</span><span class="w"> </span><span class="nn">.issues</span><span class="w"> </span><span class="kn">import</span> <span class="n">Withheld</span>
+</span><span id="line-397">
+</span><span id="line-398">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">Withheld</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_built</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+</span><span id="line-399">            <span class="p">(</span><span class="n">withdraw</span> <span class="ow">or</span> <span class="n">index</span><span class="o">.</span><span class="n">withdraw</span><span class="p">)(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-400">        <span class="k">raise</span>
+</span><span id="line-401">    <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">definition</span><span class="o">=</span><span class="n">definition_id</span><span class="p">(</span><span class="n">entry</span><span class="p">))</span></div>
 
-</span><span id="line-383">
-</span><span id="line-384">
-</span><span id="line-385"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-386"><span class="c1"># Query-time projection — name -&gt; Retriever (ir_09 §8 / epic #38)</span>
-</span><span id="line-387"><span class="c1"># --------------------------------------------------------------------------- #</span>
-</span><span id="line-388">
-</span><span id="line-389">
+</span><span id="line-402">
+</span><span id="line-403">
+</span><span id="line-404"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-405"><span class="c1"># Query-time projection — name -&gt; Retriever (ir_09 §8 / epic #38)</span>
+</span><span id="line-406"><span class="c1"># --------------------------------------------------------------------------- #</span>
+</span><span id="line-407">
+</span><span id="line-408">
 <div class="viewcode-block" id="retriever_for">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.retriever_for">[docs]</a>
-</span><span id="line-390"><span class="k">def</span><span class="w"> </span><span class="nf">retriever_for</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">search_defaults</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
-</span><span id="line-391"><span class="w">    </span><span class="sd">"""A :data:`~ir.retrieve.Retriever` bound to the registered corpus *name*.</span>
-</span><span id="line-392">
-</span><span id="line-393"><span class="sd">    Opens the corpus (it must have been built) and wraps it with</span>
-</span><span id="line-394"><span class="sd">    :func:`ir.as_retriever`; ``search_defaults`` (e.g. ``mode="hybrid"``) bind to</span>
-</span><span id="line-395"><span class="sd">    every call.</span>
-</span><span id="line-396"><span class="sd">    """</span>
-</span><span id="line-397">    <span class="kn">from</span><span class="w"> </span><span class="nn">.index</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_corpus</span>
-</span><span id="line-398">    <span class="kn">from</span><span class="w"> </span><span class="nn">.retrieve</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_retriever</span>
-</span><span id="line-399">
-</span><span id="line-400">    <span class="k">return</span> <span class="n">as_retriever</span><span class="p">(</span><span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="o">**</span><span class="n">search_defaults</span><span class="p">)</span></div>
-
-</span><span id="line-401">
-</span><span id="line-402">
-</span><span id="line-403"><span class="k">class</span><span class="w"> </span><span class="nc">_RetrieversView</span><span class="p">(</span><span class="n">Mapping</span><span class="p">):</span>
-</span><span id="line-404"><span class="w">    </span><span class="sd">"""A lazy read-projection of the registry into ``name -&gt; Retriever``.</span>
-</span><span id="line-405">
-</span><span id="line-406"><span class="sd">    A strict view over the SSOT (:func:`registered`), **not** a second registry:</span>
-</span><span id="line-407"><span class="sd">    keys are the registered names; ``view[name]`` lazily opens that corpus and</span>
-</span><span id="line-408"><span class="sd">    returns its retriever. So "what can be built" and "what can be queried" can</span>
-</span><span id="line-409"><span class="sd">    never drift, and a corpus is opened only when its key is accessed.</span>
-</span><span id="line-410"><span class="sd">    """</span>
+</span><span id="line-409"><span class="k">def</span><span class="w"> </span><span class="nf">retriever_for</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">search_defaults</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
+</span><span id="line-410"><span class="w">    </span><span class="sd">"""A :data:`~ir.retrieve.Retriever` bound to the registered corpus *name*.</span>
 </span><span id="line-411">
-</span><span id="line-412">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">search_defaults</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
-</span><span id="line-413">        <span class="bp">self</span><span class="o">.</span><span class="n">_defaults</span> <span class="o">=</span> <span class="n">search_defaults</span>
-</span><span id="line-414">
-</span><span id="line-415">    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-416">        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">registered</span><span class="p">():</span>
-</span><span id="line-417">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-418">        <span class="k">return</span> <span class="n">retriever_for</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_defaults</span><span class="p">)</span>
-</span><span id="line-419">
-</span><span id="line-420">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="line-421">        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="n">registered</span><span class="p">())</span>
-</span><span id="line-422">
-</span><span id="line-423">    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-424">        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">registered</span><span class="p">())</span>
-</span><span id="line-425">
-</span><span id="line-426">
+</span><span id="line-412"><span class="sd">    Opens the corpus (it must have been built) and wraps it with</span>
+</span><span id="line-413"><span class="sd">    :func:`ir.as_retriever`; ``search_defaults`` (e.g. ``mode="hybrid"``) bind to</span>
+</span><span id="line-414"><span class="sd">    every call.</span>
+</span><span id="line-415"><span class="sd">    """</span>
+</span><span id="line-416">    <span class="kn">from</span><span class="w"> </span><span class="nn">.index</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_corpus</span>
+</span><span id="line-417">    <span class="kn">from</span><span class="w"> </span><span class="nn">.retrieve</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_retriever</span>
+</span><span id="line-418">
+</span><span id="line-419">    <span class="k">return</span> <span class="n">as_retriever</span><span class="p">(</span><span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="o">**</span><span class="n">search_defaults</span><span class="p">)</span></div>
+
+</span><span id="line-420">
+</span><span id="line-421">
+</span><span id="line-422"><span class="k">class</span><span class="w"> </span><span class="nc">_RetrieversView</span><span class="p">(</span><span class="n">Mapping</span><span class="p">):</span>
+</span><span id="line-423"><span class="w">    </span><span class="sd">"""A lazy read-projection of the registry into ``name -&gt; Retriever``.</span>
+</span><span id="line-424">
+</span><span id="line-425"><span class="sd">    A strict view over the SSOT (:func:`registered`), **not** a second registry:</span>
+</span><span id="line-426"><span class="sd">    keys are the registered names; ``view[name]`` lazily opens that corpus and</span>
+</span><span id="line-427"><span class="sd">    returns its retriever. So "what can be built" and "what can be queried" can</span>
+</span><span id="line-428"><span class="sd">    never drift, and a corpus is opened only when its key is accessed.</span>
+</span><span id="line-429"><span class="sd">    """</span>
+</span><span id="line-430">
+</span><span id="line-431">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">search_defaults</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
+</span><span id="line-432">        <span class="bp">self</span><span class="o">.</span><span class="n">_defaults</span> <span class="o">=</span> <span class="n">search_defaults</span>
+</span><span id="line-433">
+</span><span id="line-434">    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-435">        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">registered</span><span class="p">():</span>
+</span><span id="line-436">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-437">        <span class="k">return</span> <span class="n">retriever_for</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_defaults</span><span class="p">)</span>
+</span><span id="line-438">
+</span><span id="line-439">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="line-440">        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="n">registered</span><span class="p">())</span>
+</span><span id="line-441">
+</span><span id="line-442">    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-443">        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">registered</span><span class="p">())</span>
+</span><span id="line-444">
+</span><span id="line-445">
 <div class="viewcode-block" id="retrievers">
 <a class="viewcode-back" href="../../_autosummary/ir.registry.html#ir.retrievers">[docs]</a>
-</span><span id="line-427"><span class="k">def</span><span class="w"> </span><span class="nf">retrievers</span><span class="p">(</span><span class="o">**</span><span class="n">search_defaults</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-428"><span class="w">    </span><span class="sd">"""A lazy ``Mapping[name, Retriever]`` view over the registry (ir_09 §8).</span>
-</span><span id="line-429">
-</span><span id="line-430"><span class="sd">    The query-time projection of the build-recipe registry: each value is a</span>
-</span><span id="line-431"><span class="sd">    ready-to-call :data:`~ir.retrieve.Retriever`. This is the source-registry</span>
-</span><span id="line-432"><span class="sd">    facade an orchestration layer (``raglab``) consumes — it never opens a corpus</span>
-</span><span id="line-433"><span class="sd">    until the key is accessed, and always reflects the current :func:`registered`</span>
-</span><span id="line-434"><span class="sd">    set. ``search_defaults`` apply to every source.</span>
-</span><span id="line-435"><span class="sd">    """</span>
-</span><span id="line-436">    <span class="k">return</span> <span class="n">_RetrieversView</span><span class="p">(</span><span class="o">**</span><span class="n">search_defaults</span><span class="p">)</span></div>
+</span><span id="line-446"><span class="k">def</span><span class="w"> </span><span class="nf">retrievers</span><span class="p">(</span><span class="o">**</span><span class="n">search_defaults</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-447"><span class="w">    </span><span class="sd">"""A lazy ``Mapping[name, Retriever]`` view over the registry (ir_09 §8).</span>
+</span><span id="line-448">
+</span><span id="line-449"><span class="sd">    The query-time projection of the build-recipe registry: each value is a</span>
+</span><span id="line-450"><span class="sd">    ready-to-call :data:`~ir.retrieve.Retriever`. This is the source-registry</span>
+</span><span id="line-451"><span class="sd">    facade an orchestration layer (``raglab``) consumes — it never opens a corpus</span>
+</span><span id="line-452"><span class="sd">    until the key is accessed, and always reflects the current :func:`registered`</span>
+</span><span id="line-453"><span class="sd">    set. ``search_defaults`` apply to every source.</span>
+</span><span id="line-454"><span class="sd">    """</span>
+</span><span id="line-455">    <span class="k">return</span> <span class="n">_RetrieversView</span><span class="p">(</span><span class="o">**</span><span class="n">search_defaults</span><span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -698,7 +720,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=92f87268"></script>
+    <script src="../../_static/documentation_options.js?v=d5a49123"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

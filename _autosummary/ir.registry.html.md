@@ -33,6 +33,7 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 | [`awaits_build`](#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                               |
 |--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
 | [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
+| [`closed_by`](#ir.registry.closed_by)(name, entry)                    | The files that keep `name` awaiting a build (the first, and how many more).                                                               |
 | [`definition_id`](#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
 | [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
 | [`is_built`](#ir.registry.is_built)(name)                            | Whether `name` has a folder, which its first build makes.                                                                                 |
@@ -64,6 +65,17 @@ built from a source of its own, and one that cannot be read all await a build.
 ### ir.registry.built_presets()
 
 The presets with a built corpus on this machine, registered or not.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.registry.closed_by(name, entry)
+
+The files that keep `name` awaiting a build (the first, and how many more).
+
+They could not be read by the last build of this definition, which kept what an
+earlier one had indexed of them: building again opens nothing until each can be read
+or is gone. Empty when a build is what it takes.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

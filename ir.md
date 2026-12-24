@@ -1,4 +1,4 @@
-> built 2026-12-24 09:14 UTC from e6f85af (master) · ir 0.1.149. Details: build_info.json
+> built 2026-12-24 09:20 UTC from e6c8fee (master) · ir 0.1.151. Details: build_info.json
 
 # index.html.md
 
@@ -3564,7 +3564,8 @@ that may pass on what it finds. `public`: anyone. `ir find --audience relay` the
 searches only what is open to that audience. A scope’s `visibility` in scopes.toml
 counts too, and the strictest holds. A corpus with a label of its own that is
 registered with another definition becomes its owner’s: build it, then label it.
-One that awaits a build of its definition is its owner’s until then, and marked so.
+One that awaits a build of its definition is its owner’s until then, and marked so,
+with the files that no build can open it without, if there are any.
 
 
 # _autosummary/ir.config.html.md
@@ -8418,6 +8419,7 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 | [`awaits_build`](_autosummary/ir.registry.html.md#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                               |
 |--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
 | [`built_presets`](_autosummary/ir.registry.html.md#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
+| [`closed_by`](_autosummary/ir.registry.html.md#ir.registry.closed_by)(name, entry)                    | The files that keep `name` awaiting a build (the first, and how many more).                                                               |
 | [`definition_id`](_autosummary/ir.registry.html.md#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
 | [`get`](_autosummary/ir.registry.html.md#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
 | [`is_built`](_autosummary/ir.registry.html.md#ir.registry.is_built)(name)                            | Whether `name` has a folder, which its first build makes.                                                                                 |
@@ -8449,6 +8451,17 @@ built from a source of its own, and one that cannot be read all await a build.
 ### ir.registry.built_presets()
 
 The presets with a built corpus on this machine, registered or not.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.registry.closed_by(name, entry)
+
+The files that keep `name` awaiting a build (the first, and how many more).
+
+They could not be read by the last build of this definition, which kept what an
+earlier one had indexed of them: building again opens nothing until each can be read
+or is gone. Empty when a build is what it takes.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -12553,20 +12566,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 09:14 UTC** from commit e6f85af on branch master, for **ir 0.1.149** (from pyproject.toml).
+This documentation was built on **2026-12-24 09:20 UTC** from commit e6c8fee on branch master, for **ir 0.1.151** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.149) is behind the latest release on PyPI (0.1.150): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | e6f85af2f0ce1750907d5d1e16f73b8e715aa8e9 |
+| Commit              | e6c8feef721c10f8e91ffcf17a61740710030490 |
 | Branch              | master                                   |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.1.151                                  |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -12575,9 +12586,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51552793848                                                                   |
+| Run          | 51553948714                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | e6f85af2f0ce1750907d5d1e16f73b8e715aa8e9 (in the history of the built commit) |
+| Event commit | bd6a85e5b87e144c24a70d449d487f4e5e641a69 (in the history of the built commit) |
 
 ## Tools
 
@@ -12602,13 +12613,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.150, newer than the documented version (0.1.149).
+Latest release: 0.1.151, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e6f85af2f0ce1750907d5d1e16f73b8e715aa8e9
+git checkout e6c8feef721c10f8e91ffcf17a61740710030490
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

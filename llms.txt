@@ -51,7 +51,7 @@
 - [ir.tools](_autosummary/ir.tools.html.md): Agent-callable tool surface over ir — plain functions returning JSON-ready
 - [ir.visibility](_autosummary/ir.visibility.html.md): Who may see a corpus, and which corpora an audience may search (issue #215).
 - [For AI agents](ai-agents.html.md): ir ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 09:14 UTC from commit e6f85af on branch master, for ir 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 09:20 UTC from commit e6c8fee on branch master, for ir 0....
 
 ## Optional
 
