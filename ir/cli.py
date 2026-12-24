@@ -262,7 +262,8 @@ def visibility(name=None, level=None):
     searches only what is open to that audience. A scope's ``visibility`` in scopes.toml
     counts too, and the strictest holds. A corpus with a label of its own that is
     registered with another definition becomes its owner's: build it, then label it.
-    One that awaits a build of its definition is its owner's until then, and marked so.
+    One that awaits a build of its definition is its owner's until then, and marked so,
+    with the files that no build can open it without, if there are any.
     """
     from .scopes import load_scopes
     from .visibility import visibility_of
@@ -282,10 +283,12 @@ def visibility(name=None, level=None):
     def line(name):
         entry = entries.get(name)
         waits = entry is not None and registry.awaits_build(name, entry)
-        note = f"  (first: ir build {name})" if waits else ""
+        files = registry.closed_by(name, entry) if waits else []
+        unread = f"{', '.join(files)} readable or gone, then " if files else ""
+        note = f"  (first: {unread}ir build {name})" if waits else ""
         return f"{visibility_of(name, scopes=scopes):<8}{name}{note}"
 
-    return "\n".join(map(line, names))
+    return _printable("\n".join(map(line, names)))
 
 
 def build(name, *, embedder=None, full=True):
