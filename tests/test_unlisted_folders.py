@@ -258,11 +258,8 @@ def test_what_is_no_file_is_not_listed(folder):
     assert len(source.scope) == 4 and "pipe.md" not in list(source.scope)
 
 
-@pytest.mark.parametrize("error", [OSError(5, "Input/output error"), PermissionError()])
-def test_a_file_that_the_system_says_nothing_of_is_named(folder, monkeypatch, error):
-    # also on a file system that gives no type with the name
-    store = CorpusStore.memory()
-    _build(folder, store)
+def _say_nothing_of(monkeypatch, *names, error):
+    """Listings as of a file system that gives only the name, where asking for more fails."""
     scandir = os.scandir
 
     class Mute:
@@ -282,12 +279,30 @@ def test_a_file_that_the_system_says_nothing_of_is_named(folder, monkeypatch, er
 
     def listing(path):
         with scandir(path) as entries:
-            return Listing(Mute(e) if e.name == "apples.md" else e for e in entries)
+            return Listing(Mute(e) if e.name in names else e for e in entries)
 
     monkeypatch.setattr("ir.text_files.os.scandir", listing)
+
+
+@pytest.mark.parametrize("error", [OSError(5, "Input/output error"), PermissionError()])
+def test_a_file_that_the_system_says_nothing_of_is_named(folder, monkeypatch, error):
+    store = CorpusStore.memory()
+    _build(folder, store)
+    _say_nothing_of(monkeypatch, "apples.md", error=error)
     (folder / "apples.md").write_bytes(b"\xff")
     corpus = _build(folder, store)
     assert set(corpus.skipped) == {"apples.md"} and _artifacts(store) == ALL
+
+
+def test_a_folder_that_the_system_says_nothing_of_keeps_its_records(
+    folder, monkeypatch
+):
+    store = CorpusStore.memory()
+    _build(folder, store)
+    _say_nothing_of(monkeypatch, "deep", error=PermissionError())
+    corpus = _build(folder, store)
+    assert set(corpus.skipped) == {os.path.join("sub", "")}
+    assert _artifacts(store) == ALL
 
 
 def test_a_linked_folder_is_entered(folder, tmp_path):

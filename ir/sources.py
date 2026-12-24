@@ -634,7 +634,8 @@ class CorpusSource:
         is the root's folder name.
 
         A report that cannot be opened is skipped and what was indexed of it stays, as in
-        :meth:`from_files` (bytes that are not UTF-8 are left out of its text).
+        :meth:`from_files` (bytes that are not UTF-8 are left out of its text). Not so a
+        folder that is missing or cannot be listed: its reports leave the index.
         """
         from .text_files import ReadableTexts, TextRecords
 

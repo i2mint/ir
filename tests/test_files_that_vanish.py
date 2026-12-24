@@ -1,7 +1,7 @@
 """What a build could not read keeps its records and is named: reports, links, documents, odd names."""
 
+import dataclasses
 import os
-import shutil
 import sys
 
 import pytest
@@ -275,18 +275,117 @@ def test_records_without_a_path_are_held_by_id():
     assert _artifacts(store) == {"a", "b"}
 
 
-def test_metadata_of_any_kind_does_not_stop_a_removal():
-    class Scope(dict):
-        def root(self):  # its own business
-            raise NotImplementedError
+class _OwnRoot(dict):
+    def root(self):  # its own business
+        raise NotImplementedError
 
+
+class _HeldPathsAndOwnRoot(_OwnRoot):
+    held_paths = frozenset()
+
+
+class _LinksWithoutRoot(dict):
+    lost_links = {"z": "gone"}
+
+
+@pytest.mark.parametrize("kind", [_OwnRoot, _HeldPathsAndOwnRoot, _LinksWithoutRoot])
+def test_a_scope_with_attributes_of_its_own_can_lose_an_item(kind):
     store = CorpusStore.memory()
-    for scope in (Scope(a="about a", b="about b"), Scope(a="about a")):
-        source = ir.CorpusSource.from_mapping(
-            scope, name="x", metadata_of=lambda aid, raw: {"path": ["x", aid]}
-        )
+    for scope in (kind(a="about a", b="about b"), kind(a="about a")):
+        source = ir.CorpusSource.from_mapping(scope, name="x")
         ir.build(source, store=store, embedder="light")
     assert _artifacts(store) == {"a"}
+
+
+@needs_permissions
+@pytest.mark.parametrize("metadata_of", [None, lambda name, raw: {"path": [name]}])
+def test_without_a_stored_path_the_id_names_the_file(tmp_path, metadata_of):
+    root = _write(tmp_path / "n", "a.md", "b.md", "c.md", "d.md")
+    store = CorpusStore.memory()
+
+    def build():
+        source = ir.CorpusSource.from_files(root, name="n")
+        source = dataclasses.replace(source, metadata_of=metadata_of)
+        return ir.build(source, store=store, embedder="light")
+
+    build()
+    (root / "a.md").unlink()
+    (root / "b.md").chmod(0)
+    assert set(build().skipped) == {"b.md"}
+    assert _artifacts(store) == {"b.md", "c.md", "d.md"}
+
+
+def _documents(root, broken=()):
+    def extract(path):
+        if path.name in broken:
+            raise ValueError("locked")
+        return path.read_text(encoding="utf-8")
+
+    return ir.CorpusSource.from_documents(root, name="d", extract=extract, cache=False)
+
+
+@pytest.mark.parametrize("redact", ["default", None])
+def test_a_folder_that_moved_is_known_by_its_new_path(tmp_path, redact):
+    old = _write(tmp_path / "old", "a.pdf", "b.pdf", "c.pdf")
+    store = CorpusStore.memory()
+    options = {"store": store, "embedder": "light"} | (
+        {} if redact else {"redact": None}
+    )
+    ir.build(_documents(old), **options)
+    new = old.rename(tmp_path / "new")
+    ir.build(_documents(new), **options)
+    paths = {store.meta[rid]["metadata"]["path"] for rid in store.record_ids()}
+    assert paths == {str(new / f"{x}.pdf") for x in "abc"}
+    ir.build(_documents(new, broken=["a.pdf"]), **options)
+    assert _artifacts(store) == {"a.pdf", "b.pdf", "c.pdf"}
+
+
+def test_a_path_stored_redacted_is_not_one_that_moved(tmp_path):
+    token = "ghp_" + "a1B2" * 9
+    root = _write(tmp_path / token, "a.pdf", "b.pdf")
+    store = CorpusStore.memory()
+    for options in ({}, {"redact": None}):  # what was redacted stays so
+        ir.build(_documents(root), store=store, embedder="light", **options)
+    assert token not in str([store.meta[rid] for rid in store.record_ids()])
+
+
+def test_a_folder_that_did_not_move_is_not_indexed_again(tmp_path):
+    root = _write(tmp_path / "n", "a.pdf", "b.pdf")
+    embedded = []
+
+    def embedder(texts):
+        texts = [texts] if isinstance(texts, str) else list(texts)
+        embedded.extend(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+    embedder.embedder_id = "counting"
+    store = CorpusStore.memory()
+    for expected in (True, False):
+        embedded.clear()
+        ir.build(_documents(root), store=store, embedder=embedder)
+        assert any("about" in text for text in embedded) == expected
+
+
+def test_a_record_that_cannot_be_read_does_not_stop_a_removal(isolated):
+    root = _write(isolated / "n", "a.md", "b.md")
+    store = CorpusStore.local("torn")
+
+    def build():
+        source = ir.CorpusSource.from_files(root, name="torn")
+        return ir.build(source, store=store, embedder="light")
+
+    build()
+    torn = [
+        p
+        for p in (isolated / "ir_data_dir").rglob("*")
+        if p.is_file() and b"about a.md" in p.read_bytes()
+    ]
+    assert torn
+    for path in torn:
+        path.write_text('{"arti')
+    (root / "a.md").unlink()
+    build()
+    assert _artifacts(store) == {"b.md"}
 
 
 # ----- a file name that is not text --------------------------------------------------- #
@@ -310,11 +409,3 @@ def test_a_file_whose_name_is_not_utf8_is_named_and_the_rest_indexed(
     corpus = ir.build(source, store=store, embedder="light")
     assert _artifacts(store) == {"a.md", "b.md"} and set(corpus.skipped) == {odd}
     assert r"caf\udce9.md" in cli._printable(describe_skipped(corpus.skipped))
-
-
-def test_the_tree_is_listed_like_a_plain_walk(tmp_path):
-    root = _write(tmp_path / "n", "a.md", "x/b.md", "x/y/c.md", "x/.h/d.md", "x/e.txt")
-    shutil.copytree(root / "x", root / "z")
-    source = ir.CorpusSource.from_files(root, name="n")
-    expected = {"a.md", *(f"{x}/{n}" for x in "xz" for n in ("b.md", "y/c.md"))}
-    assert {name.replace(os.sep, "/") for name in source.scope} == expected

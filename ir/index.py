@@ -19,6 +19,7 @@ from __future__ import annotations
 import inspect
 import contextlib
 import json
+import os
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -41,7 +42,7 @@ from .secret_scan import (
     redact_values,
 )
 from .sources import CorpusSource
-from .store import CorpusStore
+from .store import _TORN_RECORD_ERRORS, CorpusStore
 from .strategy import is_simple_param, normalizing_strategy
 
 
@@ -476,6 +477,34 @@ def _build(
             for m in synopses
         )
 
+    def stored_paths(entry) -> list[str]:
+        """The ``path`` in the metadata of each record of ``entry`` that has one."""
+        paths = []
+        for rid in entry.get("record_ids", []):
+            try:
+                path = store.meta[rid].get("metadata", {}).get("path")
+            except _TORN_RECORD_ERRORS:
+                continue
+            if isinstance(path, str):
+                paths.append(path)
+        return paths
+
+    def has_moved(entry, artifact_id, raw) -> bool:
+        """Whether ``entry`` was stored with another path than its file has now.
+
+        The change signal does not tell: a folder can be renamed. (A registered corpus is
+        redefined by that, so :func:`says_the_same` sees it.)
+        """
+        if source.definition is not None or not hasattr(source.scope, "held_paths"):
+            return False
+        if source.metadata_of is None or entry.get("redact_id") != redact_id:
+            return False
+        path = source.metadata_of(artifact_id, raw).get("path")
+        if not isinstance(path, str):
+            return False
+        now = redact_values({"path": path}, redact or str, by_key=by_key).values()
+        return any(stored not in now for stored in stored_paths(entry))
+
     def surfaces_to_store(plan, fields) -> list[tuple[str, int, str, dict]]:
         """``(kind, index, text, metadata)`` of each surface, redacted, as stored."""
         out = []
@@ -592,6 +621,8 @@ def _build(
                 unchanged = says_the_same(prev, artifact_id, raw)
             else:  # it stays redacted, so it cannot be compared
                 is_whole = False
+        elif unchanged:
+            unchanged = not has_moved(prev, artifact_id, raw)
         # Indexed under other redaction (or none): look once, redo only if needed.
         # Whatever was indexed before may sit in a derived lexical index, so that is
         # dropped once, whether or not this artifact changed.
@@ -673,6 +704,7 @@ def _build(
     held_paths = getattr(source.scope, "held_paths", None)
     lost_links = dict(getattr(source.scope, "lost_links", {}))
     root = getattr(source.scope, "root", None)
+    root = Path(root) if isinstance(root, (str, os.PathLike)) else None
     skipped = dict(getattr(source.scope, "failures", {}))
 
     def held_as(entry) -> str | None:
@@ -687,25 +719,25 @@ def _build(
         if held_paths is None and not held_ids:
             return None
         artifact_id = entry.get("artifact_id")
-        stored = [
-            store.meta[rid].get("metadata", {}).get("path")
-            for rid in entry.get("record_ids", [])
-            if rid in stored_ids
-        ]
-        paths = [path for path in stored if isinstance(path, str)]
-        if artifact_id in held_ids:
-            if held_paths is None or (stored and not paths):
-                return artifact_id
         if held_paths is None:
-            return None
+            return artifact_id if artifact_id in held_ids else None
+        if stored_ids.isdisjoint(entry.get("record_ids", [])):
+            return None  # nothing of it was written
+        paths = stored_paths(entry)
+        if not paths and artifact_id in held_ids:
+            return artifact_id
         for path in paths:
             if path in held_paths:
                 return path
         # A path may be stored redacted (looked for as this build would store it), and then
         # two files can have the same: there the id, which is the name of the file unless
         # it is written in it, must be that of a skipped one.
-        path = str(Path(root) / artifact_id) if redact and root else None
+        path = str(root / artifact_id) if root else None
         if path is None or path not in held_paths:
+            return None
+        if not paths:  # none was stored
+            return path
+        if not redact:
             return None
         as_stored = redact_values({"path": path}, redact, by_key=by_key).values()
         return path if any(p in as_stored for p in paths) else None
@@ -729,8 +761,8 @@ def _build(
                 rewritten.update(entry.get("record_ids", []))
                 store.delete_links(entry.get("artifact_id", ""))
                 store.delete_ledger_entry(key)
-        for name, reason in lost_links.items():
-            if Path(root, name) in kept:
+        for name, reason in lost_links.items() if root else ():
+            if root / name in kept:
                 skipped[name] = reason
     if full and is_redefined:
         # Records that no ledger entry names: two builds of an older ir at once left them.

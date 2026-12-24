@@ -94,6 +94,8 @@ class TextFolder(Mapping):
                         else _reason(error)
                     )
                     continue
+                if not self.keep(name):  # a folder, maybe: this one cannot be entered
+                    self.unlisted[folder or name] = _reason(error)
                 is_folder, is_file = False, True  # reading it will tell
             if is_folder:
                 yield from self._files_of(name)
