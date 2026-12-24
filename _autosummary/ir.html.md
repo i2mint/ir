@@ -355,9 +355,11 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
-A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
-what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts)
-(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
+A file that cannot be read (not UTF-8, no permission) or a sub-folder that cannot
+be listed is skipped, not fatal, and what was indexed of it before stays: see
+[`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
+`failures`. When most files cannot be read, the build fails. So it does when
+`root` is missing or cannot be listed, unless nothing is indexed yet.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -451,6 +453,10 @@ fails the build; see
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
 is the root’s folder name.
+
+A report that cannot be opened is skipped and what was indexed of it stays, as in
+[`from_files()`](#ir.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
+folder that is missing or cannot be listed: its reports leave the index.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
@@ -1290,8 +1296,9 @@ Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).
 * **Parameters:**
   * **store** ([`CorpusStore`](ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
-    embedder changed). When the registered definition or the redaction changed too,
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file or a folder that cannot be read now stays until it can be or is gone
+    (unless the embedder changed); a missing source folder fails the build when
+    anything is indexed. When the registered definition or the redaction changed too,
     the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which

@@ -120,9 +120,11 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
-A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
-what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts)
-(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
+A file that cannot be read (not UTF-8, no permission) or a sub-folder that cannot
+be listed is skipped, not fatal, and what was indexed of it before stays: see
+[`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
+`failures`. When most files cannot be read, the build fails. So it does when
+`root` is missing or cannot be listed, unless nothing is indexed yet.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -216,6 +218,10 @@ fails the build; see
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
 is the root’s folder name.
+
+A report that cannot be opened is skipped and what was indexed of it stays, as in
+[`from_files()`](#ir.sources.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
+folder that is missing or cannot be listed: its reports leave the index.
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)

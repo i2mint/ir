@@ -21,6 +21,7 @@ ir.text\_files
 
    .. autosummary::
    
-      FrontMatterTexts
       ReadableTexts
+      TextFolder
+      TextRecords
    

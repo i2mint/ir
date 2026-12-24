@@ -1,4 +1,4 @@
-> built 2026-12-23 23:43 UTC from 7a32aa2 (master) · ir 0.1.148. Details: build_info.json
+> built 2026-12-24 09:14 UTC from e6f85af (master) · ir 0.1.149. Details: build_info.json
 
 # index.html.md
 
@@ -395,7 +395,7 @@ In Python: `ir.find.find(query, scope=..., log=None)`; its seams (`open_corpus=`
 
 ## Keeping an index fresh
 
-`ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like. A file that cannot be read (not UTF-8, no permission) is skipped and named in the report, what was indexed of it before stays, and the run succeeds; when most files of a corpus cannot be read, that corpus is reported as failed and nothing is removed from its index.
+`ir maintain` does the work that a corpus’s policy says is due — an incremental rebuild when reindex is due, LLM synopses inside their downtime window — and no-ops everything that is not. It is idempotent, so it is safe to run as often as you like. A file that cannot be read (not UTF-8, no permission), and in a `files` corpus a sub-folder that cannot be listed or a link that leads nowhere any more, is skipped and named in the report, what was indexed of it before stays, and the run succeeds. When most files of a corpus cannot be read, or the folder of a `files` corpus is missing, that corpus is reported as failed and nothing is removed from its index (a missing folder of which nothing is indexed yet is only named).
 
 Something has to *call* it, though, and a corpus that nobody rebuilds keeps answering searches confidently from months-old content. `ir schedule` installs that caller — a [whenthen](https://github.com/thorwhalen/whenthen) job when whenthen is installed (the fleet’s scheduler: run records, a time limit, `whenthen status`), else a launchd agent on macOS or a crontab block elsewhere — and then lets you operate it. Installing the whenthen job removes this package’s own launchd agent or cron line first, so two schedulers never run it; `--backend launchd|cron` opts out:
 
@@ -804,9 +804,11 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
-A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
-what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)
-(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
+A file that cannot be read (not UTF-8, no permission) or a sub-folder that cannot
+be listed is skipped, not fatal, and what was indexed of it before stays: see
+[`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
+`failures`. When most files cannot be read, the build fails. So it does when
+`root` is missing or cannot be listed, unless nothing is indexed yet.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -900,6 +902,10 @@ fails the build; see
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
 is the root’s folder name.
+
+A report that cannot be opened is skipped and what was indexed of it stays, as in
+[`from_files()`](_autosummary/ir.html.md#ir.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
+folder that is missing or cannot be listed: its reports leave the index.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -1739,8 +1745,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md
 * **Parameters:**
   * **store** ([`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
-    embedder changed). When the registered definition or the redaction changed too,
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file or a folder that cannot be read now stays until it can be or is gone
+    (unless the embedder changed); a missing source folder fails the build when
+    anything is indexed. When the registered definition or the redaction changed too,
     the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which
@@ -3764,7 +3771,7 @@ file mapping:
 - **A file that cannot be read does not fail the build, nor drop what was indexed.** A
   scanned PDF with no text, a password-protected file or a corrupt one is skipped and
   listed in `DocumentTexts.failures` with the reason; its earlier index records
-  stay ([`DocumentTexts.held`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts.held)) until the file is gone from the folder. A missing
+  stay ([`DocumentTexts.held_paths`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts.held_paths)) until the file is gone from the folder. A missing
   converter (`ImportError`), or every file failing, stops the build instead.
 
 `exclude` is applied to folders (their relative path with a trailing `/`) and to
@@ -3838,7 +3845,8 @@ Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collec
 
 `failures` maps the relative path of each file that could not be extracted (or
 that held no text) to the reason; it is reset by each pass over the folder.
-`held` is the same set of paths, for the build to keep their earlier records.
+`held` is the same set of paths and `held_paths` that of the full ones, for the
+build to keep their earlier records ([`ir.text_files`](_autosummary/ir.text_files.html.md#module-ir.text_files)).
 
 #### *property* held *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -3846,6 +3854,10 @@ their earlier index records are kept.
 
 * **Type:**
   Paths that failed this pass
+
+#### *property* held_paths *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The same as full paths, which tell a file from one of that name elsewhere.
 
 #### items()
 
@@ -7007,8 +7019,9 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
 * **Parameters:**
   * **store** ([`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore) | [`None`](https://docs.python.org/3/builtins/constants.html#None))
   * **embedder** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any))
-  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file that cannot be read now stays until it can be or is gone (unless the
-    embedder changed). When the registered definition or the redaction changed too,
+  * **full** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – of a file or a folder that cannot be read now stays until it can be or is gone
+    (unless the embedder changed); a missing source folder fails the build when
+    anything is indexed. When the registered definition or the redaction changed too,
     the corpus is its owner’s until then, whatever its label.
   * **batch_size** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – batches, so a build that is killed, or whose source raises, is continued by the
     next one (all at the end when the embedder or the normalizer changed, which
@@ -10388,9 +10401,11 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
-A file that cannot be read (not UTF-8, no permission) is skipped, not fatal, and
-what was indexed of it before stays: see [`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)
-(kept as `source.scope`) and its `failures`. When most cannot be, the build fails.
+A file that cannot be read (not UTF-8, no permission) or a sub-folder that cannot
+be listed is skipped, not fatal, and what was indexed of it before stays: see
+[`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
+`failures`. When most files cannot be read, the build fails. So it does when
+`root` is missing or cannot be listed, unless nothing is indexed yet.
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -10484,6 +10499,10 @@ fails the build; see
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
 is the root’s folder name.
+
+A report that cannot be opened is skipped and what was indexed of it stays, as in
+[`from_files()`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
+folder that is missing or cannot be listed: its reports leave the index.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -11954,19 +11973,27 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 
 A folder of text files as a corpus reads it: a file that cannot be read is skipped and named.
 
-[`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) stands between a mapping of files (`dol.TextFiles`) and a build. A
-pass over its `items()` gives every file that can be read and notes the others in
+[`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) stands between a mapping of files ([`TextFolder`](_autosummary/ir.text_files.html.md#ir.text_files.TextFolder)) and a build.
+A pass over its `items()` gives every file that can be read and notes the others in
 `failures`: bytes that are not UTF-8, no permission, a file gone since the folder was
-listed. When most files cannot be read the cause is not a file, so the pass ends in an
-error, and the build removes nothing from the index.
+listed, a sub-folder that cannot be listed. When most files cannot be read the cause is not
+a file, so the pass ends in an error, and the build removes nothing from the index.
 
 A scope tells a build what it could not read by these attributes, all optional
-([`ir.documents.DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts) has them too):
+([`ir.documents.DocumentTexts`](_autosummary/ir.documents.html.md#ir.documents.DocumentTexts) has some too):
 
-- `failures`: `{name: reason}`, what is reported as skipped;
+- `failures`: `{name: reason}`, what is reported as skipped (a folder’s name ends with
+  the separator of the system);
 - `held`: ids of artifacts whose earlier records are to stay;
-- `held_paths`: the same by the `path` stored with them. A file is known by it also when
-  its id is a field written in it, and the same name under another root is another file.
+- `held_paths`: the same by the `path` stored with them, as a container to ask with
+  `in`. A file is known by it also when its id is a field written in it, and the same name
+  under another root is another file. With it, `held` is only for records without a path;
+- `lost_links`: `{name: reason}`, links that cannot be followed. `held_paths` has
+  them, and they are reported only when the index holds something of them;
+- `root`: the folder that the ids are relative to, unless they are written in the files;
+- `unlisted_root`: why the whole folder could not be listed (it is not there, say), or
+  `None`. A `full` build then fails if the index holds anything, and is an empty one
+  if not.
 
 ```pycon
 >>> class Files(dict):
@@ -11989,20 +12016,15 @@ A scope tells a build what it could not read by these attributes, all optional
 
 ### Functions
 
-| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named])   | How many files were skipped, and the first `max_named` with their reasons.   |
-|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named])   | How many files and folders were skipped, and the first `max_named` with their reasons.   |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 
 ### Classes
 
-| [`FrontMatterTexts`](_autosummary/ir.text_files.html.md#ir.text_files.FrontMatterTexts)(records, \*, texts)               | The records made of the files of `texts`, and which of these could not be read.   |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)(files, \*, root[, max_unread_share]) | `files`, but `items()` leaves out what cannot be read and notes it in `failures`. |
-
-### *class* ir.text_files.FrontMatterTexts(records, `*`, texts)
-
-Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
-
-The records made of the files of `texts`, and which of these could not be read.
+| [`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)(files, \*, root[, max_unread_share])   | `files`, but `items()` leaves out what cannot be read and notes it in `failures`.   |
+|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`TextFolder`](_autosummary/ir.text_files.html.md#ir.text_files.TextFolder)(root, \*, keep)                           | `{path relative to root: text}` of the files under `root` that `keep` accepts.      |
+| [`TextRecords`](_autosummary/ir.text_files.html.md#ir.text_files.TextRecords)(records, \*, texts)                      | The records made of the files of `texts`, and which of these could not be read.     |
 
 ### ir.text_files.MAX_NAMED *= 10*
 
@@ -12018,15 +12040,16 @@ Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collec
 
 `files`, but `items()` leaves out what cannot be read and notes it in `failures`.
 
-`files` are named relative to `root`. `failures` is of the last pass. Asking for
-one file by name still raises its error.
+`files` are named relative to `root`; a [`TextFolder`](_autosummary/ir.text_files.html.md#ir.text_files.TextFolder) also tells which
+folders it could not list. `failures` is of the last pass. Asking for one file by
+name still raises its error.
 
-#### *property* held_paths *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+#### *property* held_paths *: [Container](https://docs.python.org/3/library/collections.abc.html#collections.abc.Container)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
-their earlier index records stay.
+the earlier index records of it stay.
 
 * **Type:**
-  Files that the last pass could not read
+  What the last pass could not read
 
 #### items()
 
@@ -12037,9 +12060,29 @@ Raises `RuntimeError` after the last one when most could not be.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
+#### *property* unlisted_root *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Why the last pass could not list `root` at all, if it could not.
+
+### *class* ir.text_files.TextFolder(root, `*`, keep)
+
+Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+
+`{path relative to root: text}` of the files under `root` that `keep` accepts.
+
+Files and folders whose name starts with a dot are left out; links are followed. Of the
+last listing, by relative path and with the reason: `unlisted`, the folders it could
+not list (`""` is `root` itself), and `lost_links`, those it could not follow.
+
+### *class* ir.text_files.TextRecords(records, `*`, texts)
+
+Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+The records made of the files of `texts`, and which of these could not be read.
+
 ### ir.text_files.describe_skipped(failures, `*`, max_named=10)
 
-How many files were skipped, and the first `max_named` with their reasons.
+How many files and folders were skipped, and the first `max_named` with their reasons.
 
 ```pycon
 >>> print(describe_skipped({"a.md": "OSError: x", "b.md": "OSError: y"}, max_named=1))
@@ -12510,16 +12553,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 23:43 UTC** from commit 7a32aa2 on branch master, for **ir 0.1.148** (from pyproject.toml).
+This documentation was built on **2026-12-24 09:14 UTC** from commit e6f85af on branch master, for **ir 0.1.149** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.149) is behind the latest release on PyPI (0.1.150): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7a32aa21ba36bf1f2cee5c13f66765e4969a7e03 |
+| Commit              | e6f85af2f0ce1750907d5d1e16f73b8e715aa8e9 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12530,9 +12575,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51465680422                                                                   |
+| Run          | 51552793848                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 7a32aa21ba36bf1f2cee5c13f66765e4969a7e03 (in the history of the built commit) |
+| Event commit | e6f85af2f0ce1750907d5d1e16f73b8e715aa8e9 (in the history of the built commit) |
 
 ## Tools
 
@@ -12557,13 +12602,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.148, the same as the documented version.
+Latest release: 0.1.150, newer than the documented version (0.1.149).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 7a32aa21ba36bf1f2cee5c13f66765e4969a7e03
+git checkout e6f85af2f0ce1750907d5d1e16f73b8e715aa8e9
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

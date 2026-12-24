@@ -16,7 +16,7 @@ file mapping:
 - **A file that cannot be read does not fail the build, nor drop what was indexed.** A
   scanned PDF with no text, a password-protected file or a corrupt one is skipped and
   listed in `DocumentTexts.failures` with the reason; its earlier index records
-  stay ([`DocumentTexts.held`](#ir.documents.DocumentTexts.held)) until the file is gone from the folder. A missing
+  stay ([`DocumentTexts.held_paths`](#ir.documents.DocumentTexts.held_paths)) until the file is gone from the folder. A missing
   converter (`ImportError`), or every file failing, stops the build instead.
 
 `exclude` is applied to folders (their relative path with a trailing `/`) and to
@@ -90,7 +90,8 @@ Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collec
 
 `failures` maps the relative path of each file that could not be extracted (or
 that held no text) to the reason; it is reset by each pass over the folder.
-`held` is the same set of paths, for the build to keep their earlier records.
+`held` is the same set of paths and `held_paths` that of the full ones, for the
+build to keep their earlier records ([`ir.text_files`](ir.text_files.html.md#module-ir.text_files)).
 
 #### *property* held *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -98,6 +99,10 @@ their earlier index records are kept.
 
 * **Type:**
   Paths that failed this pass
+
+#### *property* held_paths *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The same as full paths, which tell a file from one of that name elsewhere.
 
 #### items()
 
