@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-24 09:20 UTC** from commit <a href="https://github.com/i2mint/ir/commit/e6c8feef721c10f8e91ffcf17a61740710030490"><code>e6c8fee</code></a> on branch <code>master</code>, for **ir 0.1.151** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-24 09:26 UTC** from commit <a href="https://github.com/i2mint/ir/commit/698b6d666b19092b3e01ce9b1f318580da8bcde5"><code>698b6d6</code></a> on branch <code>master</code>, for **ir 0.1.151** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,9 +15,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/ir/commit/e6c8feef721c10f8e91ffcf17a61740710030490"><code>e6c8feef721c10f8e91ffcf17a61740710030490</code></a> |
+| Commit | <a href="https://github.com/i2mint/ir/commit/698b6d666b19092b3e01ce9b1f318580da8bcde5"><code>698b6d666b19092b3e01ce9b1f318580da8bcde5</code></a> |
 | Branch | <code>master</code> |
-| Tags at this commit | <code>0.1.151</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/i2mint/ir</code> |
 
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/ir</code> |
-| Run | <a href="https://github.com/i2mint/ir/actions/runs/51553948714">51553948714</a> |
+| Run | <a href="https://github.com/i2mint/ir/actions/runs/51554908777">51554908777</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>bd6a85e5b87e144c24a70d449d487f4e5e641a69</code> (in the history of the built commit) |
+| Event commit | <code>698b6d666b19092b3e01ce9b1f318580da8bcde5</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -59,7 +59,7 @@ Latest release: <a href="https://pypi.org/project/ir/0.1.151/">0.1.151</a>, the 
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e6c8feef721c10f8e91ffcf17a61740710030490
+git checkout 698b6d666b19092b3e01ce9b1f318580da8bcde5
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

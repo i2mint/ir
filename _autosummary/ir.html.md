@@ -168,7 +168,7 @@ The raw artifact is a turn-pair record (see
 `priv.claude_transcripts.turn_pair_records()`): a mapping with
 `user_prompt` / `assistant_summary` / `assistant_full` plus metadata.
 
-### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
+### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -180,7 +180,8 @@ or `None`. [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search) appl
 text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
-could not read (empty for a corpus that was opened, not built).
+could not read (empty for a corpus that was opened, not built), and `left_out` names
+the nested git repositories it was told to leave out.
 
 #### search(query, \*\*kwargs)
 
@@ -351,7 +352,7 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, exclude_nested_repos=False, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
@@ -360,6 +361,9 @@ be listed is skipped, not fatal, and what was indexed of it before stays: see
 [`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
 `failures`. When most files cannot be read, the build fails. So it does when
 `root` is missing or cannot be listed, unless nothing is indexed yet.
+
+`exclude_nested_repos` leaves out each folder under `root` that is a git
+repository or a worktree of one (`root` itself may be one).
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -1003,11 +1007,15 @@ Layer an `override` dict on top of this policy (entry over defaults).
 * **Return type:**
   [`MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
+### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](#ir.maintain_corpus) did (or would do) for one corpus.
+
+#### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The nested git repositories that the corpus is told to leave out.
 
 #### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 

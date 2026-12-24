@@ -253,7 +253,7 @@
 </span><span id="line-44"><span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_dir</span>
 </span><span id="line-45"><span class="kn">from</span><span class="w"> </span><span class="nn">.index</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_registered</span><span class="p">,</span> <span class="n">open_corpus</span>
 </span><span id="line-46"><span class="kn">from</span><span class="w"> </span><span class="nn">.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">in_downtime</span><span class="p">,</span> <span class="n">is_reindex_due</span><span class="p">,</span> <span class="n">resolve_policy</span>
-</span><span id="line-47"><span class="kn">from</span><span class="w"> </span><span class="nn">.text_files</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe_skipped</span>
+</span><span id="line-47"><span class="kn">from</span><span class="w"> </span><span class="nn">.text_files</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe_left_out</span><span class="p">,</span> <span class="n">describe_skipped</span>
 </span><span id="line-48">
 </span><span id="line-49">
 </span><span id="line-50"><span class="c1">#: A lock older than this is assumed to belong to a run that was killed rather</span>
@@ -412,140 +412,144 @@
 </span><span id="line-189">    <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span id="line-190">    <span class="c1">#: ``{name: reason}`` of the files that could not be read; the rest is indexed.</span>
 </span><span id="line-191">    <span class="n">skipped</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span id="line-192">
-</span><span id="line-193">    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-194">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
-</span><span id="line-195">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: FAILED (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span>
-</span><span id="line-196">        <span class="n">verb</span> <span class="o">=</span> <span class="s2">"maintained"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ran</span> <span class="k">else</span> <span class="s2">"skipped"</span>
-</span><span id="line-197">        <span class="n">bits</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-198">            <span class="n">b</span>
-</span><span id="line-199">            <span class="k">for</span> <span class="n">b</span><span class="p">,</span> <span class="n">on</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"reindex"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reindex</span><span class="p">),</span> <span class="p">(</span><span class="s2">"synopsis"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">synopsis</span><span class="p">))</span>
-</span><span id="line-200">            <span class="k">if</span> <span class="n">on</span>
-</span><span id="line-201">        <span class="p">]</span>
-</span><span id="line-202">        <span class="n">what</span> <span class="o">=</span> <span class="s2">"+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">bits</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"-"</span>
-</span><span id="line-203">        <span class="n">recs</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="si">}</span><span class="s2"> records"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">records</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span id="line-204">        <span class="n">files</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">describe_skipped</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">skipped</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span id="line-205">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">] (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">recs</span><span class="si">}{</span><span class="n">files</span><span class="si">}</span><span class="s2">"</span></div>
+</span><span id="line-192">    <span class="c1">#: The nested git repositories that the corpus is told to leave out.</span>
+</span><span id="line-193">    <span class="n">left_out</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span id="line-194">
+</span><span id="line-195">    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-196">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
+</span><span id="line-197">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: FAILED (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span>
+</span><span id="line-198">        <span class="n">verb</span> <span class="o">=</span> <span class="s2">"maintained"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ran</span> <span class="k">else</span> <span class="s2">"skipped"</span>
+</span><span id="line-199">        <span class="n">bits</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-200">            <span class="n">b</span>
+</span><span id="line-201">            <span class="k">for</span> <span class="n">b</span><span class="p">,</span> <span class="n">on</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"reindex"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reindex</span><span class="p">),</span> <span class="p">(</span><span class="s2">"synopsis"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">synopsis</span><span class="p">))</span>
+</span><span id="line-202">            <span class="k">if</span> <span class="n">on</span>
+</span><span id="line-203">        <span class="p">]</span>
+</span><span id="line-204">        <span class="n">what</span> <span class="o">=</span> <span class="s2">"+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">bits</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"-"</span>
+</span><span id="line-205">        <span class="n">recs</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="si">}</span><span class="s2"> records"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">records</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-206">        <span class="n">files</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">describe_left_out</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">left_out</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">left_out</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-207">        <span class="n">files</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">describe_skipped</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">skipped</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-208">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">] (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">recs</span><span class="si">}{</span><span class="n">files</span><span class="si">}</span><span class="s2">"</span></div>
 
-</span><span id="line-206">
-</span><span id="line-207">
-</span><span id="line-208"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">(</span><span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
-</span><span id="line-209">    <span class="c1"># Local clock: the downtime window is expressed in local hours, and interval</span>
-</span><span id="line-210">    <span class="c1"># math stays consistent by using the same clock for both. Injectable for tests.</span>
-</span><span id="line-211">    <span class="k">return</span> <span class="n">now</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
-</span><span id="line-212">
-</span><span id="line-213">
-</span><span id="line-214"><span class="k">def</span><span class="w"> </span><span class="nf">_parse_iso</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-215">    <span class="k">if</span> <span class="ow">not</span> <span class="n">s</span><span class="p">:</span>
-</span><span id="line-216">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-217">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-218">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
-</span><span id="line-219">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span id="line-220">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-221">
-</span><span id="line-222">
-</span><span id="line-223"><span class="k">def</span><span class="w"> </span><span class="nf">_synopsis_wrapped</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
-</span><span id="line-224"><span class="w">    </span><span class="sd">"""Return *source* with its strategy wrapped in :func:`ir.with_synopsis`."""</span>
-</span><span id="line-225">    <span class="kn">from</span><span class="w"> </span><span class="nn">.synopsis</span><span class="w"> </span><span class="kn">import</span> <span class="n">with_synopsis</span>
-</span><span id="line-226">
-</span><span id="line-227">    <span class="k">return</span> <span class="n">dc_replace</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">indexing_strategy</span><span class="o">=</span><span class="n">with_synopsis</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">indexing_strategy</span><span class="p">))</span>
-</span><span id="line-228">
+</span><span id="line-209">
+</span><span id="line-210">
+</span><span id="line-211"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">(</span><span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
+</span><span id="line-212">    <span class="c1"># Local clock: the downtime window is expressed in local hours, and interval</span>
+</span><span id="line-213">    <span class="c1"># math stays consistent by using the same clock for both. Injectable for tests.</span>
+</span><span id="line-214">    <span class="k">return</span> <span class="n">now</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
+</span><span id="line-215">
+</span><span id="line-216">
+</span><span id="line-217"><span class="k">def</span><span class="w"> </span><span class="nf">_parse_iso</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-218">    <span class="k">if</span> <span class="ow">not</span> <span class="n">s</span><span class="p">:</span>
+</span><span id="line-219">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-220">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-221">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+</span><span id="line-222">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-223">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-224">
+</span><span id="line-225">
+</span><span id="line-226"><span class="k">def</span><span class="w"> </span><span class="nf">_synopsis_wrapped</span><span class="p">(</span><span class="n">source</span><span class="p">):</span>
+</span><span id="line-227"><span class="w">    </span><span class="sd">"""Return *source* with its strategy wrapped in :func:`ir.with_synopsis`."""</span>
+</span><span id="line-228">    <span class="kn">from</span><span class="w"> </span><span class="nn">.synopsis</span><span class="w"> </span><span class="kn">import</span> <span class="n">with_synopsis</span>
 </span><span id="line-229">
+</span><span id="line-230">    <span class="k">return</span> <span class="n">dc_replace</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">indexing_strategy</span><span class="o">=</span><span class="n">with_synopsis</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">indexing_strategy</span><span class="p">))</span>
+</span><span id="line-231">
+</span><span id="line-232">
 <div class="viewcode-block" id="maintain_corpus">
 <a class="viewcode-back" href="../../_autosummary/ir.maintenance.html#ir.maintain_corpus">[docs]</a>
-</span><span id="line-230"><span class="k">def</span><span class="w"> </span><span class="nf">maintain_corpus</span><span class="p">(</span>
-</span><span id="line-231">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">full</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span id="line-232"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MaintenanceResult</span><span class="p">:</span>
-</span><span id="line-233"><span class="w">    </span><span class="sd">"""Do the due background work for one corpus (idempotent).</span>
-</span><span id="line-234">
-</span><span id="line-235"><span class="sd">    Reads the corpus's resolved policy and its ``last_maintained`` time, decides</span>
-</span><span id="line-236"><span class="sd">    whether a (synopsis-aware) reindex is due *and* permitted now, and — unless</span>
-</span><span id="line-237"><span class="sd">    ``dry_run`` — runs the incremental build and records the run.</span>
-</span><span id="line-238"><span class="sd">    """</span>
-</span><span id="line-239">    <span class="n">now</span> <span class="o">=</span> <span class="n">_now</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
-</span><span id="line-240">    <span class="n">policy</span> <span class="o">=</span> <span class="n">resolve_policy</span><span class="p">(</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
-</span><span id="line-241">    <span class="n">store</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">store</span>  <span class="c1"># lazy: opening never loads the model</span>
-</span><span id="line-242">    <span class="n">last</span> <span class="o">=</span> <span class="n">_parse_iso</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">get_maintenance_state</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_maintained"</span><span class="p">))</span>
-</span><span id="line-243">
-</span><span id="line-244">    <span class="n">due</span> <span class="o">=</span> <span class="n">is_reindex_due</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">last</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
-</span><span id="line-245">    <span class="n">synopsis_on</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">synopsis</span><span class="o">.</span><span class="n">enabled</span>
-</span><span id="line-246">    <span class="c1"># A synopsis build may hit an LLM, so it is confined to the downtime window.</span>
-</span><span id="line-247">    <span class="n">blocked</span> <span class="o">=</span> <span class="n">synopsis_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_downtime</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
-</span><span id="line-248">
-</span><span id="line-249">    <span class="k">if</span> <span class="ow">not</span> <span class="n">due</span> <span class="ow">or</span> <span class="n">blocked</span><span class="p">:</span>
-</span><span id="line-250">        <span class="n">reason</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-251">            <span class="s2">"synopsis build deferred to downtime window"</span>
-</span><span id="line-252">            <span class="k">if</span> <span class="n">due</span> <span class="ow">and</span> <span class="n">blocked</span>
-</span><span id="line-253">            <span class="k">else</span> <span class="sa">f</span><span class="s2">"not due (</span><span class="si">{</span><span class="n">policy</span><span class="o">.</span><span class="n">reindex</span><span class="o">.</span><span class="n">on</span><span class="si">}</span><span class="s2">)"</span>
-</span><span id="line-254">        <span class="p">)</span>
-</span><span id="line-255">        <span class="k">return</span> <span class="n">MaintenanceResult</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="p">,</span> <span class="n">reindex</span><span class="o">=</span><span class="n">due</span><span class="p">,</span> <span class="n">synopsis</span><span class="o">=</span><span class="n">synopsis_on</span><span class="p">)</span>
-</span><span id="line-256">
-</span><span id="line-257">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-</span><span id="line-258">        <span class="k">return</span> <span class="n">MaintenanceResult</span><span class="p">(</span>
-</span><span id="line-259">            <span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"dry-run (would reindex)"</span><span class="p">,</span> <span class="n">reindex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">synopsis</span><span class="o">=</span><span class="n">synopsis_on</span>
-</span><span id="line-260">        <span class="p">)</span>
-</span><span id="line-261">
-</span><span id="line-262">    <span class="n">prepare</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"prepare"</span><span class="p">:</span> <span class="n">_synopsis_wrapped</span><span class="p">}</span> <span class="k">if</span> <span class="n">synopsis_on</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span id="line-263">    <span class="n">built</span> <span class="o">=</span> <span class="n">build_registered</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">full</span><span class="o">=</span><span class="n">full</span><span class="p">,</span> <span class="o">**</span><span class="n">prepare</span><span class="p">)</span>
-</span><span id="line-264">    <span class="n">built</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">set_maintenance_state</span><span class="p">(</span>
-</span><span id="line-265">        <span class="p">{</span><span class="s2">"last_maintained"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span> <span class="s2">"synopsis_enabled"</span><span class="p">:</span> <span class="n">synopsis_on</span><span class="p">}</span>
-</span><span id="line-266">    <span class="p">)</span>
-</span><span id="line-267">    <span class="k">return</span> <span class="n">MaintenanceResult</span><span class="p">(</span>
-</span><span id="line-268">        <span class="n">name</span><span class="p">,</span>
-</span><span id="line-269">        <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-270">        <span class="s2">"reindexed"</span><span class="p">,</span>
-</span><span id="line-271">        <span class="n">reindex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-272">        <span class="n">synopsis</span><span class="o">=</span><span class="n">synopsis_on</span><span class="p">,</span>
-</span><span id="line-273">        <span class="n">records</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">built</span><span class="p">),</span>
-</span><span id="line-274">        <span class="n">skipped</span><span class="o">=</span><span class="n">built</span><span class="o">.</span><span class="n">skipped</span><span class="p">,</span>
-</span><span id="line-275">    <span class="p">)</span></div>
+</span><span id="line-233"><span class="k">def</span><span class="w"> </span><span class="nf">maintain_corpus</span><span class="p">(</span>
+</span><span id="line-234">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">full</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span id="line-235"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MaintenanceResult</span><span class="p">:</span>
+</span><span id="line-236"><span class="w">    </span><span class="sd">"""Do the due background work for one corpus (idempotent).</span>
+</span><span id="line-237">
+</span><span id="line-238"><span class="sd">    Reads the corpus's resolved policy and its ``last_maintained`` time, decides</span>
+</span><span id="line-239"><span class="sd">    whether a (synopsis-aware) reindex is due *and* permitted now, and — unless</span>
+</span><span id="line-240"><span class="sd">    ``dry_run`` — runs the incremental build and records the run.</span>
+</span><span id="line-241"><span class="sd">    """</span>
+</span><span id="line-242">    <span class="n">now</span> <span class="o">=</span> <span class="n">_now</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+</span><span id="line-243">    <span class="n">policy</span> <span class="o">=</span> <span class="n">resolve_policy</span><span class="p">(</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+</span><span id="line-244">    <span class="n">store</span> <span class="o">=</span> <span class="n">open_corpus</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">store</span>  <span class="c1"># lazy: opening never loads the model</span>
+</span><span id="line-245">    <span class="n">last</span> <span class="o">=</span> <span class="n">_parse_iso</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">get_maintenance_state</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_maintained"</span><span class="p">))</span>
+</span><span id="line-246">
+</span><span id="line-247">    <span class="n">due</span> <span class="o">=</span> <span class="n">is_reindex_due</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">last</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+</span><span id="line-248">    <span class="n">synopsis_on</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">synopsis</span><span class="o">.</span><span class="n">enabled</span>
+</span><span id="line-249">    <span class="c1"># A synopsis build may hit an LLM, so it is confined to the downtime window.</span>
+</span><span id="line-250">    <span class="n">blocked</span> <span class="o">=</span> <span class="n">synopsis_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_downtime</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+</span><span id="line-251">
+</span><span id="line-252">    <span class="k">if</span> <span class="ow">not</span> <span class="n">due</span> <span class="ow">or</span> <span class="n">blocked</span><span class="p">:</span>
+</span><span id="line-253">        <span class="n">reason</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-254">            <span class="s2">"synopsis build deferred to downtime window"</span>
+</span><span id="line-255">            <span class="k">if</span> <span class="n">due</span> <span class="ow">and</span> <span class="n">blocked</span>
+</span><span id="line-256">            <span class="k">else</span> <span class="sa">f</span><span class="s2">"not due (</span><span class="si">{</span><span class="n">policy</span><span class="o">.</span><span class="n">reindex</span><span class="o">.</span><span class="n">on</span><span class="si">}</span><span class="s2">)"</span>
+</span><span id="line-257">        <span class="p">)</span>
+</span><span id="line-258">        <span class="k">return</span> <span class="n">MaintenanceResult</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="p">,</span> <span class="n">reindex</span><span class="o">=</span><span class="n">due</span><span class="p">,</span> <span class="n">synopsis</span><span class="o">=</span><span class="n">synopsis_on</span><span class="p">)</span>
+</span><span id="line-259">
+</span><span id="line-260">    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+</span><span id="line-261">        <span class="k">return</span> <span class="n">MaintenanceResult</span><span class="p">(</span>
+</span><span id="line-262">            <span class="n">name</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"dry-run (would reindex)"</span><span class="p">,</span> <span class="n">reindex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">synopsis</span><span class="o">=</span><span class="n">synopsis_on</span>
+</span><span id="line-263">        <span class="p">)</span>
+</span><span id="line-264">
+</span><span id="line-265">    <span class="n">prepare</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"prepare"</span><span class="p">:</span> <span class="n">_synopsis_wrapped</span><span class="p">}</span> <span class="k">if</span> <span class="n">synopsis_on</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-266">    <span class="n">built</span> <span class="o">=</span> <span class="n">build_registered</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">full</span><span class="o">=</span><span class="n">full</span><span class="p">,</span> <span class="o">**</span><span class="n">prepare</span><span class="p">)</span>
+</span><span id="line-267">    <span class="n">built</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">set_maintenance_state</span><span class="p">(</span>
+</span><span id="line-268">        <span class="p">{</span><span class="s2">"last_maintained"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span> <span class="s2">"synopsis_enabled"</span><span class="p">:</span> <span class="n">synopsis_on</span><span class="p">}</span>
+</span><span id="line-269">    <span class="p">)</span>
+</span><span id="line-270">    <span class="k">return</span> <span class="n">MaintenanceResult</span><span class="p">(</span>
+</span><span id="line-271">        <span class="n">name</span><span class="p">,</span>
+</span><span id="line-272">        <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-273">        <span class="s2">"reindexed"</span><span class="p">,</span>
+</span><span id="line-274">        <span class="n">reindex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-275">        <span class="n">synopsis</span><span class="o">=</span><span class="n">synopsis_on</span><span class="p">,</span>
+</span><span id="line-276">        <span class="n">records</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">built</span><span class="p">),</span>
+</span><span id="line-277">        <span class="n">skipped</span><span class="o">=</span><span class="n">built</span><span class="o">.</span><span class="n">skipped</span><span class="p">,</span>
+</span><span id="line-278">        <span class="n">left_out</span><span class="o">=</span><span class="n">built</span><span class="o">.</span><span class="n">left_out</span><span class="p">,</span>
+</span><span id="line-279">    <span class="p">)</span></div>
 
-</span><span id="line-276">
-</span><span id="line-277">
+</span><span id="line-280">
+</span><span id="line-281">
 <div class="viewcode-block" id="maintain">
 <a class="viewcode-back" href="../../_autosummary/ir.maintenance.html#ir.maintain">[docs]</a>
-</span><span id="line-278"><span class="k">def</span><span class="w"> </span><span class="nf">maintain</span><span class="p">(</span>
-</span><span id="line-279">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-280">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-281">    <span class="nb">all</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-282">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-283">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-284">    <span class="n">progress</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-285"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">MaintenanceResult</span><span class="p">]:</span>
-</span><span id="line-286"><span class="w">    </span><span class="sd">"""Run due background work for one corpus (*name*) or every registered one (*all*).</span>
-</span><span id="line-287">
-</span><span id="line-288"><span class="sd">    With neither, defaults to all registered corpora. Returns one</span>
-</span><span id="line-289"><span class="sd">    :class:`MaintenanceResult` per corpus considered.</span>
-</span><span id="line-290">
-</span><span id="line-291"><span class="sd">    **A named corpus raises; a sweep records.** Asking for one corpus by name is a</span>
-</span><span id="line-292"><span class="sd">    direct request, and swallowing its error would turn a typo'd name into a</span>
-</span><span id="line-293"><span class="sd">    result that reads as success to any caller written before ``error`` existed.</span>
-</span><span id="line-294"><span class="sd">    A sweep is the unattended case, where the opposite is true: one corpus</span>
-</span><span id="line-295"><span class="sd">    failing must not leave every corpus after it stale with nothing to say so.</span>
-</span><span id="line-296">
-</span><span id="line-297"><span class="sd">    *progress*, when given, is called with a heartbeat line as each corpus starts</span>
-</span><span id="line-298"><span class="sd">    and finishes, so a long run leaves a trail in the scheduled job's log.</span>
-</span><span id="line-299"><span class="sd">    """</span>
-</span><span id="line-300">    <span class="n">say</span> <span class="o">=</span> <span class="n">progress</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">_line</span><span class="p">:</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-301">    <span class="n">sweep</span> <span class="o">=</span> <span class="ow">not</span> <span class="p">(</span><span class="n">name</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">)</span>
-</span><span id="line-302">    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">registry</span><span class="o">.</span><span class="n">registered</span><span class="p">())</span> <span class="k">if</span> <span class="n">sweep</span> <span class="k">else</span> <span class="p">[</span><span class="n">name</span><span class="p">]</span>
-</span><span id="line-303">    <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-304">    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
-</span><span id="line-305">        <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: started"</span><span class="p">)</span>
-</span><span id="line-306">        <span class="k">if</span> <span class="ow">not</span> <span class="n">sweep</span><span class="p">:</span>
-</span><span id="line-307">            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">maintain_corpus</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">))</span>
-</span><span id="line-308">            <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: finished"</span><span class="p">)</span>
-</span><span id="line-309">            <span class="k">continue</span>
-</span><span id="line-310">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-282"><span class="k">def</span><span class="w"> </span><span class="nf">maintain</span><span class="p">(</span>
+</span><span id="line-283">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-284">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-285">    <span class="nb">all</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-286">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-287">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-288">    <span class="n">progress</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-289"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">MaintenanceResult</span><span class="p">]:</span>
+</span><span id="line-290"><span class="w">    </span><span class="sd">"""Run due background work for one corpus (*name*) or every registered one (*all*).</span>
+</span><span id="line-291">
+</span><span id="line-292"><span class="sd">    With neither, defaults to all registered corpora. Returns one</span>
+</span><span id="line-293"><span class="sd">    :class:`MaintenanceResult` per corpus considered.</span>
+</span><span id="line-294">
+</span><span id="line-295"><span class="sd">    **A named corpus raises; a sweep records.** Asking for one corpus by name is a</span>
+</span><span id="line-296"><span class="sd">    direct request, and swallowing its error would turn a typo'd name into a</span>
+</span><span id="line-297"><span class="sd">    result that reads as success to any caller written before ``error`` existed.</span>
+</span><span id="line-298"><span class="sd">    A sweep is the unattended case, where the opposite is true: one corpus</span>
+</span><span id="line-299"><span class="sd">    failing must not leave every corpus after it stale with nothing to say so.</span>
+</span><span id="line-300">
+</span><span id="line-301"><span class="sd">    *progress*, when given, is called with a heartbeat line as each corpus starts</span>
+</span><span id="line-302"><span class="sd">    and finishes, so a long run leaves a trail in the scheduled job's log.</span>
+</span><span id="line-303"><span class="sd">    """</span>
+</span><span id="line-304">    <span class="n">say</span> <span class="o">=</span> <span class="n">progress</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">_line</span><span class="p">:</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-305">    <span class="n">sweep</span> <span class="o">=</span> <span class="ow">not</span> <span class="p">(</span><span class="n">name</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">)</span>
+</span><span id="line-306">    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">registry</span><span class="o">.</span><span class="n">registered</span><span class="p">())</span> <span class="k">if</span> <span class="n">sweep</span> <span class="k">else</span> <span class="p">[</span><span class="n">name</span><span class="p">]</span>
+</span><span id="line-307">    <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-308">    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+</span><span id="line-309">        <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: started"</span><span class="p">)</span>
+</span><span id="line-310">        <span class="k">if</span> <span class="ow">not</span> <span class="n">sweep</span><span class="p">:</span>
 </span><span id="line-311">            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">maintain_corpus</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">))</span>
-</span><span id="line-312">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span id="line-313">            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-314">                <span class="n">MaintenanceResult</span><span class="p">(</span>
-</span><span id="line-315">                    <span class="n">n</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-316">                <span class="p">)</span>
-</span><span id="line-317">            <span class="p">)</span>
-</span><span id="line-318">        <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: finished"</span><span class="p">)</span>
-</span><span id="line-319">    <span class="k">return</span> <span class="n">results</span></div>
+</span><span id="line-312">            <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: finished"</span><span class="p">)</span>
+</span><span id="line-313">            <span class="k">continue</span>
+</span><span id="line-314">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-315">            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">maintain_corpus</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">))</span>
+</span><span id="line-316">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span id="line-317">            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-318">                <span class="n">MaintenanceResult</span><span class="p">(</span>
+</span><span id="line-319">                    <span class="n">n</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-320">                <span class="p">)</span>
+</span><span id="line-321">            <span class="p">)</span>
+</span><span id="line-322">        <span class="n">say</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">: finished"</span><span class="p">)</span>
+</span><span id="line-323">    <span class="k">return</span> <span class="n">results</span></div>
 
 </span></code></pre></div>
     </div></div>

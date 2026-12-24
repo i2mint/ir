@@ -116,7 +116,7 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](ir.documents.html
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, exclude_nested_repos=False, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
@@ -125,6 +125,9 @@ be listed is skipped, not fatal, and what was indexed of it before stays: see
 [`ir.text_files.ReadableTexts`](ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
 `failures`. When most files cannot be read, the build fails. So it does when
 `root` is missing or cannot be listed, unless nothing is indexed yet.
+
+`exclude_nested_repos` leaves out each folder under `root` that is a git
+repository or a worktree of one (`root` itself may be one).
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)

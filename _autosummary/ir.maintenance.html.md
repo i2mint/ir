@@ -75,11 +75,15 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 Another maintenance run holds the lock.
 
-### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
+### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](#ir.maintenance.maintain_corpus) did (or would do) for one corpus.
+
+#### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The nested git repositories that the corpus is told to leave out.
 
 #### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 

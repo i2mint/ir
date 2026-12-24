@@ -15,6 +15,7 @@ ir.text\_files
 
    .. autosummary::
    
+      describe_left_out
       describe_skipped
    
    .. rubric:: Classes

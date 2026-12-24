@@ -36,7 +36,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`Corpus`](#ir.index.Corpus)(name, store, embedder, embedder_id[, ...])   | A built, queryable corpus: a store plus its embedder.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
+### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -48,7 +48,8 @@ or `None`. [`ir.retrieve.search()`](ir.retrieve.html.md#ir.retrieve.search) appl
 text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
-could not read (empty for a corpus that was opened, not built).
+could not read (empty for a corpus that was opened, not built), and `left_out` names
+the nested git repositories it was told to leave out.
 
 #### search(query, \*\*kwargs)
 

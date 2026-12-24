@@ -19,6 +19,7 @@ A scope tells a build what it could not read by these attributes, all optional
   under another root is another file. With it, `held` is only for records without a path;
 - `lost_links`: `{name: reason}`, links that cannot be followed. `held_paths` has
   them, and they are reported only when the index holds something of them;
+- `left_out`: folders that the corpus is told not to take, which a run counts;
 - `root`: the folder that the ids are relative to, unless they are written in the files;
 - `unlisted_root`: why the whole folder could not be listed (it is not there, say), or
   `None`. A `full` build then fails if the index holds anything, and is an empty one
@@ -45,14 +46,15 @@ A scope tells a build what it could not read by these attributes, all optional
 
 ### Functions
 
-| [`describe_skipped`](#ir.text_files.describe_skipped)(failures, \*[, max_named])   | How many files and folders were skipped, and the first `max_named` with their reasons.   |
-|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`describe_left_out`](#ir.text_files.describe_left_out)(folders)                  | How many nested git repositories a build left out.                                     |
+|----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`describe_skipped`](#ir.text_files.describe_skipped)(failures, \*[, max_named]) | How many files and folders were skipped, and the first `max_named` with their reasons. |
 
 ### Classes
 
 | [`ReadableTexts`](#ir.text_files.ReadableTexts)(files, \*, root[, max_unread_share])   | `files`, but `items()` leaves out what cannot be read and notes it in `failures`.   |
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`TextFolder`](#ir.text_files.TextFolder)(root, \*, keep)                           | `{path relative to root: text}` of the files under `root` that `keep` accepts.      |
+| [`TextFolder`](#ir.text_files.TextFolder)(root, \*, keep[, exclude_nested_repos])   | `{path relative to root: text}` of the files under `root` that `keep` accepts.      |
 | [`TextRecords`](#ir.text_files.TextRecords)(records, \*, texts)                      | The records made of the files of `texts`, and which of these could not be read.     |
 
 ### ir.text_files.MAX_NAMED *= 10*
@@ -93,7 +95,7 @@ Raises `RuntimeError` after the last one when most could not be.
 
 Why the last pass could not list `root` at all, if it could not.
 
-### *class* ir.text_files.TextFolder(root, `*`, keep)
+### *class* ir.text_files.TextFolder(root, `*`, keep, exclude_nested_repos=False)
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
@@ -103,11 +105,27 @@ Files and folders whose name starts with a dot are left out; links are followed.
 last listing, by relative path and with the reason: `unlisted`, the folders it could
 not list (`""` is `root` itself), and `lost_links`, those it could not follow.
 
+With `exclude_nested_repos`, a folder under `root` that holds a `.git` (a folder,
+or the file of a worktree) is left out whole; `left_out` names those of the last
+listing.
+
 ### *class* ir.text_files.TextRecords(records, `*`, texts)
 
 Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 The records made of the files of `texts`, and which of these could not be read.
+
+### ir.text_files.describe_left_out(folders)
+
+How many nested git repositories a build left out.
+
+```pycon
+>>> describe_left_out(["tools/viewer", "old"])
+'2 nested git repositories left out'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.text_files.describe_skipped(failures, `*`, max_named=10)
 

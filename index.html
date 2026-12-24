@@ -486,12 +486,13 @@
 </span><span id="line-13">ir<span class="w"> </span>schedule<span class="w">                              </span><span class="c1"># install/inspect the OS job that runs it</span>
 </span><span id="line-14">ir<span class="w"> </span>register<span class="w"> </span>notes<span class="w"> </span>files<span class="w"> </span>--root<span class="w"> </span>~/notes<span class="w"> </span>--pattern<span class="w"> </span><span class="s1">'.*\.md$'</span><span class="w">  </span><span class="c1"># register a custom corpus</span>
 </span><span id="line-15">ir<span class="w"> </span>register<span class="w"> </span>recipes<span class="w"> </span>files<span class="w"> </span>--root<span class="w"> </span>~/recipes<span class="w"> </span>--id-key<span class="w"> </span>name<span class="w"> </span>--metadata-keys<span class="w"> </span><span class="s1">'tags,description=about,url=https://example.org/{name}'</span><span class="w">  </span><span class="c1"># front matter as fields to filter on</span>
-</span><span id="line-16">ir<span class="w"> </span>rm<span class="w"> </span>notes<span class="w">                              </span><span class="c1"># unregister (keeps built data)</span>
-</span><span id="line-17">ir<span class="w"> </span>eval-gen<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w">     </span><span class="c1"># generate eval cases (needs aix/LLM)</span>
-</span><span id="line-18">ir<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w">         </span><span class="c1"># score retrieval on a case file</span>
-</span><span id="line-19">ir<span class="w"> </span>eval-select<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w">  </span><span class="c1"># score the selection stage</span>
-</span><span id="line-20">ir<span class="w"> </span>sweep-select<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w"> </span><span class="c1"># tune the selector (max_k × rel) on your corpus</span>
-</span><span id="line-21">ir<span class="w"> </span>calibrate-min-score<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w"> </span>--persist<span class="w">  </span><span class="c1"># calibrate the abstention floor</span>
+</span><span id="line-16">ir<span class="w"> </span>register<span class="w"> </span>work<span class="w"> </span>files<span class="w"> </span>--root<span class="w"> </span>~/work<span class="w"> </span>--exclude-nested-repos<span class="w">  </span><span class="c1"># leave out the git repositories inside the folder</span>
+</span><span id="line-17">ir<span class="w"> </span>rm<span class="w"> </span>notes<span class="w">                              </span><span class="c1"># unregister (keeps built data)</span>
+</span><span id="line-18">ir<span class="w"> </span>eval-gen<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w">     </span><span class="c1"># generate eval cases (needs aix/LLM)</span>
+</span><span id="line-19">ir<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w">         </span><span class="c1"># score retrieval on a case file</span>
+</span><span id="line-20">ir<span class="w"> </span>eval-select<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w">  </span><span class="c1"># score the selection stage</span>
+</span><span id="line-21">ir<span class="w"> </span>sweep-select<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w"> </span><span class="c1"># tune the selector (max_k × rel) on your corpus</span>
+</span><span id="line-22">ir<span class="w"> </span>calibrate-min-score<span class="w"> </span>skills<span class="w"> </span>skills_eval.jsonl<span class="w"> </span>--persist<span class="w">  </span><span class="c1"># calibrate the abstention floor</span>
 </span></code></pre></div>
 </div>
 </section>
@@ -562,7 +563,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 09:20 UTC from <a href="https://github.com/i2mint/ir/commit/e6c8feef721c10f8e91ffcf17a61740710030490">e6c8fee</a> (master) · ir 0.1.151 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 09:26 UTC from <a href="https://github.com/i2mint/ir/commit/698b6d666b19092b3e01ce9b1f318580da8bcde5">698b6d6</a> (master) · ir 0.1.151 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>

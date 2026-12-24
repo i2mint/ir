@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T09:20:55Z",
+  "built_at": "2026-12-24T09:26:24Z",
   "package": {
     "name": "ir",
     "version": "0.1.151",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "e6c8feef721c10f8e91ffcf17a61740710030490",
-    "short_commit": "e6c8fee",
+    "commit": "698b6d666b19092b3e01ce9b1f318580da8bcde5",
+    "short_commit": "698b6d6",
     "branch": "master",
-    "tags": [
-      "0.1.151"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/e6c8feef721c10f8e91ffcf17a61740710030490",
+    "commit_url": "https://github.com/i2mint/ir/commit/698b6d666b19092b3e01ce9b1f318580da8bcde5",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "bd6a85e5b87e144c24a70d449d487f4e5e641a69",
+    "sha": "698b6d666b19092b3e01ce9b1f318580da8bcde5",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "51553948714",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/51553948714",
+    "run_id": "51554908777",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/51554908777",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,7 +56,7 @@
   },
   "site": {
     "modules_documented": 44,
-    "objects_documented": 848
+    "objects_documented": 851
   },
   "pypi": {
     "checked": true,
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout e6c8feef721c10f8e91ffcf17a61740710030490\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 698b6d666b19092b3e01ce9b1f318580da8bcde5\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -1,4 +1,4 @@
-> built 2026-12-24 09:20 UTC from e6c8fee (master) · ir 0.1.151. Details: build_info.json
+> built 2026-12-24 09:26 UTC from 698b6d6 (master) · ir 0.1.151. Details: build_info.json
 
 # index.html.md
 
@@ -354,6 +354,7 @@ ir maintain --all                        # run due background work (idempotent; 
 ir schedule                              # install/inspect the OS job that runs it
 ir register notes files --root ~/notes --pattern '.*\.md$'  # register a custom corpus
 ir register recipes files --root ~/recipes --id-key name --metadata-keys 'tags,description=about,url=https://example.org/{name}'  # front matter as fields to filter on
+ir register work files --root ~/work --exclude-nested-repos  # leave out the git repositories inside the folder
 ir rm notes                              # unregister (keeps built data)
 ir eval-gen skills skills_eval.jsonl     # generate eval cases (needs aix/LLM)
 ir eval skills skills_eval.jsonl         # score retrieval on a case file
@@ -617,7 +618,7 @@ The raw artifact is a turn-pair record (see
 `priv.claude_transcripts.turn_pair_records()`): a mapping with
 `user_prompt` / `assistant_summary` / `assistant_full` plus metadata.
 
-### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
+### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -629,7 +630,8 @@ or `None`. [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve
 text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
-could not read (empty for a corpus that was opened, not built).
+could not read (empty for a corpus that was opened, not built), and `left_out` names
+the nested git repositories it was told to leave out.
 
 #### search(query, \*\*kwargs)
 
@@ -800,7 +802,7 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, exclude_nested_repos=False, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
@@ -809,6 +811,9 @@ be listed is skipped, not fatal, and what was indexed of it before stays: see
 [`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
 `failures`. When most files cannot be read, the build fails. So it does when
 `root` is missing or cannot be listed, unless nothing is indexed yet.
+
+`exclude_nested_repos` leaves out each folder under `root` that is a git
+repository or a worktree of one (`root` itself may be one).
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -1452,11 +1457,15 @@ Layer an `override` dict on top of this policy (entry over defaults).
 * **Return type:**
   [`MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
+### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](_autosummary/ir.html.md#ir.maintain_corpus) did (or would do) for one corpus.
+
+#### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The nested git repositories that the corpus is told to leave out.
 
 #### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -3419,7 +3428,7 @@ at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
 apply to it). `--audience relay` (or `public`) reads only the corpora open to those
 who will see the result (see `ir visibility`).
 
-### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, repos=None, allow_private=False, visibility=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, repos=None, allow_private=False, visibility=None, exclude_nested_repos=False)
 
 Register a named corpus. kind: skills | packages | reports | files | records | issues.
 
@@ -3433,6 +3442,8 @@ For a `files` corpus the same two flags read the front matter of the files (the
 fields between two `---` lines): `--metadata-keys "tags,description=about,url=https://example.org/{name}"`
 keeps a field, a renamed one and one put into a pattern (which cannot hold a comma
 here); `--id-key name` is the field that names a file (default: its path).
+`--exclude-nested-repos` leaves out the git repositories and worktrees inside the
+folder; each run says how many.
 
 An `issues` corpus holds the issues of GitHub repositories, named with `--repos
 acme/app,acme/tool`, and which of them block or are part of which. Its builds ask
@@ -6982,7 +6993,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)(name, store, embedder, embedder_id[, ...])   | A built, queryable corpus: a store plus its embedder.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict())
+### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -6994,7 +7005,8 @@ or `None`. [`ir.retrieve.search()`](_autosummary/ir.retrieve.html.md#ir.retrieve
 text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
-could not read (empty for a corpus that was opened, not built).
+could not read (empty for a corpus that was opened, not built), and `left_out` names
+the nested git repositories it was told to leave out.
 
 #### search(query, \*\*kwargs)
 
@@ -7894,11 +7906,15 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 Another maintenance run holds the lock.
 
-### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict())
+### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](_autosummary/ir.maintenance.html.md#ir.maintenance.maintain_corpus) did (or would do) for one corpus.
+
+#### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The nested git repositories that the corpus is told to leave out.
 
 #### skipped *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -8400,7 +8416,7 @@ Presets map to [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.Corpu
 - `reports`  → `CorpusSource.from_md_reports()`
 - `sessions` → `CorpusSource.from_claude_sessions()`
 - `files`    → `CorpusSource.from_files()` (needs `root`; optional
-  `pattern` / `metadata_keys` / `id_key`)
+  `pattern` / `metadata_keys` / `id_key` / `exclude_nested_repos`)
 - `records`  → `CorpusSource.from_records()` (needs `fetcher`, a
   `"module:attr"` reference; optional `metadata_keys` / `id_key` /
   `text_key`) — the seam for a corpus whose records another package owns
@@ -10410,7 +10426,7 @@ read is skipped, not fatal: see [`ir.documents.DocumentTexts`](_autosummary/ir.d
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
 
-#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, \*\*kwargs)
+#### *classmethod* from_files(root, `*`, name=None, pattern='.\*\\\\.md$', exclude=None, strategy=None, metadata_keys=None, id_key=None, exclude_nested_repos=False, \*\*kwargs)
 
 A directory tree of text files as a corpus (lazy `dol` scope).
 
@@ -10419,6 +10435,9 @@ be listed is skipped, not fatal, and what was indexed of it before stays: see
 [`ir.text_files.ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts) (kept as `source.scope`) and its
 `failures`. When most files cannot be read, the build fails. So it does when
 `root` is missing or cannot be listed, unless nothing is indexed yet.
+
+`exclude_nested_repos` leaves out each folder under `root` that is a git
+repository or a worktree of one (`root` itself may be one).
 
 `metadata_keys` names the fields of each file’s front matter to keep as
 metadata a search can filter on: `"tags"`, `"description=about"` (renamed)
@@ -12003,6 +12022,7 @@ A scope tells a build what it could not read by these attributes, all optional
   under another root is another file. With it, `held` is only for records without a path;
 - `lost_links`: `{name: reason}`, links that cannot be followed. `held_paths` has
   them, and they are reported only when the index holds something of them;
+- `left_out`: folders that the corpus is told not to take, which a run counts;
 - `root`: the folder that the ids are relative to, unless they are written in the files;
 - `unlisted_root`: why the whole folder could not be listed (it is not there, say), or
   `None`. A `full` build then fails if the index holds anything, and is an empty one
@@ -12029,14 +12049,15 @@ A scope tells a build what it could not read by these attributes, all optional
 
 ### Functions
 
-| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named])   | How many files and folders were skipped, and the first `max_named` with their reasons.   |
-|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`describe_left_out`](_autosummary/ir.text_files.html.md#ir.text_files.describe_left_out)(folders)                  | How many nested git repositories a build left out.                                     |
+|----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named]) | How many files and folders were skipped, and the first `max_named` with their reasons. |
 
 ### Classes
 
 | [`ReadableTexts`](_autosummary/ir.text_files.html.md#ir.text_files.ReadableTexts)(files, \*, root[, max_unread_share])   | `files`, but `items()` leaves out what cannot be read and notes it in `failures`.   |
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`TextFolder`](_autosummary/ir.text_files.html.md#ir.text_files.TextFolder)(root, \*, keep)                           | `{path relative to root: text}` of the files under `root` that `keep` accepts.      |
+| [`TextFolder`](_autosummary/ir.text_files.html.md#ir.text_files.TextFolder)(root, \*, keep[, exclude_nested_repos])   | `{path relative to root: text}` of the files under `root` that `keep` accepts.      |
 | [`TextRecords`](_autosummary/ir.text_files.html.md#ir.text_files.TextRecords)(records, \*, texts)                      | The records made of the files of `texts`, and which of these could not be read.     |
 
 ### ir.text_files.MAX_NAMED *= 10*
@@ -12077,7 +12098,7 @@ Raises `RuntimeError` after the last one when most could not be.
 
 Why the last pass could not list `root` at all, if it could not.
 
-### *class* ir.text_files.TextFolder(root, `*`, keep)
+### *class* ir.text_files.TextFolder(root, `*`, keep, exclude_nested_repos=False)
 
 Bases: [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
@@ -12087,11 +12108,27 @@ Files and folders whose name starts with a dot are left out; links are followed.
 last listing, by relative path and with the reason: `unlisted`, the folders it could
 not list (`""` is `root` itself), and `lost_links`, those it could not follow.
 
+With `exclude_nested_repos`, a folder under `root` that holds a `.git` (a folder,
+or the file of a worktree) is left out whole; `left_out` names those of the last
+listing.
+
 ### *class* ir.text_files.TextRecords(records, `*`, texts)
 
 Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 The records made of the files of `texts`, and which of these could not be read.
+
+### ir.text_files.describe_left_out(folders)
+
+How many nested git repositories a build left out.
+
+```pycon
+>>> describe_left_out(["tools/viewer", "old"])
+'2 nested git repositories left out'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.text_files.describe_skipped(failures, `*`, max_named=10)
 
@@ -12566,7 +12603,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 09:20 UTC** from commit e6c8fee on branch master, for **ir 0.1.151** (from pyproject.toml).
+This documentation was built on **2026-12-24 09:26 UTC** from commit 698b6d6 on branch master, for **ir 0.1.151** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12575,9 +12612,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | e6c8feef721c10f8e91ffcf17a61740710030490 |
+| Commit              | 698b6d666b19092b3e01ce9b1f318580da8bcde5 |
 | Branch              | master                                   |
-| Tags at this commit | 0.1.151                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -12586,9 +12623,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51553948714                                                                   |
+| Run          | 51554908777                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | bd6a85e5b87e144c24a70d449d487f4e5e641a69 (in the history of the built commit) |
+| Event commit | 698b6d666b19092b3e01ce9b1f318580da8bcde5 (in the history of the built commit) |
 
 ## Tools
 
@@ -12619,7 +12656,7 @@ Latest release: 0.1.151, the same as the documented version.
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e6c8feef721c10f8e91ffcf17a61740710030490
+git checkout 698b6d666b19092b3e01ce9b1f318580da8bcde5
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

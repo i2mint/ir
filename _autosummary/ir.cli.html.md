@@ -243,7 +243,7 @@ at most two links away (`--types`, `--depth`, `--limit` and `--json` do not
 apply to it). `--audience relay` (or `public`) reads only the corpora open to those
 who will see the result (see `ir visibility`).
 
-### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, repos=None, allow_private=False, visibility=None)
+### ir.cli.register(name, kind, `*`, root=None, pattern=None, records=None, metadata_keys=None, id_key=None, text_key=None, embedder='default', reindex_on=None, every_hours=None, synopsis=False, extra_roots=None, repos=None, allow_private=False, visibility=None, exclude_nested_repos=False)
 
 Register a named corpus. kind: skills | packages | reports | files | records | issues.
 
@@ -257,6 +257,8 @@ For a `files` corpus the same two flags read the front matter of the files (the
 fields between two `---` lines): `--metadata-keys "tags,description=about,url=https://example.org/{name}"`
 keeps a field, a renamed one and one put into a pattern (which cannot hold a comma
 here); `--id-key name` is the field that names a file (default: its path).
+`--exclude-nested-repos` leaves out the git repositories and worktrees inside the
+folder; each run says how many.
 
 An `issues` corpus holds the issues of GitHub repositories, named with `--repos
 acme/app,acme/tool`, and which of them block or are part of which. Its builds ask

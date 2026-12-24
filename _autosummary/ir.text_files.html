@@ -175,6 +175,7 @@ the separator of the system);</p></li>
 under another root is another file. With it, <code class="docutils literal notranslate"><span class="pre">held</span></code> is only for records without a path;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">lost_links</span></code>: <code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">reason}</span></code>, links that cannot be followed. <code class="docutils literal notranslate"><span class="pre">held_paths</span></code> has
 them, and they are reported only when the index holds something of them;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">left_out</span></code>: folders that the corpus is told not to take, which a run counts;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">root</span></code>: the folder that the ids are relative to, unless they are written in the files;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">unlisted_root</span></code>: why the whole folder could not be listed (it is not there, say), or
 <code class="docutils literal notranslate"><span class="pre">None</span></code>. A <code class="docutils literal notranslate"><span class="pre">full</span></code> build then fails if the index holds anything, and is an empty one
@@ -206,7 +207,10 @@ if not.</p></li>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.describe_skipped" title="ir.text_files.describe_skipped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_skipped</span></code></a>(failures, *[, max_named])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.describe_left_out" title="ir.text_files.describe_left_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_left_out</span></code></a>(folders)</p></td>
+<td><p>How many nested git repositories a build left out.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.text_files.describe_skipped" title="ir.text_files.describe_skipped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_skipped</span></code></a>(failures, *[, max_named])</p></td>
 <td><p>How many files and folders were skipped, and the first <code class="docutils literal notranslate"><span class="pre">max_named</span></code> with their reasons.</p></td>
 </tr>
 </tbody>
@@ -217,7 +221,7 @@ if not.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.ReadableTexts" title="ir.text_files.ReadableTexts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ReadableTexts</span></code></a>(files, *, root[, max_unread_share])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">files</span></code>, but <code class="docutils literal notranslate"><span class="pre">items()</span></code> leaves out what cannot be read and notes it in <code class="docutils literal notranslate"><span class="pre">failures</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.text_files.TextFolder" title="ir.text_files.TextFolder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TextFolder</span></code></a>(root, *, keep)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.text_files.TextFolder" title="ir.text_files.TextFolder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TextFolder</span></code></a>(root, *, keep[, exclude_nested_repos])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{path</span> <span class="pre">relative</span> <span class="pre">to</span> <span class="pre">root:</span> <span class="pre">text}</span></code> of the files under <code class="docutils literal notranslate"><span class="pre">root</span></code> that <code class="docutils literal notranslate"><span class="pre">keep</span></code> accepts.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.TextRecords" title="ir.text_files.TextRecords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TextRecords</span></code></a>(records, *, texts)</p></td>
@@ -274,12 +278,15 @@ name still raises its error.</p>
 </dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="ir.text_files.TextFolder">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.text_files.</span></span><span class="sig-name descname"><span class="pre">TextFolder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/text_files.html#TextFolder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.text_files.TextFolder" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.text_files.TextFolder'">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.text_files.</span></span><span class="sig-name descname"><span class="pre">TextFolder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_nested_repos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/text_files.html#TextFolder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.text_files.TextFolder" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.text_files.TextFolder'">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
 <p><code class="docutils literal notranslate"><span class="pre">{path</span> <span class="pre">relative</span> <span class="pre">to</span> <span class="pre">root:</span> <span class="pre">text}</span></code> of the files under <code class="docutils literal notranslate"><span class="pre">root</span></code> that <code class="docutils literal notranslate"><span class="pre">keep</span></code> accepts.</p>
 <p>Files and folders whose name starts with a dot are left out; links are followed. Of the
 last listing, by relative path and with the reason: <code class="docutils literal notranslate"><span class="pre">unlisted</span></code>, the folders it could
 not list (<code class="docutils literal notranslate"><span class="pre">""</span></code> is <code class="docutils literal notranslate"><span class="pre">root</span></code> itself), and <code class="docutils literal notranslate"><span class="pre">lost_links</span></code>, those it could not follow.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">exclude_nested_repos</span></code>, a folder under <code class="docutils literal notranslate"><span class="pre">root</span></code> that holds a <code class="docutils literal notranslate"><span class="pre">.git</span></code> (a folder,
+or the file of a worktree) is left out whole; <code class="docutils literal notranslate"><span class="pre">left_out</span></code> names those of the last
+listing.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -289,6 +296,20 @@ not list (<code class="docutils literal notranslate"><span class="pre">""</span>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
 <p>The records made of the files of <code class="docutils literal notranslate"><span class="pre">texts</span></code>, and which of these could not be read.</p>
 <dl class="field-list simple">
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.text_files.describe_left_out">
+<span class="sig-prename descclassname"><span class="pre">ir.text_files.</span></span><span class="sig-name descname"><span class="pre">describe_left_out</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folders</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/text_files.html#describe_left_out"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.text_files.describe_left_out" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.text_files.describe_left_out'">¶</a></dt>
+<dd><p>How many nested git repositories a build left out.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">describe_left_out</span><span class="p">([</span><span class="s2">"tools/viewer"</span><span class="p">,</span> <span class="s2">"old"</span><span class="p">])</span>
+</span><span id="line-2"><span class="go">'2 nested git repositories left out'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
 </dl>
 </dd></dl>
 <dl class="py function">
@@ -321,6 +342,7 @@ not list (<code class="docutils literal notranslate"><span class="pre">""</span>
 </li>
 <li><a :data-current="activeSection === '#ir.text_files.TextFolder'" class="reference internal" href="#ir.text_files.TextFolder"><code class="docutils literal notranslate"><span class="pre">TextFolder</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.text_files.TextRecords'" class="reference internal" href="#ir.text_files.TextRecords"><code class="docutils literal notranslate"><span class="pre">TextRecords</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.text_files.describe_left_out'" class="reference internal" href="#ir.text_files.describe_left_out"><code class="docutils literal notranslate"><span class="pre">describe_left_out()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.text_files.describe_skipped'" class="reference internal" href="#ir.text_files.describe_skipped"><code class="docutils literal notranslate"><span class="pre">describe_skipped()</span></code></a></li>
 </ul>
 </div>

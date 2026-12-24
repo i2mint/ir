@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-24 09:20 UTC** from commit e6c8fee on branch master, for **ir 0.1.151** (from pyproject.toml).
+This documentation was built on **2026-12-24 09:26 UTC** from commit 698b6d6 on branch master, for **ir 0.1.151** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,9 +9,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | e6c8feef721c10f8e91ffcf17a61740710030490 |
+| Commit              | 698b6d666b19092b3e01ce9b1f318580da8bcde5 |
 | Branch              | master                                   |
-| Tags at this commit | 0.1.151                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/ir             |
 
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51553948714                                                                   |
+| Run          | 51554908777                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | bd6a85e5b87e144c24a70d449d487f4e5e641a69 (in the history of the built commit) |
+| Event commit | 698b6d666b19092b3e01ce9b1f318580da8bcde5 (in the history of the built commit) |
 
 ## Tools
 
@@ -53,7 +53,7 @@ Latest release: 0.1.151, the same as the documented version.
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout e6c8feef721c10f8e91ffcf17a61740710030490
+git checkout 698b6d666b19092b3e01ce9b1f318580da8bcde5
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
