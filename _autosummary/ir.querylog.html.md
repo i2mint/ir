@@ -77,7 +77,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An in-memory log (tests, and callers that only want the records back).
 
-### *class* ir.querylog.MissReport(since_s, window_s, n_searches, failed=list(), chains=list(), feedback=list())
+### *class* ir.querylog.MissReport(since_s, window_s, n_searches, failed=list(), chains=list(), feedback=list(), cut_short=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -88,7 +88,10 @@ What went wrong in the window: each list holds query-log records.
   session) within `window_s` of each other, oldest first, where each search after
   the first follows a miss or shares a word with the one before: the person asked
   again;
-- `feedback`: each explicit feedback record, with its search under `"search"`.
+- `feedback`: each explicit feedback record, with its search under `"search"`;
+- `cut_short`: `{scope: searches}` in which that scope was asked and did not
+  answer within its time budget. Such a search often has hits from its other scopes,
+  so it is not in `failed`, though what was wanted may be in the silent one.
 
 #### *property* n_misses *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 

@@ -127,6 +127,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.word_index.html">ir.word_index</a></li>
 </ul>
 </li>
 </ul>
@@ -281,7 +282,7 @@ the same measuring and says what it would write.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.improve.ImproveReport" title="ir.improve.ImproveReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImproveReport</span></code></a>(verdicts, before, after, row, ...)</p></td>
 <td><p>One run: each miss's verdict, the case-file scores before and after, the metrics row.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.improve.MissBatch" title="ir.improve.MissBatch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MissBatch</span></code></a>(misses[, n_searches, n_zero])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.improve.MissBatch" title="ir.improve.MissBatch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MissBatch</span></code></a>(misses[, n_searches, n_zero, ...])</p></td>
 <td><p>Misses to handle, with the window's search counts when the source knows them.</p></td>
 </tr>
 </tbody>
@@ -317,11 +318,16 @@ the last search’s top hit (the probable answer, unconfirmed).</p>
 </dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="ir.improve.MissBatch">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.improve.</span></span><span class="sig-name descname"><span class="pre">MissBatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">misses</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_searches</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_zero</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/improve.html#MissBatch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.improve.MissBatch" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.improve.MissBatch'">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.improve.</span></span><span class="sig-name descname"><span class="pre">MissBatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">misses</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_searches</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_zero</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cut_short</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/improve.html#MissBatch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.improve.MissBatch" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.improve.MissBatch'">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
 <p>Misses to handle, with the window’s search counts when the source knows them.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ir.improve.MissBatch.cut_short">
+<span class="sig-name descname"><span class="pre">cut_short</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">dict</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">str</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">int</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">]</span></span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.improve.MissBatch.cut_short" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.improve.MissBatch.cut_short'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{scope:</span> <span class="pre">searches}</span></code> in which the scope did not answer within its time budget</p>
+</dd></dl>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="ir.improve.RANKED_LOW">
@@ -506,7 +512,10 @@ it runs.</p>
 <li><a :data-current="activeSection === '#ir.improve.INDEX_GAP'" class="reference internal" href="#ir.improve.INDEX_GAP"><code class="docutils literal notranslate"><span class="pre">INDEX_GAP</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.improve.ImproveReport'" class="reference internal" href="#ir.improve.ImproveReport"><code class="docutils literal notranslate"><span class="pre">ImproveReport</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.improve.Miss'" class="reference internal" href="#ir.improve.Miss"><code class="docutils literal notranslate"><span class="pre">Miss</span></code></a></li>
-<li><a :data-current="activeSection === '#ir.improve.MissBatch'" class="reference internal" href="#ir.improve.MissBatch"><code class="docutils literal notranslate"><span class="pre">MissBatch</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.improve.MissBatch'" class="reference internal" href="#ir.improve.MissBatch"><code class="docutils literal notranslate"><span class="pre">MissBatch</span></code></a><ul>
+<li><a :data-current="activeSection === '#ir.improve.MissBatch.cut_short'" class="reference internal" href="#ir.improve.MissBatch.cut_short"><code class="docutils literal notranslate"><span class="pre">MissBatch.cut_short</span></code></a></li>
+</ul>
+</li>
 <li><a :data-current="activeSection === '#ir.improve.RANKED_LOW'" class="reference internal" href="#ir.improve.RANKED_LOW"><code class="docutils literal notranslate"><span class="pre">RANKED_LOW</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.improve.STALE_ALIAS'" class="reference internal" href="#ir.improve.STALE_ALIAS"><code class="docutils literal notranslate"><span class="pre">STALE_ALIAS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.improve.UNJUDGED'" class="reference internal" href="#ir.improve.UNJUDGED"><code class="docutils literal notranslate"><span class="pre">UNJUDGED</span></code></a></li>
@@ -537,7 +546,7 @@ it runs.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d5a49123"></script>
+<script src="../_static/documentation_options.js?v=e25c1b49"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,0 +1,25 @@
+ir.word\_index
+==============
+
+.. automodule:: ir.word_index
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      FUNCTION_WORDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      answers
+      drop
+      index_path
+      query_expression
+      ranked
+      refresh
+      signature
+      size
+   

@@ -127,6 +127,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.word_index.html">ir.word_index</a></li>
 </ul>
 </li>
 </ul>
@@ -189,6 +190,12 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.</p
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.index.build_registered" title="ir.index.build_registered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_registered</span></code></a>(name, *[, store, prepare])</p></td>
 <td><p><a class="reference internal" href="#ir.index.build" title="ir.index.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a> the registered (or preset) corpus <code class="docutils literal notranslate"><span class="pre">name</span></code>, from what it says now.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.keep_word_index" title="ir.index.keep_word_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keep_word_index</span></code></a>(name, *[, keep])</p></td>
+<td><p>Keep the word (lexical) index of corpus <code class="docutils literal notranslate"><span class="pre">name</span></code> on disk, up to date after each build.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.index.keeps_word_index" title="ir.index.keeps_word_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keeps_word_index</span></code></a>(store)</p></td>
+<td><p>Whether the corpus of <code class="docutils literal notranslate"><span class="pre">store</span></code> keeps its word index on disk (<a class="reference internal" href="#ir.index.keep_word_index" title="ir.index.keep_word_index"><code class="xref py py-func docutils literal notranslate"><span class="pre">keep_word_index()</span></code></a>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.index.open_corpus" title="ir.index.open_corpus"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_corpus</span></code></a>(name, *[, embedder, query_normalize])</p></td>
 <td><p>Reopen a previously built corpus by name.</p></td>
@@ -311,6 +318,40 @@ build that read a repository before it was closed: nothing is there yet to say s
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.index.keep_word_index">
+<span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">keep_word_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/index.html#keep_word_index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.keep_word_index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.keep_word_index'">¶</a></dt>
+<dd><p>Keep the word (lexical) index of corpus <code class="docutils literal notranslate"><span class="pre">name</span></code> on disk, up to date after each build.</p>
+<p>Without it, the first lexical search of every process reads all the corpus’s records
+and indexes them in memory: about 0.4 s per 1000 records, so minutes for a few hundred
+thousand, and a search that waits 30 s for a scope never gets its answer. With it, a
+lexical search asks the file (<a class="reference internal" href="ir.word_index.html#module-ir.word_index" title="ir.word_index"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.word_index</span></code></a>) and reads only what it returns.
+Costs disk: about twice the text, and as much again while a build writes it.</p>
+<p>What changes in the results: words are stemmed (“metrics” finds “metric”), function
+words do not count, and scores are SQLite’s <code class="docutils literal notranslate"><span class="pre">bm25()</span></code>. Records written by other means
+than a build are found after the next one. Searches that are restricted (<code class="docutils literal notranslate"><span class="pre">filter</span></code>,
+<code class="docutils literal notranslate"><span class="pre">surfaces</span></code>, <code class="docutils literal notranslate"><span class="pre">doc_filter</span></code>), that name a <code class="docutils literal notranslate"><span class="pre">lexical</span></code> backend or its options, or that
+have a score floor go on loading the records.</p>
+<p><code class="docutils literal notranslate"><span class="pre">keep=False</span></code> goes back to indexing in memory and deletes the file. Returns what was
+<code class="docutils literal notranslate"><span class="pre">{added,</span> <span class="pre">changed,</span> <span class="pre">removed}</span></code>. The choice is stored with the corpus’s data, so
+registering it again keeps it. Keeping an index there is already compares it with every
+record and checks the file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.index.keeps_word_index">
+<span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">keeps_word_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/index.html#keeps_word_index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.keeps_word_index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.keeps_word_index'">¶</a></dt>
+<dd><p>Whether the corpus of <code class="docutils literal notranslate"><span class="pre">store</span></code> keeps its word index on disk (<a class="reference internal" href="#ir.index.keep_word_index" title="ir.index.keep_word_index"><code class="xref py py-func docutils literal notranslate"><span class="pre">keep_word_index()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.index.open_corpus">
 <span class="sig-prename descclassname"><span class="pre">ir.index.</span></span><span class="sig-name descname"><span class="pre">open_corpus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">embedder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query_normalize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/index.html#open_corpus"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.index.open_corpus" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.index.open_corpus'">¶</a></dt>
 <dd><p>Reopen a previously built corpus by name.</p>
@@ -385,6 +426,8 @@ redacted as it is.</p>
 <li><a :data-current="activeSection === '#ir.index.REUSE_MAX_RECORDS'" class="reference internal" href="#ir.index.REUSE_MAX_RECORDS"><code class="docutils literal notranslate"><span class="pre">REUSE_MAX_RECORDS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.build'" class="reference internal" href="#ir.index.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.build_registered'" class="reference internal" href="#ir.index.build_registered"><code class="docutils literal notranslate"><span class="pre">build_registered()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.index.keep_word_index'" class="reference internal" href="#ir.index.keep_word_index"><code class="docutils literal notranslate"><span class="pre">keep_word_index()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.index.keeps_word_index'" class="reference internal" href="#ir.index.keeps_word_index"><code class="docutils literal notranslate"><span class="pre">keeps_word_index()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus'" class="reference internal" href="#ir.index.open_corpus"><code class="docutils literal notranslate"><span class="pre">open_corpus()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.open_corpus_reused'" class="reference internal" href="#ir.index.open_corpus_reused"><code class="docutils literal notranslate"><span class="pre">open_corpus_reused()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.index.redaction_of'" class="reference internal" href="#ir.index.redaction_of"><code class="docutils literal notranslate"><span class="pre">redaction_of()</span></code></a></li>
@@ -402,7 +445,7 @@ redacted as it is.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d5a49123"></script>
+<script src="../_static/documentation_options.js?v=e25c1b49"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

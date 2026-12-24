@@ -127,6 +127,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.word_index.html">ir.word_index</a></li>
 </ul>
 </li>
 </ul>
@@ -269,6 +270,9 @@
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.cli.visibility" title="ir.cli.visibility"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visibility</span></code></a>([name, level])</p></td>
 <td><p>Show who each corpus is for, or label corpus NAME: owner | relay | public.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.cli.word_index" title="ir.cli.word_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_index</span></code></a>(name, *[, drop])</p></td>
+<td><p>Keep corpus NAME's word index on disk, so a lexical search answers at once.</p></td>
 </tr>
 </tbody>
 </table>
@@ -597,6 +601,16 @@ registered with another definition becomes its owner’s: build it, then label i
 One that awaits a build of its definition is its owner’s until then, and marked so,
 with the files that no build can open it without, if there are any.</p>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.cli.word_index">
+<span class="sig-prename descclassname"><span class="pre">ir.cli.</span></span><span class="sig-name descname"><span class="pre">word_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/cli.html#word_index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.cli.word_index" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.cli.word_index'">¶</a></dt>
+<dd><p>Keep corpus NAME’s word index on disk, so a lexical search answers at once.</p>
+<p>For a corpus of many thousand records: without it, every new process reads them all
+before its first lexical search (minutes for a few hundred thousand), and <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">find</span></code>
+reports the scope as not searched. Built once here, then brought up to date at the end
+of each build. Takes disk: about twice the corpus’s text. <code class="docutils literal notranslate"><span class="pre">--drop</span></code> deletes it
+and goes back to indexing in memory. See <a class="reference internal" href="ir.html#ir.keep_word_index" title="ir.keep_word_index"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.keep_word_index()</span></code></a>.</p>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -627,6 +641,7 @@ with the files that no build can open it without, if there are any.</p>
 <li><a :data-current="activeSection === '#ir.cli.synonyms_add'" class="reference internal" href="#ir.cli.synonyms_add"><code class="docutils literal notranslate"><span class="pre">synonyms_add()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.synonyms_replay'" class="reference internal" href="#ir.cli.synonyms_replay"><code class="docutils literal notranslate"><span class="pre">synonyms_replay()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.cli.visibility'" class="reference internal" href="#ir.cli.visibility"><code class="docutils literal notranslate"><span class="pre">visibility()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.cli.word_index'" class="reference internal" href="#ir.cli.word_index"><code class="docutils literal notranslate"><span class="pre">word_index()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -640,7 +655,7 @@ with the files that no build can open it without, if there are any.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d5a49123"></script>
+<script src="../_static/documentation_options.js?v=e25c1b49"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

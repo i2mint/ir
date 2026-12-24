@@ -63,6 +63,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms_add`](#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
 | [`visibility`](#ir.cli.visibility)([name, level])                          | Show who each corpus is for, or label corpus NAME: owner | relay | public.            |
+| [`word_index`](#ir.cli.word_index)(name, \*[, drop])                       | Keep corpus NAME's word index on disk, so a lexical search answers at once.           |
 
 ### ir.cli.audit(name=None, `*`, depth=2)
 
@@ -392,3 +393,13 @@ counts too, and the strictest holds. A corpus with a label of its own that is
 registered with another definition becomes its owner’s: build it, then label it.
 One that awaits a build of its definition is its owner’s until then, and marked so,
 with the files that no build can open it without, if there are any.
+
+### ir.cli.word_index(name, `*`, drop=False)
+
+Keep corpus NAME’s word index on disk, so a lexical search answers at once.
+
+For a corpus of many thousand records: without it, every new process reads them all
+before its first lexical search (minutes for a few hundred thousand), and `ir find`
+reports the scope as not searched. Built once here, then brought up to date at the end
+of each build. Takes disk: about twice the corpus’s text. `--drop` deletes it
+and goes back to indexing in memory. See [`ir.keep_word_index()`](ir.html.md#ir.keep_word_index).

@@ -17,6 +17,7 @@
       thin_description_predicate
       make_llm_synthesizer
       build
+      keep_word_index
       open_corpus
       reports_coverage
       search
@@ -139,3 +140,4 @@
    tiers
    tools
    visibility
+   word_index

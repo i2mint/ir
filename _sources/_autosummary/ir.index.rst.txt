@@ -17,6 +17,8 @@ ir.index
    
       build
       build_registered
+      keep_word_index
+      keeps_word_index
       open_corpus
       open_corpus_reused
       redaction_of

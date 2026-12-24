@@ -127,6 +127,7 @@
 <li class="toctree-l3"><a class="reference internal" href="ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ir.visibility.html">ir.visibility</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ir.word_index.html">ir.word_index</a></li>
 </ul>
 </li>
 </ul>
@@ -325,6 +326,26 @@ the corpus’s build identity, so it must never clobber it.</p>
 <dd><p>The directory for derived on-disk indexes (<code class="docutils literal notranslate"><span class="pre">None</span></code> for an in-memory store).</p>
 </dd></dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="ir.store.CorpusStore.is_empty">
+<span class="sig-name descname"><span class="pre">is_empty</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.is_empty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.is_empty" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.is_empty'">¶</a></dt>
+<dd><p>Whether no record is stored, without counting them (a listing per search).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="ir.store.CorpusStore.is_only_writer">
+<span class="sig-name descname"><span class="pre">is_only_writer</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.is_only_writer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.is_only_writer" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.is_only_writer'">¶</a></dt>
+<dd><p>Whether every record written since <a class="reference internal" href="#ir.store.CorpusStore.watch_writes" title="ir.store.CorpusStore.watch_writes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">watch_writes()</span></code></a> was written through this store.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
 <dt class="sig sig-object py" id="ir.store.CorpusStore.ledger_items">
 <span class="sig-name descname"><span class="pre">ledger_items</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.ledger_items"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.ledger_items" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.ledger_items'">¶</a></dt>
 <dd><p>Iterate <code class="docutils literal notranslate"><span class="pre">(key,</span> <span class="pre">entry)</span></code> ledger pairs (the ledger may be mutated while iterating).</p>
@@ -496,6 +517,16 @@ string with no path separator (the real modes — <code class="docutils literal 
 </dl>
 </dd></dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="ir.store.CorpusStore.watch_writes">
+<span class="sig-name descname"><span class="pre">watch_writes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.watch_writes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.watch_writes" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.watch_writes'">¶</a></dt>
+<dd><p>The write stamp now; <a class="reference internal" href="#ir.store.CorpusStore.is_only_writer" title="ir.store.CorpusStore.is_only_writer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">is_only_writer()</span></code></a> then says whether another wrote since.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
 <dt class="sig sig-object py" id="ir.store.CorpusStore.write_stamp">
 <span class="sig-name descname"><span class="pre">write_stamp</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.write_stamp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.store.CorpusStore.write_stamp" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.store.CorpusStore.write_stamp'">¶</a></dt>
 <dd><p>A token that changes on every record write, by any process.</p>
@@ -524,6 +555,8 @@ string with no path separator (the real modes — <code class="docutils literal 
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.get_record'" class="reference internal" href="#ir.store.CorpusStore.get_record"><code class="docutils literal notranslate"><span class="pre">CorpusStore.get_record()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.get_search_defaults'" class="reference internal" href="#ir.store.CorpusStore.get_search_defaults"><code class="docutils literal notranslate"><span class="pre">CorpusStore.get_search_defaults()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.index_dir'" class="reference internal" href="#ir.store.CorpusStore.index_dir"><code class="docutils literal notranslate"><span class="pre">CorpusStore.index_dir</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.store.CorpusStore.is_empty'" class="reference internal" href="#ir.store.CorpusStore.is_empty"><code class="docutils literal notranslate"><span class="pre">CorpusStore.is_empty()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.store.CorpusStore.is_only_writer'" class="reference internal" href="#ir.store.CorpusStore.is_only_writer"><code class="docutils literal notranslate"><span class="pre">CorpusStore.is_only_writer()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.ledger_items'" class="reference internal" href="#ir.store.CorpusStore.ledger_items"><code class="docutils literal notranslate"><span class="pre">CorpusStore.ledger_items()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.link_items'" class="reference internal" href="#ir.store.CorpusStore.link_items"><code class="docutils literal notranslate"><span class="pre">CorpusStore.link_items()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.local'" class="reference internal" href="#ir.store.CorpusStore.local"><code class="docutils literal notranslate"><span class="pre">CorpusStore.local()</span></code></a></li>
@@ -538,6 +571,7 @@ string with no path separator (the real modes — <code class="docutils literal 
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.set_links'" class="reference internal" href="#ir.store.CorpusStore.set_links"><code class="docutils literal notranslate"><span class="pre">CorpusStore.set_links()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.set_maintenance_state'" class="reference internal" href="#ir.store.CorpusStore.set_maintenance_state"><code class="docutils literal notranslate"><span class="pre">CorpusStore.set_maintenance_state()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.set_search_defaults'" class="reference internal" href="#ir.store.CorpusStore.set_search_defaults"><code class="docutils literal notranslate"><span class="pre">CorpusStore.set_search_defaults()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.store.CorpusStore.watch_writes'" class="reference internal" href="#ir.store.CorpusStore.watch_writes"><code class="docutils literal notranslate"><span class="pre">CorpusStore.watch_writes()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.store.CorpusStore.write_stamp'" class="reference internal" href="#ir.store.CorpusStore.write_stamp"><code class="docutils literal notranslate"><span class="pre">CorpusStore.write_stamp()</span></code></a></li>
 </ul>
 </li>
@@ -554,7 +588,7 @@ string with no path separator (the real modes — <code class="docutils literal 
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d5a49123"></script>
+<script src="../_static/documentation_options.js?v=e25c1b49"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

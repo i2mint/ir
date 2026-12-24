@@ -50,6 +50,7 @@ the reviewing search subagent shipped under `.claude/`.
 | `thin_description_predicate`(artifact)                                                              | Ready-made gate: synthesize only for packages with an empty / short description.                                                                |
 | [`make_llm_synthesizer`](#ir.make_llm_synthesizer)(\*[, summarize, prompt, ...]) | An LLM-backed `Synthesizer` ([`Artifact`](ir.base.html.md#ir.base.Artifact) → synopsis).                            |
 | [`build`](#ir.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.Corpus).                                          |
+| [`keep_word_index`](#ir.keep_word_index)(name, \*[, keep])                  | Keep the word (lexical) index of corpus `name` on disk, up to date after each build.                                                            |
 | [`open_corpus`](#ir.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                                       |
 | [`reports_coverage`](#ir.reports_coverage)([name, projects_root, ...])       | Diff the reports docs tree on disk against the built `name` corpus.                                                                             |
 | [`search`](#ir.search)(corpus, query, \*[, audience])              | Search a [`Corpus`](ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).                         |
@@ -637,6 +638,20 @@ Travels with the data (see [`ir.search_defaults`](ir.search_defaults.html.md#mod
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
 
+#### is_empty()
+
+Whether no record is stored, without counting them (a listing per search).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### is_only_writer()
+
+Whether every record written since [`watch_writes()`](#ir.CorpusStore.watch_writes) was written through this store.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).
@@ -772,6 +787,13 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### watch_writes()
+
+The write stamp now; [`is_only_writer()`](#ir.CorpusStore.is_only_writer) then says whether another wrote since.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### write_stamp()
 
@@ -1819,6 +1841,30 @@ value, scores 0. A line that is not a JSON object scores `other_lines`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
+### ir.keep_word_index(name, `*`, keep=True)
+
+Keep the word (lexical) index of corpus `name` on disk, up to date after each build.
+
+Without it, the first lexical search of every process reads all the corpus’s records
+and indexes them in memory: about 0.4 s per 1000 records, so minutes for a few hundred
+thousand, and a search that waits 30 s for a scope never gets its answer. With it, a
+lexical search asks the file ([`ir.word_index`](ir.word_index.html.md#module-ir.word_index)) and reads only what it returns.
+Costs disk: about twice the text, and as much again while a build writes it.
+
+What changes in the results: words are stemmed (“metrics” finds “metric”), function
+words do not count, and scores are SQLite’s `bm25()`. Records written by other means
+than a build are found after the next one. Searches that are restricted (`filter`,
+`surfaces`, `doc_filter`), that name a `lexical` backend or its options, or that
+have a score floor go on loading the records.
+
+`keep=False` goes back to indexing in memory and deletes the file. Returns what was
+`{added, changed, removed}`. The choice is stored with the corpus’s data, so
+registering it again keeps it. Keeping an index there is already compares it with every
+record and checks the file.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### ir.lexical_miss(hits, `*`, required=(), candidates=None)
 
 Miss signals for the committed `hits`; `{"miss": bool, ...}`.
@@ -2460,3 +2506,4 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`tiers`](ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](ir.find.html.md#ir.find.find). |
 | [`tools`](ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
 | [`visibility`](ir.visibility.html.md#module-ir.visibility)           | Who may see a corpus, and which corpora an audience may search (issue #215).                                                 |
+| [`word_index`](ir.word_index.html.md#module-ir.word_index)           | A corpus's word index, kept on disk: a lexical search that loads no other record.                                            |

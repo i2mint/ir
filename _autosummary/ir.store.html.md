@@ -135,6 +135,20 @@ Travels with the data (see [`ir.search_defaults`](ir.search_defaults.html.md#mod
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
 
+#### is_empty()
+
+Whether no record is stored, without counting them (a listing per search).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### is_only_writer()
+
+Whether every record written since [`watch_writes()`](#ir.store.CorpusStore.watch_writes) was written through this store.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).
@@ -270,6 +284,13 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### watch_writes()
+
+The write stamp now; [`is_only_writer()`](#ir.store.CorpusStore.is_only_writer) then says whether another wrote since.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### write_stamp()
 

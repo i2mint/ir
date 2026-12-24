@@ -82,7 +82,7 @@ the same measuring and says what it would write.
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`Verdict`](#ir.improve.Verdict)(miss, kind[, rank, rank_after, ...])     | What a replay found for one miss, and what was done about it.                         |
 | [`ImproveReport`](#ir.improve.ImproveReport)(verdicts, before, after, row, ...) | One run: each miss's verdict, the case-file scores before and after, the metrics row. |
-| [`MissBatch`](#ir.improve.MissBatch)(misses[, n_searches, n_zero])          | Misses to handle, with the window's search counts when the source knows them.         |
+| [`MissBatch`](#ir.improve.MissBatch)(misses[, n_searches, n_zero, ...])     | Misses to handle, with the window's search counts when the source knows them.         |
 
 ### ir.improve.FIXED *= 'fixed'*
 
@@ -108,11 +108,15 @@ One search that missed: what was asked, and what was wanted when someone said.
 the one thing wanted (aliases), empty when nobody said. `likely`: for a chain,
 the last search’s top hit (the probable answer, unconfirmed).
 
-### *class* ir.improve.MissBatch(misses, n_searches=None, n_zero=0)
+### *class* ir.improve.MissBatch(misses, n_searches=None, n_zero=0, cut_short=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Misses to handle, with the window’s search counts when the source knows them.
+
+#### cut_short *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]*
+
+`{scope: searches}` in which the scope did not answer within its time budget
 
 ### ir.improve.RANKED_LOW *= 'ranked_low'*
 

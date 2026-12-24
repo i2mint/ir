@@ -23,13 +23,15 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 ### Functions
 
-| [`build`](#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).                    |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| [`build_registered`](#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](#ir.index.build) the registered (or preset) corpus `name`, from what it says now. |
-| [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
-| [`open_corpus_reused`](#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
-| [`redaction_of`](#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
-| [`withdraw`](#ir.index.withdraw)(name)                                     | Take back that the index of `name` is what its definition says, until it is built again.                                  |
+| [`build`](#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).                           |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`build_registered`](#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](#ir.index.build) the registered (or preset) corpus `name`, from what it says now.        |
+| [`keep_word_index`](#ir.index.keep_word_index)(name, \*[, keep])                  | Keep the word (lexical) index of corpus `name` on disk, up to date after each build.                                             |
+| [`keeps_word_index`](#ir.index.keeps_word_index)(store)                            | Whether the corpus of `store` keeps its word index on disk ([`keep_word_index()`](#ir.index.keep_word_index)). |
+| [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                        |
+| [`open_corpus_reused`](#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](#ir.index.open_corpus), but the same object while the stored corpus is unchanged.        |
+| [`redaction_of`](#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                                     |
+| [`withdraw`](#ir.index.withdraw)(name)                                     | Take back that the index of `name` is what its definition says, until it is built again.                                         |
 
 ### Classes
 
@@ -124,6 +126,37 @@ build that read a repository before it was closed: nothing is there yet to say s
 
 * **Return type:**
   [`Corpus`](#ir.index.Corpus)
+
+### ir.index.keep_word_index(name, `*`, keep=True)
+
+Keep the word (lexical) index of corpus `name` on disk, up to date after each build.
+
+Without it, the first lexical search of every process reads all the corpus’s records
+and indexes them in memory: about 0.4 s per 1000 records, so minutes for a few hundred
+thousand, and a search that waits 30 s for a scope never gets its answer. With it, a
+lexical search asks the file ([`ir.word_index`](ir.word_index.html.md#module-ir.word_index)) and reads only what it returns.
+Costs disk: about twice the text, and as much again while a build writes it.
+
+What changes in the results: words are stemmed (“metrics” finds “metric”), function
+words do not count, and scores are SQLite’s `bm25()`. Records written by other means
+than a build are found after the next one. Searches that are restricted (`filter`,
+`surfaces`, `doc_filter`), that name a `lexical` backend or its options, or that
+have a score floor go on loading the records.
+
+`keep=False` goes back to indexing in memory and deletes the file. Returns what was
+`{added, changed, removed}`. The choice is stored with the corpus’s data, so
+registering it again keeps it. Keeping an index there is already compares it with every
+record and checks the file.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.index.keeps_word_index(store)
+
+Whether the corpus of `store` keeps its word index on disk ([`keep_word_index()`](#ir.index.keep_word_index)).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.index.open_corpus(name, `*`, embedder=None, query_normalize=None)
 

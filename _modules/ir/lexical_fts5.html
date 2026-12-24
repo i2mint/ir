@@ -157,6 +157,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.visibility.html">ir.visibility</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.word_index.html">ir.word_index</a></li>
 </ul>
 </li>
 </ul>
@@ -588,44 +589,50 @@
 </span><span id="line-367">    <span class="k">return</span> <span class="p">[(</span><span class="n">ids</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">score</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">]</span>
 </span><span id="line-368">
 </span><span id="line-369">
+</span><span id="line-370"><span class="k">def</span><span class="w"> </span><span class="nf">_ranked</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">expr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">fetch</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+</span><span id="line-371"><span class="w">    </span><span class="sd">"""The best ``fetch`` ``(record_id, score)`` of the whole index for ``expr``."""</span>
+</span><span id="line-372">    <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="line-373">        <span class="sa">f</span><span class="s2">"SELECT rec.record_id, CAST(printf('</span><span class="si">{</span><span class="n">_SCORE</span><span class="si">}</span><span class="s2">', bm25(fts)) AS REAL) AS s "</span>
+</span><span id="line-374">        <span class="s2">"FROM fts JOIN rec ON rec.rowid=fts.rowid "</span>
+</span><span id="line-375">        <span class="s2">"WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?"</span><span class="p">,</span>
+</span><span id="line-376">        <span class="p">(</span><span class="n">expr</span><span class="p">,</span> <span class="n">fetch</span><span class="p">),</span>
+</span><span id="line-377">    <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+</span><span id="line-378">    <span class="k">return</span> <span class="p">[(</span><span class="n">rid</span><span class="p">,</span> <span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
+</span><span id="line-379">
+</span><span id="line-380">
 <div class="viewcode-block" id="fts5_backend">
 <a class="viewcode-back" href="../../_autosummary/ir.lexical_fts5.html#ir.lexical_fts5.fts5_backend">[docs]</a>
-</span><span id="line-370"><span class="k">def</span><span class="w"> </span><span class="nf">fts5_backend</span><span class="p">(</span>
-</span><span id="line-371">    <span class="n">corpus</span><span class="p">,</span>
-</span><span id="line-372">    <span class="n">ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span id="line-373">    <span class="n">metas</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-</span><span id="line-374">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
-</span><span id="line-375">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-376">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-377">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="line-378">    <span class="n">cache_key</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-379">    <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-380"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
-</span><span id="line-381"><span class="w">    </span><span class="sd">"""A :data:`ir.retrieve.LexicalBackend` over the persisted FTS5 index."""</span>
-</span><span id="line-382">    <span class="n">opts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">options</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-383">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">opts</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="s2">"match"</span><span class="p">}</span>
-</span><span id="line-384">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span id="line-385">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown fts5 options </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; use prefix, match"</span><span class="p">)</span>
-</span><span id="line-386">    <span class="n">prefix</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
-</span><span id="line-387">    <span class="n">expr</span> <span class="o">=</span> <span class="n">match_expression</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"match"</span><span class="p">,</span> <span class="s2">"any"</span><span class="p">))</span>
-</span><span id="line-388">    <span class="k">if</span> <span class="n">expr</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-389">        <span class="k">return</span> <span class="p">[]</span>
-</span><span id="line-390">    <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">_index_for</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
-</span><span id="line-391">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-</span><span id="line-392">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span id="line-393">            <span class="n">among</span> <span class="o">=</span> <span class="p">[</span><span class="n">ids</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
-</span><span id="line-394">            <span class="k">return</span> <span class="n">_ranked_among</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">expr</span><span class="p">,</span> <span class="n">_phrases</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">),</span> <span class="n">among</span><span class="p">)[</span>
-</span><span id="line-395">                <span class="p">:</span><span class="n">fetch</span>
-</span><span id="line-396">            <span class="p">]</span>
-</span><span id="line-397">    <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span id="line-398">        <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="line-399">            <span class="sa">f</span><span class="s2">"SELECT rec.record_id, CAST(printf('</span><span class="si">{</span><span class="n">_SCORE</span><span class="si">}</span><span class="s2">', bm25(fts)) AS REAL) AS s "</span>
-</span><span id="line-400">            <span class="s2">"FROM fts JOIN rec ON rec.rowid=fts.rowid "</span>
-</span><span id="line-401">            <span class="s2">"WHERE fts MATCH ? ORDER BY s, fts.rowid LIMIT ?"</span><span class="p">,</span>
-</span><span id="line-402">            <span class="p">(</span><span class="n">expr</span><span class="p">,</span> <span class="n">fetch</span><span class="p">),</span>
-</span><span id="line-403">        <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-</span><span id="line-404">    <span class="n">current</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>  <span class="c1"># never trust the file to equal `ids`</span>
-</span><span id="line-405">    <span class="k">return</span> <span class="p">[(</span><span class="n">rid</span><span class="p">,</span> <span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">current</span><span class="p">]</span></div>
+</span><span id="line-381"><span class="k">def</span><span class="w"> </span><span class="nf">fts5_backend</span><span class="p">(</span>
+</span><span id="line-382">    <span class="n">corpus</span><span class="p">,</span>
+</span><span id="line-383">    <span class="n">ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span id="line-384">    <span class="n">metas</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
+</span><span id="line-385">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+</span><span id="line-386">    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-387">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-388">    <span class="n">fetch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-389">    <span class="n">cache_key</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-390">    <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-391"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+</span><span id="line-392"><span class="w">    </span><span class="sd">"""A :data:`ir.retrieve.LexicalBackend` over the persisted FTS5 index."""</span>
+</span><span id="line-393">    <span class="n">opts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">options</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-394">    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">opts</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="s2">"match"</span><span class="p">}</span>
+</span><span id="line-395">    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span id="line-396">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown fts5 options </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">; use prefix, match"</span><span class="p">)</span>
+</span><span id="line-397">    <span class="n">prefix</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prefix"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span id="line-398">    <span class="n">expr</span> <span class="o">=</span> <span class="n">match_expression</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="n">opts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"match"</span><span class="p">,</span> <span class="s2">"any"</span><span class="p">))</span>
+</span><span id="line-399">    <span class="k">if</span> <span class="n">expr</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-400">        <span class="k">return</span> <span class="p">[]</span>
+</span><span id="line-401">    <span class="n">db</span><span class="p">,</span> <span class="n">lock</span> <span class="o">=</span> <span class="n">_index_for</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">metas</span><span class="p">)</span>
+</span><span id="line-402">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
+</span><span id="line-403">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span id="line-404">            <span class="n">among</span> <span class="o">=</span> <span class="p">[</span><span class="n">ids</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">]</span>
+</span><span id="line-405">            <span class="k">return</span> <span class="n">_ranked_among</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">expr</span><span class="p">,</span> <span class="n">_phrases</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">prefix</span><span class="o">=</span><span class="n">prefix</span><span class="p">),</span> <span class="n">among</span><span class="p">)[</span>
+</span><span id="line-406">                <span class="p">:</span><span class="n">fetch</span>
+</span><span id="line-407">            <span class="p">]</span>
+</span><span id="line-408">    <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span id="line-409">        <span class="n">ranked</span> <span class="o">=</span> <span class="n">_ranked</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">expr</span><span class="p">,</span> <span class="n">fetch</span><span class="p">)</span>
+</span><span id="line-410">    <span class="n">current</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>  <span class="c1"># never trust the file to equal `ids`</span>
+</span><span id="line-411">    <span class="k">return</span> <span class="p">[(</span><span class="n">rid</span><span class="p">,</span> <span class="n">score</span><span class="p">)</span> <span class="k">for</span> <span class="n">rid</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">ranked</span> <span class="k">if</span> <span class="n">rid</span> <span class="ow">in</span> <span class="n">current</span><span class="p">]</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -640,7 +647,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=d5a49123"></script>
+    <script src="../../_static/documentation_options.js?v=e25c1b49"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

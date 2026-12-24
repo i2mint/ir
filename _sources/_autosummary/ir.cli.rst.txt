@@ -34,4 +34,5 @@ ir.cli
       synonyms_add
       synonyms_replay
       visibility
+      word_index
    

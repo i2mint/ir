@@ -157,6 +157,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.tiers.html">ir.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.tools.html">ir.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.visibility.html">ir.visibility</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/ir.word_index.html">ir.word_index</a></li>
 </ul>
 </li>
 </ul>
@@ -1633,34 +1634,56 @@
 
 </span><span id="line-1347">
 </span><span id="line-1348">
-</span><span id="line-1349"><span class="n">COMMANDS</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-1350">    <span class="n">ls</span><span class="p">,</span>
-</span><span id="line-1351">    <span class="n">register</span><span class="p">,</span>
-</span><span id="line-1352">    <span class="n">visibility</span><span class="p">,</span>
-</span><span id="line-1353">    <span class="n">build</span><span class="p">,</span>
-</span><span id="line-1354">    <span class="n">search</span><span class="p">,</span>
-</span><span id="line-1355">    <span class="n">discover</span><span class="p">,</span>
-</span><span id="line-1356">    <span class="n">coverage</span><span class="p">,</span>
-</span><span id="line-1357">    <span class="n">audit</span><span class="p">,</span>
-</span><span id="line-1358">    <span class="n">info</span><span class="p">,</span>
-</span><span id="line-1359">    <span class="n">maintain</span><span class="p">,</span>
-</span><span id="line-1360">    <span class="n">schedule</span><span class="p">,</span>
-</span><span id="line-1361">    <span class="n">rm</span><span class="p">,</span>
-</span><span id="line-1362">    <span class="nb">eval</span><span class="p">,</span>
-</span><span id="line-1363">    <span class="n">eval_gen</span><span class="p">,</span>
-</span><span id="line-1364">    <span class="n">eval_select</span><span class="p">,</span>
-</span><span id="line-1365">    <span class="n">sweep_select</span><span class="p">,</span>
-</span><span id="line-1366">    <span class="n">calibrate_min_score</span><span class="p">,</span>
-</span><span id="line-1367">    <span class="n">synonyms</span><span class="p">,</span>
-</span><span id="line-1368">    <span class="n">synonyms_add</span><span class="p">,</span>
-</span><span id="line-1369">    <span class="n">synonyms_replay</span><span class="p">,</span>
-</span><span id="line-1370">    <span class="n">find</span><span class="p">,</span>
-</span><span id="line-1371">    <span class="n">neighbors</span><span class="p">,</span>
-</span><span id="line-1372">    <span class="n">related</span><span class="p">,</span>
-</span><span id="line-1373">    <span class="n">feedback</span><span class="p">,</span>
-</span><span id="line-1374">    <span class="n">misses</span><span class="p">,</span>
-</span><span id="line-1375">    <span class="n">improve</span><span class="p">,</span>
-</span><span id="line-1376"><span class="p">]</span>
+<div class="viewcode-block" id="word_index">
+<a class="viewcode-back" href="../../_autosummary/ir.cli.html#ir.cli.word_index">[docs]</a>
+</span><span id="line-1349"><span class="k">def</span><span class="w"> </span><span class="nf">word_index</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+</span><span id="line-1350"><span class="w">    </span><span class="sd">"""Keep corpus NAME's word index on disk, so a lexical search answers at once.</span>
+</span><span id="line-1351">
+</span><span id="line-1352"><span class="sd">    For a corpus of many thousand records: without it, every new process reads them all</span>
+</span><span id="line-1353"><span class="sd">    before its first lexical search (minutes for a few hundred thousand), and ``ir find``</span>
+</span><span id="line-1354"><span class="sd">    reports the scope as not searched. Built once here, then brought up to date at the end</span>
+</span><span id="line-1355"><span class="sd">    of each build. Takes disk: about twice the corpus's text. ``--drop`` deletes it</span>
+</span><span id="line-1356"><span class="sd">    and goes back to indexing in memory. See :func:`ir.keep_word_index`.</span>
+</span><span id="line-1357"><span class="sd">    """</span>
+</span><span id="line-1358">    <span class="kn">from</span><span class="w"> </span><span class="nn">.index</span><span class="w"> </span><span class="kn">import</span> <span class="n">keep_word_index</span>
+</span><span id="line-1359">
+</span><span id="line-1360">    <span class="n">done</span> <span class="o">=</span> <span class="n">keep_word_index</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">keep</span><span class="o">=</span><span class="ow">not</span> <span class="n">drop</span><span class="p">)</span>
+</span><span id="line-1361">    <span class="k">if</span> <span class="n">drop</span><span class="p">:</span>
+</span><span id="line-1362">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: the word index is deleted"</span>
+</span><span id="line-1363">    <span class="n">counts</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">what</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">done</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">n</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"no change"</span>
+</span><span id="line-1364">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: the word index is kept on disk (</span><span class="si">{</span><span class="n">counts</span><span class="si">}</span><span class="s2">)"</span></div>
+
+</span><span id="line-1365">
+</span><span id="line-1366">
+</span><span id="line-1367"><span class="n">COMMANDS</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-1368">    <span class="n">ls</span><span class="p">,</span>
+</span><span id="line-1369">    <span class="n">register</span><span class="p">,</span>
+</span><span id="line-1370">    <span class="n">visibility</span><span class="p">,</span>
+</span><span id="line-1371">    <span class="n">build</span><span class="p">,</span>
+</span><span id="line-1372">    <span class="n">word_index</span><span class="p">,</span>
+</span><span id="line-1373">    <span class="n">search</span><span class="p">,</span>
+</span><span id="line-1374">    <span class="n">discover</span><span class="p">,</span>
+</span><span id="line-1375">    <span class="n">coverage</span><span class="p">,</span>
+</span><span id="line-1376">    <span class="n">audit</span><span class="p">,</span>
+</span><span id="line-1377">    <span class="n">info</span><span class="p">,</span>
+</span><span id="line-1378">    <span class="n">maintain</span><span class="p">,</span>
+</span><span id="line-1379">    <span class="n">schedule</span><span class="p">,</span>
+</span><span id="line-1380">    <span class="n">rm</span><span class="p">,</span>
+</span><span id="line-1381">    <span class="nb">eval</span><span class="p">,</span>
+</span><span id="line-1382">    <span class="n">eval_gen</span><span class="p">,</span>
+</span><span id="line-1383">    <span class="n">eval_select</span><span class="p">,</span>
+</span><span id="line-1384">    <span class="n">sweep_select</span><span class="p">,</span>
+</span><span id="line-1385">    <span class="n">calibrate_min_score</span><span class="p">,</span>
+</span><span id="line-1386">    <span class="n">synonyms</span><span class="p">,</span>
+</span><span id="line-1387">    <span class="n">synonyms_add</span><span class="p">,</span>
+</span><span id="line-1388">    <span class="n">synonyms_replay</span><span class="p">,</span>
+</span><span id="line-1389">    <span class="n">find</span><span class="p">,</span>
+</span><span id="line-1390">    <span class="n">neighbors</span><span class="p">,</span>
+</span><span id="line-1391">    <span class="n">related</span><span class="p">,</span>
+</span><span id="line-1392">    <span class="n">feedback</span><span class="p">,</span>
+</span><span id="line-1393">    <span class="n">misses</span><span class="p">,</span>
+</span><span id="line-1394">    <span class="n">improve</span><span class="p">,</span>
+</span><span id="line-1395"><span class="p">]</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -1674,7 +1697,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=d5a49123"></script>
+    <script src="../../_static/documentation_options.js?v=e25c1b49"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

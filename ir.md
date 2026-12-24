@@ -1,4 +1,4 @@
-> built 2026-12-24 09:26 UTC from 698b6d6 (master) · ir 0.1.151. Details: build_info.json
+> built 2026-12-24 13:56 UTC from cc9eec6 (master) · ir 0.1.152. Details: build_info.json
 
 # index.html.md
 
@@ -377,7 +377,8 @@ ir eval find shipped                                   # MRR / recall@k on a fin
 ```
 
 - **Scopes** map a word to corpora. Shipped: `repos` (`gh_repos`, filled by [ghir](https://github.com/i2mint/ghir)), `packages`, `skills` (`skills`, `agents`), and, ranked lexically because they are large, `research` (`reports`, `agent_work`) and `sessions` (`session_synopses`). A bare `ir find` searches `repos`, `packages` and `skills`; ask for the others by name. `all` means every defined scope (a built corpus that no scope names is not searched). `~/.config/ir/scopes.toml` (or `$IR_SCOPES`) adds or replaces scopes, gives a scope its own ranking `mode` (e.g. `lexical`, which needs no model and answers in about a second where hybrid first loads one; corpora in different modes are rank-fused), and sets `default = [...]`, the scopes a bare `ir find` searches. A scope whose corpora are not built here is skipped and named, never an error; one whose store cannot be opened is reported as broken.
-- **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is named in the output and the log, not waited on.
+- **Answers in seconds**: scopes are searched in parallel, each within a time budget (`--budget`, a scope’s `budget_s`, default 30 s; `0` for no limit). A scope over budget is not waited on: the first line of the answer says it was not searched, and `ir improve` counts how often that happens.
+- **Large corpora keep their word index**: `ir word-index NAME` writes it to disk once and every build then keeps it current. Without it, each process reads all the records before its first lexical search, which for a few hundred thousand takes minutes, so the scope is cut off every time; with it, a lexical search reads the index and the records it shows (497,000 records: from about four minutes to about a second). It takes about twice the text on disk, and as much again while a build writes it. Words are stemmed (“metrics” finds “metric”) and function words (“how do I…”) do not count. A restricted search (a filter, `--audience` with an exclude file) and one with a score floor still load the records. `--drop` removes it.
 - **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
 - **Searches only what an audience may see, when told who it is**: `ir find --audience relay` (an assistant that may pass on what it finds) or `public` leaves out every corpus not open to that audience. Label a corpus with `ir visibility NAME relay`, or a scope with `visibility = "relay"` in `scopes.toml`; the strictest label holds, and an unlabelled or unregistered corpus is its owner’s, as is one with a label of its own that was registered with another definition since. The result says how many corpora were left out, not which. Without `--audience` everything is searched, as before. The label is per corpus, not per item. `ir related` and `ir neighbors` take `--audience` too and leave out the same corpora; `ir search` and `ir discover`, which name their corpus, refuse one that is not open. What they show then comes from the index, never from a file as it is now, and links are followed only between things in open corpora; `ir ls`, `ir info` and `ir audit` name every corpus and are for you alone.
 - **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
@@ -500,6 +501,7 @@ the reviewing search subagent shipped under `.claude/`.
 | `thin_description_predicate`(artifact)                                                              | Ready-made gate: synthesize only for packages with an empty / short description.                                                                |
 | [`make_llm_synthesizer`](_autosummary/ir.html.md#ir.make_llm_synthesizer)(\*[, summarize, prompt, ...]) | An LLM-backed `Synthesizer` ([`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact) → synopsis).                            |
 | [`build`](_autosummary/ir.html.md#ir.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.html.md#ir.Corpus).                                          |
+| [`keep_word_index`](_autosummary/ir.html.md#ir.keep_word_index)(name, \*[, keep])                  | Keep the word (lexical) index of corpus `name` on disk, up to date after each build.                                                            |
 | [`open_corpus`](_autosummary/ir.html.md#ir.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                                       |
 | [`reports_coverage`](_autosummary/ir.html.md#ir.reports_coverage)([name, projects_root, ...])       | Diff the reports docs tree on disk against the built `name` corpus.                                                                             |
 | [`search`](_autosummary/ir.html.md#ir.search)(corpus, query, \*[, audience])              | Search a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus) (or a corpus *name*, reopened lazily).                         |
@@ -1087,6 +1089,20 @@ Travels with the data (see [`ir.search_defaults`](_autosummary/ir.search_default
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
 
+#### is_empty()
+
+Whether no record is stored, without counting them (a listing per search).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### is_only_writer()
+
+Whether every record written since [`watch_writes()`](_autosummary/ir.html.md#ir.CorpusStore.watch_writes) was written through this store.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).
@@ -1222,6 +1238,13 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### watch_writes()
+
+The write stamp now; [`is_only_writer()`](_autosummary/ir.html.md#ir.CorpusStore.is_only_writer) then says whether another wrote since.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### write_stamp()
 
@@ -2269,6 +2292,30 @@ value, scores 0. A line that is not a JSON object scores `other_lines`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
+### ir.keep_word_index(name, `*`, keep=True)
+
+Keep the word (lexical) index of corpus `name` on disk, up to date after each build.
+
+Without it, the first lexical search of every process reads all the corpus’s records
+and indexes them in memory: about 0.4 s per 1000 records, so minutes for a few hundred
+thousand, and a search that waits 30 s for a scope never gets its answer. With it, a
+lexical search asks the file ([`ir.word_index`](_autosummary/ir.word_index.html.md#module-ir.word_index)) and reads only what it returns.
+Costs disk: about twice the text, and as much again while a build writes it.
+
+What changes in the results: words are stemmed (“metrics” finds “metric”), function
+words do not count, and scores are SQLite’s `bm25()`. Records written by other means
+than a build are found after the next one. Searches that are restricted (`filter`,
+`surfaces`, `doc_filter`), that name a `lexical` backend or its options, or that
+have a score floor go on loading the records.
+
+`keep=False` goes back to indexing in memory and deletes the file. Returns what was
+`{added, changed, removed}`. The choice is stored with the corpus’s data, so
+registering it again keeps it. Keeping an index there is already compares it with every
+record and checks the file.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### ir.lexical_miss(hits, `*`, required=(), candidates=None)
 
 Miss signals for the committed `hits`; `{"miss": bool, ...}`.
@@ -2910,6 +2957,7 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 | [`tiers`](_autosummary/ir.tiers.html.md#module-ir.tiers)                     | Ordered tiers in front of the fused ranking of [`ir.find.find()`](_autosummary/ir.find.html.md#ir.find.find). |
 | [`tools`](_autosummary/ir.tools.html.md#module-ir.tools)                     | Agent-callable tool surface over `ir` — plain functions returning JSON-ready dicts, deliberately MCP/HTTP-agnostic.          |
 | [`visibility`](_autosummary/ir.visibility.html.md#module-ir.visibility)           | Who may see a corpus, and which corpora an audience may search (issue #215).                                                 |
+| [`word_index`](_autosummary/ir.word_index.html.md#module-ir.word_index)           | A corpus's word index, kept on disk: a lexical search that loads no other record.                                            |
 
 
 # _autosummary/ir.audit.html.md
@@ -3248,6 +3296,7 @@ ir eval find shipped                            # score `ir find` on a find case
 | [`synonyms_add`](_autosummary/ir.cli.html.md#ir.cli.synonyms_add)(terms, \*[, note, oneway, ...])       | Record corpus vocabulary in the synonym ledger: comma-separated equivalent terms.     |
 | [`synonyms_replay`](_autosummary/ir.cli.html.md#ir.cli.synonyms_replay)(name, \*[, apply, mode])           | Replay the synonym ledger's entries against corpus NAME and say which still help.     |
 | [`visibility`](_autosummary/ir.cli.html.md#ir.cli.visibility)([name, level])                          | Show who each corpus is for, or label corpus NAME: owner | relay | public.            |
+| [`word_index`](_autosummary/ir.cli.html.md#ir.cli.word_index)(name, \*[, drop])                       | Keep corpus NAME's word index on disk, so a lexical search answers at once.           |
 
 ### ir.cli.audit(name=None, `*`, depth=2)
 
@@ -3577,6 +3626,16 @@ counts too, and the strictest holds. A corpus with a label of its own that is
 registered with another definition becomes its owner’s: build it, then label it.
 One that awaits a build of its definition is its owner’s until then, and marked so,
 with the files that no build can open it without, if there are any.
+
+### ir.cli.word_index(name, `*`, drop=False)
+
+Keep corpus NAME’s word index on disk, so a lexical search answers at once.
+
+For a corpus of many thousand records: without it, every new process reads them all
+before its first lexical search (minutes for a few hundred thousand), and `ir find`
+reports the scope as not searched. Built once here, then brought up to date at the end
+of each build. Takes disk: about twice the corpus’s text. `--drop` deletes it
+and goes back to indexing in memory. See [`ir.keep_word_index()`](_autosummary/ir.html.md#ir.keep_word_index).
 
 
 # _autosummary/ir.config.html.md
@@ -6783,7 +6842,7 @@ the same measuring and says what it would write.
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`Verdict`](_autosummary/ir.improve.html.md#ir.improve.Verdict)(miss, kind[, rank, rank_after, ...])     | What a replay found for one miss, and what was done about it.                         |
 | [`ImproveReport`](_autosummary/ir.improve.html.md#ir.improve.ImproveReport)(verdicts, before, after, row, ...) | One run: each miss's verdict, the case-file scores before and after, the metrics row. |
-| [`MissBatch`](_autosummary/ir.improve.html.md#ir.improve.MissBatch)(misses[, n_searches, n_zero])          | Misses to handle, with the window's search counts when the source knows them.         |
+| [`MissBatch`](_autosummary/ir.improve.html.md#ir.improve.MissBatch)(misses[, n_searches, n_zero, ...])     | Misses to handle, with the window's search counts when the source knows them.         |
 
 ### ir.improve.FIXED *= 'fixed'*
 
@@ -6809,11 +6868,15 @@ One search that missed: what was asked, and what was wanted when someone said.
 the one thing wanted (aliases), empty when nobody said. `likely`: for a chain,
 the last search’s top hit (the probable answer, unconfirmed).
 
-### *class* ir.improve.MissBatch(misses, n_searches=None, n_zero=0)
+### *class* ir.improve.MissBatch(misses, n_searches=None, n_zero=0, cut_short=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Misses to handle, with the window’s search counts when the source knows them.
+
+#### cut_short *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]*
+
+`{scope: searches}` in which the scope did not answer within its time budget
 
 ### ir.improve.RANKED_LOW *= 'ranked_low'*
 
@@ -6980,13 +7043,15 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 
 ### Functions
 
-| [`build`](_autosummary/ir.index.html.md#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).                    |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| [`build_registered`](_autosummary/ir.index.html.md#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](_autosummary/ir.index.html.md#ir.index.build) the registered (or preset) corpus `name`, from what it says now. |
-| [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                 |
-| [`open_corpus_reused`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](_autosummary/ir.index.html.md#ir.index.open_corpus), but the same object while the stored corpus is unchanged. |
-| [`redaction_of`](_autosummary/ir.index.html.md#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                              |
-| [`withdraw`](_autosummary/ir.index.html.md#ir.index.withdraw)(name)                                     | Take back that the index of `name` is what its definition says, until it is built again.                                  |
+| [`build`](_autosummary/ir.index.html.md#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).                           |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`build_registered`](_autosummary/ir.index.html.md#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](_autosummary/ir.index.html.md#ir.index.build) the registered (or preset) corpus `name`, from what it says now.        |
+| [`keep_word_index`](_autosummary/ir.index.html.md#ir.index.keep_word_index)(name, \*[, keep])                  | Keep the word (lexical) index of corpus `name` on disk, up to date after each build.                                             |
+| [`keeps_word_index`](_autosummary/ir.index.html.md#ir.index.keeps_word_index)(store)                            | Whether the corpus of `store` keeps its word index on disk ([`keep_word_index()`](_autosummary/ir.index.html.md#ir.index.keep_word_index)). |
+| [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                        |
+| [`open_corpus_reused`](_autosummary/ir.index.html.md#ir.index.open_corpus_reused)(name)                           | [`open_corpus()`](_autosummary/ir.index.html.md#ir.index.open_corpus), but the same object while the stored corpus is unchanged.        |
+| [`redaction_of`](_autosummary/ir.index.html.md#ir.index.redaction_of)(store)                                | What the records of `store` went through: `"default"`, `"custom"` or `None`.                                                     |
+| [`withdraw`](_autosummary/ir.index.html.md#ir.index.withdraw)(name)                                     | Take back that the index of `name` is what its definition says, until it is built again.                                         |
 
 ### Classes
 
@@ -7081,6 +7146,37 @@ build that read a repository before it was closed: nothing is there yet to say s
 
 * **Return type:**
   [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
+
+### ir.index.keep_word_index(name, `*`, keep=True)
+
+Keep the word (lexical) index of corpus `name` on disk, up to date after each build.
+
+Without it, the first lexical search of every process reads all the corpus’s records
+and indexes them in memory: about 0.4 s per 1000 records, so minutes for a few hundred
+thousand, and a search that waits 30 s for a scope never gets its answer. With it, a
+lexical search asks the file ([`ir.word_index`](_autosummary/ir.word_index.html.md#module-ir.word_index)) and reads only what it returns.
+Costs disk: about twice the text, and as much again while a build writes it.
+
+What changes in the results: words are stemmed (“metrics” finds “metric”), function
+words do not count, and scores are SQLite’s `bm25()`. Records written by other means
+than a build are found after the next one. Searches that are restricted (`filter`,
+`surfaces`, `doc_filter`), that name a `lexical` backend or its options, or that
+have a score floor go on loading the records.
+
+`keep=False` goes back to indexing in memory and deletes the file. Returns what was
+`{added, changed, removed}`. The choice is stored with the corpus’s data, so
+registering it again keeps it. Keeping an index there is already compares it with every
+record and checks the file.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.index.keeps_word_index(store)
+
+Whether the corpus of `store` keeps its word index on disk ([`keep_word_index()`](_autosummary/ir.index.html.md#ir.index.keep_word_index)).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.index.open_corpus(name, `*`, embedder=None, query_normalize=None)
 
@@ -8278,7 +8374,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An in-memory log (tests, and callers that only want the records back).
 
-### *class* ir.querylog.MissReport(since_s, window_s, n_searches, failed=list(), chains=list(), feedback=list())
+### *class* ir.querylog.MissReport(since_s, window_s, n_searches, failed=list(), chains=list(), feedback=list(), cut_short=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -8289,7 +8385,10 @@ What went wrong in the window: each list holds query-log records.
   session) within `window_s` of each other, oldest first, where each search after
   the first follows a miss or shares a word with the one before: the person asked
   again;
-- `feedback`: each explicit feedback record, with its search under `"search"`.
+- `feedback`: each explicit feedback record, with its search under `"search"`;
+- `cut_short`: `{scope: searches}` in which that scope was asked and did not
+  answer within its time budget. Such a search often has hits from its other scopes,
+  so it is not in `failed`, though what was wanted may be in the silent one.
 
 #### *property* n_misses *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
@@ -9425,7 +9524,7 @@ siblings.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Record`](_autosummary/ir.base.html.md#ir.base.Record)]
 
-### ir.retrieve.search(corpus, query, `*`, k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion=None, rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical='bm25', lexical_options=None)
+### ir.retrieve.search(corpus, query, `*`, k=10, filter=None, surfaces=None, per_artifact=True, mode='dense', fusion=None, rrf_k=60, alpha=0.5, bm25_sat_k=8.0, fetch_k=None, rerank=None, rerank_text='surface', rerank_max_chars=2000, bm25=None, formulate=None, surface_weights=None, dep_boost=None, variant_weight=1.0, grep=None, doc_filter=None, lexical=None, lexical_options=None)
 
 Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit) for *query*.
 
@@ -9464,9 +9563,13 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
     against its full README), or a callable `(corpus, meta) -> str`.
   * **rerank_max_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
   * **bm25** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – (e.g. `{"k1": 1.5, "b": 0.75}`).
-  * **lexical** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]]]) – a key of [`LEXICAL_BACKENDS`](_autosummary/ir.retrieve.html.md#ir.retrieve.LEXICAL_BACKENDS) or a [`LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) callable.
-    `"bm25"` (default) is the in-memory `vd` BM25, as before; `"fts5"` is the
-    persisted, incremental SQLite FTS5 index ([`ir.lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)).
+  * **lexical** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]], [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – a key of [`LEXICAL_BACKENDS`](_autosummary/ir.retrieve.html.md#ir.retrieve.LEXICAL_BACKENDS) or a [`LexicalBackend`](_autosummary/ir.retrieve.html.md#ir.retrieve.LexicalBackend) callable
+    `"bm25"` is the in-memory `vd` BM25; `"fts5"` is the
+    persisted, incremental SQLite FTS5 index ([`ir.lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5)). Left out, it is
+    `"bm25"`, except in a corpus that keeps its word index
+    ([`ir.keep_word_index()`](_autosummary/ir.html.md#ir.keep_word_index)): `mode="lexical"` then asks that file and loads no
+    other record, unless the search is restricted (`filter`, `surfaces`,
+    `doc_filter`) or given `lexical_options` or `bm25`.
   * **lexical_options** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `match`). For `"bm25"` they default to `bm25`.
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – [str, …]\`\`) applied *before* retrieval — rewrite / expand / HyDE
     (ir_09 §3). Identity by default (embed the query verbatim). When it
@@ -10956,6 +11059,20 @@ Travels with the data (see [`ir.search_defaults`](_autosummary/ir.search_default
 
 The directory for derived on-disk indexes (`None` for an in-memory store).
 
+#### is_empty()
+
+Whether no record is stored, without counting them (a listing per search).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### is_only_writer()
+
+Whether every record written since [`watch_writes()`](_autosummary/ir.store.html.md#ir.store.CorpusStore.watch_writes) was written through this store.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### ledger_items()
 
 Iterate `(key, entry)` ledger pairs (the ledger may be mutated while iterating).
@@ -11091,6 +11208,13 @@ Persist `defaults` (validated; unknown keys raise `ValueError`).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### watch_writes()
+
+The write stamp now; [`is_only_writer()`](_autosummary/ir.store.html.md#ir.store.CorpusStore.is_only_writer) then says whether another wrote since.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### write_stamp()
 
@@ -12529,6 +12653,132 @@ can name a scope or a path.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
+# _autosummary/ir.word_index.html.md
+
+# ir.word_index
+
+A corpus’s word index, kept on disk: a lexical search that loads no other record.
+
+Every process that searches a corpus by words reads all its records first and indexes them
+in memory. That is nothing for a few hundred and minutes for a few hundred thousand. A
+corpus told to keep its word index ([`ir.keep_word_index()`](_autosummary/ir.html.md#ir.keep_word_index), `ir word-index NAME`) has
+it in a file of its own instead, SQLite’s FTS5 like [`ir.lexical_fts5`](_autosummary/ir.lexical_fts5.html.md#module-ir.lexical_fts5), and an
+unrestricted `search(mode="lexical")` asks that file ([`ranked()`](_autosummary/ir.word_index.html.md#ir.word_index.ranked)).
+
+One rule keeps it right: **only a build writes the file, and it is replaced whole**.
+[`refresh()`](_autosummary/ir.word_index.html.md#ir.word_index.refresh) changes a copy and moves it into place, so a search never waits for a
+lock, never sees half of a build and needs no right to write; a stopped build leaves the
+file there was; and once the new one is in place, no words of a removed record are left on
+disk. (The file of `lexical="fts5"` is another one: searches write that.)
+
+The file is signed with the store’s write stamp. The next build reads only its own changes
+when the signature is the one it began with, and compares every record when it is not.
+
+### Module Attributes
+
+| [`FUNCTION_WORDS`](_autosummary/ir.word_index.html.md#ir.word_index.FUNCTION_WORDS)   | English words that say how a question is put, not what it is about.   |
+|-------------------------------------------------------------------|-----------------------------------------------------------------------|
+
+### Functions
+
+| [`answers`](_autosummary/ir.word_index.html.md#ir.word_index.answers)(index_dir)                               | Whether [`ranked()`](_autosummary/ir.word_index.html.md#ir.word_index.ranked) can answer from the index: there is one, and it can be read.   |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`drop`](_autosummary/ir.word_index.html.md#ir.word_index.drop)(index_dir, \*[, is_alone])                  | Delete the index file; it is derived from the records.                                                                           |
+| [`index_path`](_autosummary/ir.word_index.html.md#ir.word_index.index_path)(index_dir)                            | The index file of a corpus stored in `index_dir`; `None` when there is none.                                                     |
+| [`query_expression`](_autosummary/ir.word_index.html.md#ir.word_index.query_expression)(query)                          | The FTS5 `MATCH` text for *query*: any of its words, but for its function words.                                                 |
+| [`ranked`](_autosummary/ir.word_index.html.md#ir.word_index.ranked)(index_dir, query, \*, fetch)              | The best `fetch` `(record id, score)` for *query*, best first.                                                                   |
+| [`refresh`](_autosummary/ir.word_index.html.md#ir.word_index.refresh)(index_dir, \*, record_ids, text_of, ...) | Make the index agree with the store's records; `{added, changed, removed}`.                                                      |
+| [`signature`](_autosummary/ir.word_index.html.md#ir.word_index.signature)(index_dir)                             | The write stamp the index is known to agree with, or `None`.                                                                     |
+| [`size`](_autosummary/ir.word_index.html.md#ir.word_index.size)(index_dir)                                  | How many records the index holds (`None`: there is none, or it cannot be read).                                                  |
+
+### ir.word_index.FUNCTION_WORDS *= frozenset({'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'but', 'by', 'can', 'could', 'did', 'do', 'does', 'for', 'from', 'had', 'has', 'have', 'how', 'i', 'if', 'in', 'into', 'is', 'it', 'its', 'me', 'my', 'of', 'on', 'or', 'our', 'so', 'than', 'that', 'the', 'their', 'them', 'then', 'there', 'these', 'they', 'this', 'to', 'us', 'was', 'we', 'were', 'what', 'when', 'where', 'which', 'who', 'why', 'will', 'with', 'would', 'you', 'your'})*
+
+English words that say how a question is put, not what it is about. In a corpus of
+thousands of records they still score, and a long question is then answered by the
+records that share its grammar. Measured on 98 known-answer questions: MRR 0.53 to 0.55
+and 0.81 to 0.83, with the same answers found.
+
+### ir.word_index.answers(index_dir)
+
+Whether [`ranked()`](_autosummary/ir.word_index.html.md#ir.word_index.ranked) can answer from the index: there is one, and it can be read.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### ir.word_index.drop(index_dir, `*`, is_alone=False)
+
+Delete the index file; it is derived from the records.
+
+`is_alone`: no other process is writing one, so any draft was left by a killed one,
+and goes too.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.word_index.index_path(index_dir)
+
+The index file of a corpus stored in `index_dir`; `None` when there is none.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.word_index.query_expression(query)
+
+The FTS5 `MATCH` text for *query*: any of its words, but for its function words.
+
+```pycon
+>>> query_expression("how do I feed my starter")
+'"feed" OR "starter"'
+>>> query_expression("to be or not to be")  # "not" is kept: it can be the point
+'"not"'
+>>> query_expression("who is it")  # nothing else to go by
+'"who" OR "is" OR "it"'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.word_index.ranked(index_dir, query, `*`, fetch)
+
+The best `fetch` `(record id, score)` for *query*, best first.
+
+`None` when the index cannot answer (there is none, it is damaged, or another version
+wrote it), and the records have to be searched themselves.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.word_index.refresh(index_dir, `*`, record_ids, text_of, write_stamp, changed=None, since=None, until=None, is_alone=False)
+
+Make the index agree with the store’s records; `{added, changed, removed}`.
+
+Writes the file if there is none. `changed` are the records a build removed or
+rewrote between the write stamps `since` and `until`, when nothing else wrote: if
+the index is signed with the first and the store still has the second, only those and
+the ones it lacks are read. Without them every record is read and compared, and the file is
+checked. A file that SQLite cannot read is written anew. `is_alone`: see [`drop()`](_autosummary/ir.word_index.html.md#ir.word_index.drop).
+
+A record that cannot be read is left out. The index is then not signed, nor when a
+record was written meanwhile, so that the next build compares it in full.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.word_index.signature(index_dir)
+
+The write stamp the index is known to agree with, or `None`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.word_index.size(index_dir)
+
+How many records the index holds (`None`: there is none, or it cannot be read).
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
 # ai-agents.html.md
 
 # For AI agents
@@ -12603,7 +12853,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 09:26 UTC** from commit 698b6d6 on branch master, for **ir 0.1.151** (from pyproject.toml).
+This documentation was built on **2026-12-24 13:56 UTC** from commit cc9eec6 on branch master, for **ir 0.1.152** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12612,7 +12862,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 698b6d666b19092b3e01ce9b1f318580da8bcde5 |
+| Commit              | cc9eec644d033d4620ea17c87f33c462d483e4e1 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12623,9 +12873,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51554908777                                                                   |
+| Run          | 51598980762                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 698b6d666b19092b3e01ce9b1f318580da8bcde5 (in the history of the built commit) |
+| Event commit | cc9eec644d033d4620ea17c87f33c462d483e4e1 (in the history of the built commit) |
 
 ## Tools
 
@@ -12650,13 +12900,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.151, the same as the documented version.
+Latest release: 0.1.152, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 698b6d666b19092b3e01ce9b1f318580da8bcde5
+git checkout cc9eec644d033d4620ea17c87f33c462d483e4e1
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
