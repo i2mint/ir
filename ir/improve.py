@@ -230,6 +230,15 @@ class ImproveReport:
             f"{r['n_searches']} searches in the window, {r['n_misses']} misses "
             f"handled; zero-result rate {r['zero_rate']:.2f}"
         ]
+        if r.get("cut_short"):
+            lines.append(
+                "not answered in time: "
+                + ", ".join(
+                    f"{scope} in {n} of {r['n_searches']} searches"
+                    for scope, n in sorted(r["cut_short"].items())
+                )
+                + ". `ir word-index NAME` keeps a large corpus's word index on disk"
+            )
         if self.before is not None:
             lines.append(
                 f"cases: {r['cases']} scored  MRR {r['mrr_before']:.3f} -> "
@@ -790,6 +799,8 @@ class MissBatch:
     misses: list[Miss]
     n_searches: int | None = None
     n_zero: int = 0
+    #: ``{scope: searches}`` in which the scope did not answer within its time budget
+    cut_short: dict[str, int] = field(default_factory=dict)
 
 
 def log_source(
@@ -806,7 +817,10 @@ def log_source(
         )
         zero = sum(r.get("outcome") in ("zero", "abstained") for r in report.failed)
         return MissBatch(
-            collect_misses(report, max_misses=max_misses), report.n_searches, zero
+            collect_misses(report, max_misses=max_misses),
+            report.n_searches,
+            zero,
+            report.cut_short,
         )
 
     return source
@@ -950,6 +964,7 @@ def improve(
         "k": k,
         "n_searches": n_searches or 0,
         "zero_rate": (zero / n_searches) if n_searches else 0.0,
+        "cut_short": dict(batch.cut_short),
         "n_misses": len(verdicts),
         "kinds": dict(kinds),
         "cases": before.n_scored if before else 0,

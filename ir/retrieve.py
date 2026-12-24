@@ -323,6 +323,28 @@ def _fts5_backend(*args, **kwargs):
 LEXICAL_BACKENDS["fts5"] = _fts5_backend
 
 
+def _from_kept_index(store, query, *, fetch, options):
+    """``(ranked, metas by record id)`` from a corpus's kept word index.
+
+    ``(None, {})`` when it cannot answer (:func:`ir.lexical_fts5.ranked_from_file`), and
+    the records have to be loaded. Reads the records it returns and no other; one deleted
+    since the index was written is left out.
+    """
+    from .lexical_fts5 import ranked_from_file
+    from .store import _TORN_RECORD_ERRORS
+
+    ranked = ranked_from_file(store, query, fetch=fetch, options=options)
+    if ranked is None:
+        return None, {}
+    metas = {}
+    for rid, _score in ranked:
+        try:
+            metas[rid] = store.meta[rid]
+        except _TORN_RECORD_ERRORS:
+            continue
+    return [(rid, score) for rid, score in ranked if rid in metas], metas
+
+
 def _lexical_options(lexical, lexical_options, bm25):
     """The options a lexical backend gets: ``lexical_options``, else ``bm25`` for ``"bm25"``."""
     if lexical_options is not None:
@@ -699,7 +721,7 @@ def search(
     variant_weight: float = 1.0,
     grep: Mapping[str, Any] | None = None,
     doc_filter: Callable[[Mapping[str, Any]], bool] | None = None,
-    lexical: str | LexicalBackend = "bm25",
+    lexical: str | LexicalBackend | None = None,
     lexical_options: Mapping[str, Any] | None = None,
 ) -> list[SearchHit]:
     """Return the top-*k* :class:`~ir.base.SearchHit` for *query*.
@@ -747,11 +769,15 @@ def search(
     bm25 : optional Okapi params forwarded to ``vd.bm25_lexical_search``
         (e.g. ``{"k1": 1.5, "b": 0.75}``).
     lexical : which backend ranks the lexical leg of ``mode="lexical"`` / ``"hybrid"``:
-        a key of :data:`LEXICAL_BACKENDS` or a :data:`LexicalBackend` callable.
-        ``"bm25"`` (default) is the in-memory ``vd`` BM25, as before; ``"fts5"`` is the
-        persisted, incremental SQLite FTS5 index (:mod:`ir.lexical_fts5`).
+        a key of :data:`LEXICAL_BACKENDS` or a :data:`LexicalBackend` callable
+        (``None``: the corpus's ``search_defaults``, else ``"bm25"``).
+        ``"bm25"`` is the in-memory ``vd`` BM25; ``"fts5"`` is the
+        persisted, incremental SQLite FTS5 index (:mod:`ir.lexical_fts5`). A corpus that
+        keeps its word index (:func:`ir.keep_word_index`) answers ``mode="lexical"``
+        from that file, without loading its records, unless the search is restricted
+        (``filter``, ``surfaces``, ``doc_filter``).
     lexical_options : the chosen backend's own options (``fts5``: ``prefix``,
-        ``match``). For ``"bm25"`` they default to ``bm25``.
+        ``match``, ``serve_stale``). For ``"bm25"`` they default to ``bm25``.
     formulate : an optional :data:`~ir.formulate.Formulator` (``query -> str |
         [str, ...]``) applied *before* retrieval — rewrite / expand / HyDE
         (ir_09 §3). Identity by default (embed the query verbatim). When it
@@ -817,11 +843,18 @@ def search(
     rerank = resolve_reranker(rerank)  # str -> callable | None (graceful fallback)
     asked = query  # the reranker judges against what the caller asked, not a rewrite
     # Corpus defaults fill what the caller left out (None); none are set by default.
-    effective = {"fusion": fusion, "surface_weights": surface_weights}
+    effective = {
+        "fusion": fusion,
+        "surface_weights": surface_weights,
+        "lexical": lexical,
+        "lexical_options": lexical_options,
+    }
     from .search_defaults import apply_search_defaults
 
     apply_search_defaults(corpus, effective, mode=mode)
     fusion, surface_weights = effective["fusion"] or "rrf", effective["surface_weights"]
+    lexical = effective["lexical"] or "bm25"
+    lexical_options = effective["lexical_options"]
     if fusion not in FUSIONS:
         raise ValueError(f"unknown fusion {fusion!r}; expected one of {FUSIONS}")
     weights = _check_surface_weights(surface_weights)
@@ -924,20 +957,6 @@ def search(
     if query_normalize is not None:
         query = query_normalize(query)
 
-    # Lexical ranking scores on text alone, so it must not pay the embedding
-    # matrix's I/O; dense/hybrid need the matrix. (Both reuse the same cache.)
-    if mode == "lexical":
-        ids, metas = corpus.store.metas()
-        mat = None
-    else:
-        ids, mat, metas = corpus.store.matrix()
-    if not ids:
-        return []
-
-    candidates = _filter_candidates(metas, surfaces, filter, doc_filter)
-    if not candidates:
-        return []
-
     # A reranker, surface weights and a boost can only promote what they are
     # shown, so each over-fetches even when surfaces are not collapsed per artifact.
     over_fetch = (
@@ -948,27 +967,34 @@ def search(
     # before the fetch cut: a boosted surface fused just below it still counts.
     cut = None if weights else fetch
 
-    if mode in ("lexical", "hybrid"):
-        rank_lexical = _resolve_lexical(lexical)
-        lexical_key = _candidate_key(surfaces, filter, doc_filter)
+    ranked = None
+    if mode == "lexical" and lexical == "fts5":
+        if filter is None and surfaces is None and doc_filter is None:
+            ranked, meta_by_id = _from_kept_index(
+                corpus.store, query, fetch=fetch, options=lexical_options
+            )
 
-    if mode == "lexical":
-        ranked = rank_lexical(
-            corpus,
-            ids,
-            metas,
-            candidates,
-            query,
-            fetch=fetch,
-            cache_key=lexical_key,
-            options=_lexical_options(lexical, lexical_options, bm25),
-        )
-    else:
-        dense = _dense_ranked(corpus, mat, ids, candidates, query, fetch)
-        if mode == "dense":
-            ranked = dense
-        else:  # hybrid
-            lexical_ranked = rank_lexical(
+    if ranked is None:
+        # Lexical ranking scores on text alone, so it must not pay the embedding
+        # matrix's I/O; dense/hybrid need the matrix. (Both reuse the same cache.)
+        if mode == "lexical":
+            ids, metas = corpus.store.metas()
+            mat = None
+        else:
+            ids, mat, metas = corpus.store.matrix()
+        if not ids:
+            return []
+
+        candidates = _filter_candidates(metas, surfaces, filter, doc_filter)
+        if not candidates:
+            return []
+
+        if mode in ("lexical", "hybrid"):
+            rank_lexical = _resolve_lexical(lexical)
+            lexical_key = _candidate_key(surfaces, filter, doc_filter)
+
+        if mode == "lexical":
+            ranked = rank_lexical(
                 corpus,
                 ids,
                 metas,
@@ -978,12 +1004,26 @@ def search(
                 cache_key=lexical_key,
                 options=_lexical_options(lexical, lexical_options, bm25),
             )
-            if fusion == "blend":
-                ranked = _blend_fuse(dense, lexical_ranked, alpha, bm25_sat_k, cut)
-            else:
-                ranked = _rrf_fuse(dense, lexical_ranked, rrf_k, cut)
-
-    meta_by_id = {ids[j]: metas[j] for j in candidates}
+        else:
+            dense = _dense_ranked(corpus, mat, ids, candidates, query, fetch)
+            if mode == "dense":
+                ranked = dense
+            else:  # hybrid
+                lexical_ranked = rank_lexical(
+                    corpus,
+                    ids,
+                    metas,
+                    candidates,
+                    query,
+                    fetch=fetch,
+                    cache_key=lexical_key,
+                    options=_lexical_options(lexical, lexical_options, bm25),
+                )
+                if fusion == "blend":
+                    ranked = _blend_fuse(dense, lexical_ranked, alpha, bm25_sat_k, cut)
+                else:
+                    ranked = _rrf_fuse(dense, lexical_ranked, rrf_k, cut)
+        meta_by_id = {ids[j]: metas[j] for j in candidates}
 
     if weights:
         ranked = _weight_surfaces(ranked, meta_by_id, weights)[:fetch]

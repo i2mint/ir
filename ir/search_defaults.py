@@ -24,7 +24,7 @@ from typing import Any
 
 #: The ``search`` keywords a corpus may default. Kept short on purpose: add a key here
 #: (the SSOT) when a measured result wants one.
-SEARCH_DEFAULT_KEYS = ("fusion", "surface_weights")
+SEARCH_DEFAULT_KEYS = ("fusion", "surface_weights", "lexical", "lexical_options")
 
 
 def validate_search_defaults(defaults: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -37,7 +37,7 @@ def validate_search_defaults(defaults: Mapping[str, Any] | None) -> dict[str, An
             f"unknown search_defaults key(s) {unknown}; expected a subset of "
             f"{SEARCH_DEFAULT_KEYS}"
         )
-    from .retrieve import FUSIONS, _check_surface_weights
+    from .retrieve import FUSIONS, LEXICAL_BACKENDS, _check_surface_weights
 
     out = dict(defaults)
     if "fusion" in out and out["fusion"] not in FUSIONS:
@@ -46,6 +46,15 @@ def validate_search_defaults(defaults: Mapping[str, Any] | None) -> dict[str, An
         out["surface_weights"] = dict(
             _check_surface_weights(out["surface_weights"]) or {}
         )
+    if out.get("lexical") is not None and out["lexical"] not in LEXICAL_BACKENDS:
+        raise ValueError(
+            f"unknown lexical backend {out['lexical']!r}; expected one of "
+            f"{sorted(LEXICAL_BACKENDS)}"
+        )
+    if "lexical_options" in out:
+        if out.get("lexical") is None:
+            raise ValueError("lexical_options needs the lexical backend they are for")
+        out["lexical_options"] = dict(out["lexical_options"] or {})
     return out
 
 
@@ -78,12 +87,16 @@ def apply_search_defaults(
     """Fill, in place, each key of ``corpus``'s defaults that ``given`` leaves out.
 
     "Left out" means absent or ``None``; an explicit value (even a falsy one such as
-    ``{}``) always wins. ``mode="grep"`` takes none of these keywords, so nothing is
+    ``{}``) always wins. ``lexical_options`` belong to a backend, so the corpus's are
+    filled only along with its ``lexical``. ``mode="grep"`` takes none of these keywords, so nothing is
     filled for it. Returns ``given``.
     """
     if mode == "grep" or all(given.get(k) is not None for k in SEARCH_DEFAULT_KEYS):
         return given  # nothing to fill: skip the registry read
+    own_backend = given.get("lexical") is None
     for key, value in corpus_search_defaults(corpus).items():
+        if key == "lexical_options" and not own_backend:
+            continue
         if given.get(key) is None:
             given[key] = value
     return given

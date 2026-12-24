@@ -401,6 +401,17 @@ class CorpusStore:
         """The number of records stored."""
         return len(self.meta)
 
+    def is_empty(self) -> bool:
+        """Whether no record is stored, without counting them (a listing per search)."""
+        root = None if self._packed_dir is None else self._packed_dir.parent / "meta"
+        if root is None:
+            return not len(self.meta)
+        try:
+            with os.scandir(root) as entries:
+                return next(entries, None) is None
+        except OSError:
+            return True
+
     # ----- ledger --------------------------------------------------------- #
 
     def get_ledger_entry(self, key: str) -> dict | None:
