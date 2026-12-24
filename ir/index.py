@@ -176,7 +176,8 @@ class Corpus:
     text is matched by a folded query.
 
     ``skipped`` is ``{name: reason}`` for the files that the build which made this object
-    could not read (empty for a corpus that was opened, not built).
+    could not read (empty for a corpus that was opened, not built), and ``left_out`` names
+    the nested git repositories it was told to leave out.
     """
 
     name: str
@@ -185,6 +186,7 @@ class Corpus:
     embedder_id: str
     query_normalize: Callable[[str], str] | None = None
     skipped: Mapping[str, str] = field(default_factory=dict)
+    left_out: tuple[str, ...] = ()
 
     def search(self, query, **kwargs):
         """Search this corpus for *query*.
@@ -793,7 +795,10 @@ def _build(
         config["definition"] = source.definition
     store.set_config(config)
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
-    return Corpus(source.name, store, emb, emb_id, query_normalize, skipped)
+    left_out = tuple(getattr(source.scope, "left_out", ()))
+    return Corpus(
+        source.name, store, emb, emb_id, query_normalize, skipped, left_out=left_out
+    )
 
 
 def _resolve_query_normalize(normalize, *, name: str):

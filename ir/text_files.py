@@ -17,6 +17,7 @@ A scope tells a build what it could not read by these attributes, all optional
   under another root is another file. With it, ``held`` is only for records without a path;
 - ``lost_links``: ``{name: reason}``, links that cannot be followed. ``held_paths`` has
   them, and they are reported only when the index holds something of them;
+- ``left_out``: folders that the corpus is told not to take, which a run counts;
 - ``root``: the folder that the ids are relative to, unless they are written in the files;
 - ``unlisted_root``: why the whole folder could not be listed (it is not there, say), or
   ``None``. A ``full`` build then fails if the index holds anything, and is an empty one
@@ -37,7 +38,7 @@ A scope tells a build what it could not read by these attributes, all optional
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Container, Iterator, Mapping
+from collections.abc import Callable, Collection, Container, Iterator, Mapping
 from pathlib import Path
 
 #: A pass that could not read more than this share of the files is a failed one.
@@ -56,31 +57,49 @@ class TextFolder(Mapping):
     Files and folders whose name starts with a dot are left out; links are followed. Of the
     last listing, by relative path and with the reason: ``unlisted``, the folders it could
     not list (``""`` is ``root`` itself), and ``lost_links``, those it could not follow.
+
+    With ``exclude_nested_repos``, a folder under ``root`` that holds a ``.git`` (a folder,
+    or the file of a worktree) is left out whole; ``left_out`` names those of the last
+    listing.
     """
 
-    def __init__(self, root: str | Path, *, keep: Callable[[str], bool]):
+    def __init__(
+        self,
+        root: str | Path,
+        *,
+        keep: Callable[[str], bool],
+        exclude_nested_repos: bool = False,
+    ):
         import dol
 
         self.root = Path(root)
         self.keep = keep
+        self.exclude_nested_repos = exclude_nested_repos
+        self.left_out: list[str] = []
         self.unlisted: dict[str, str] = {}
         self.lost_links: dict[str, str] = {}
         self._texts = dol.TextFiles(str(root))
 
     def __iter__(self) -> Iterator[str]:
-        self.unlisted, self.lost_links = {}, {}
+        self.unlisted, self.lost_links, self.left_out = {}, {}, []
         yield from self._files_of("")
 
     def _files_of(self, folder: str) -> Iterator[str]:
         """The files in ``folder`` (relative to the root) and in the folders under it."""
         try:
             with os.scandir(self.root / folder) as found:
-                entries = [e for e in found if not e.name.startswith(".")]
+                entries = list(found)
         except OSError as error:
             gone = not folder and isinstance(error, FileNotFoundError)
             self.unlisted[folder] = "no such folder" if gone else _reason(error)
             return
+        if folder and self.exclude_nested_repos:
+            if any(entry.name == ".git" for entry in entries):
+                self.left_out.append(folder)
+                return
         for entry in entries:
+            if entry.name.startswith("."):
+                continue
             name = os.path.join(folder, entry.name)
             try:
                 is_folder, is_file = entry.is_dir(), entry.is_file()
@@ -159,6 +178,7 @@ class ReadableTexts(Mapping):
         self.root = Path(root)
         self.max_unread_share = max_unread_share
         self.failures: dict[str, str] = {}
+        self.left_out: tuple[str, ...] = ()
         self.lost_links: dict[str, str] = {}
         self._unread: dict[str, str] = {}
         self._unlisted: dict[str, str] = {}
@@ -211,6 +231,7 @@ class ReadableTexts(Mapping):
             yield name, text
         self._unlisted = dict(getattr(self.files, "unlisted", {}))
         self.lost_links = dict(getattr(self.files, "lost_links", {}))
+        self.left_out = tuple(getattr(self.files, "left_out", ()))
         self.failures = unread | {
             os.path.join(folder or str(self.root), ""): reason
             for folder, reason in self._unlisted.items()
@@ -229,6 +250,7 @@ class TextRecords(dict):
         super().__init__(records)
         self.failures = dict(texts.failures)
         self.lost_links = dict(texts.lost_links)
+        self.left_out = texts.left_out
         self.held_paths = texts.held_paths
         self.root = texts.root
         self.unlisted_root = texts.unlisted_root
@@ -254,6 +276,16 @@ def describe_skipped(failures: Mapping[str, str], *, max_named: int = MAX_NAMED)
     what = " and ".join(f"{n} {k}{'s' * (n != 1)}" for k, n in counts.items() if n)
     they = "it" if len(failures) == 1 else "they"
     return f"{what} skipped ({they} cannot be read):\n{_listed(failures, max_named)}"
+
+
+def describe_left_out(folders: Collection[str]) -> str:
+    """How many nested git repositories a build left out.
+
+    >>> describe_left_out(["tools/viewer", "old"])
+    '2 nested git repositories left out'
+    """
+    n = len(folders)
+    return f"{n} nested git {'repository' if n == 1 else 'repositories'} left out"
 
 
 def _listed(failures: Mapping[str, str], max_named: int) -> str:

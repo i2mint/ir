@@ -43,7 +43,7 @@ from .eval import DFLT_CALIB_SENSITIVITY_WEIGHT
 from .index import build_registered, open_corpus
 from .rerank import weights_tag
 from .sources import check_front_matter_keys
-from .text_files import describe_skipped
+from .text_files import describe_left_out, describe_skipped
 
 
 def _printable(report: str) -> str:
@@ -150,6 +150,7 @@ def register(
     repos=None,
     allow_private=False,
     visibility=None,
+    exclude_nested_repos=False,
 ):
     """Register a named corpus. kind: skills | packages | reports | files | records | issues.
 
@@ -163,6 +164,8 @@ def register(
     fields between two ``---`` lines): ``--metadata-keys "tags,description=about,url=https://example.org/{name}"``
     keeps a field, a renamed one and one put into a pattern (which cannot hold a comma
     here); ``--id-key name`` is the field that names a file (default: its path).
+    ``--exclude-nested-repos`` leaves out the git repositories and worktrees inside the
+    folder; each run says how many.
 
     An ``issues`` corpus holds the issues of GitHub repositories, named with ``--repos
     acme/app,acme/tool``, and which of them block or are part of which. Its builds ask
@@ -222,6 +225,10 @@ def register(
             check_front_matter_keys(params["metadata_keys"])
     if id_key:
         params["id_key"] = id_key
+    if exclude_nested_repos:
+        if kind != "files":
+            raise ValueError("--exclude-nested-repos applies to kind 'files' only.")
+        params["exclude_nested_repos"] = True
     if text_key:
         if kind != "records":
             raise ValueError("--text-key applies to kind 'records' only.")
@@ -292,6 +299,8 @@ def build(name, *, embedder=None, full=True):
     """Build or incrementally update a registered (or preset) corpus."""
     corpus = build_registered(name, embedder=embedder, full=full)
     out = f"built {name!r}: {len(corpus)} records (embedder {corpus.embedder_id})"
+    if corpus.left_out:
+        out += f"; {describe_left_out(corpus.left_out)}"
     if corpus.skipped:
         out = _printable(f"{out}\n{describe_skipped(corpus.skipped)}")
     return out
