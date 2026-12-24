@@ -104,12 +104,7 @@ def test_search_uses_the_corpus_default_when_caller_passes_none(tmp_path, monkey
 
 
 def test_keys_are_the_documented_ones():
-    assert SEARCH_DEFAULT_KEYS == (
-        "fusion",
-        "surface_weights",
-        "lexical",
-        "lexical_options",
-    )
+    assert SEARCH_DEFAULT_KEYS == ("fusion", "surface_weights")
 
 
 def test_discover_grep_ignores_defaults(tmp_path, monkeypatch):

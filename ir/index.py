@@ -20,7 +20,9 @@ import inspect
 import contextlib
 import json
 import os
+import sqlite3
 import threading
+import warnings
 from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -29,13 +31,12 @@ from typing import Any, Callable
 
 import numpy as np
 
+from . import word_index
 from .base import Record, ledger_key
 from .config import data_dir, safe_name
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import apply_changes as apply_lexical_changes
 from .lexical_fts5 import drop_index as drop_lexical_index
-from .lexical_fts5 import approximate_size as lexical_index_size
-from .lexical_fts5 import refresh as refresh_lexical_index
 from .secret_scan import (
     DEFAULT_REDACT_ID,
     LOCATION_REDACTORS,
@@ -108,20 +109,21 @@ def redaction_of(store: CorpusStore) -> str | None:
     return next((kind for kind in ("custom", "default") if kind in used), None)
 
 
-#: The search defaults of a corpus that keeps its word index (:func:`keep_word_index`).
-WORD_INDEX_DEFAULTS = {"lexical": "fts5", "lexical_options": {"serve_stale": True}}
+#: The key of the store config that says a corpus keeps its word index on disk. A key of
+#: its own: an ``ir`` that does not know it goes on as before.
+_WORD_INDEX_KEY = "word_index"
 
 
 def keeps_word_index(store: CorpusStore) -> bool:
     """Whether the corpus of ``store`` keeps its word index on disk (:func:`keep_word_index`)."""
-    return (
-        store.index_dir is not None
-        and store.get_search_defaults().get("lexical") == WORD_INDEX_DEFAULTS["lexical"]
-    )
+    config = getattr(store, "config", None)
+    if config is None or getattr(store, "index_dir", None) is None:
+        return False
+    return bool(config.get(_WORD_INDEX_KEY, {}).get("keep"))
 
 
 def _refresh_word_index(store: CorpusStore, **known) -> dict:
-    return refresh_lexical_index(
+    return word_index.refresh(
         store.index_dir,
         record_ids=store.record_ids,
         text_of=lambda rid: store.meta[rid]["text"],
@@ -130,15 +132,37 @@ def _refresh_word_index(store: CorpusStore, **known) -> dict:
     )
 
 
+def _refresh_word_index_after_build(store: CorpusStore, **known) -> None:
+    """:func:`_refresh_word_index`; when that fails, no index rather than a failed build.
+
+    The records are what a build is for. Without the file they are searched themselves,
+    and the next build writes it again.
+    """
+    try:
+        _refresh_word_index(store, **known)
+    except (sqlite3.Error, RuntimeError, OSError) as error:
+        word_index.drop(store.index_dir)
+        warnings.warn(
+            f"the word index could not be written ({error}); lexical searches load all "
+            "the records until a build writes it",
+            stacklevel=2,
+        )
+
+
 def keep_word_index(name: str, *, keep: bool = True) -> dict:
     """Keep the word (lexical) index of corpus ``name`` on disk, up to date after each build.
 
     Without it, the first lexical search of every process reads all the corpus's records
     and indexes them in memory: about 0.4 s per 1000 records, so minutes for a few hundred
     thousand, and a search that waits 30 s for a scope never gets its answer. With it, a
-    lexical search asks the file and reads only what it returns. Costs disk: about
-    twice the text. Words are then stemmed ("metrics" finds "metric"), and scores are
-    SQLite's ``bm25()``.
+    lexical search asks the file (:mod:`ir.word_index`) and reads only what it returns.
+    Costs disk: about twice the text, and as much again while a build writes it.
+
+    What changes in the results: words are stemmed ("metrics" finds "metric"), function
+    words do not count, and scores are SQLite's ``bm25()``. Records written by other means
+    than a build are found after the next one. Searches that are restricted (``filter``,
+    ``surfaces``, ``doc_filter``), that name a ``lexical`` backend or its options, or that
+    have a score floor go on loading the records.
 
     ``keep=False`` goes back to indexing in memory and deletes the file. Returns what was
     ``{added, changed, removed}``. The choice is stored with the corpus's data, so
@@ -150,16 +174,12 @@ def keep_word_index(name: str, *, keep: bool = True) -> dict:
         raise ValueError(f"corpus {name!r} is not built here: `ir build {name}` first")
     store = CorpusStore.local(name)
     with _one_at_a_time(store):
-        defaults = store.get_search_defaults()
         if not keep:
-            for key in WORD_INDEX_DEFAULTS:
-                defaults.pop(key, None)
-            store.set_search_defaults(defaults)
-            drop_lexical_index(store.index_dir)
+            store.config[_WORD_INDEX_KEY] = {"keep": False}
+            word_index.drop(store.index_dir)
             return {"added": 0, "changed": 0, "removed": 0}
         done = _refresh_word_index(store)
-        # Last: until the file is whole, searches go on as before.
-        store.set_search_defaults({**defaults, **WORD_INDEX_DEFAULTS})
+        store.config[_WORD_INDEX_KEY] = {"keep": True}
         return done
 
 
@@ -439,9 +459,8 @@ def _build(
         )
 
     held = store.get_config()
-    stamp_before = (
-        store.write_stamp()
-    )  # what a kept word index is signed with, if current
+    # What a kept word index is signed with, if it is current.
+    stamp_before = store.write_stamp()
     # A ledger entry whose records are gone (a reindex killed mid-way) is stale:
     # it must be re-embedded, not skipped because its version still matches.
     stored_ids = set(store.record_ids())
@@ -764,6 +783,7 @@ def _build(
         # words that a stopped build removed. It is derived, and the next lexical="fts5"
         # search rebuilds it.
         drop_lexical_index(store.index_dir)
+        word_index.drop(store.index_dir)
 
     # A scope may name what it could not read this time (a document that failed to
     # extract, a file that is not UTF-8), by artifact id or by path.
@@ -851,12 +871,11 @@ def _build(
             mark_unfinished()
             store.delete_record(rid)
             rewritten.add(rid)
+    apply_lexical_changes(
+        store.index_dir, rewritten, text_of=lambda rid: store.meta[rid]["text"]
+    )
     if keeps_word_index(store):
-        _refresh_word_index(store, changed=rewritten, since=stamp_before)
-    else:
-        apply_lexical_changes(
-            store.index_dir, rewritten, text_of=lambda rid: store.meta[rid]["text"]
-        )
+        _refresh_word_index_after_build(store, changed=rewritten, since=stamp_before)
 
     # What a reader of the source files must apply to show what the index may.
     config["redact"] = redaction_of(store) if len(store.ledger) else "default"
@@ -977,7 +996,7 @@ def _size_to_reuse(corpus: Corpus) -> int:
     """
     known = None
     if keeps_word_index(corpus.store):
-        known = lexical_index_size(corpus.store.index_dir)
+        known = word_index.size(corpus.store.index_dir)
     return len(corpus) if known is None else known
 
 

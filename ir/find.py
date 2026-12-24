@@ -247,6 +247,17 @@ def _is_empty(corpus: Any) -> bool:
     return is_empty() if callable(is_empty) else not len(corpus)
 
 
+def _is_one_scale(corpora: Iterable[Any], *, restricted: bool) -> bool:
+    """Whether a word search scores ``corpora`` alike: all by their kept index, or none.
+
+    A ``restricted`` search uses no kept index (:func:`ir.search`).
+    """
+    from .index import keeps_word_index
+
+    kept = {keeps_word_index(getattr(c, "store", None)) for c in corpora}
+    return restricted or len(kept) <= 1
+
+
 def federated_discover(corpora: Sequence[Any], query: str, *, k: int, mode: str, **kw):
     """The default engine: federated :func:`ir.select.discover`, a ranked top-k commit."""
     from .select import discover
@@ -937,7 +948,9 @@ def find(
                 for d in _fuse_results(
                     results,
                     k=fetch_k * len(results),
-                    by_strength=set(modes.values()) == {"lexical"},
+                    by_strength=set(modes.values()) == {"lexical"}
+                    and len(variants) == 1  # (their scores come from ranks)
+                    and _is_one_scale(opened.values(), restricted=bool(doc_filter)),
                 )
             ]
             if lookup:

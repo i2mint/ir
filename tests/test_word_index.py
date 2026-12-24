@@ -1,11 +1,12 @@
 """A corpus that keeps its word index: searched without loading its records, and current."""
 
 import json
+import os
 
 import pytest
 
 import ir
-from ir import lexical_fts5 as fts
+from ir import word_index
 from ir.find import find
 from ir.index import keeps_word_index
 from ir.querylog import MissReport
@@ -85,25 +86,27 @@ def test_a_build_brings_the_index_up_to_date(notes, no_loading):
     assert _found("bronze") == ["bells.md"]
 
 
+def _rewrite(store, word, text):
+    """Replace the record whose text holds ``word``, as something other than a build would."""
+    rid = next(r for r in store.record_ids() if word in store.meta[r]["text"])
+    record = store.get_record(rid)
+    store.put_record(type(record)(**{**record.__dict__, "text": text}))
+    return record
+
+
+def _bytes(store):
+    """Everything the corpus's folder holds in its index files."""
+    files = store.index_dir.glob("*.sqlite*")
+    return b"".join(p.read_bytes() for p in files)
+
+
 def test_the_next_build_repairs_an_index_that_missed_a_write(notes, no_loading):
     """Records written while no build kept the index: a build that changes nothing mends it."""
     ir.keep_word_index("notes")
-    store = CorpusStore.local("notes")
-    rid = next(r for r in store.record_ids() if "Kites" in store.meta[r]["text"])
-    record = store.get_record(rid)
-    store.put_record(type(record)(**{**record.__dict__, "text": "a zeppelin"}))
-    assert _found("zeppelin") == []  # served as it was, not loaded
+    _rewrite(CorpusStore.local("notes"), "Kites", "a zeppelin")
+    assert _found("zeppelin") == []  # as the last build left it, and nothing loaded
     ir.build_corpus("notes", embedder="light")
     assert _found("zeppelin") == ["kites.md"]
-
-
-def test_an_index_out_of_date_is_synced_unless_told_otherwise(notes):
-    ir.keep_word_index("notes")
-    store = CorpusStore.local("notes")
-    record = store.get_record(next(iter(store.record_ids())))
-    store.put_record(type(record)(**{**record.__dict__, "text": "a zeppelin"}))
-    assert _found("zeppelin", lexical="fts5") == [record.artifact_id]
-    assert fts.ranked_from_file(store, "zeppelin", fetch=5) is None
 
 
 def test_a_restricted_search_still_applies_its_restriction(notes):
@@ -119,13 +122,8 @@ def test_it_survives_registering_again_and_can_be_dropped(notes):
     assert keeps_word_index(store)
     ir.keep_word_index("notes", keep=False)
     assert not keeps_word_index(store)
-    assert not (store.index_dir / fts.INDEX_FILENAME).exists()
+    assert word_index.index_path(store.index_dir) is None
     assert _found("moon") == ["tides.md"]
-
-
-def test_a_caller_naming_a_backend_does_not_get_the_options_of_another(notes):
-    ir.keep_word_index("notes")
-    assert _found("moon", lexical="bm25") == ["tides.md"]
 
 
 def test_keeping_the_index_of_a_corpus_not_built_is_an_error(notes):
@@ -133,28 +131,194 @@ def test_keeping_the_index_of_a_corpus_not_built_is_an_error(notes):
         ir.keep_word_index("elsewhere")
 
 
-def test_a_stopped_refresh_is_completed_by_the_next(notes, monkeypatch):
-    monkeypatch.setattr(fts, "_ROWS_PER_COMMIT", 1)
+# --- only a build writes the file, and replaces it whole -------------------------- #
+
+
+def test_no_search_writes_the_index_so_removed_text_cannot_come_back(notes):
+    """A process that opened the corpus before a build searches after it."""
+    (notes / "bread.md").write_text("# Bread\n\nThe safe opens with xyzzysecret.")
+    ir.build_corpus("notes", embedder="light")
+    ir.keep_word_index("notes")
+    early = ir.open_corpus("notes")
+    early.store.matrix()
+    (notes / "bread.md").write_text("# Bread\n\nFlat bread on a griddle.")
+    ir.build_corpus("notes", embedder="light")
     store = CorpusStore.local("notes")
-    n = 0
+    before = _bytes(store)
+    assert b"xyzzy" not in before
+    for how in ({}, {"doc_filter": lambda meta: True}):
+        ir.search(early, "xyzzysecret", mode="lexical", **how)
+    assert _bytes(store) == before
+    ir.build_corpus("notes", embedder="light")
+    assert _found("xyzzysecret") == [] and _found("griddle") == ["bread.md"]
+
+
+def test_removed_text_leaves_the_disk_though_a_search_has_the_file_open(notes):
+    (notes / "bread.md").write_text("# Bread\n\nThe safe opens with xyzzysecret.")
+    ir.build_corpus("notes", embedder="light")
+    ir.keep_word_index("notes")
+    store = CorpusStore.local("notes")
+    assert b"xyzzy" in _bytes(store)
+    path = word_index.index_path(store.index_dir)
+    if os.name == "nt":
+        pytest.skip(
+            "Windows does not replace a file that is open; the build waits for it"
+        )
+    with word_index._reading(path) as db:
+        db.execute("SELECT count(*) FROM rec").fetchone()
+        (notes / "bread.md").unlink()
+        ir.build_corpus("notes", embedder="light")
+        assert b"xyzzy" not in _bytes(store)
+    assert {p.name for p in store.index_dir.glob("word_index*")} == {path.name}
+
+
+def test_a_stopped_refresh_leaves_the_index_there_was(notes, monkeypatch):
+    ir.keep_word_index("notes")
+    (notes / "bells.md").write_text("# Bells\n\nCasting a bronze bell.")
+
+    def stop(*a, **kw):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(word_index, "_sign", stop)
+        with pytest.raises(KeyboardInterrupt):
+            ir.build_corpus("notes", embedder="light")
+    assert _found("moon") == ["tides.md"] and _found("bronze") == []
+    ir.build_corpus("notes", embedder="light")
+    assert _found("bronze") == ["bells.md"]
+
+
+@pytest.mark.parametrize("damage", [b"not a database at all", b""])
+def test_a_damaged_file_is_written_anew_by_the_next_build(notes, damage):
+    ir.keep_word_index("notes")
+    store = CorpusStore.local("notes")
+    path = store.index_dir / word_index.INDEX_FILENAME
+    path.write_bytes(damage)
+    assert _found("moon") == ["tides.md"]  # from the records
+    ir.build_corpus("notes", embedder="light")
+    assert word_index.ranked(store.index_dir, "moon", fetch=5)
+
+
+def test_a_file_that_cannot_be_written_does_not_fail_the_build(notes, monkeypatch):
+    ir.keep_word_index("notes")
+    (notes / "bells.md").write_text("# Bells\n\nCasting a bronze bell.")
+
+    def full(*a, **kw):
+        raise OSError("no space left")
+
+    with monkeypatch.context() as m:
+        m.setattr(word_index.shutil, "copyfile", full)
+        with pytest.warns(UserWarning, match="no space left"):
+            ir.build_corpus("notes", embedder="light")
+    assert _found("bronze") == ["bells.md"]  # from the records
+    ir.build_corpus("notes", embedder="light")
+    assert word_index.ranked(CorpusStore.local("notes").index_dir, "bronze", fetch=5)
+
+
+def test_a_record_that_cannot_be_read_is_left_out_and_looked_at_again(notes):
+    store = CorpusStore.local("notes")
+    texts = {rid: store.meta[rid]["text"] for rid in store.record_ids()}
+    torn = next(iter(texts))
 
     def text_of(rid):
-        nonlocal n
-        n += 1
-        if n == 3:
-            raise KeyboardInterrupt
-        return store.meta[rid]["text"]
+        if rid == torn:
+            raise json.JSONDecodeError("half a record", "{", 1)
+        return texts[rid]
 
     known = dict(record_ids=store.record_ids, write_stamp=store.write_stamp)
-    with pytest.raises(KeyboardInterrupt):
-        fts.refresh(store.index_dir, text_of=text_of, **known)
-    options = {"serve_stale": True}
-    assert fts.ranked_from_file(store, "moon", fetch=5, options=options) is None
-    done = fts.refresh(
-        store.index_dir, text_of=lambda r: store.meta[r]["text"], **known
-    )
+    assert word_index.refresh(store.index_dir, text_of=text_of, **known)["added"] == 2
+    assert word_index.signature(store.index_dir) is None
+    done = word_index.refresh(store.index_dir, text_of=texts.__getitem__, **known)
     assert done["added"] == 1
-    assert fts.ranked_from_file(store, "moon", fetch=5)
+    assert word_index.signature(store.index_dir) == store.write_stamp()
+
+
+def test_a_store_without_a_write_stamp_is_searched_and_compared_each_time(tmp_path):
+    texts = {"a": "a bronze bell"}
+    known = dict(record_ids=lambda: texts, write_stamp=lambda: None)
+    word_index.refresh(tmp_path, text_of=texts.__getitem__, **known)
+    assert word_index.ranked(tmp_path, "bell", fetch=5)
+    texts["a"] = "a tin whistle"
+    assert (
+        word_index.refresh(tmp_path, text_of=texts.__getitem__, **known)["changed"] == 1
+    )
+    assert word_index.ranked(tmp_path, "bell", fetch=5) == []
+
+
+def test_an_index_of_nothing_answers_nothing(tmp_path):
+    word_index.refresh(
+        tmp_path, record_ids=list, text_of={}.__getitem__, write_stamp=lambda: "s"
+    )
+    assert word_index.ranked(tmp_path, "bell", fetch=5) == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
+def test_a_folder_that_cannot_be_written_can_be_searched(notes, no_loading):
+    ir.keep_word_index("notes")
+    folder = CorpusStore.local("notes").index_dir
+    folder.chmod(0o555)
+    try:
+        assert _found("moon") == ["tides.md"]
+    finally:
+        folder.chmod(0o755)
+
+
+# --- what else a kept index must not change --------------------------------------- #
+
+
+def test_a_search_that_names_a_backend_or_its_options_gets_that_backend(notes):
+    ways = [
+        {"lexical": "bm25"},
+        {"bm25": {"k1": 1.0}},
+        {"lexical_options": {"k1": 1.0}},
+    ]
+
+    def scores(how):
+        hits = ir.search(ir.open_corpus("notes"), "moon", mode="lexical", **how)
+        return [(h.artifact_id, h.score) for h in hits]
+
+    before = [scores(how) for how in ways]
+    ir.keep_word_index("notes")
+    assert [scores(how) for how in ways] == before
+
+
+def test_the_choice_is_not_in_what_an_older_version_reads(notes):
+    before = CorpusStore.local("notes").get_config()
+    ir.keep_word_index("notes")
+    store = CorpusStore.local("notes")
+    assert store.get_config() == before and store.get_search_defaults() == {}
+
+
+@pytest.mark.parametrize("corpora", ["notes", ["notes"]])
+def test_a_calibrated_floor_judges_the_scores_it_was_calibrated_on(notes, corpora):
+    from ir.eval import DiscoveryCase, _retrieve_for_cases
+
+    corpus = ir.open_corpus("notes")
+    before = ir.search(corpus, "moon", mode="lexical")[0].score
+    ir.keep_word_index("notes")
+    corpus = ir.open_corpus("notes")
+    assert ir.search(corpus, "moon", mode="lexical")[0].score != before
+    floor = {"notes": before} if isinstance(corpora, list) else before
+    assert ir.discover(corpora, "moon", mode="lexical", min_score=floor).results
+    case = DiscoveryCase(query="moon", gold=("tides.md",))
+    ((_, hits),) = _retrieve_for_cases(
+        corpus, [case], mode="lexical", k=3, surfaces=None
+    )
+    assert hits[0].score == before
+
+
+# --- the words of a question that say nothing ------------------------------------- #
+
+
+def test_a_long_question_is_not_answered_by_the_records_that_share_its_grammar(notes):
+    (notes / "log.md").write_text(
+        "# Log\n\nHow well are my days? These are what I do, and how are they over time."
+    )
+    (notes / "bees.md").write_text("# Bees\n\nCounting the hives each spring.")
+    ir.build_corpus("notes", embedder="light")
+    ir.keep_word_index("notes")
+    assert _found("how are my hives and what do they do")[0] == "bees.md"
+    assert _found("how are they")[0] == "log.md"  # nothing else to go by
 
 
 # --- saying that a scope did not answer ------------------------------------------- #
@@ -253,3 +417,23 @@ def test_strength_decides_only_among_word_scores(notes, monkeypatch, mode, by_st
     scopes = {"notes": Scope("notes", ("notes",))}
     find("moon", scope="notes", scopes=scopes, mode=mode, log=None)
     assert asked == [by_strength]
+
+
+def test_strengths_on_two_scales_are_not_compared(notes, monkeypatch):
+    """One corpus keeps its index and the other does not: their scores are not alike."""
+    from ir import find as module
+
+    ir.register("more", "files", root=str(notes), pattern=r".*\.md$")
+    ir.build_corpus("more", embedder="light")
+    asked = []
+
+    def fuse(results, *, k, by_strength=False):
+        asked.append(by_strength)
+        return []
+
+    monkeypatch.setattr(module, "_fuse_results", fuse)
+    scopes = {n: Scope(n, (n,), mode="lexical") for n in ("notes", "more")}
+    for name in ("notes", "more"):
+        ir.keep_word_index(name)
+        find("moon", scope="all", scopes=scopes, log=None)
+    assert asked == [False, True]

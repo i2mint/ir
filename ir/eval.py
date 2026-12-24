@@ -915,6 +915,8 @@ def _retrieve_for_cases(
     so a sweep over them (:func:`sweep_selector`) reuses one such pass across the
     whole grid; this is the expensive step, paid exactly once.
     """
+    if mode == "lexical" and search_kw.get("lexical") is None:
+        search_kw["lexical"] = "bm25"  # the scale floors are on (see ir.discover)
     return [
         (
             case,

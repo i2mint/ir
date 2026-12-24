@@ -23,20 +23,9 @@ not apply to ``lexical="fts5"``. A search restricted to some records (a ``filter
 ``bm25()`` counts every row of the file, so its statistics are taken again over the
 candidates (:func:`_ranked_among`).
 
-**A kept word index.** Loading a corpus's records to compare them with the file costs a
-read per record, minutes for a few hundred thousand. So a corpus can *keep* its index
-(:func:`ir.keep_word_index`, ``ir word-index NAME``): each build then ends by bringing the
-file up to date (:func:`refresh`) and signing it with the store's write stamp, and an
-unrestricted search asks the file alone and reads only the records it returns
-(:func:`ranked_from_file`). A file whose signature is not the store's current stamp (a
-build is writing, or was stopped) is synced as above, unless ``serve_stale`` is set.
-
 Options (``search(..., lexical_options={...})``): ``prefix`` (bool, default False: the
 last query word also matches longer words), ``match`` (``"any"``, default, or
-``"all"``: whether a document needs one or every query word), ``serve_stale`` (bool,
-default False: answer from a kept index even when records were written since it was
-signed, rather than load the corpus; :func:`ir.keep_word_index` sets it, since the next
-build brings the file up to date).
+``"all"``: whether a document needs one or every query word).
 """
 
 from __future__ import annotations
@@ -46,8 +35,7 @@ import math
 import re
 import sqlite3
 import threading
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from itertools import islice
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -108,7 +96,7 @@ def drop_index(index_dir: str | Path | None) -> None:
             db = sqlite3.connect(path, timeout=5, isolation_level=None)
             try:
                 db.execute("PRAGMA secure_delete=ON")
-                for table in ("fts", "rec", "meta", "signed"):
+                for table in ("fts", "rec", "meta"):
                     db.execute(f"DROP TABLE IF EXISTS {table}")
                 db.execute("VACUUM")
             finally:
@@ -200,7 +188,7 @@ def _connect(path: str) -> sqlite3.Connection:
         db.execute("CREATE TABLE IF NOT EXISTS meta(layout TEXT)")
         row = db.execute("SELECT layout FROM meta").fetchone()
         if row is not None and row[0] != layout:  # an older schema or tokenizer
-            for table in ("fts", "rec", "meta", "signed"):
+            for table in ("fts", "rec", "meta"):
                 db.execute(f"DROP TABLE IF EXISTS {table}")
             db.execute("CREATE TABLE meta(layout TEXT)")
             row = None
@@ -210,7 +198,6 @@ def _connect(path: str) -> sqlite3.Connection:
             "CREATE TABLE IF NOT EXISTS rec (rowid INTEGER PRIMARY KEY, "
             "record_id TEXT UNIQUE NOT NULL, stamp TEXT NOT NULL)"
         )
-        db.execute("CREATE TABLE IF NOT EXISTS signed(write_stamp TEXT)")
         db.execute(
             "CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5("
             f"text, tokenize='{TOKENIZER}', prefix='2 3')"
@@ -380,159 +367,8 @@ def _ranked_among(
     return [(ids[row], score) for row, score in ranked]
 
 
-#: Records :func:`refresh` writes in one transaction: what a stopped one loses, and how
-#: long another process waits to write.
-_ROWS_PER_COMMIT = 5000
-
-
-def _signed_stamp(db: sqlite3.Connection) -> str | None:
-    """The write stamp the file was last brought up to, or ``None`` if it never was."""
-    row = db.execute("SELECT write_stamp FROM signed").fetchone()
-    return row and row[0]
-
-
-def refresh(
-    index_dir: str | Path,
-    *,
-    record_ids: Callable[[], Iterable[str]],
-    text_of: Callable[[str], str],
-    write_stamp: Callable[[], str | None],
-    changed: Collection[str] | None = None,
-    since: str | None = None,
-) -> dict:
-    """Bring the kept index in ``index_dir`` up to the store's records, and sign it.
-
-    Creates the file when there is none. ``changed`` are the records a build removed or
-    rewrote after the store had the write stamp ``since``: when the file is signed with
-    that stamp, only those and the records it lacks are read. Otherwise every record is
-    read and compared. Returns ``{added, changed, removed}``.
-
-    Written in batches, each one a transaction, and signed last: a stopped refresh leaves
-    a usable file with an old signature (or none), which the next one compares in full.
-    It is not signed when a record was written meanwhile.
-    """
-    Path(index_dir).mkdir(parents=True, exist_ok=True)
-    db = _connect(str(Path(index_dir) / INDEX_FILENAME))
-    try:
-        # Readers go on with the file as it was while this writes.
-        db.execute("PRAGMA journal_mode=WAL")
-        stamp = write_stamp()
-        have = {rid: (rowid, st) for rowid, rid, st in db.execute("SELECT * FROM rec")}
-        wanted = dict.fromkeys(record_ids())
-        known = changed is not None and since and _signed_stamp(db) == since
-        compare = (rid for rid in (changed if known else have) if rid in have)
-        texts: dict[str, str] = {}
-        drop = [rowid for rid, (rowid, _) in have.items() if rid not in wanted]
-        n_removed = len(drop)
-        for rid in compare:
-            if rid not in wanted:
-                continue
-            try:
-                text = text_of(rid)
-            except KeyError:  # deleted meanwhile
-                continue
-            if _stamp(text) != have[rid][1]:
-                drop.append(have[rid][0])
-                texts[rid] = text
-        n_changed = len(texts)
-        if drop:
-            _in_transaction(db, lambda: _write_rows(db, drop=drop, put=texts))
-        n_added = 0
-        new = (rid for rid in wanted if rid not in have)
-        while batch := list(islice(new, _ROWS_PER_COMMIT)):
-            put = {}
-            for rid in batch:
-                try:
-                    put[rid] = text_of(rid)
-                except KeyError:
-                    continue
-
-            def add(put=put):
-                # (a search may have synced some of them meanwhile)
-                there = {
-                    rid
-                    for rid in put
-                    if db.execute(
-                        "SELECT 1 FROM rec WHERE record_id=?", (rid,)
-                    ).fetchone()
-                }
-                _write_rows(
-                    db, drop=(), put={r: t for r, t in put.items() if r not in there}
-                )
-
-            _in_transaction(db, add)
-            n_added += len(put)
-
-        def sign():
-            db.execute("DELETE FROM signed")
-            db.execute("INSERT INTO signed VALUES (?)", (stamp,))
-
-        if write_stamp() == stamp:
-            _in_transaction(db, sign)
-    finally:
-        db.close()
-    return {"added": n_added, "changed": n_changed, "removed": n_removed}
-
-
-def approximate_size(index_dir: str | Path) -> int | None:
-    """About how many records a kept index holds, at once (``None``: it cannot say)."""
-    path = Path(index_dir) / INDEX_FILENAME
-    if not path.exists():
-        return None
-    try:
-        db = sqlite3.connect(path, timeout=5)
-        try:
-            return db.execute("SELECT max(rowid) FROM rec").fetchone()[0]
-        finally:
-            db.close()
-    except sqlite3.Error:
-        return None
-
-
-def _in_transaction(db: sqlite3.Connection, write: Callable[[], Any]) -> None:
-    db.execute("BEGIN IMMEDIATE")
-    try:
-        write()
-        db.execute("COMMIT")
-    except BaseException:
-        db.execute("ROLLBACK")
-        raise
-
-
-def ranked_from_file(
-    store, query: str, *, fetch: int, options: Mapping[str, Any] | None = None
-) -> list[tuple[str, float]] | None:
-    """The best ``fetch`` ``(record_id, score)`` of a kept index, loading no record.
-
-    ``None`` when the file cannot answer: there is none, it was never signed, it has
-    another layout, it cannot be read, or the store was written to since and
-    ``serve_stale`` is not set.
-    """
-    opts = _options(options)
-    index_dir = getattr(store, "index_dir", None)
-    path = index_dir and Path(index_dir) / INDEX_FILENAME
-    if not path or not path.exists():
-        return None
-    expr = match_expression(query, prefix=opts["prefix"], match=opts["match"])
-    try:
-        db = sqlite3.connect(path, timeout=5, isolation_level=None)
-        try:
-            db.execute("PRAGMA query_only=ON")
-            layout = db.execute("SELECT layout FROM meta").fetchone()
-            signed = _signed_stamp(db)
-            if layout != (f"{SCHEMA_VERSION}:{TOKENIZER}",) or signed is None:
-                return None
-            if not opts["serve_stale"] and signed != store.write_stamp():
-                return None
-            return _ranked(db, expr, fetch) if expr else []
-        finally:
-            db.close()
-    except sqlite3.Error:
-        return None
-
-
 def _ranked(db: sqlite3.Connection, expr: str, fetch: int) -> list[tuple[str, float]]:
-    """The best ``fetch`` ``(record_id, score)`` of the whole file for ``expr``."""
+    """The best ``fetch`` ``(record_id, score)`` of the whole index for ``expr``."""
     rows = db.execute(
         f"SELECT rec.record_id, CAST(printf('{_SCORE}', bm25(fts)) AS REAL) AS s "
         "FROM fts JOIN rec ON rec.rowid=fts.rowid "
@@ -540,19 +376,6 @@ def _ranked(db: sqlite3.Connection, expr: str, fetch: int) -> list[tuple[str, fl
         (expr, fetch),
     ).fetchall()
     return [(rid, -float(s)) for rid, s in rows]
-
-
-#: The backend's options and their defaults.
-_OPTIONS = {"prefix": False, "match": "any", "serve_stale": False}
-
-
-def _options(options: Mapping[str, Any] | None) -> dict[str, Any]:
-    unknown = set(options or {}) - set(_OPTIONS)
-    if unknown:
-        raise ValueError(
-            f"unknown fts5 options {sorted(unknown)}; use {', '.join(_OPTIONS)}"
-        )
-    return {**_OPTIONS, **(options or {})}
 
 
 def fts5_backend(
@@ -567,16 +390,14 @@ def fts5_backend(
     options: Mapping[str, Any] | None = None,
 ) -> list[tuple[str, float]]:
     """A :data:`ir.retrieve.LexicalBackend` over the persisted FTS5 index."""
-    opts = _options(options)
-    prefix = bool(opts["prefix"])
-    expr = match_expression(query, prefix=prefix, match=opts["match"])
+    opts = dict(options or {})
+    unknown = set(opts) - {"prefix", "match"}
+    if unknown:
+        raise ValueError(f"unknown fts5 options {sorted(unknown)}; use prefix, match")
+    prefix = bool(opts.get("prefix", False))
+    expr = match_expression(query, prefix=prefix, match=opts.get("match", "any"))
     if expr is None:
         return []
-    if len(candidates) == len(ids):
-        kept = ranked_from_file(corpus.store, query, fetch=fetch, options=opts)
-        if kept is not None:
-            current = set(ids)
-            return [(rid, score) for rid, score in kept if rid in current]
     db, lock = _index_for(corpus, ids, metas)
     if len(candidates) < len(ids):
         with lock:

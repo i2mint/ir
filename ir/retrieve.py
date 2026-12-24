@@ -323,17 +323,20 @@ def _fts5_backend(*args, **kwargs):
 LEXICAL_BACKENDS["fts5"] = _fts5_backend
 
 
-def _from_kept_index(store, query, *, fetch, options):
-    """``(ranked, metas by record id)`` from a corpus's kept word index.
+def _from_word_index(store, query, *, fetch):
+    """``(ranked, metas by record id)`` from the word index a corpus keeps on disk.
 
-    ``(None, {})`` when it cannot answer (:func:`ir.lexical_fts5.ranked_from_file`), and
-    the records have to be loaded. Reads the records it returns and no other; one deleted
+    ``(None, {})`` when there is none that can answer (:mod:`ir.word_index`), and the
+    records have to be loaded. Reads the records it returns and no other; one deleted
     since the index was written is left out.
     """
-    from .lexical_fts5 import ranked_from_file
+    from .index import keeps_word_index
     from .store import _TORN_RECORD_ERRORS
+    from .word_index import ranked as ranked_by_word_index
 
-    ranked = ranked_from_file(store, query, fetch=fetch, options=options)
+    if not keeps_word_index(store):
+        return None, {}
+    ranked = ranked_by_word_index(store.index_dir, query, fetch=fetch)
     if ranked is None:
         return None, {}
     metas = {}
@@ -770,14 +773,14 @@ def search(
         (e.g. ``{"k1": 1.5, "b": 0.75}``).
     lexical : which backend ranks the lexical leg of ``mode="lexical"`` / ``"hybrid"``:
         a key of :data:`LEXICAL_BACKENDS` or a :data:`LexicalBackend` callable
-        (``None``: the corpus's ``search_defaults``, else ``"bm25"``).
         ``"bm25"`` is the in-memory ``vd`` BM25; ``"fts5"`` is the
-        persisted, incremental SQLite FTS5 index (:mod:`ir.lexical_fts5`). A corpus that
-        keeps its word index (:func:`ir.keep_word_index`) answers ``mode="lexical"``
-        from that file, without loading its records, unless the search is restricted
-        (``filter``, ``surfaces``, ``doc_filter``).
+        persisted, incremental SQLite FTS5 index (:mod:`ir.lexical_fts5`). Left out, it is
+        ``"bm25"``, except in a corpus that keeps its word index
+        (:func:`ir.keep_word_index`): ``mode="lexical"`` then asks that file and loads no
+        other record, unless the search is restricted (``filter``, ``surfaces``,
+        ``doc_filter``) or given ``lexical_options`` or ``bm25``.
     lexical_options : the chosen backend's own options (``fts5``: ``prefix``,
-        ``match``, ``serve_stale``). For ``"bm25"`` they default to ``bm25``.
+        ``match``). For ``"bm25"`` they default to ``bm25``.
     formulate : an optional :data:`~ir.formulate.Formulator` (``query -> str |
         [str, ...]``) applied *before* retrieval — rewrite / expand / HyDE
         (ir_09 §3). Identity by default (embed the query verbatim). When it
@@ -843,18 +846,11 @@ def search(
     rerank = resolve_reranker(rerank)  # str -> callable | None (graceful fallback)
     asked = query  # the reranker judges against what the caller asked, not a rewrite
     # Corpus defaults fill what the caller left out (None); none are set by default.
-    effective = {
-        "fusion": fusion,
-        "surface_weights": surface_weights,
-        "lexical": lexical,
-        "lexical_options": lexical_options,
-    }
+    effective = {"fusion": fusion, "surface_weights": surface_weights}
     from .search_defaults import apply_search_defaults
 
     apply_search_defaults(corpus, effective, mode=mode)
     fusion, surface_weights = effective["fusion"] or "rrf", effective["surface_weights"]
-    lexical = effective["lexical"] or "bm25"
-    lexical_options = effective["lexical_options"]
     if fusion not in FUSIONS:
         raise ValueError(f"unknown fusion {fusion!r}; expected one of {FUSIONS}")
     weights = _check_surface_weights(surface_weights)
@@ -968,11 +964,12 @@ def search(
     cut = None if weights else fetch
 
     ranked = None
-    if mode == "lexical" and lexical == "fts5":
-        if filter is None and surfaces is None and doc_filter is None:
-            ranked, meta_by_id = _from_kept_index(
-                corpus.store, query, fetch=fetch, options=lexical_options
-            )
+    if mode == "lexical" and all(
+        given is None
+        for given in (lexical, lexical_options, bm25, filter, surfaces, doc_filter)
+    ):
+        ranked, meta_by_id = _from_word_index(corpus.store, query, fetch=fetch)
+    lexical = lexical or "bm25"
 
     if ranked is None:
         # Lexical ranking scores on text alone, so it must not pay the embedding
