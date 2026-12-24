@@ -64,6 +64,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
+## [0.1.152] - 2026-12-24
+
+- files corpus: an option to leave out nested git repositories ([#273](https://github.com/i2mint/ir/issues/273)) ([#277](https://github.com/i2mint/ir/pull/277))
+
 ## [0.1.151] - 2026-12-24
 
 - ir visibility names the files that keep a corpus closed ([#276](https://github.com/i2mint/ir/pull/276))
