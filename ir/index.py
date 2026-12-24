@@ -778,6 +778,7 @@ def _build(
             config["closed_by"] = {
                 "definition": source.definition,
                 "files": sorted(closed_by)[:MAX_NAMED],
+                "n_files": len(closed_by),
             }
     if full and is_redefined:
         # Records that no ledger entry names: two builds of an older ir at once left them.

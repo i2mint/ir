@@ -430,6 +430,22 @@ def test_ir_visibility_names_the_file_that_keeps_a_corpus_closed(isolated):
     assert "first" not in cli.visibility("notes")
 
 
+def test_beyond_ten_the_files_that_keep_it_closed_are_counted(isolated):
+    from ir import cli
+
+    names = [f"{n}.md" for n in range(30)]
+    root = _write(isolated / "notes", *names)
+    options = {"embedder": "light", "root": str(root)}
+    registry.register("notes", "files", metadata_keys=["client"], **options)
+    cli.build("notes")
+    for name in names[:12]:
+        (root / name).write_bytes(b"\xff")
+    registry.register("notes", "files", **options)
+    cli.build("notes")
+    said = cli.visibility("notes")
+    assert said.count(".md") == 10 and ", 2 more readable or gone, then" in said
+
+
 def test_the_file_is_named_as_the_index_would_store_it(isolated):
     from ir import cli
 
