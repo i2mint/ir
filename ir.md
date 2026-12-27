@@ -1,4 +1,4 @@
-> built 2026-12-24 13:56 UTC from cc9eec6 (master) · ir 0.1.152. Details: build_info.json
+> built 2026-12-27 05:27 UTC from 1883f4a (master) · ir 0.1.153. Details: build_info.json
 
 # index.html.md
 
@@ -12793,7 +12793,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `ir-search`
 
-Find specific documents, packages, skills, or past work with the `ir` retrieval engine — and have the results reviewed for real relevance before they come back. Use whenever the user wants to search/look-up over their own corpora: “find the docs/report about X”, “use ir (or ir discover) to find …”, “which of my packages does Y”, “search my reports/notes/sessions for Z”, “what do I have written about …”, “is there a doc on …”. Covers the `ir` CLI (build/search/discover), the corpus map, the mode/scoring gotchas, and when to delegate to the `ir-discover-agent` subagent for a reviewed, reformulated search vs. running a quick inline lookup, which route (grep, lexical, dense, hybrid) fits which query, and the synonym ledger (`ir synonyms`) that widens keyword search with the corpus’s own vocabulary. For past Claude Code sessions (“we did X”, “that old session”) use the `astern-recall` skill, which also searches the other machines and accounts. `ir` is a deterministic retrieval substrate with no agent of its own; this skill + the subagent are the Claude-Code-native way to wrap it in agentic query→review→reformulate powers (the coded equivalent is `raglab`).
+Find specific documents, packages, skills, or past work with the `ir` retrieval engine — and have the results reviewed for real relevance before they come back. Use whenever the user wants to search/look-up over their own corpora: “find the docs/report about X”, “use ir (or ir discover) to find …”, “which of my packages does Y”, “search my reports/notes/sessions for Z”, “what do I have written about …”, “is there a doc on …”. Covers the `ir` CLI (build/search/discover), the corpus map, the mode/scoring gotchas, and when to delegate to the `ir-discover-agent` subagent for a reviewed, reformulated search vs. running a quick inline lookup, which route (grep, lexical, dense, hybrid) fits which query, and the synonym ledger (`ir synonyms`) that widens keyword search with the corpus’s own vocabulary. For past Claude Code sessions (“we did X”, “that old session”) use the `astern-recall` skill, which also searches the other machines and accounts.
 
 ```bash
 gh skill install i2mint/ir ir-search --agent claude-code
@@ -12853,7 +12853,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 13:56 UTC** from commit cc9eec6 on branch master, for **ir 0.1.152** (from pyproject.toml).
+This documentation was built on **2026-12-27 05:27 UTC** from commit 1883f4a on branch master, for **ir 0.1.153** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12862,7 +12862,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cc9eec644d033d4620ea17c87f33c462d483e4e1 |
+| Commit              | 1883f4a9740441a259a6eb38fb36c0c10a8a2088 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12873,9 +12873,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 51598980762                                                                   |
+| Run          | 52062451272                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | cc9eec644d033d4620ea17c87f33c462d483e4e1 (in the history of the built commit) |
+| Event commit | 1883f4a9740441a259a6eb38fb36c0c10a8a2088 (in the history of the built commit) |
 
 ## Tools
 
@@ -12900,13 +12900,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.152, the same as the documented version.
+Latest release: 0.1.153, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout cc9eec644d033d4620ea17c87f33c462d483e4e1
+git checkout 1883f4a9740441a259a6eb38fb36c0c10a8a2088
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
