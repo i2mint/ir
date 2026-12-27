@@ -13,10 +13,7 @@ description: >-
   hybrid) fits which query, and the synonym ledger (`ir synonyms`) that widens
   keyword search with the corpus's own vocabulary. For past Claude Code sessions
   ("we did X", "that old session") use the `astern-recall` skill, which also
-  searches the other machines and accounts. `ir` is a deterministic retrieval
-  substrate with no agent of its own; this skill + the subagent are the
-  Claude-Code-native way to wrap it in agentic query→review→reformulate powers
-  (the coded equivalent is `raglab`).
+  searches the other machines and accounts.
 metadata:
   audience: users
 ---
