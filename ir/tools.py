@@ -50,8 +50,9 @@ def search(
         query: the natural-language query.
         corpus: a registered corpus **name** (str), a list of names (federated
             search), or a built :class:`ir.Corpus`.
-        k: maximum number of results. Fewer come back when the others match much less
-            than the best one.
+        k: maximum number of results. Fewer come back when the others score much less
+            than the best one. In ``"hybrid"`` mode, whose scores come from ranks, that
+            leaves about seven of each corpus however well the rest match.
         mode: ``"dense"`` | ``"lexical"`` | ``"hybrid"``.
         filter: optional ``vd`` Mongo-style metadata filter (hard pre-filter).
         rerank: optional second-stage reranker (e.g. ``"cross-encoder"``); off by

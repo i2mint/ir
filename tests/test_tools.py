@@ -93,3 +93,16 @@ def test_what_matches_much_less_is_still_left_out():
         ir.tools.search("fly the kite", corpus=_alike(4), k=10, mode="lexical")
     )
     assert sorted(found) == ["kite-00", "kite-01", "kite-02", "kite-03"]
+
+
+def test_hybrid_scores_come_from_ranks_so_fewer_come_back():
+    """What the docstring of the tool says; ``discover`` has ``rel=`` to change it."""
+    docs = {f"kite-{i:02}": "fly the kite" for i in range(30)}
+    corpus = ir.build(
+        ir.CorpusSource.from_mapping(docs, name="same", strategy=ir.WholeText()),
+        store=CorpusStore.memory(),
+        embedder="light",
+    )
+    found = _found(ir.tools.search("fly the kite", corpus=corpus, k=20))
+    assert 3 < len(found) < 10
+    assert len(_found(ir.tools.search("fly the kite", corpus=corpus, k=5))) == 5

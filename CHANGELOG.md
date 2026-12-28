@@ -52,8 +52,9 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
-- `ir.tools.search` and the tools of `ir.make_search` return up to `k` results, as they say; they never returned more than 3. Those that match much less than the best one are still left out
+- `ir.tools.search` and the tools of `ir.make_search` return up to `k` results, as they say; they never returned more than 3. Those that score much less than the best one are still left out, which in hybrid mode (scores from ranks) leaves about seven of each corpus
 - `ir.discover` over several corpora refuses `min_score="auto"` with another word engine than BM25 (`lexical="fts5"`), as it does over one: the floors are calibrated on BM25 scores
+- A build of a `reports` corpus whose projects folder is not there or cannot be listed fails and keeps the index, as with a missing extra root (and now one that cannot be listed); it read it as a folder without reports
 - Two builds of one corpus at once end on what was read last: `ir build`, `ir maintain` and `build_corpus` (through the new `ir.build_registered`) read the source once no other build runs, so an older text, or a repository since turned private, does not come back ([#266](https://github.com/i2mint/ir/issues/266))
 - An issue that two corpora hold is one result of `ir find`, and one item on a page of links ([#266](https://github.com/i2mint/ir/issues/266))
 - Registering a corpus again keeps its visibility when what it reads is the same, even if its search defaults change ([#266](https://github.com/i2mint/ir/issues/266))
@@ -69,6 +70,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - A corpus built by an older ir with a redaction of its own: `ir find` and `ir neighbors` no longer quote its files with the default redaction only; and the link graph kept in the cache is read again after a change of redaction
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
+
+## [0.1.155] - 2026-12-28
+
+- A reports build without its projects folder fails and keeps the index ([#283](https://github.com/i2mint/ir/pull/283))
 
 ## [0.1.154] - 2026-12-27
 
