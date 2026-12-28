@@ -299,7 +299,10 @@ def visibility(name=None, level=None):
 
 
 def build(name, *, embedder=None, full=True):
-    """Build or incrementally update a registered (or preset) corpus."""
+    """Build or incrementally update a registered (or preset) corpus.
+
+    With synopses on in its policy, this has the LLM write the missing ones, at any hour.
+    """
     corpus = build_registered(name, embedder=embedder, full=full)
     out = f"built {name!r}: {len(corpus)} records (embedder {corpus.embedder_id})"
     if corpus.left_out:

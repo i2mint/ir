@@ -7,8 +7,8 @@ The *executing* half of ir's maintenance story (the declarative half is
 - an **incremental rebuild** when reindex is due (``source-change`` is always
   due — the build is a near-no-op when nothing changed; ``interval`` only when
   stale; ``manual`` never);
-- when ``synopsis.enabled``, the rebuild's strategy is wrapped in
-  :func:`ir.with_synopsis`, so new / changed artifacts gain an LLM synopsis —
+- when ``synopsis.enabled``, the rebuild gives new / changed artifacts an LLM synopsis
+  (:func:`ir.policy.with_policy_synopsis`, as any build of the registered corpus does) —
   and because that build may call an LLM, it is run **only inside the policy's
   downtime window**.
 
@@ -35,7 +35,7 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace as dc_replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -223,13 +223,6 @@ def _parse_iso(s: Any) -> datetime | None:
         return None
 
 
-def _synopsis_wrapped(source):
-    """Return *source* with its strategy wrapped in :func:`ir.with_synopsis`."""
-    from .synopsis import with_synopsis
-
-    return dc_replace(source, indexing_strategy=with_synopsis(source.indexing_strategy))
-
-
 def maintain_corpus(
     name: str, *, now: datetime | None = None, dry_run: bool = False, full: bool = True
 ) -> MaintenanceResult:
@@ -262,8 +255,7 @@ def maintain_corpus(
             name, False, "dry-run (would reindex)", reindex=True, synopsis=synopsis_on
         )
 
-    prepare = {"prepare": _synopsis_wrapped} if synopsis_on else {}
-    built = build_registered(name, full=full, **prepare)
+    built = build_registered(name, full=full)
     built.store.set_maintenance_state(
         {"last_maintained": now.isoformat(), "synopsis_enabled": synopsis_on}
     )
