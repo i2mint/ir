@@ -70,6 +70,9 @@ class ReindexPolicy:
         return out
 
 
+#: The artifacts a synopsis policy is for: those of its window, or every one.
+SYNOPSIS_SCOPES = ("recent", "all")
+
 #: The kinds of corpus whose artifacts can say when they were made.
 KINDS_WITH_TIME = ("sessions", "records", "issues")
 
@@ -87,7 +90,7 @@ class SynopsisPolicy:
     """
 
     enabled: bool = False
-    scope: str = "recent"  # "recent" | "all"
+    scope: str = "recent"  # one of SYNOPSIS_SCOPES
     window_days: int = 30
     downtime_hours: tuple[int, int] | None = None
 
@@ -206,6 +209,11 @@ def with_policy_synopsis(strategy: Any, entry: dict | None) -> Any:
         return strategy
     from .synopsis import ALWAYS, make_recent_predicate, with_synopsis
 
+    if synopsis.scope not in SYNOPSIS_SCOPES:  # (not taken for "all", which costs more)
+        raise ValueError(
+            f"the synopsis scope of a policy is one of {SYNOPSIS_SCOPES}, not "
+            f"{synopsis.scope!r}"
+        )
     is_gated = synopsis.scope == "recent" and entry["kind"] in KINDS_WITH_TIME
     when = make_recent_predicate(synopsis.window_days) if is_gated else ALWAYS
     return with_synopsis(strategy, when=when)

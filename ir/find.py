@@ -231,16 +231,15 @@ def open_built_corpus(name: str) -> Any | None:
     """The built corpus ``name``, or ``None`` when it is not registered or not built.
 
     Never creates anything: an unregistered or never-built name returns ``None``
-    without touching the store (opening a missing store would create it empty). A
+    without touching the store. A
     store that exists but cannot be opened raises: it is broken, not absent, and
     :func:`find` reports it as such.
     """
     from . import registry
-    from .config import data_dir, safe_name
 
     if registry.get(name) is None and name not in registry.PRESETS:
         return None
-    if not (data_dir() / "corpora" / safe_name(name)).is_dir():
+    if not registry.is_built(name):
         return None
     from .index import open_corpus_reused
 

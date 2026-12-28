@@ -33,7 +33,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from .config import data_dir, registry_path, safe_name
+from .config import corpus_path, registry_path
 from .sources import CorpusSource
 from .visibility import DFLT_VISIBILITY, validate_audience
 
@@ -138,10 +138,11 @@ def register(
     same = bool(before) and _what_is_read(before) == _what_is_read(as_saved)
     if visibility is not None:
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
-        if opens and is_built(name):
+        if opens and _may_hold_records(name):
             raise ValueError(
-                f"{name!r} has an index already, which may hold what another definition "
-                f"read: register it without a visibility, build it, then label it "
+                f"{name!r} has an index already, or a build of it has begun, which may "
+                f"hold what another definition read: register it without a visibility, "
+                f"build it, then label it "
                 f"(ir visibility {name} {visibility})"
             )
         entry["visibility"] = visibility
@@ -185,8 +186,10 @@ def built_presets() -> list[str]:
 
 
 def is_built(name: str) -> bool:
-    """Whether ``name`` has a folder, which its first build makes."""
-    return (data_dir() / "corpora" / safe_name(name)).is_dir()
+    """Whether a build of ``name`` has left an index here (:func:`ir.store.holds_an_index`)."""
+    from .store import holds_an_index
+
+    return holds_an_index(corpus_path(name))
 
 
 #: The parameters that name one file or folder.
@@ -254,6 +257,13 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     ).hexdigest()[:16]
 
 
+def _may_hold_records(name: str) -> bool:
+    """Whether there is an index of ``name``, or a first build that may be writing one."""
+    from .index import has_begun
+
+    return is_built(name) or has_begun(name)
+
+
 def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     """Whether the index of ``name`` is not known to hold only what ``entry`` defines.
 
@@ -261,7 +271,7 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     :func:`source_for` gives it. So an index of an earlier definition, one that Python code
     built from a source of its own, and one that cannot be read all await a build.
     """
-    if not is_built(name):
+    if not _may_hold_records(name):
         return False
     from .store import CorpusStore
 
@@ -397,7 +407,8 @@ def source_for(
         from . import index
         from .issues import Withheld
 
-        if isinstance(error, Withheld) and is_built(name):
+        # (by its folder: a first build may be running, that has stored nothing yet)
+        if isinstance(error, Withheld) and corpus_path(name).is_dir():
             (withdraw or index.withdraw)(name)
         raise
     from .policy import with_policy_synopsis

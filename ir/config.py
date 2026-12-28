@@ -63,9 +63,14 @@ def safe_name(name: str) -> str:
     return _SAFE.sub("_", name).strip("_") or "unnamed"
 
 
+def corpus_path(name: str) -> Path:
+    """Where one corpus's stores are, or would be: nothing is created."""
+    return data_dir() / "corpora" / safe_name(name)
+
+
 def corpus_dir(name: str) -> Path:
     """Durable directory holding one corpus's stores."""
-    return _ensure(data_dir() / "corpora" / safe_name(name))
+    return _ensure(corpus_path(name))
 
 
 def embeddings_cache_dir(model_id: str) -> Path:

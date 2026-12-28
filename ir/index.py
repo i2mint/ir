@@ -34,7 +34,7 @@ import numpy as np
 
 from . import word_index
 from .base import Record, ledger_key
-from .config import data_dir, safe_name
+from .config import corpus_path
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import apply_changes as apply_lexical_changes
 from .lexical_fts5 import drop_index as drop_lexical_index
@@ -48,7 +48,7 @@ from .secret_scan import (
 from .sources import CorpusSource
 from .store import _TORN_RECORD_ERRORS, CorpusStore
 from .strategy import is_simple_param, normalizing_strategy
-from .synopsis import without_synopsis
+from .synopsis import WRITTEN_OF, without_synopsis
 from .text_files import MAX_NAMED
 
 
@@ -403,37 +403,27 @@ def build_registered(
 
     What a source reads when it is made (the issues of a repository, say) is read once no
     other build of the corpus runs, so the last build to end is also the last that read:
-    an older text, or a repository since closed, does not come back. (But for a first
-    build that read a repository before it was closed: nothing is there yet to say so.)
-    ``prepare`` changes the source before it is built; ``options`` are those of
-    :func:`build`.
+    an older text, or a repository since closed, does not come back. (The source of a
+    first build is read, and ``prepare`` called, once before that too.) ``prepare``
+    changes the source before it is built; ``options`` are those of :func:`build`.
     """
     from . import registry
 
     in_its_folder = store is None or (
         store.index_dir is not None
-        and store.index_dir.resolve() == _folder_of(name).resolve()
+        and store.index_dir.resolve() == corpus_path(name).resolve()
     )
-    # A corpus without a folder is read first: a source that fails must not leave one,
-    # which would pass for an index.
-    first = in_its_folder and not registry.is_built(name)
     inspect.signature(_build).bind(None, store=store, is_alone=True, **options)
-    source = prepare(registry.source_for(name)) if first else None
+    if in_its_folder and not corpus_path(name).is_dir():
+        # A first build: a source that cannot be read leaves no folder. It is read again
+        # below, once whoever finds it closed sees the folder and waits.
+        prepare(registry.source_for(name))
     store = CorpusStore.local(name) if store is None else store
     with _one_at_a_time(store) as is_alone:
-        if (
-            source is None or store.get_config()
-        ):  # (another first build has ended since)
-            # (this one holds the lock that ``withdraw`` takes)
-            taken_back = (
-                (lambda _name: _take_back(store)) if in_its_folder else withdraw
-            )
-            source = prepare(registry.source_for(name, withdraw=taken_back))
+        # (this one holds the lock that ``withdraw`` takes)
+        taken_back = (lambda _name: _take_back(store)) if in_its_folder else withdraw
+        source = prepare(registry.source_for(name, withdraw=taken_back))
         return _build(source, store=store, is_alone=is_alone, **options)
-
-
-def _folder_of(name: str) -> Path:
-    return data_dir() / "corpora" / safe_name(name)
 
 
 def withdraw(name: str) -> None:
@@ -454,6 +444,17 @@ def _take_back(store: CorpusStore) -> None:
         store.set_config(config)
 
 
+#: What is locked in the folder of a corpus while it is built (``build.lock``, which stays).
+_BUILD_LOCK = "build"
+
+
+def has_begun(name: str) -> bool:
+    """Whether a build of ``name`` has begun here, though it may have stored nothing yet."""
+    from dol.atomic import DFLT_LOCK_SIDECAR
+
+    return os.path.lexists(corpus_path(name) / (_BUILD_LOCK + DFLT_LOCK_SIDECAR))
+
+
 def _one_at_a_time(store: CorpusStore):
     """A context in which no other build writes to ``store``; gives whether that is sure."""
     if store.index_dir is None:
@@ -461,7 +462,7 @@ def _one_at_a_time(store: CorpusStore):
     from dol import file_lock
 
     store.index_dir.mkdir(parents=True, exist_ok=True)
-    return file_lock(store.index_dir / "build")
+    return file_lock(store.index_dir / _BUILD_LOCK)
 
 
 def _build(
@@ -600,35 +601,46 @@ def _build(
             for _text, metadata in stored[kind]
         ]
         return all(stored.get(kind) == given[kind] for kind in given) and all(
-            {k: v for k, v in m.items() if k != "synthesizer_id"} == _as_stored(fields)
+            {k: v for k, v in m.items() if k not in ("synthesizer_id", WRITTEN_OF)}
+            == _as_stored(fields)
             for m in synopses
         )
 
-    def written_synopsis(entry, version, raw) -> str:
-        """The synopsis that ``entry`` holds, when ``source`` would have it of the same text.
+    def synopsis_written(entry, version) -> Callable[[str], str]:
+        """``{digest of a text: the synopsis of it that entry holds, or ""}``, as a function.
 
         For a registered corpus, whose policy may move its window: what was written then is
         neither paid for again nor dropped.
         """
-        if source.definition is None or not entry or entry.get("version") != version:
+        strategy, entry = source.indexing_strategy, entry or {}
+        # One of an earlier ``ir`` does not say what it was written of: it is of the same
+        # text when nothing was redefined since, but for the gate.
+        is_same = (
+            not is_redefined
+            and entry.get("version") == version
+            and entry.get("redact_id") == redact_id
+            and _same_but_for_gate(entry.get("strategy_id"), strat_id)
+        )
+
+        def written(digest: str) -> str:
+            for rid in entry.get("record_ids", []):
+                try:
+                    meta = store.meta[rid]
+                    said, kind, text = (
+                        meta["metadata"],
+                        meta["surface_kind"],
+                        meta["text"],
+                    )
+                except _TORN_RECORD_ERRORS:
+                    continue
+                by = said.get("synthesizer_id")
+                if (kind, by) != (strategy.synopsis_kind, strategy.synthesizer_id):
+                    continue
+                if said.get(WRITTEN_OF, digest if is_same else None) == digest:
+                    return text
             return ""
-        if not _same_but_for_gate(entry.get("strategy_id"), strat_id):
-            return ""
-        if redact and entry.get("redact_id") != redact_id and may_differ(entry, raw):
-            return ""  # it may tell what is to be redacted now
-        strategy = source.indexing_strategy
-        for rid in entry.get("record_ids", []):
-            try:
-                meta = store.meta[rid]
-            except _TORN_RECORD_ERRORS:
-                continue
-            by = meta.get("metadata", {}).get("synthesizer_id")
-            if (meta["surface_kind"], by) == (
-                strategy.synopsis_kind,
-                strategy.synthesizer_id,
-            ):
-                return meta["text"]
-        return ""
+
+        return written
 
     def stored_paths(entry) -> list[str]:
         """The ``path`` in the metadata of each record of ``entry`` that has one."""
@@ -822,7 +834,6 @@ def _build(
         if unchanged and not compare and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
-        written = written_synopsis(prev, version, raw)
         # Redact the whole text first: cut into chunks, a key or a token would be
         # split and no chunk would hold enough of it to be recognised.
         # A source's raw is a string or a mapping of strings (text, readme, ...).
@@ -833,7 +844,10 @@ def _build(
             strategy, known = without_synopsis(source.indexing_strategy), {}
         else:
             strategy = source.indexing_strategy
-            known = {"written": written} if written else {}
+            has_policy = source.definition is not None and strategy is not (
+                without_synopsis(strategy)
+            )
+            known = {"written": synopsis_written(prev, version)} if has_policy else {}
         plan = strategy.decompose(artifact_id, raw, meta_extra, **known)
         if plan.incomplete:
             incomplete[artifact_id] = plan.incomplete
