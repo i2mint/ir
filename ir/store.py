@@ -205,8 +205,7 @@ class _AtomicFiles(MutableMapping):
     def __init__(self, rootdir):
         import dol
 
-        self.rootdir = str(rootdir)
-        os.makedirs(self.rootdir, exist_ok=True)
+        self.rootdir = str(rootdir)  # (made by the first write)
         # Derived/generated data: a delete must delete, not copy into the OS trash
         # (dol's default; slow on macOS and never emptied; see i2mint/ir#205).
         self._files = dol.Files(self.rootdir, delete_func=os.remove)
@@ -282,6 +281,41 @@ def _normalized_matrix(ids, rows, metas):
     return (ids, mat / norms, metas)
 
 
+def holds_an_index(root: str | Path) -> bool:
+    """Whether a build has left anything in ``root``, the folder of a corpus.
+
+    A build says who it is (``config``) before it stores a record. An older ``ir`` did so
+    last, so what a stopped one left counts too: a ledger entry, a record, links or the
+    packed records that a search reads (``matrix``). The empty folders that opening a
+    corpus used to make do not count, nor do settings (search defaults) of a corpus that
+    is not built yet. What cannot be looked into counts: whatever is in it is not known
+    to be nothing.
+    """
+    root = Path(root)
+
+    def is_there(*parts: str) -> bool:
+        try:
+            root.joinpath(*parts).stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError:
+            pass
+        return True
+
+    def holds_anything(view: str) -> bool:
+        try:
+            with os.scandir(root / view) as entries:
+                return next(entries, None) is not None
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError:
+            return True
+
+    return is_there("config", "config") or any(
+        map(holds_anything, ("ledger", "meta", "links", "matrix"))
+    )
+
+
 class CorpusStore:
     """Repository bundling the meta/vectors/ledger/config views of one corpus."""
 
@@ -348,10 +382,14 @@ class CorpusStore:
 
     @classmethod
     def local(cls, name: str) -> "CorpusStore":
-        """File-backed store under ``~/.local/share/ir/corpora/<name>``."""
-        from .config import corpus_dir
+        """File-backed store under ``~/.local/share/ir/corpora/<name>``.
 
-        root = corpus_dir(name)
+        Its folders are made by the first write: opening a corpus that was never built
+        gives an empty store and leaves nothing behind.
+        """
+        from .config import corpus_path
+
+        root = corpus_path(name)
         return cls(
             meta=_json_store(root / "meta"),
             vectors=_ndarray_store(root / "vectors"),
