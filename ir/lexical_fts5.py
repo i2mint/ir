@@ -250,16 +250,29 @@ def sync(db: sqlite3.Connection, ids: Sequence[str], metas: Sequence[Mapping]) -
     }
 
 
+def _writes_of_others(db: sqlite3.Connection) -> int:
+    """A number that changes when another connection has written to the file of ``db``."""
+    return db.execute("PRAGMA data_version").fetchone()[0]
+
+
 def _index_for(corpus, ids, metas) -> tuple[sqlite3.Connection, threading.Lock]:
     """The index connection for *corpus*, synced to its *current* records.
 
     The connection is cached on the corpus instance together with the ``metas`` list
     it was synced from. The store hands out a new list whenever its records change
     (a rebuild into the same store, a refresh), so a different list means the index is
-    stale and is synced again, under the lock that queries take.
+    stale and is synced again, under the lock that queries take. So it is when another
+    reader has written to the file: that one may have read the records before a change.
     """
+
+    def is_current(cached) -> bool:
+        if cached is None or cached[2] is not metas:
+            return False
+        with cached[1]:
+            return cached[3] == _writes_of_others(cached[0])
+
     cached = getattr(corpus, "_fts5_index", None)
-    if cached is not None and cached[2] is metas:
+    if is_current(cached):
         return cached[0], cached[1]
     with _SYNC_LOCK:  # single-flight per process; across processes see sync()
         cached = getattr(corpus, "_fts5_index", None)
@@ -274,8 +287,9 @@ def _index_for(corpus, ids, metas) -> tuple[sqlite3.Connection, threading.Lock]:
         else:
             db, lock = cached[0], cached[1]
         with lock:
+            seen = _writes_of_others(db)  # (before: a write meanwhile is not missed)
             sync(db, ids, metas)
-        cached = (db, lock, metas)
+        cached = (db, lock, metas, seen)
         try:
             corpus._fts5_index = cached
         except Exception:

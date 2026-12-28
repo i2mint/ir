@@ -1044,7 +1044,9 @@ def search(
             surface_kind=meta_by_id[rid]["surface_kind"],
             score=score,
             text=meta_by_id[rid]["text"],
-            metadata=meta_by_id[rid].get("metadata", {}),
+            metadata=dict(
+                meta_by_id[rid].get("metadata", {})
+            ),  # (the store keeps its own)
             source=source,
             surface_index=meta_by_id[rid].get("surface_index"),
         )
