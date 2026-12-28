@@ -54,6 +54,20 @@ def test_a_first_build_without_the_projects_folder_fails_and_leaves_no_index(pro
     assert not registry.is_built("papers")
 
 
+def test_a_projects_folder_that_goes_away_during_the_walk_fails_too(
+    projects, monkeypatch
+):
+    from ir import sources
+
+    def walk(root, **kw):
+        root.rename(root.with_name("away"))
+        return iter(())
+
+    monkeypatch.setattr(sources, "_iter_md_reports", walk)
+    with pytest.raises(FileNotFoundError, match="projects folder"):
+        ir.CorpusSource.from_md_reports()
+
+
 def test_the_projects_folder_must_be_a_folder(projects, tmp_path):
     a_file = tmp_path / "file"
     a_file.write_text("x")
@@ -66,16 +80,49 @@ def test_the_projects_folder_must_be_a_folder(projects, tmp_path):
         )
 
 
+def _fails(real, folder):
+    """``real``, but it refuses ``folder``, as a system does to who may not enter it."""
+
+    def refuses(path, *args, **kw):
+        if os.path.normpath(path) == str(folder):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path, *args, **kw)
+
+    return refuses
+
+
+@pytest.mark.parametrize("call", ["scandir", "stat"])
+def test_a_folder_that_cannot_be_listed_or_entered_fails_too(
+    projects, tmp_path, monkeypatch, call
+):
+    from ir import sources
+
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    for folder, what in ((projects, "projects folder"), (extra, "extra report root")):
+        with monkeypatch.context() as patched:
+            patched.setattr(sources.os, call, _fails(getattr(os, call), folder))
+            with pytest.raises(PermissionError, match=what):
+                sources._check_can_be_listed(folder, f"the {what}")
+
+
 @pytest.mark.skipif(
     not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root lists every folder"
 )
-def test_a_projects_folder_that_cannot_be_listed_fails_too(projects):
-    projects.chmod(0)
+@pytest.mark.parametrize("mode", [0, 0o444])
+@pytest.mark.parametrize("which", ["projects", "extra"])
+def test_a_build_without_the_right_to_list_a_root_fails(
+    projects, tmp_path, mode, which
+):
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    closed = {"projects": projects, "extra": extra}[which]
+    closed.chmod(mode)
     try:
-        with pytest.raises(PermissionError, match="projects folder"):
-            ir.CorpusSource.from_md_reports()
+        with pytest.raises(PermissionError):
+            ir.CorpusSource.from_md_reports(extra_roots=[extra])
     finally:
-        projects.chmod(0o755)
+        closed.chmod(0o755)
 
 
 def test_an_empty_projects_folder_is_a_corpus_without_reports(tmp_path):

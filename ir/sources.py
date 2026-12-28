@@ -642,8 +642,8 @@ class CorpusSource:
 
         A report that cannot be opened is skipped and what was indexed of it stays, as in
         :meth:`from_files` (bytes that are not UTF-8 are left out of its text). Not so a
-        doc folder that is missing or cannot be listed: its reports leave the index. When
-        that is the projects root itself, the build fails and the index stays.
+        folder under the projects root that is missing or cannot be listed: its reports
+        leave the index. When it is the root itself, the build fails and the index stays.
         """
         from .text_files import ReadableTexts, TextRecords
 
@@ -668,6 +668,8 @@ class CorpusSource:
             if report_exclude_reason(path, folder, exclude_dirs=exclude) is None
             and not _is_under_excluded(path, patterns, root=root)
         ]
+        # (once more: a disk that goes away during the walk ends it without an error)
+        _check_can_be_listed(root, "the projects folder")
         taken: set[Path] = set()
         files: dict[str, tuple] = {}
         for path, extra_root in _symlinks_last(found):
@@ -981,10 +983,13 @@ def _check_can_be_listed(folder: Path, what: str) -> None:
     """Raise the ``OSError`` of ``folder`` if it is not there or cannot be listed.
 
     A ``glob`` in such a folder finds nothing and says nothing, so a build would remove
-    everything indexed from it (an unmounted disk, a scheduled job with another ``$PP``).
+    everything indexed from it (a disk or a ``$PP`` that is not there).
     """
     try:
-        os.scandir(folder).close()
+        with os.scandir(folder) as entries:
+            for _ in entries:  # (a stale network disk opens, and fails when read)
+                pass
+        os.stat(os.path.join(folder, os.curdir))  # one that is readable, not entered
     except OSError as error:
         raise type(error)(
             f"{what} {str(folder)!r} cannot be listed ({error.strerror}): "
@@ -1115,7 +1120,7 @@ def iter_extra_report_files(
     "*.txt"}`` to choose the files (default ``*.md``). A symlink pointing outside
     its root is skipped.
 
-    A root that is not there raises: a build would otherwise prune its reports
+    A root that is not there or cannot be listed raises: a build would otherwise prune its reports
     (an unmounted disk, a scheduled job without ``$PP``). With ``missing_ok`` it
     is warned about and skipped.
     """
@@ -1130,6 +1135,8 @@ def iter_extra_report_files(
                 raise FileNotFoundError(problem)
             warnings.warn(f"{problem}; skipped.", stacklevel=2)
             continue
+        if not missing_ok:
+            _check_can_be_listed(folder, "the extra report root")
         walk = folder.rglob if recursive else folder.glob
         real_folder = folder.resolve()
         for path in sorted(walk(spec.get("pattern") or DFLT_REPORT_PATTERN)):
