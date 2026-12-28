@@ -633,8 +633,8 @@ class CorpusSource:
 
         Folders named in the local ``ir`` exclude file are left out.
 
-        ``extra_roots`` adds folders outside the doc trees (a root that is missing
-        fails the build; see
+        ``extra_roots`` adds folders outside the doc trees (a root that is missing or
+        cannot be listed fails the build; see
         :func:`iter_extra_report_files`). The same filename and folder rules apply,
         plus the local ``ir`` exclude file; a file under the projects root keeps
         its relative id, any other is known by its absolute path, and its project
@@ -642,11 +642,13 @@ class CorpusSource:
 
         A report that cannot be opened is skipped and what was indexed of it stays, as in
         :meth:`from_files` (bytes that are not UTF-8 are left out of its text). Not so a
-        folder that is missing or cannot be listed: its reports leave the index.
+        folder under the projects root that is missing or cannot be listed: its reports
+        leave the index. When it is the root itself, the build fails and the index stays.
         """
         from .text_files import ReadableTexts, TextRecords
 
         root = Path(projects_root or _projects_root()).expanduser().absolute()
+        _check_can_be_listed(root, "the projects folder")
         exclude = DFLT_EXCLUDE_DIRS if exclude_dirs is None else frozenset(exclude_dirs)
         scope: dict[str, dict] = {}
         meta: dict[str, dict] = {}
@@ -666,6 +668,8 @@ class CorpusSource:
             if report_exclude_reason(path, folder, exclude_dirs=exclude) is None
             and not _is_under_excluded(path, patterns, root=root)
         ]
+        # (once more: a disk that goes away during the walk ends it without an error)
+        _check_can_be_listed(root, "the projects folder")
         taken: set[Path] = set()
         files: dict[str, tuple] = {}
         for path, extra_root in _symlinks_last(found):
@@ -975,6 +979,25 @@ def _projects_root() -> Path:
     )
 
 
+def _check_can_be_listed(folder: Path, what: str) -> None:
+    """Raise the ``OSError`` of ``folder`` if it is not there or cannot be listed.
+
+    A ``glob`` in such a folder finds nothing and says nothing, so a build would remove
+    everything indexed from it (a disk or a ``$PP`` that is not there).
+    """
+    try:
+        with os.scandir(folder) as entries:
+            for _ in entries:  # (a stale network disk opens, and fails when read)
+                pass
+        if os.name != "nt":  # (there, being listed and being entered are one right)
+            os.stat(os.path.join(folder, os.curdir))
+    except OSError as error:
+        raise type(error)(
+            f"{what} {str(folder)!r} cannot be listed ({error.strerror}): "
+            "nothing is built, and what is indexed stays"
+        ) from error
+
+
 #: The two per-project doc-tree roots reports are drawn from (relative globs).
 REPORT_DOC_GLOBS = ("*/*/docs", "*/*/misc/docs")
 
@@ -1098,9 +1121,10 @@ def iter_extra_report_files(
     "*.txt"}`` to choose the files (default ``*.md``). A symlink pointing outside
     its root is skipped.
 
-    A root that is not there raises: a build would otherwise prune its reports
-    (an unmounted disk, a scheduled job without ``$PP``). With ``missing_ok`` it
-    is warned about and skipped.
+    A root that is not there, or cannot be listed, raises: a build would otherwise prune
+    its reports (a disk that is gone, a scheduled job without ``$PP``). To index an open
+    folder of a closed one, give that folder as the root. With ``missing_ok`` a root that
+    is not there is warned about and skipped.
     """
     for entry in extra_roots or ():
         spec = entry if isinstance(entry, Mapping) else {"path": entry}
@@ -1118,6 +1142,9 @@ def iter_extra_report_files(
         for path in sorted(walk(spec.get("pattern") or DFLT_REPORT_PATTERN)):
             if path.is_file() and path.resolve().is_relative_to(real_folder):
                 yield path, folder
+        # (after the walk, which ends without an error when the folder goes away)
+        if not missing_ok:
+            _check_can_be_listed(folder, "the extra report root")
 
 
 def _is_under_excluded(
