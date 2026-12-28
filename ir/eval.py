@@ -736,10 +736,16 @@ def distractor_curve_from_cases(
 
     Probes are the single-gold cases (``(query, gold[0])``); the source's
     ``scope`` is the distractor pool and its ``indexing_strategy`` is reused
-    unless a ``strategy`` is passed in ``kwargs``.
+    unless a ``strategy`` is passed in ``kwargs``. For a registered corpus that is without
+    the synopses of its policy: each point builds an index, and none may call an LLM.
     """
+    from .synopsis import without_synopsis
+
     probes = [(case.query, case.gold[0]) for case in cases if len(case.gold) == 1]
-    kwargs.setdefault("strategy", source.indexing_strategy)
+    strategy = source.indexing_strategy
+    if getattr(source, "definition", None) is not None:
+        strategy = without_synopsis(strategy)
+    kwargs.setdefault("strategy", strategy)
     return distractor_robustness_curve(source.scope, probes, **kwargs)
 
 

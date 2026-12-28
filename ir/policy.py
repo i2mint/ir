@@ -16,7 +16,8 @@ The three policy axes:
   near-no-op when nothing changed, so it is always safe to run), ``"interval"``
   (only when older than ``every_hours``), or ``"manual"`` (never automatic).
 - **synopsis** — *whether/when* to attach LLM synopses (the expensive,
-  off-by-default work): only the ``recent`` slice, only during ``downtime_hours``.
+  off-by-default work): only the ``recent`` slice, and by ``ir maintain`` only during
+  ``downtime_hours`` (``ir build`` writes the missing ones whenever it is run).
   Synopsis is realized as a strategy wrapper (:func:`ir.with_synopsis`), so it is
   incremental — only new/changed artifacts are synthesized.
 - **storage** — the persistence backend. Today only ``"local"`` (the file store);
@@ -69,6 +70,13 @@ class ReindexPolicy:
         return out
 
 
+#: The artifacts a synopsis policy is for: those of its window, or every one.
+SYNOPSIS_SCOPES = ("recent", "all")
+
+#: The kinds of corpus whose artifacts can say when they were made.
+KINDS_WITH_TIME = ("sessions", "records", "issues")
+
+
 @dataclass(frozen=True)
 class SynopsisPolicy:
     """Whether/when to attach (expensive, LLM-generated) synopses.
@@ -76,12 +84,13 @@ class SynopsisPolicy:
     ``downtime_hours`` is a ``[start, end)`` pair of local-clock hours
     (wrapping past midnight is allowed, e.g. ``(22, 6)``); ``None`` means
     "any time". ``scope="recent"`` limits synthesis to artifacts whose
-    timestamp is within ``window_days`` (corpora that expose a time signal);
+    timestamp is within ``window_days`` when it is indexed (in the kinds that have
+    one, :data:`KINDS_WITH_TIME`; the others are synthesized whole);
     ``scope="all"`` synthesizes every artifact (bounded by incrementality).
     """
 
     enabled: bool = False
-    scope: str = "recent"  # "recent" | "all"
+    scope: str = "recent"  # one of SYNOPSIS_SCOPES
     window_days: int = 30
     downtime_hours: tuple[int, int] | None = None
 
@@ -187,6 +196,27 @@ def resolve_policy(entry: dict | None) -> MaintenancePolicy:
     entry = entry or {}
     base = default_policy_for_kind(entry.get("kind", ""))
     return base.merged(entry.get("maintenance"))
+
+
+def with_policy_synopsis(strategy: Any, entry: dict | None) -> Any:
+    """``strategy`` with the synopses that the policy of ``entry`` asks for, if any.
+
+    The one place that turns the policy into a strategy, so that every build of a corpus
+    has the same one and none redoes, or drops, what another wrote.
+    """
+    synopsis = resolve_policy(entry).synopsis
+    if not synopsis.enabled:
+        return strategy
+    from .synopsis import ALWAYS, make_recent_predicate, with_synopsis
+
+    if synopsis.scope not in SYNOPSIS_SCOPES:  # (not taken for "all", which costs more)
+        raise ValueError(
+            f"the synopsis scope of a policy is one of {SYNOPSIS_SCOPES}, not "
+            f"{synopsis.scope!r}"
+        )
+    is_gated = synopsis.scope == "recent" and entry["kind"] in KINDS_WITH_TIME
+    when = make_recent_predicate(synopsis.window_days) if is_gated else ALWAYS
+    return with_synopsis(strategy, when=when)
 
 
 def resolve_storage(entry: dict | None) -> dict:
