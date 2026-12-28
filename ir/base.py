@@ -88,10 +88,15 @@ class Surface:
 
 @dataclass
 class IndexPlan:
-    """An :class:`~ir.strategy.IndexingStrategy`'s output for one artifact."""
+    """An :class:`~ir.strategy.IndexingStrategy`'s output for one artifact.
+
+    ``incomplete`` says why a surface is missing that a later try may give (an LLM that did
+    not answer): what there is gets indexed, and a later build asks for the plan again.
+    """
 
     filter_fields: dict = field(default_factory=dict)
     surfaces: list[Surface] = field(default_factory=list)
+    incomplete: str = ""
 
 
 @dataclass(frozen=True)

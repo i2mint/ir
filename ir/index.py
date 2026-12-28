@@ -22,6 +22,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 import warnings
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -75,6 +76,20 @@ def _strategy_id(strategy) -> str:
         elif hasattr(v, "decompose"):  # a nested strategy (wrapper)
             params[k] = _strategy_id(v)
     return f"{type(strategy).__name__}:{json.dumps(params, sort_keys=True)}"
+
+
+#: A surface that could not be had (a synopsis that an LLM failed to write) is asked for by
+#: each build until it was tried this often, and then once in this many seconds at most: each
+#: try may cost a call, and a build may be scheduled every few minutes.
+_TRIES_IN_A_ROW = 3
+_SECONDS_BETWEEN_TRIES = 24 * 3600
+
+
+def _is_due(tried: Mapping[str, float]) -> bool:
+    """Whether what is missing since ``tried`` (``{"tries", "at"}``) is to be tried again."""
+    age = time.time() - tried["at"]
+    # (a clock that was set back does not put it off)
+    return tried["tries"] < _TRIES_IN_A_ROW or not 0 <= age < _SECONDS_BETWEEN_TRIES
 
 
 def _same_but_for_gate(strategy_id: str | None, other: str) -> bool:
@@ -282,7 +297,9 @@ class Corpus:
 
     ``skipped`` is ``{name: reason}`` for the files that the build which made this object
     could not read (empty for a corpus that was opened, not built), and ``left_out`` names
-    the nested git repositories it was told to leave out.
+    the nested git repositories it was told to leave out. ``incomplete`` is
+    ``{artifact_id: reason}`` for those that lack a surface which could not be had this
+    time (a synopsis that the LLM failed to write): a later build tries again.
     """
 
     name: str
@@ -292,6 +309,7 @@ class Corpus:
     query_normalize: Callable[[str], str] | None = None
     skipped: Mapping[str, str] = field(default_factory=dict)
     left_out: tuple[str, ...] = ()
+    incomplete: Mapping[str, str] = field(default_factory=dict)
 
     def search(self, query, **kwargs):
         """Search this corpus for *query*.
@@ -666,12 +684,25 @@ def _build(
 
     def is_stored(entry, surfaces) -> bool:
         """Whether the records of ``entry`` hold exactly ``surfaces``."""
-        metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
-        stored = [
-            (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
-            for m in metas
-        ]
+        try:
+            metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
+            stored = [
+                (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
+                for m in metas
+            ]
+        except _TORN_RECORD_ERRORS:  # (one that is damaged is written again)
+            return False
         return _as_stored(stored) == _as_stored(surfaces)
+
+    #: Why a surface is missing, and how often and when it was tried, by artifact id.
+    incomplete: dict[str, str] = {}
+    tried: dict[str, dict[str, float]] = {}
+
+    def as_ledgered(entry, artifact_id) -> dict:
+        """``entry`` with ``incomplete`` when the artifact is to be tried again."""
+        entry = {k: v for k, v in entry.items() if k != "incomplete"}
+        mark = tried.get(artifact_id)
+        return {**entry, "incomplete": mark} if mark else entry
 
     rewritten: set[str] = set()  # ids of records that were there, now gone or replaced
 
@@ -729,17 +760,15 @@ def _build(
             for rid in set(before) - set(record_ids):
                 store.delete_record(rid)
             rewritten.update(before)
-            store.set_ledger_entry(
-                key,
-                {
-                    "artifact_id": artifact_id,
-                    "version": version,
-                    "embedder_id": emb_id,
-                    "strategy_id": strat_id,
-                    "record_ids": record_ids,
-                    "redact_id": redact_id,
-                },
-            )
+            entry = {
+                "artifact_id": artifact_id,
+                "version": version,
+                "embedder_id": emb_id,
+                "strategy_id": strat_id,
+                "record_ids": record_ids,
+                "redact_id": redact_id,
+            }
+            store.set_ledger_entry(key, as_ledgered(entry, artifact_id))
 
     seen: set[str] = set()
     changed: dict[str, tuple] = {}  # read, not written yet
@@ -792,6 +821,18 @@ def _build(
             compare = may_differ(prev, raw)
             if not compare:
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
+        # A surface was missing: look whether it can be had now. (What stays redacted while
+        # this build does not redact cannot be compared, so it waits.)
+        last_try = prev.get("incomplete") if unchanged else None
+        if last_try and not compare:
+            if not redact and prev.get("redact_id") is not None:
+                incomplete[artifact_id] = "waits for a build that redacts"
+            elif _is_due(last_try):
+                compare = True
+            else:
+                incomplete[artifact_id] = (
+                    f"failed {last_try['tries']} times, the last one less than a day ago"
+                )
         # Unchanged + no edges to refresh → nothing to do for this artifact.
         if unchanged and not compare and edge_extractor is None:
             continue
@@ -811,6 +852,10 @@ def _build(
             )
             known = {"written": synopsis_written(prev, version)} if has_policy else {}
         plan = strategy.decompose(artifact_id, raw, meta_extra, **known)
+        if plan.incomplete:
+            incomplete[artifact_id] = plan.incomplete
+            tries = last_try["tries"] + 1 if last_try else 1
+            tried[artifact_id] = {"tries": tries, "at": time.time()}
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
         if redact:
@@ -818,7 +863,9 @@ def _build(
         surfaces = surfaces_to_store(plan, fields) if compare or not unchanged else []
         if compare:
             if is_stored(prev, surfaces):
-                store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
+                entry = as_ledgered({**prev, "redact_id": redact_id}, artifact_id)
+                if entry != prev:
+                    store.set_ledger_entry(key, entry)
             else:
                 unchanged = False
         if not unchanged:
@@ -967,7 +1014,14 @@ def _build(
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
     left_out = tuple(getattr(source.scope, "left_out", ()))
     return Corpus(
-        source.name, store, emb, emb_id, query_normalize, skipped, left_out=left_out
+        source.name,
+        store,
+        emb,
+        emb_id,
+        query_normalize,
+        skipped,
+        left_out=left_out,
+        incomplete=incomplete,
     )
 
 

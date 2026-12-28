@@ -44,7 +44,7 @@ from . import registry
 from .config import cache_dir
 from .index import build_registered, open_corpus
 from .policy import in_downtime, is_reindex_due, resolve_policy
-from .text_files import describe_left_out, describe_skipped
+from .text_files import describe_incomplete, describe_left_out, describe_skipped
 
 
 #: A lock older than this is assumed to belong to a run that was killed rather
@@ -191,6 +191,8 @@ class MaintenanceResult:
     skipped: Mapping[str, str] = field(default_factory=dict)
     #: The nested git repositories that the corpus is told to leave out.
     left_out: tuple[str, ...] = ()
+    #: ``{artifact: reason}`` of the synopses that could not be written.
+    incomplete: Mapping[str, str] = field(default_factory=dict)
 
     def __str__(self) -> str:
         if self.error:
@@ -205,6 +207,8 @@ class MaintenanceResult:
         recs = f", {self.records} records" if self.records is not None else ""
         files = f"; {describe_left_out(self.left_out)}" if self.left_out else ""
         files += f"; {describe_skipped(self.skipped)}" if self.skipped else ""
+        if self.incomplete:
+            files += f"; {describe_incomplete(self.incomplete)}"
         return f"{self.name}: {verb} [{what}] ({self.reason}){recs}{files}"
 
 
@@ -268,6 +272,7 @@ def maintain_corpus(
         records=len(built),
         skipped=built.skipped,
         left_out=built.left_out,
+        incomplete=built.incomplete,
     )
 
 
