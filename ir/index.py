@@ -684,11 +684,14 @@ def _build(
 
     def is_stored(entry, surfaces) -> bool:
         """Whether the records of ``entry`` hold exactly ``surfaces``."""
-        metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
-        stored = [
-            (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
-            for m in metas
-        ]
+        try:
+            metas = [store.meta[rid] for rid in entry.get("record_ids", [])]
+            stored = [
+                (m["surface_kind"], m["surface_index"], m["text"], m["metadata"])
+                for m in metas
+            ]
+        except _TORN_RECORD_ERRORS:  # (one that is damaged is written again)
+            return False
         return _as_stored(stored) == _as_stored(surfaces)
 
     #: Why a surface is missing, and how often and when it was tried, by artifact id.

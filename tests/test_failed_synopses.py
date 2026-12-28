@@ -171,6 +171,21 @@ def test_the_reason_is_short_and_shows_no_key(llm):
     assert "a1B2" not in str(built.incomplete) and len(built.incomplete["tea"]) <= 200
 
 
+def test_a_damaged_record_is_written_again(llm, tmp_path, monkeypatch):
+    monkeypatch.setenv("IR_DATA_DIR", str(tmp_path))
+    store = CorpusStore.local("d")
+    _build(store, llm)
+    [damaged] = [
+        path
+        for path in (tmp_path / "corpora" / "d" / "meta").rglob("*")
+        if path.is_file() and "green tea" in path.read_text()
+    ]
+    damaged.write_text("{tor")
+    store = CorpusStore.local("d")
+    assert set(_build(store, llm).incomplete) == {"tea"}
+    assert "green tea" in {m["text"] for m in store.metas()[1]}
+
+
 def test_an_error_that_cannot_say_what_it_is_stops_no_build(llm):
     class Mute(Exception):
         def __str__(self):
@@ -182,12 +197,22 @@ def test_an_error_that_cannot_say_what_it_is_stops_no_build(llm):
     assert _build(CorpusStore.memory(), refuses).incomplete["tea"] == "Mute"
 
 
-def test_the_reason_holds_no_control_characters_or_long_random_string():
+@pytest.mark.parametrize(
+    "key",
+    [
+        "Zk3vQ9tLw8XbR2mN" + "c7YpJ5sHd4GfUa1E",
+        "0a1b2c3d" * 4,
+        "0a1b2c3d-1111-2222-3333-0a1b2c3d4e5f",
+        "a1B2c3D4e5F6g7H8i9J0",
+    ],
+)
+def test_the_reason_holds_no_control_characters_or_key(key):
     def refuses(text):
-        raise RuntimeError("\x1b[2Jtoken=" + "Zk3vQ9tLw8XbR2mN" + "c7YpJ5sHd4GfUa1E")
+        raise RuntimeError(f"\x1b[2Jno model claude-opus-5-6 for key: {key}")
 
     reason = _build(CorpusStore.memory(), refuses).incomplete["tea"]
-    assert "\x1b" not in reason and "Zk3vQ9" not in reason
+    assert "\x1b" not in reason and key not in reason and key[:8] not in reason
+    assert "claude-opus-5-6" in reason
 
 
 def test_build_and_maintain_say_it(tmp_path, monkeypatch, llm):

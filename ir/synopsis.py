@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import warnings
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timezone
@@ -107,6 +108,13 @@ TOPICAL_SYNOPSIS_PROMPT = (
 #: How much of an error is kept to say why a synopsis was not written.
 _MAX_REASON_CHARS = 200
 
+#: What may be a key in an error: a UUID, or 16 letters and digits or more with some of each.
+#: Wider than in what is indexed: an identifier lost from a message costs nothing.
+_MAY_BE_KEY = re.compile(
+    r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b"
+    r"|(?=[A-Za-z]*[0-9])(?=[0-9]*[A-Za-z])[A-Za-z0-9]{16,}"
+)
+
 #: The metadata key of a synopsis with the digest of the text it was written of.
 WRITTEN_OF = "synopsis_of"
 
@@ -145,7 +153,7 @@ class _NotWritten(str):
             said = f"{type(error).__name__}: {error}"
         except Exception:  # an error that cannot say what it is
             said = type(error).__name__
-        said = mask_random_strings(redact_secrets(said))
+        said = _MAY_BE_KEY.sub("[...]", mask_random_strings(redact_secrets(said)))
         shown = "".join(c if c.isprintable() else " " for c in said)
         self.reason = " ".join(shown.split())[:_MAX_REASON_CHARS]
         return self
