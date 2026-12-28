@@ -1,6 +1,7 @@
-"""A synopsis that could not be written is reported, and tried again by the next build."""
+"""A synopsis that could not be written is reported, and tried again by later builds."""
 
 import sys
+import time
 import types
 
 import pytest
@@ -77,11 +78,45 @@ def test_one_that_keeps_failing_is_not_embedded_or_written_again(llm):
 
     store = CorpusStore.memory()
     _build(store, llm, embedder=embedder)
-    ledger = dict(store.ledger_items())
+    records = store.metas()
     embedded.clear()
-    for _ in range(2):
+    for _ in range(4):
         assert set(_build(store, llm, embedder=embedder).incomplete) == {"tea"}
-    assert embedded == [] and dict(store.ledger_items()) == ledger
+    assert embedded == [] and store.metas() == records
+
+
+def _tries(store, llm, n_builds, docs=DOCS):
+    llm.asked = []
+    for _ in range(n_builds):
+        assert set(_build(store, llm, docs=docs).incomplete) == {"tea"}
+    return len([text for text in llm.asked if "tea" in text])
+
+
+def test_one_that_keeps_failing_is_tried_three_times_and_then_once_a_day(
+    llm, monkeypatch
+):
+    store, now = CorpusStore.memory(), time.time()
+    monkeypatch.setattr("ir.index.time.time", lambda: now)
+    assert _tries(store, llm, 10) == 3
+    now += 23 * 3600
+    assert _tries(store, llm, 5) == 0
+    assert "failed 3 times" in _build(store, llm).incomplete["tea"]
+    now += 2 * 3600
+    assert _tries(store, llm, 5) == 1
+    now -= 48 * 3600  # the clock was wrong, and is set back
+    assert _tries(store, llm, 5) == 1
+    # a text that changed is a new one
+    assert _tries(store, llm, 5, docs={**DOCS, "tea": "black tea"}) == 3
+    llm.fails_on = ()
+    now += 25 * 3600
+    assert _build(store, llm, docs={**DOCS, "tea": "black tea"}).incomplete == {}
+    assert not any("incomplete" in entry for _, entry in store.ledger_items())
+
+
+def test_a_build_that_does_not_redact_says_what_is_still_missing(llm):
+    store = CorpusStore.memory()
+    _build(store, llm)
+    assert set(_build(store, llm, redact=None).incomplete) == {"tea"}
 
 
 def test_a_legitimately_empty_synopsis_is_complete(llm):
@@ -136,6 +171,25 @@ def test_the_reason_is_short_and_shows_no_key(llm):
     assert "a1B2" not in str(built.incomplete) and len(built.incomplete["tea"]) <= 200
 
 
+def test_an_error_that_cannot_say_what_it_is_stops_no_build(llm):
+    class Mute(Exception):
+        def __str__(self):
+            raise RuntimeError
+
+    def refuses(text):
+        raise Mute
+
+    assert _build(CorpusStore.memory(), refuses).incomplete["tea"] == "Mute"
+
+
+def test_the_reason_holds_no_control_characters_or_long_random_string():
+    def refuses(text):
+        raise RuntimeError("\x1b[2Jtoken=" + "Zk3vQ9tLw8XbR2mN" + "c7YpJ5sHd4GfUa1E")
+
+    reason = _build(CorpusStore.memory(), refuses).incomplete["tea"]
+    assert "\x1b" not in reason and "Zk3vQ9" not in reason
+
+
 def test_build_and_maintain_say_it(tmp_path, monkeypatch, llm):
     for var in ("CONFIG", "DATA", "CACHE"):
         monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
@@ -151,9 +205,7 @@ def test_build_and_maintain_say_it(tmp_path, monkeypatch, llm):
         embedder="light",
         maintenance={"synopsis": {"enabled": True}},
     )
-    said = (
-        "1 synopsis not written (the next build tries again):\n  tea.md: TimeoutError"
-    )
+    said = "1 synopsis not written (a later build tries again):\n  tea.md: TimeoutError"
     assert said in cli.build("notes")
     [run] = ir.maintain("notes")
     assert run.ran and said in str(run)

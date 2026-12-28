@@ -22,6 +22,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 import warnings
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -47,6 +48,7 @@ from .secret_scan import (
 from .sources import CorpusSource
 from .store import _TORN_RECORD_ERRORS, CorpusStore
 from .strategy import is_simple_param, normalizing_strategy
+from .synopsis import without_synopsis
 from .text_files import MAX_NAMED
 
 
@@ -74,6 +76,36 @@ def _strategy_id(strategy) -> str:
         elif hasattr(v, "decompose"):  # a nested strategy (wrapper)
             params[k] = _strategy_id(v)
     return f"{type(strategy).__name__}:{json.dumps(params, sort_keys=True)}"
+
+
+#: A surface that could not be had (a synopsis that an LLM failed to write) is asked for by
+#: each build until it was tried this often, and then once in this many seconds at most: each
+#: try may cost a call, and a build may be scheduled every few minutes.
+_TRIES_IN_A_ROW = 3
+_SECONDS_BETWEEN_TRIES = 24 * 3600
+
+
+def _is_due(tried: Mapping[str, float]) -> bool:
+    """Whether what is missing since ``tried`` (``{"tries", "at"}``) is to be tried again."""
+    age = time.time() - tried["at"]
+    # (a clock that was set back does not put it off)
+    return tried["tries"] < _TRIES_IN_A_ROW or not 0 <= age < _SECONDS_BETWEEN_TRIES
+
+
+def _same_but_for_gate(strategy_id: str | None, other: str) -> bool:
+    """Whether two ids (:func:`_strategy_id`) are of one synopsis strategy, gate apart."""
+
+    def without_gate(strategy_id: str) -> tuple[str, dict] | None:
+        kind, _, params = strategy_id.partition(":")
+        params = json.loads(params or "{}")
+        is_synopsis = "synthesizer_id" in params and "strategy" in params
+        return (kind, {**params, "when_id": None}) if is_synopsis else None
+
+    try:
+        one = without_gate(strategy_id or "")
+        return one is not None and one == without_gate(other)
+    except ValueError:  # the id of a strategy that is not one of these
+        return False
 
 
 def _embed(emb: Callable, texts: list[str], input_type: str) -> np.ndarray:
@@ -267,7 +299,7 @@ class Corpus:
     could not read (empty for a corpus that was opened, not built), and ``left_out`` names
     the nested git repositories it was told to leave out. ``incomplete`` is
     ``{artifact_id: reason}`` for those that lack a surface which could not be had this
-    time (a synopsis that the LLM failed to write): the next build tries again.
+    time (a synopsis that the LLM failed to write): a later build tries again.
     """
 
     name: str
@@ -572,6 +604,32 @@ def _build(
             for m in synopses
         )
 
+    def written_synopsis(entry, version, raw) -> str:
+        """The synopsis that ``entry`` holds, when ``source`` would have it of the same text.
+
+        For a registered corpus, whose policy may move its window: what was written then is
+        neither paid for again nor dropped.
+        """
+        if source.definition is None or not entry or entry.get("version") != version:
+            return ""
+        if not _same_but_for_gate(entry.get("strategy_id"), strat_id):
+            return ""
+        if redact and entry.get("redact_id") != redact_id and may_differ(entry, raw):
+            return ""  # it may tell what is to be redacted now
+        strategy = source.indexing_strategy
+        for rid in entry.get("record_ids", []):
+            try:
+                meta = store.meta[rid]
+            except _TORN_RECORD_ERRORS:
+                continue
+            by = meta.get("metadata", {}).get("synthesizer_id")
+            if (meta["surface_kind"], by) == (
+                strategy.synopsis_kind,
+                strategy.synthesizer_id,
+            ):
+                return meta["text"]
+        return ""
+
     def stored_paths(entry) -> list[str]:
         """The ``path`` in the metadata of each record of ``entry`` that has one."""
         paths = []
@@ -621,14 +679,15 @@ def _build(
         ]
         return _as_stored(stored) == _as_stored(surfaces)
 
-    incomplete: dict[
-        str, str
-    ] = {}  # {artifact_id: what is missing of its plan, and why}
+    #: Why a surface is missing, and how often and when it was tried, by artifact id.
+    incomplete: dict[str, str] = {}
+    tried: dict[str, dict[str, float]] = {}
 
     def as_ledgered(entry, artifact_id) -> dict:
-        """``entry`` with a mark when the artifact is to be tried again by the next build."""
+        """``entry`` with ``incomplete`` when the artifact is to be tried again."""
         entry = {k: v for k, v in entry.items() if k != "incomplete"}
-        return {**entry, "incomplete": True} if artifact_id in incomplete else entry
+        mark = tried.get(artifact_id)
+        return {**entry, "incomplete": mark} if mark else entry
 
     rewritten: set[str] = set()  # ids of records that were there, now gone or replaced
 
@@ -749,20 +808,37 @@ def _build(
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
         # A surface was missing: look whether it can be had now. (What stays redacted while
         # this build does not redact cannot be compared, so it waits.)
-        if unchanged and prev.get("incomplete"):
-            compare = bool(redact) or prev.get("redact_id") is None
+        before = prev.get("incomplete") if unchanged else None
+        if before and not compare:
+            if not redact and prev.get("redact_id") is not None:
+                incomplete[artifact_id] = "waits for a build that redacts"
+            elif _is_due(before):
+                compare = True
+            else:
+                incomplete[artifact_id] = (
+                    f"failed {before['tries']} times, the last one less than a day ago"
+                )
         # Unchanged + no edges to refresh → nothing to do for this artifact.
         if unchanged and not compare and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
+        written = written_synopsis(prev, version, raw)
         # Redact the whole text first: cut into chunks, a key or a token would be
         # split and no chunk would hold enough of it to be recognised.
         # A source's raw is a string or a mapping of strings (text, readme, ...).
         if redact and isinstance(raw, (str, Mapping)):
             raw = redact_values(raw, redact, by_key=by_key)
-        plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
-        if plan.incomplete and (compare or not unchanged):
+        if unchanged and not compare:
+            # For its fields only, which a synopsis has no part in.
+            strategy, known = without_synopsis(source.indexing_strategy), {}
+        else:
+            strategy = source.indexing_strategy
+            known = {"written": written} if written else {}
+        plan = strategy.decompose(artifact_id, raw, meta_extra, **known)
+        if plan.incomplete:
             incomplete[artifact_id] = plan.incomplete
+            tries = before["tries"] + 1 if before else 1
+            tried[artifact_id] = {"tries": tries, "at": time.time()}
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
         if redact:

@@ -284,13 +284,13 @@ def describe_incomplete(
     """How many artifacts lack a synopsis that was asked for, and why for the first ones.
 
     >>> print(describe_incomplete({"a.md": "TimeoutError: no answer"}))
-    1 synopsis not written (the next build tries again):
+    1 synopsis not written (a later build tries again):
       a.md: TimeoutError: no answer
     """
     n = len(artifacts)
     what = f"{n} synops{'is' if n == 1 else 'es'}"
     return (
-        f"{what} not written (the next build tries again):\n"
+        f"{what} not written (a later build tries again):\n"
         f"{_listed(artifacts, max_named)}"
     )
 

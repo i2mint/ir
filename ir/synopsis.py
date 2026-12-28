@@ -49,11 +49,11 @@ synthesizer*. The predicate's identity folds into ``strategy_id`` (``when_id``)
 like the synthesizer's, so changing it re-processes the corpus (``strategy_id`` is
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 
-**Caveat — ``edge_extractor``.** Eager edge ingest (``build(edge_extractor=...)``)
-calls ``decompose`` for *every* artifact each build, and synthesis lives in
-``decompose``; so combining :func:`with_synopsis` with an ``edge_extractor``
-re-runs synthesis on every rebuild. The common path — synopsis routing with no
-``edge_extractor`` — stays fully incremental.
+**What is written stays, in a registered corpus.** There (:func:`ir.registry.source_for`)
+a synopsis already written for the same text, by the same synthesizer over the same inner
+strategy, is kept when only the gate or the embedder changes: not paid for again, nor
+dropped because the artifact is out of the window by now. Refreshing links
+(``build(edge_extractor=...)``) synthesizes nothing for an unchanged artifact.
 """
 
 from __future__ import annotations
@@ -61,11 +61,11 @@ from __future__ import annotations
 import hashlib
 import warnings
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Callable, Union
 
 from .base import Artifact, IndexPlan, Surface
-from .secret_scan import redact_secrets
+from .secret_scan import mask_random_strings, redact_secrets
 from .strategy import IndexingStrategy, text_of
 
 #: A synthesizer: an :class:`~ir.base.Artifact` → its synopsis text (``""`` to
@@ -137,8 +137,13 @@ class _NotWritten(str):
     def __new__(cls, error: Exception):
         self = super().__new__(cls, "")
         # (what a provider says can quote the key it was given)
-        said = redact_secrets(f"{type(error).__name__}: {error}")
-        self.reason = " ".join(said.split())[:_MAX_REASON_CHARS]
+        try:
+            said = f"{type(error).__name__}: {error}"
+        except Exception:  # an error that cannot say what it is
+            said = type(error).__name__
+        said = mask_random_strings(redact_secrets(said))
+        shown = "".join(c if c.isprintable() else " " for c in said)
+        self.reason = " ".join(shown.split())[:_MAX_REASON_CHARS]
         return self
 
 
@@ -173,7 +178,7 @@ def make_llm_synthesizer(
     re-synthesizes. An empty text,
     or any synthesis error, yields ``""`` (the surface is then skipped, never a
     fabricated summary). After an error :func:`ir.build` reports the artifact
-    (``Corpus.incomplete``), and the next build tries it again.
+    (``Corpus.incomplete``), and a later build tries it again.
 
     The returned callable carries a ``synthesizer_id`` attribute (default
     ``"aix:{model}:{sha(prompt)[:12]}"``) that :func:`with_synopsis` reads into the
@@ -258,10 +263,10 @@ def make_recent_predicate(
 ) -> Predicate:
     """A :data:`Predicate` true when the artifact is at most ``window_days`` old.
 
-    Its time is the first of ``time_keys`` that holds an ISO 8601 text, in its metadata or
-    in a mapping ``raw``; one without a time counts as recent. The ``when_id`` stamp holds
-    the window and not the date: an artifact is judged when it is new or has changed, and
-    keeps its synopsis as the days pass.
+    Its time is the first of ``time_keys`` that holds an ISO 8601 text (or a ``date``), in
+    its metadata or in a mapping ``raw``; one without a time counts as recent. The
+    ``when_id`` stamp holds the window and not the date, so nothing is judged again
+    because a day has passed.
 
     >>> recent = make_recent_predicate(30)
     >>> recent(Artifact("a", {"timestamp": "2001-01-01T00:00:00Z"})), recent(Artifact("b", "x"))
@@ -270,20 +275,25 @@ def make_recent_predicate(
     'recent:30d'
     """
 
-    def time_of(artifact: Artifact) -> datetime | None:
-        raw = artifact.raw if isinstance(artifact.raw, Mapping) else {}
-        for said in (artifact.metadata.get(k) or raw.get(k) for k in time_keys):
-            try:
-                time = datetime.fromisoformat(str(said or "").replace("Z", "+00:00"))
-            except ValueError:
-                continue
-            return time if time.tzinfo else time.replace(tzinfo=timezone.utc)
-        return None
+    def as_time(said: Any) -> datetime | None:
+        text = said.isoformat() if isinstance(said, date) else said
+        # (a number is no ISO text, though one can be read as a year and a day)
+        if not isinstance(text, str) or text[4:5] != "-":
+            return None
+        try:
+            time = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return time if time.tzinfo else time.replace(tzinfo=timezone.utc)
 
     def recent(artifact: Artifact) -> bool:
-        time = time_of(artifact)
-        since = datetime.now(timezone.utc) - timedelta(days=window_days)
-        return time is None or time >= since
+        raw = artifact.raw if isinstance(artifact.raw, Mapping) else {}
+        said = (artifact.metadata.get(k) or raw.get(k) for k in time_keys)
+        time = next(filter(None, map(as_time, said)), None)
+        if time is None:
+            return True
+        age = datetime.now(timezone.utc) - time
+        return age.total_seconds() <= window_days * 24 * 3600
 
     recent.when_id = f"recent:{window_days:g}d"
     return recent
@@ -398,8 +408,13 @@ class _SynopsisStrategy:
         )
         return "custom"
 
-    def decompose(self, artifact_id, raw, metadata=None) -> IndexPlan:
+    def decompose(
+        self, artifact_id, raw, metadata=None, *, written: str = ""
+    ) -> IndexPlan:
+        """The inner plan and a synopsis: ``written`` when given, as it was stored."""
         plan = self.strategy.decompose(artifact_id, raw, metadata)
+        if written:
+            return self._with_surface(plan, artifact_id, written)
         artifact = Artifact(id=artifact_id, raw=raw, metadata=dict(metadata or {}))
         if self.when is not None and not self.when(artifact):
             return plan  # gated out: no synthesis call, no synopsis surface
@@ -415,16 +430,25 @@ class _SynopsisStrategy:
             normalize = strategy_normalizer(self.strategy)
             if normalize is not None:
                 text = _resolve_normalizer(normalize)(text).strip()
-        if text:
-            synopsis = Surface(
-                artifact_id,
-                self.synopsis_kind,
-                text,
-                granularity="document",
-                metadata={"synthesizer_id": self.synthesizer_id},
-            )
-            plan.surfaces = [synopsis, *plan.surfaces]
+        return self._with_surface(plan, artifact_id, text) if text else plan
+
+    def _with_surface(self, plan: IndexPlan, artifact_id: str, text: str) -> IndexPlan:
+        synopsis = Surface(
+            artifact_id,
+            self.synopsis_kind,
+            text,
+            granularity="document",
+            metadata={"synthesizer_id": self.synthesizer_id},
+        )
+        plan.surfaces = [synopsis, *plan.surfaces]
         return plan
+
+
+def without_synopsis(strategy: Any) -> Any:
+    """``strategy`` without what :func:`with_synopsis` adds: it calls no synthesizer."""
+    while isinstance(strategy, _SynopsisStrategy):
+        strategy = strategy.strategy
+    return strategy
 
 
 def with_synopsis(

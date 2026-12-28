@@ -91,7 +91,7 @@ class IndexPlan:
     """An :class:`~ir.strategy.IndexingStrategy`'s output for one artifact.
 
     ``incomplete`` says why a surface is missing that a later try may give (an LLM that did
-    not answer): what there is gets indexed, and the next build asks for the plan again.
+    not answer): what there is gets indexed, and a later build asks for the plan again.
     """
 
     filter_fields: dict = field(default_factory=dict)

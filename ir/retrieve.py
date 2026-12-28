@@ -759,7 +759,8 @@ def search(
     alpha : dense weight for ``fusion="blend"`` (``1-alpha`` on lexical).
     bm25_sat_k : BM25 saturation constant for ``fusion="blend"``.
     fetch_k : candidate depth before fusion / reranking / dedupe
-        (default ``max(k*5, 50)`` when collapsing per artifact or reranking, else ``k``).
+        (default ``max(k*5, 50)`` when collapsing per artifact or reranking, else ``k``);
+        with ``formulate``, that of each query.
     rerank : an optional :class:`ef.Reranker` (``(query, segments) -> scores``)
         that re-scores the ranked candidates after fusion -- the precision stage.
         The reranker sees the full candidate list (up to ``fetch_k`` items) and may
@@ -885,6 +886,14 @@ def search(
     # filter input and part of the BM25 cache key.
     surfaces = tuple(surfaces) if surfaces is not None else None
 
+    # What is collapsed per artifact leaves fewer than it was given, and a reranker,
+    # surface weights and a boost can only promote what they are shown: so each
+    # over-fetches, for one query as for each of several.
+    over_fetch = (
+        per_artifact or rerank is not None or bool(weights) or dep_boost is not None
+    )
+    fetch = fetch_k if fetch_k is not None else (max(k * 5, 50) if over_fetch else k)
+
     # Query formulation (ir_09 §3): expand/rewrite before retrieval. A single
     # query continues the normal path; multiple queries fan out and fuse. The
     # sub-searches pass formulate=None (no re-formulation) and per_artifact=False
@@ -899,19 +908,14 @@ def search(
         if not queries:
             queries = [query]
         if len(queries) > 1:
-            # A reranker needs its candidate pool to over-fetch, and must judge the
-            # merged pool against the original query: the sub-searches run without it.
-            depth = (
-                (fetch_k if fetch_k is not None else max(k * 5, 50))
-                if rerank is not None or weights or dep_boost is not None
-                else k
-            )
+            # A reranker must judge the merged pool against the original query: the
+            # sub-searches run without it.
             merged: list[SearchHit] = []
             for q in queries:
                 found = search(
                     corpus,
                     q,
-                    k=depth,
+                    k=fetch,
                     filter=filter,
                     surfaces=surfaces,
                     per_artifact=False,
@@ -933,23 +937,19 @@ def search(
                         for h in found
                     ]
                 merged.extend(found)
+            merged = _distinct_surfaces(merged)
             if rerank is not None and merged:
                 merged = _rerank_hits(
                     corpus,
                     asked,
-                    _distinct_surfaces(merged),
+                    merged,
                     rerank,
                     rerank_text=rerank_text,
                     max_chars=rerank_max_chars,
                 )
             if dep_boost is not None:
                 merged = _boosted(merged, dep_boost)
-            merged = (
-                best_per_artifact(merged)
-                if per_artifact
-                else sorted(merged, key=lambda h: h.score, reverse=True)
-            )
-            return merged[:k]
+            return (best_per_artifact(merged) if per_artifact else merged)[:k]
         query = queries[0]
 
     # Fold the query the way the corpus folded its indexed text (Fields(normalize=
@@ -959,12 +959,6 @@ def search(
     if query_normalize is not None:
         query = query_normalize(query)
 
-    # A reranker, surface weights and a boost can only promote what they are
-    # shown, so each over-fetches even when surfaces are not collapsed per artifact.
-    over_fetch = (
-        per_artifact or rerank is not None or bool(weights) or dep_boost is not None
-    )
-    fetch = fetch_k if fetch_k is not None else (max(k * 5, 50) if over_fetch else k)
     # With surface weights, fusion keeps its whole union so the weights act
     # before the fetch cut: a boosted surface fused just below it still counts.
     cut = None if weights else fetch
