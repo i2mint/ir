@@ -71,6 +71,12 @@ DFLT_K = 8
 #: repository frees slots, which deeper candidates then fill.
 DFLT_FETCH_FACTOR = 2
 
+#: Candidates fetched per corpus at least, however few results are asked for. The order
+#: is settled among the candidates (a title match goes first), so a depth that followed a
+#: small ``k`` would change which results there are, not only how many. (With the default
+#: factor that holds up to ``k=12``; a larger ``k`` reads deeper.)
+MIN_FETCH = 24
+
 #: Metadata keys naming a local filesystem location for a hit.
 LOCAL_PATH_KEYS = ("local_path", "path", "skill_path")
 
@@ -225,16 +231,15 @@ def open_built_corpus(name: str) -> Any | None:
     """The built corpus ``name``, or ``None`` when it is not registered or not built.
 
     Never creates anything: an unregistered or never-built name returns ``None``
-    without touching the store (opening a missing store would create it empty). A
+    without touching the store. A
     store that exists but cannot be opened raises: it is broken, not absent, and
     :func:`find` reports it as such.
     """
     from . import registry
-    from .config import data_dir, safe_name
 
     if registry.get(name) is None and name not in registry.PRESETS:
         return None
-    if not (data_dir() / "corpora" / safe_name(name)).is_dir():
+    if not registry.is_built(name):
         return None
     from .index import open_corpus_reused
 
@@ -858,6 +863,9 @@ def find(
     detail of a failure or of the query variants; the log has them. It still names the
     scopes it searched and gives the local paths of its hits.
 
+    ``fetch_factor`` times ``k`` candidates are read of each corpus, and at least
+    :data:`MIN_FETCH`.
+
     ``verb`` names what the search is a step of (``"related"``), for the log: such a search
     is not taken for a reformulation of the one before it.
 
@@ -933,7 +941,7 @@ def find(
     if len(variants) > 1:
         search = _with_variants(search, variants)
     if opened:
-        fetch_k = max(k * fetch_factor, k)
+        fetch_k = max(k * fetch_factor, k, MIN_FETCH)
         try:
             results, modes, notes, timed_out = _search_groups(
                 search, opened, modes, query, k=fetch_k, groups=groups, budgets=budgets

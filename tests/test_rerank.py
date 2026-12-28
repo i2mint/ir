@@ -451,6 +451,14 @@ def test_federated_auto_floors_follow_the_rerank_tag(fake_st):
     assert result.signals["per_source"]["fa"]["floor"] is not None
 
 
+def test_an_auto_floor_of_a_reranker_goes_with_any_word_engine(fake_st):
+    corpus = _corpus("fa")
+    kw = {"mode": "hybrid", "rerank": "cross-encoder"}
+    ev.calibrate_min_score(corpus, _cases(), k=3, persist=True, **kw)
+    for corpora in (corpus, [corpus]):  # (its scores are the reranker's)
+        ir.discover(corpora, QUERY, min_score="auto", lexical="fts5", **kw)
+
+
 # ------------------------------------------------ second review round (ir#103)
 
 
