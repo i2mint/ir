@@ -50,15 +50,16 @@ like the synthesizer's, so changing it re-processes the corpus (``strategy_id`` 
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 
 **What is written stays, in a registered corpus.** There (:func:`ir.registry.source_for`)
-a synopsis already written for the same text, by the same synthesizer over the same inner
-strategy, is kept when only the gate or the embedder changes: not paid for again, nor
-dropped because the artifact is out of the window by now. Refreshing links
+the synopsis that the same synthesizer wrote of the very text it would be given now is
+kept: not paid for again, nor dropped because the artifact is out of the window by now. A
+digest of that text is stored with it (:data:`WRITTEN_OF`). Refreshing links
 (``build(edge_extractor=...)``) synthesizes nothing for an unchanged artifact.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import warnings
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timezone
@@ -100,6 +101,10 @@ TOPICAL_SYNOPSIS_PROMPT = (
     "for that domain finds it. Output only the synopsis, no preamble.\n\n"
     "Package:\n{text}"
 )
+
+
+#: The metadata key of a synopsis with the digest of the text it was written of.
+WRITTEN_OF = "synopsis_of"
 
 
 def _prompt_hash(prompt: str) -> str:
@@ -178,13 +183,16 @@ def make_llm_synthesizer(
             )
         return cache["fn"]
 
-    def synthesize(artifact: Artifact) -> str:
+    def text_for(artifact: Artifact) -> str:
+        """The text of ``artifact`` that the LLM is given."""
         raw = artifact.raw
         if fields is not None and isinstance(raw, Mapping):
             parts = (str(raw.get(f) or "").strip() for f in fields)
-            text = "\n\n".join(p for p in parts if p)
-        else:
-            text = text_of(raw, text_key).strip()
+            return "\n\n".join(p for p in parts if p)
+        return text_of(raw, text_key).strip()
+
+    def synthesize(artifact: Artifact) -> str:
+        text = text_for(artifact)
         if not text:
             return ""
         try:
@@ -197,6 +205,7 @@ def make_llm_synthesizer(
     if fields is not None:
         default_id += ":" + ",".join(fields)
     synthesize.synthesizer_id = synthesizer_id or default_id
+    synthesize.text_for = text_for
     return synthesize
 
 
@@ -385,13 +394,21 @@ class _SynopsisStrategy:
         return "custom"
 
     def decompose(
-        self, artifact_id, raw, metadata=None, *, written: str = ""
+        self,
+        artifact_id,
+        raw,
+        metadata=None,
+        *,
+        written: Callable[[str], str] = lambda digest: "",
     ) -> IndexPlan:
-        """The inner plan and a synopsis: ``written`` when given, as it was stored."""
+        """The inner plan and a synopsis: a new one, or the one already ``written`` of the
+        text with this digest (as it was stored; ``""`` for none)."""
         plan = self.strategy.decompose(artifact_id, raw, metadata)
-        if written:
-            return self._with_surface(plan, artifact_id, written)
         artifact = Artifact(id=artifact_id, raw=raw, metadata=dict(metadata or {}))
+        digest = self._digest_of_text(artifact)
+        kept = written(digest) if digest else ""
+        if kept:
+            return self._with_surface(plan, artifact_id, kept, digest)
         if self.when is not None and not self.when(artifact):
             return plan  # gated out: no synthesis call, no synopsis surface
         text = self.synthesize(artifact)
@@ -404,15 +421,36 @@ class _SynopsisStrategy:
             normalize = strategy_normalizer(self.strategy)
             if normalize is not None:
                 text = _resolve_normalizer(normalize)(text).strip()
-        return self._with_surface(plan, artifact_id, text) if text else plan
+        return self._with_surface(plan, artifact_id, text, digest) if text else plan
 
-    def _with_surface(self, plan: IndexPlan, artifact_id: str, text: str) -> IndexPlan:
+    def _digest_of_text(self, artifact: Artifact) -> str:
+        """A digest of the text the synthesizer reads, and of how its answer is folded.
+
+        ``""`` when there is no text, or it is not known (a synthesizer of one's own).
+        """
+        text_for = getattr(self.synthesize, "text_for", None)
+        text = text_for(artifact) if text_for else ""
+        if not text:
+            return ""
+        from .strategy import normalizing_strategy
+
+        folding = normalizing_strategy(self.strategy)
+        folds = getattr(folding, "normalize", None)
+        if not isinstance(folds, str):  # (a callable goes by the id it was given)
+            folds = getattr(folding, "normalize_id", None)
+        read = json.dumps([text, folds], default=repr)
+        return hashlib.sha256(read.encode("utf-8")).hexdigest()[:16]
+
+    def _with_surface(
+        self, plan: IndexPlan, artifact_id: str, text: str, digest: str
+    ) -> IndexPlan:
+        by = {"synthesizer_id": self.synthesizer_id}
         synopsis = Surface(
             artifact_id,
             self.synopsis_kind,
             text,
             granularity="document",
-            metadata={"synthesizer_id": self.synthesizer_id},
+            metadata={**by, WRITTEN_OF: digest} if digest else by,
         )
         plan.surfaces = [synopsis, *plan.surfaces]
         return plan

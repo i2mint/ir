@@ -250,3 +250,130 @@ def test_a_window_longer_than_the_calendar(asked):
     _sessions(window_days=9_999_999)
     ir.maintain("talks")
     assert _with_synopsis() == {"kite", "glider", "balloon"}
+
+
+# ----- what is written is kept for the text it was written of ------------------------- #
+
+
+@pytest.fixture
+def notes(asked, monkeypatch):
+    """Registers and builds the corpus ``notes`` of one old or new record."""
+    module = types.ModuleType("some_notes")
+    monkeypatch.setitem(sys.modules, "some_notes", module)
+
+    def build(record, *, days=1, redact=(), build=True, **params):
+        when = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        module.fetch = lambda: [{"id": "1", "timestamp": when, **record}]
+        registry.register(
+            "notes",
+            "records",
+            fetcher="some_notes:fetch",
+            embedder="light",
+            maintenance={"synopsis": {"enabled": True, "window_days": 30}},
+            **params,
+        )
+        if build:
+            asked.clear()
+            ir.build_corpus("notes", **dict(redact))
+        return [
+            m["text"]
+            for m in CorpusStore.local("notes").metas()[1]
+            if m["surface_kind"] == "synopsis"
+        ]
+
+    return build
+
+
+def test_other_metadata_drops_no_synopsis(notes, asked):
+    assert notes({"text": "tea", "state": "open"}, metadata_keys=["state"])
+    assert notes({"text": "tea", "state": "closed"}, days=60, metadata_keys=["state"])
+    assert notes({"text": "tea", "state": "closed"}, days=60)
+    assert not asked
+
+
+def test_a_field_that_is_read_and_that_the_signal_does_not_cover(notes, asked):
+    body = ir.strategy.WholeText(text_key="body")
+    assert notes({"text": "same", "body": "tea, a secret"}, strategy=body)
+    now = {"text": "same", "body": "tea, open"}
+    assert notes(now, strategy=body, days=60, metadata_keys=["state"]) == []
+    assert not asked
+
+
+def test_no_synopsis_of_what_is_redacted_now(notes, asked):
+    record = {"text": "tea, ghp_" + "a1B2" * 9}
+    assert notes(record, redact={"redact": None}) and "ghp_" in asked[0]
+    assert notes(record, days=60) == []
+
+
+def test_a_record_that_is_gone_stops_no_build(notes, asked):
+    assert notes({"text": "tea"}, redact={"redact": None})
+    store = CorpusStore.local("notes")
+    for rid in list(store.meta):
+        del store.meta[rid]
+    assert notes({"text": "tea"}) and asked == ["tea"]
+
+
+def test_one_of_an_earlier_ir_stays_unless_something_else_changed(notes, asked):
+    def forget(**ledgered):
+        store = CorpusStore.local("notes")
+        for rid in list(store.meta):
+            meta = store.meta[rid]
+            meta["metadata"].pop("synopsis_of", None)
+            store.meta[rid] = meta
+        for key, entry in list(store.ledger_items()):
+            gate = ', "when_id": "recent:30d"'
+            assert gate in entry["strategy_id"]
+            entry["strategy_id"] = entry["strategy_id"].replace(gate, "")
+            store.set_ledger_entry(key, {**entry, **ledgered})
+
+    record = {"text": "tea"}
+    notes(record)
+    forget()
+    assert notes(record) and not asked
+    forget()
+    assert notes({"text": "black tea"}, days=60) == []
+    assert notes(record)
+    forget()
+    assert notes(record, days=60, metadata_keys=["state"]) == []
+    another = {"text": "green tea"}
+    assert notes(another)
+    forget(redact_id="of an earlier one")
+    assert notes(another, days=60) == []
+
+
+def test_a_build_that_was_stopped_loses_no_synopsis(notes, asked, monkeypatch):
+    assert notes({"text": "tea", "state": "open"}, metadata_keys=["state"])
+    with monkeypatch.context() as stopped:
+        stopped.setattr(CorpusStore, "put_record", lambda *_: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            notes({"text": "tea", "state": "closed"}, days=60, metadata_keys=["state"])
+    assert notes({"text": "tea", "state": "closed"}, days=60, metadata_keys=["state"])
+    assert not asked
+
+
+def test_what_a_synopsis_was_written_of(asked):
+    def digest(text, **folded):
+        strategy = ir.with_synopsis(ir.strategy.Fields(["a"], **folded))
+        [synopsis] = [
+            s
+            for s in strategy.decompose("1", {"a": text}).surfaces
+            if s.kind == "synopsis"
+        ]
+        return synopsis.metadata["synopsis_of"]
+
+    assert digest("tea") == digest("tea") != digest("soup")
+    assert digest("tea") != digest("tea", normalize="ir.strategy:fold_text")
+
+
+def test_another_synthesizer_writes_its_own(notes, asked, monkeypatch):
+    assert notes({"text": "tea"})
+    monkeypatch.setitem(
+        ir.synopsis.make_llm_synthesizer.__kwdefaults__, "prompt", "Otherwise: {text}"
+    )
+    assert notes({"text": "tea"}) and asked == ["tea"]
+
+
+def test_a_scope_that_is_none_is_refused():
+    policy = {"synopsis": {"enabled": True, "scope": "Recent"}}
+    with pytest.raises(ValueError, match="Recent"):
+        with_policy_synopsis(ir.WholeText(), {"kind": "files", "maintenance": policy})

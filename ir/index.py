@@ -47,7 +47,7 @@ from .secret_scan import (
 from .sources import CorpusSource
 from .store import _TORN_RECORD_ERRORS, CorpusStore
 from .strategy import is_simple_param, normalizing_strategy
-from .synopsis import without_synopsis
+from .synopsis import WRITTEN_OF, without_synopsis
 from .text_files import MAX_NAMED
 
 
@@ -582,35 +582,46 @@ def _build(
             for _text, metadata in stored[kind]
         ]
         return all(stored.get(kind) == given[kind] for kind in given) and all(
-            {k: v for k, v in m.items() if k != "synthesizer_id"} == _as_stored(fields)
+            {k: v for k, v in m.items() if k not in ("synthesizer_id", WRITTEN_OF)}
+            == _as_stored(fields)
             for m in synopses
         )
 
-    def written_synopsis(entry, version, raw) -> str:
-        """The synopsis that ``entry`` holds, when ``source`` would have it of the same text.
+    def synopsis_written(entry, version) -> Callable[[str], str]:
+        """``{digest of a text: the synopsis of it that entry holds, or ""}``, as a function.
 
         For a registered corpus, whose policy may move its window: what was written then is
         neither paid for again nor dropped.
         """
-        if source.definition is None or not entry or entry.get("version") != version:
+        strategy, entry = source.indexing_strategy, entry or {}
+        # One of an earlier ``ir`` does not say what it was written of: it is of the same
+        # text when nothing was redefined since, but for the gate.
+        is_same = (
+            not is_redefined
+            and entry.get("version") == version
+            and entry.get("redact_id") == redact_id
+            and _same_but_for_gate(entry.get("strategy_id"), strat_id)
+        )
+
+        def written(digest: str) -> str:
+            for rid in entry.get("record_ids", []):
+                try:
+                    meta = store.meta[rid]
+                    said, kind, text = (
+                        meta["metadata"],
+                        meta["surface_kind"],
+                        meta["text"],
+                    )
+                except _TORN_RECORD_ERRORS:
+                    continue
+                by = said.get("synthesizer_id")
+                if (kind, by) != (strategy.synopsis_kind, strategy.synthesizer_id):
+                    continue
+                if said.get(WRITTEN_OF, digest if is_same else None) == digest:
+                    return text
             return ""
-        if not _same_but_for_gate(entry.get("strategy_id"), strat_id):
-            return ""
-        if redact and entry.get("redact_id") != redact_id and may_differ(entry, raw):
-            return ""  # it may tell what is to be redacted now
-        strategy = source.indexing_strategy
-        for rid in entry.get("record_ids", []):
-            try:
-                meta = store.meta[rid]
-            except _TORN_RECORD_ERRORS:
-                continue
-            by = meta.get("metadata", {}).get("synthesizer_id")
-            if (meta["surface_kind"], by) == (
-                strategy.synopsis_kind,
-                strategy.synthesizer_id,
-            ):
-                return meta["text"]
-        return ""
+
+        return written
 
     def stored_paths(entry) -> list[str]:
         """The ``path`` in the metadata of each record of ``entry`` that has one."""
@@ -784,7 +795,6 @@ def _build(
         if unchanged and not compare and edge_extractor is None:
             continue
         meta_extra = source.metadata_of(artifact_id, raw) if source.metadata_of else {}
-        written = written_synopsis(prev, version, raw)
         # Redact the whole text first: cut into chunks, a key or a token would be
         # split and no chunk would hold enough of it to be recognised.
         # A source's raw is a string or a mapping of strings (text, readme, ...).
@@ -795,7 +805,10 @@ def _build(
             strategy, known = without_synopsis(source.indexing_strategy), {}
         else:
             strategy = source.indexing_strategy
-            known = {"written": written} if written else {}
+            has_policy = source.definition is not None and strategy is not (
+                without_synopsis(strategy)
+            )
+            known = {"written": synopsis_written(prev, version)} if has_policy else {}
         plan = strategy.decompose(artifact_id, raw, meta_extra, **known)
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
