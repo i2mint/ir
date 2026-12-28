@@ -29,6 +29,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`DFLT_K`](#ir.find.DFLT_K)                 | few enough to read on a phone, enough to see a near miss.                             |
 |-------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`DFLT_FETCH_FACTOR`](#ir.find.DFLT_FETCH_FACTOR)      | merging a package with its repository frees slots, which deeper candidates then fill. |
+| [`MIN_FETCH`](#ir.find.MIN_FETCH)              | Candidates fetched per corpus at least, however few results are asked for.            |
 | [`LOCAL_PATH_KEYS`](#ir.find.LOCAL_PATH_KEYS)        | Metadata keys naming a local filesystem location for a hit.                           |
 | [`LINK_KEYS`](#ir.find.LINK_KEYS)              | Metadata keys naming a web link for a hit.                                            |
 | [`DFLT_BUDGET_S`](#ir.find.DFLT_BUDGET_S)          | no limit).                                                                            |
@@ -149,6 +150,13 @@ Metadata keys naming a web link for a hit.
 
 Metadata keys naming a local filesystem location for a hit.
 
+### ir.find.MIN_FETCH *= 24*
+
+Candidates fetched per corpus at least, however few results are asked for. The order
+is settled among the candidates (a title match goes first), so a depth that followed a
+small `k` would change which results there are, not only how many. (With the default
+factor that holds up to `k=12`; a larger `k` reads deeper.)
+
 ### ir.find.SHIPPED_CASES *= PosixPath('/home/runner/work/ir/ir/ir/data/find_cases.jsonl')*
 
 public examples only.
@@ -246,6 +254,9 @@ nobody labelled is the owner’s). `None` leaves out none. For an audience other
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.
+
+`fetch_factor` times `k` candidates are read of each corpus, and at least
+[`MIN_FETCH`](#ir.find.MIN_FETCH).
 
 `verb` names what the search is a step of (`"related"`), for the log: such a search
 is not taken for a reformulation of the one before it.

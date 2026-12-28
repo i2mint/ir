@@ -1,4 +1,4 @@
-> built 2026-12-28 06:22 UTC from 449a143 (master) · ir 0.1.154. Details: build_info.json
+> built 2026-12-28 06:32 UTC from 28327b0 (master) · ir 0.1.155. Details: build_info.json
 
 # index.html.md
 
@@ -5659,6 +5659,7 @@ indexes is measured before and after. `ir eval find CASES` runs it.
 | [`DFLT_K`](_autosummary/ir.find.html.md#ir.find.DFLT_K)                 | few enough to read on a phone, enough to see a near miss.                             |
 |-------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`DFLT_FETCH_FACTOR`](_autosummary/ir.find.html.md#ir.find.DFLT_FETCH_FACTOR)      | merging a package with its repository frees slots, which deeper candidates then fill. |
+| [`MIN_FETCH`](_autosummary/ir.find.html.md#ir.find.MIN_FETCH)              | Candidates fetched per corpus at least, however few results are asked for.            |
 | [`LOCAL_PATH_KEYS`](_autosummary/ir.find.html.md#ir.find.LOCAL_PATH_KEYS)        | Metadata keys naming a local filesystem location for a hit.                           |
 | [`LINK_KEYS`](_autosummary/ir.find.html.md#ir.find.LINK_KEYS)              | Metadata keys naming a web link for a hit.                                            |
 | [`DFLT_BUDGET_S`](_autosummary/ir.find.html.md#ir.find.DFLT_BUDGET_S)          | no limit).                                                                            |
@@ -5779,6 +5780,13 @@ Metadata keys naming a web link for a hit.
 
 Metadata keys naming a local filesystem location for a hit.
 
+### ir.find.MIN_FETCH *= 24*
+
+Candidates fetched per corpus at least, however few results are asked for. The order
+is settled among the candidates (a title match goes first), so a depth that followed a
+small `k` would change which results there are, not only how many. (With the default
+factor that holds up to `k=12`; a larger `k` reads deeper.)
+
 ### ir.find.SHIPPED_CASES *= PosixPath('/home/runner/work/ir/ir/ir/data/find_cases.jsonl')*
 
 public examples only.
@@ -5876,6 +5884,9 @@ nobody labelled is the owner’s). `None` leaves out none. For an audience other
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.
+
+`fetch_factor` times `k` candidates are read of each corpus, and at least
+[`MIN_FETCH`](_autosummary/ir.find.html.md#ir.find.MIN_FETCH).
 
 `verb` names what the search is a step of (`"related"`), for the log: such a search
 is not taken for a reformulation of the one before it.
@@ -9549,7 +9560,8 @@ Return the top-*k* [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)
   * **rrf_k** ([`int`](https://docs.python.org/3/builtins/functions.html#int))
   * **alpha** ([`float`](https://docs.python.org/3/builtins/functions.html#float))
   * **bm25_sat_k** ([`float`](https://docs.python.org/3/builtins/functions.html#float))
-  * **fetch_k** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – (default `max(k*5, 50)` when collapsing per artifact or reranking, else `k`).
+  * **fetch_k** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – (default `max(k*5, 50)` when collapsing per artifact or reranking, else `k`);
+    with `formulate`, that of each query.
   * **rerank** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – that re-scores the ranked candidates after fusion – the precision stage.
     The reranker sees the full candidate list (up to `fetch_k` items) and may
     reorder it; reranked hits carry the *reranker’s* score, which is on its own
@@ -12856,7 +12868,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 06:22 UTC** from commit 449a143 on branch master, for **ir 0.1.154** (from pyproject.toml).
+This documentation was built on **2026-12-28 06:32 UTC** from commit 28327b0 on branch master, for **ir 0.1.155** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12865,7 +12877,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 449a143d63d3e4d649e7495a7414de9d4e4c8ac6 |
+| Commit              | 28327b0b8a03c52c66330abf960c209c2fcfc74e |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12876,9 +12888,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52238196613                                                                   |
+| Run          | 52239744654                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 449a143d63d3e4d649e7495a7414de9d4e4c8ac6 (in the history of the built commit) |
+| Event commit | 28327b0b8a03c52c66330abf960c209c2fcfc74e (in the history of the built commit) |
 
 ## Tools
 
@@ -12903,13 +12915,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.154, the same as the documented version.
+Latest release: 0.1.155, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 449a143d63d3e4d649e7495a7414de9d4e4c8ac6
+git checkout 28327b0b8a03c52c66330abf960c209c2fcfc74e
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

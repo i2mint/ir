@@ -10,6 +10,7 @@ ir.find
    
       DFLT_K
       DFLT_FETCH_FACTOR
+      MIN_FETCH
       LOCAL_PATH_KEYS
       LINK_KEYS
       DFLT_BUDGET_S

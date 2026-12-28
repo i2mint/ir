@@ -189,25 +189,28 @@ indexes is measured before and after. <code class="docutils literal notranslate"
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.find.DFLT_FETCH_FACTOR" title="ir.find.DFLT_FETCH_FACTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_FETCH_FACTOR</span></code></a></p></td>
 <td><p>merging a package with its repository frees slots, which deeper candidates then fill.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.LOCAL_PATH_KEYS" title="ir.find.LOCAL_PATH_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOCAL_PATH_KEYS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.MIN_FETCH" title="ir.find.MIN_FETCH"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_FETCH</span></code></a></p></td>
+<td><p>Candidates fetched per corpus at least, however few results are asked for.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.LOCAL_PATH_KEYS" title="ir.find.LOCAL_PATH_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOCAL_PATH_KEYS</span></code></a></p></td>
 <td><p>Metadata keys naming a local filesystem location for a hit.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.LINK_KEYS" title="ir.find.LINK_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LINK_KEYS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.LINK_KEYS" title="ir.find.LINK_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LINK_KEYS</span></code></a></p></td>
 <td><p>Metadata keys naming a web link for a hit.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.DFLT_BUDGET_S" title="ir.find.DFLT_BUDGET_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_BUDGET_S</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.DFLT_BUDGET_S" title="ir.find.DFLT_BUDGET_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_BUDGET_S</span></code></a></p></td>
 <td><p>no limit).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.DFLT_MODE" title="ir.find.DFLT_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_MODE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.DFLT_MODE" title="ir.find.DFLT_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_MODE</span></code></a></p></td>
 <td><p>Ranking mode for a corpus whose scope names none.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.DFLT_DESCRIPTION_CHARS" title="ir.find.DFLT_DESCRIPTION_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_DESCRIPTION_CHARS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.DFLT_DESCRIPTION_CHARS" title="ir.find.DFLT_DESCRIPTION_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_DESCRIPTION_CHARS</span></code></a></p></td>
 <td><p>Longest one-line description printed per hit.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.FRONTMATTER_HEAD_BYTES" title="ir.find.FRONTMATTER_HEAD_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FRONTMATTER_HEAD_BYTES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.FRONTMATTER_HEAD_BYTES" title="ir.find.FRONTMATTER_HEAD_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FRONTMATTER_HEAD_BYTES</span></code></a></p></td>
 <td><p>Bytes read from the head of a file to find its frontmatter.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.find.SHIPPED_CASES" title="ir.find.SHIPPED_CASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIPPED_CASES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.find.SHIPPED_CASES" title="ir.find.SHIPPED_CASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIPPED_CASES</span></code></a></p></td>
 <td><p>public examples only.</p></td>
 </tr>
 </tbody>
@@ -392,6 +395,14 @@ the same names, for corpora that record them.</p>
 <dd><p>Metadata keys naming a local filesystem location for a hit.</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="ir.find.MIN_FETCH">
+<span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">MIN_FETCH</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">24</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.MIN_FETCH" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.MIN_FETCH'">¶</a></dt>
+<dd><p>Candidates fetched per corpus at least, however few results are asked for. The order
+is settled among the candidates (a title match goes first), so a depth that followed a
+small <code class="docutils literal notranslate"><span class="pre">k</span></code> would change which results there are, not only how many. (With the default
+factor that holds up to <code class="docutils literal notranslate"><span class="pre">k=12</span></code>; a larger <code class="docutils literal notranslate"><span class="pre">k</span></code> reads deeper.)</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="ir.find.SHIPPED_CASES">
 <span class="sig-prename descclassname"><span class="pre">ir.find.</span></span><span class="sig-name descname"><span class="pre">SHIPPED_CASES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">PosixPath('/home/runner/work/ir/ir/ir/data/find_cases.jsonl')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.find.SHIPPED_CASES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.find.SHIPPED_CASES'">¶</a></dt>
 <dd><p>public examples only.</p>
@@ -501,6 +512,8 @@ nobody labelled is the owner’s). <code class="docutils literal notranslate"><s
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fetch_factor</span></code> times <code class="docutils literal notranslate"><span class="pre">k</span></code> candidates are read of each corpus, and at least
+<a class="reference internal" href="#ir.find.MIN_FETCH" title="ir.find.MIN_FETCH"><code class="xref py py-data docutils literal notranslate"><span class="pre">MIN_FETCH</span></code></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">verb</span></code> names what the search is a step of (<code class="docutils literal notranslate"><span class="pre">"related"</span></code>), for the log: such a search
 is not taken for a reformulation of the one before it.</p>
 <p>A failed search is returned (<code class="docutils literal notranslate"><span class="pre">outcome="error"</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code>), not raised. One record
@@ -692,6 +705,7 @@ none: the description is then what was indexed.</p>
 <li><a :data-current="activeSection === '#ir.find.FindResult'" class="reference internal" href="#ir.find.FindResult"><code class="docutils literal notranslate"><span class="pre">FindResult</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.LINK_KEYS'" class="reference internal" href="#ir.find.LINK_KEYS"><code class="docutils literal notranslate"><span class="pre">LINK_KEYS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.LOCAL_PATH_KEYS'" class="reference internal" href="#ir.find.LOCAL_PATH_KEYS"><code class="docutils literal notranslate"><span class="pre">LOCAL_PATH_KEYS</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.find.MIN_FETCH'" class="reference internal" href="#ir.find.MIN_FETCH"><code class="docutils literal notranslate"><span class="pre">MIN_FETCH</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.SHIPPED_CASES'" class="reference internal" href="#ir.find.SHIPPED_CASES"><code class="docutils literal notranslate"><span class="pre">SHIPPED_CASES</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.add_find_case'" class="reference internal" href="#ir.find.add_find_case"><code class="docutils literal notranslate"><span class="pre">add_find_case()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.find.cases_path'" class="reference internal" href="#ir.find.cases_path"><code class="docutils literal notranslate"><span class="pre">cases_path()</span></code></a></li>
@@ -725,7 +739,7 @@ none: the description is then what was indexed.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8dad0f9d"></script>
+<script src="../_static/documentation_options.js?v=29d58b84"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
