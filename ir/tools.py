@@ -50,7 +50,8 @@ def search(
         query: the natural-language query.
         corpus: a registered corpus **name** (str), a list of names (federated
             search), or a built :class:`ir.Corpus`.
-        k: maximum number of results.
+        k: maximum number of results. Fewer come back when the others match much less
+            than the best one.
         mode: ``"dense"`` | ``"lexical"`` | ``"hybrid"``.
         filter: optional ``vd`` Mongo-style metadata filter (hard pre-filter).
         rerank: optional second-stage reranker (e.g. ``"cross-encoder"``); off by
@@ -63,6 +64,7 @@ def search(
         corpus,
         query,
         k=k,
+        max_k=k,
         mode=mode,
         filter=filter,
         audience=audience,
@@ -115,6 +117,7 @@ def make_search(
                 corpus,
                 query,
                 k=k,
+                max_k=k,
                 mode=mode,
                 filter=_and_filters(filter, call_filter),
                 audience=audience,

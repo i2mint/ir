@@ -451,3 +451,28 @@ def test_single_corpus_discover_rejects_federated_only_params(corpora):
         ir.discover(one, "alpha", merge_weights={"one": 2.0})
     with pytest.raises(ValueError, match="federated form"):
         ir.discover(one, "alpha", min_score={"one": 0.5})
+
+
+# ----- auto floors are on the BM25 scale ------------------------------------ #
+
+
+@pytest.mark.parametrize("mode", ["lexical", "hybrid"])
+@pytest.mark.parametrize("min_score", ["auto", {"one": "auto"}])
+def test_federated_auto_floor_refuses_another_word_engine(corpora, mode, min_score):
+    with pytest.raises(ValueError, match="no calibrated floor for lexical='fts5'"):
+        ir.discover(
+            list(corpora), "alpha", mode=mode, min_score=min_score, lexical="fts5"
+        )
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"mode": "lexical", "min_score": {"one": 0.0}, "lexical": "fts5"},
+        {"mode": "dense", "min_score": "auto", "lexical": "fts5"},
+        {"mode": "lexical", "min_score": "auto", "lexical": "bm25"},
+    ],
+)
+@pytest.mark.filterwarnings("ignore")  # (no floor is stored for these corpora)
+def test_federated_floor_that_fits_the_scores_is_not_refused(corpora, kw):
+    assert ir.discover(list(corpora), "alpha apple", **kw).results
