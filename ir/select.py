@@ -1084,46 +1084,61 @@ def _resolve_auto_min_score(
     fusion: str | None = None,
     weights: Mapping[str, float] | None = None,
 ) -> float | None:
-    """Load the calibrated abstention floor for ``(corpus, mode)``, or ``None``.
+    """The calibrated abstention floor for ``(corpus, mode)``, or ``None`` with a warning.
+
+    ``min_score="auto"`` thus degrades safely to "no absolute abstention" when
+    :func:`_stored_floor` finds none that fits these scores.
+    """
+    floor, why_none = _stored_floor(
+        corpus, mode, rerank, fusion=fusion, weights=weights
+    )
+    if why_none:
+        # stacklevel=3: warn → _resolve_auto_min_score → discover → the user's call.
+        warnings.warn(f"discover(min_score='auto'): {why_none}", stacklevel=3)
+    return floor
+
+
+def _stored_floor(
+    corpus: Any,
+    mode: str,
+    rerank: str | None = None,
+    *,
+    fusion: str | None = None,
+    weights: Mapping[str, float] | None = None,
+) -> tuple[float | None, str]:
+    """``(floor, "")``, or ``(None, why there is none for these scores)``.
 
     Reads the per-mode record persisted by :func:`ir.eval.calibrate_min_score`
-    from the corpus's ``calibration`` store. Returns ``None`` (and warns) when no
+    from the corpus's ``calibration`` store. There is none when no
     calibration is stored for the mode, or when the stored ``embedder_id`` no
-    longer matches the live corpus (a stale floor after a rebuild) — so
-    ``min_score="auto"`` degrades safely to "no absolute abstention" rather than
-    abstaining on a mis-scaled floor. ``rerank`` is the :func:`ir.rerank.rerank_tag` of
-    a
+    longer matches the live corpus (a stale floor after a rebuild): better no floor
+    than a mis-scaled one. ``rerank`` is the :func:`ir.rerank.rerank_tag` of a
     reranked search: its scores are the reranker's, so its floor lives under its
     own :func:`~ir.rerank.calibration_key`, never the plain ``mode``'s. Kept here (not in
     :mod:`ir.eval`) so the common ``discover`` path stays free of the eval module's
     heavier imports.
     """
-    # stacklevel=3: warn → _resolve_auto_min_score → discover → the user's call.
     store = getattr(corpus, "store", None)
     get = getattr(store, "get_calibration", None)
     key = calibration_key(mode, rerank, fusion=fusion, weights=weights)
     name = getattr(corpus, "name", "?")
     if is_anonymous(rerank):
-        warnings.warn(
-            "discover(min_score='auto'): the reranker (or rerank_text) has no stable "
+        return None, (
+            "the reranker (or rerank_text) has no stable "
             "identity, so no calibrated floor can be matched to it; not abstaining by "
-            "absolute score. Set a `rerank_id` attribute on it.",
-            stacklevel=3,
+            "absolute score. Set a `rerank_id` attribute on it."
         )
-        return None
     rec = get(key) if callable(get) else None
     if not rec:
-        warnings.warn(
-            f"discover(min_score='auto'): no calibration stored for corpus "
+        return None, (
+            f"no calibration stored for corpus "
             f"{name!r} mode {key!r}; not abstaining by absolute score. Calibrate "
             f"with ir.eval.calibrate_min_score(corpus, cases, mode={mode!r}, "
             f"persist=True"
             f"{', with the same rerank=/rerank_text=' if rerank else ''}"
             f"{f', fusion={fusion!r}' if '~' in key else ''}"
-            f"{f', surface_weights={dict(weights)!r}' if '@' in key else ''}).",
-            stacklevel=3,
+            f"{f', surface_weights={dict(weights)!r}' if '@' in key else ''})."
         )
-        return None
     # The key is a file name: make sure the record found there is really this
     # configuration's (a case-insensitive file system folds distinct keys together).
     stored_key = calibration_key(
@@ -1133,40 +1148,47 @@ def _resolve_auto_min_score(
         weights=rec.get("surface_weights"),
     )
     if rec.get("rerank") != rerank or stored_key != key:
-        warnings.warn(
-            f"discover(min_score='auto'): the calibration stored for corpus {name!r} "
+        return None, (
+            f"the calibration stored for corpus {name!r} "
             f"under {key!r} belongs to another configuration (mode "
-            f"{rec.get('mode')!r}, rerank {rec.get('rerank')!r}); ignoring it.",
-            stacklevel=3,
+            f"{rec.get('mode')!r}, rerank {rec.get('rerank')!r}); ignoring it."
         )
-        return None
     stored_emb = rec.get("embedder_id")
     live_emb = getattr(corpus, "embedder_id", None)
     # Any presence/value mismatch is treated as stale: an unstamped or
     # differently-stamped floor cannot be confirmed to match the live scale.
     if (stored_emb or live_emb) and stored_emb != live_emb:
-        warnings.warn(
-            f"discover(min_score='auto'): calibration for corpus {name!r} mode "
+        return None, (
+            f"calibration for corpus {name!r} mode "
             f"{key!r} was made with embedder {stored_emb!r} but the corpus now "
             f"uses {live_emb!r}; ignoring the stale (possibly mis-scaled) floor. "
-            f"Re-run ir.eval.calibrate_min_score(..., persist=True).",
-            stacklevel=3,
+            f"Re-run ir.eval.calibrate_min_score(..., persist=True)."
         )
-        return None
     floor = rec.get("min_score")
     if floor is None:
-        return None
+        return None, ""  # (its cases could not tell one)
     floor = float(floor)
     if not math.isfinite(floor):
         # A corrupted/hand-edited ±inf floor would abstain (or commit) on
         # everything; refuse it rather than silently breaking abstention.
-        warnings.warn(
-            f"discover(min_score='auto'): calibration for corpus {name!r} mode "
+        return None, (
+            f"calibration for corpus {name!r} mode "
             f"{key!r} has a non-finite floor ({floor}); ignoring it. Re-run "
-            f"ir.eval.calibrate_min_score(..., persist=True).",
-            stacklevel=3,
+            f"ir.eval.calibrate_min_score(..., persist=True)."
         )
-        return None
+    return floor, ""
+
+
+def floor_of_plain_search(corpus: Any, mode: str) -> float | None:
+    """The calibrated floor for the scores of ``ir.search(corpus, query, mode=mode)``.
+
+    Under the corpus's own search defaults, which have a floor of their own. ``None`` when
+    none is stored; says nothing, for a caller that reports the absence itself.
+    """
+    kw = apply_search_defaults(corpus, {}, mode=mode)
+    floor, _why_none = _stored_floor(
+        corpus, mode, fusion=kw.get("fusion"), weights=kw.get("surface_weights")
+    )
     return floor
 
 

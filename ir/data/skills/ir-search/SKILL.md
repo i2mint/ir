@@ -123,6 +123,10 @@ those misses into ledger entries, cases and proposals (the `search-improve` skil
 - **"INCOMPLETE: … NOT searched" in the first line of `ir find`** means a scope did not
   answer in time: say so, never "nothing exists". If it is a large corpus searched by
   words, `ir word-index <corpus>` (once) keeps its index on disk and fixes it.
+- **"WEAK: …" in the first line of `ir find`** means that every match is under the
+  calibrated floor of its corpus: treat it as "not found" unless reading one says
+  otherwise. `(weak)` marks a single result. A corpus named under "no calibrated floor"
+  was not judged, so a match there may be weak too.
 - **Abstention is opt-in.** `ir discover … --min-score auto` abstains when nothing
   clears the corpus's calibrated floor (needs a prior `ir calibrate-min-score`).
 

@@ -606,6 +606,9 @@ def find(
     for each scope (default: the scope's, else 30; 0: no limit); a scope over budget is
     named, not waited on. ``--audience relay`` (or ``public``) leaves out every corpus not
     open to those who will see the result (see `ir visibility`). Hits under ``~/.config/ir/exclude`` are never shown. Report a miss with ``ir feedback QUERY_ID``.
+    ``(weak)`` marks a result found only in corpora whose best match is under their
+    calibrated floor (``ir calibrate-min-score``); all weak: probably nothing fits. The
+    corpora without a floor are named (``--json``: ``all_weak``, ``strength``).
     A failed search exits 1, after printing its result (with ``--json``, as JSON).
     """
     import json as _json
