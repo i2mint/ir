@@ -1,4 +1,4 @@
-> built 2026-12-28 08:34 UTC from 5065f01 (master) · ir 0.1.159. Details: build_info.json
+> built 2026-12-28 08:41 UTC from fea9cc8 (master) · ir 0.1.160. Details: build_info.json
 
 # index.html.md
 
@@ -1170,7 +1170,9 @@ score on text alone (`mode="lexical"`): they need candidate metadata
 (text + filter fields) but never the embedding matrix, so they must not
 pay its I/O. Reuses the in-process or packed cache when present; else
 reads only the `meta` view (not `vectors`), skipping a record that
-vanishes or is half-written mid-read (as [`matrix()`](_autosummary/ir.html.md#ir.CorpusStore.matrix) does).
+vanishes or is half-written mid-read (as [`matrix()`](_autosummary/ir.html.md#ir.CorpusStore.matrix) does). What was read
+is kept, and given again as the same lists, until a record is written, by this
+process or another ([`write_stamp()`](_autosummary/ir.html.md#ir.CorpusStore.write_stamp)).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
@@ -11211,7 +11213,9 @@ score on text alone (`mode="lexical"`): they need candidate metadata
 (text + filter fields) but never the embedding matrix, so they must not
 pay its I/O. Reuses the in-process or packed cache when present; else
 reads only the `meta` view (not `vectors`), skipping a record that
-vanishes or is half-written mid-read (as [`matrix()`](_autosummary/ir.store.html.md#ir.store.CorpusStore.matrix) does).
+vanishes or is half-written mid-read (as [`matrix()`](_autosummary/ir.store.html.md#ir.store.CorpusStore.matrix) does). What was read
+is kept, and given again as the same lists, until a record is written, by this
+process or another ([`write_stamp()`](_autosummary/ir.store.html.md#ir.store.CorpusStore.write_stamp)).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
@@ -12983,7 +12987,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 08:34 UTC** from commit 5065f01 on branch master, for **ir 0.1.159** (from pyproject.toml).
+This documentation was built on **2026-12-28 08:41 UTC** from commit fea9cc8 on branch master, for **ir 0.1.160** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12992,7 +12996,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5065f0122e3c9c03d105b019d0989484bd48f9a1 |
+| Commit              | fea9cc8cf3589bed3e50e1aa499da0efa76bad27 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -13003,9 +13007,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52257343210                                                                   |
+| Run          | 52258384254                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 5065f0122e3c9c03d105b019d0989484bd48f9a1 (in the history of the built commit) |
+| Event commit | fea9cc8cf3589bed3e50e1aa499da0efa76bad27 (in the history of the built commit) |
 
 ## Tools
 
@@ -13030,13 +13034,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.159, the same as the documented version.
+Latest release: 0.1.160, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 5065f0122e3c9c03d105b019d0989484bd48f9a1
+git checkout fea9cc8cf3589bed3e50e1aa499da0efa76bad27
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

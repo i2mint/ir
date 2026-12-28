@@ -220,7 +220,9 @@ score on text alone (`mode="lexical"`): they need candidate metadata
 (text + filter fields) but never the embedding matrix, so they must not
 pay its I/O. Reuses the in-process or packed cache when present; else
 reads only the `meta` view (not `vectors`), skipping a record that
-vanishes or is half-written mid-read (as [`matrix()`](#ir.store.CorpusStore.matrix) does).
+vanishes or is half-written mid-read (as [`matrix()`](#ir.store.CorpusStore.matrix) does). What was read
+is kept, and given again as the same lists, until a record is written, by this
+process or another ([`write_stamp()`](#ir.store.CorpusStore.write_stamp)).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
