@@ -65,6 +65,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
+## [0.1.155] - 2026-12-28
+
+- A reports build without its projects folder fails and keeps the index ([#283](https://github.com/i2mint/ir/pull/283))
+
 ## [0.1.154] - 2026-12-27
 
 - ir-search skill: description within the 1024 characters agents read ([#282](https://github.com/i2mint/ir/pull/282))
