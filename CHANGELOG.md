@@ -46,6 +46,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `ir maintain --all` is fault-isolated per corpus and exits non-zero when any corpus fails; a named `ir.maintain(name)` still raises ([#75](https://github.com/i2mint/ir/issues/75))
 - `ir maintain` (CLI) takes a single-run lock so a scheduled sweep and a manual one cannot interleave writes to a corpus store ([#77](https://github.com/i2mint/ir/issues/77))
 
+### Added
+
+- `ir find` marks the results of a corpus whose best match is under its calibrated floor (`(weak)`, and a first line when all are), and names the corpora it could not judge: those without a floor for the mode or with one that separates nothing, and those whose scores are not of a plain search (a kept word index, a query widened with synonyms, a word search restricted to an audience). In `--json`: `all_weak`, `strength` per corpus and `weak` per hit ([#278](https://github.com/i2mint/ir/issues/278))
+
 ### Fixed
 
 - A synopsis that the LLM failed to write is reported by `ir build` and `ir maintain` (and in `Corpus.incomplete`), and tried again: by each of the next builds up to three tries, then once a day at most (a change of the artifact starts the count anew). The artifact passed for complete until it changed. (One that failed under an earlier version left no trace, so it is written when its artifact changes)
