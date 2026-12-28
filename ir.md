@@ -1,4 +1,4 @@
-> built 2026-12-28 06:50 UTC from 5c66473 (master) · ir 0.1.156. Details: build_info.json
+> built 2026-12-28 06:59 UTC from 4b69f17 (master) · ir 0.1.157. Details: build_info.json
 
 # index.html.md
 
@@ -1121,6 +1121,9 @@ Iterate `(artifact_id, {edge_type: [target]})` adjacency pairs.
 #### *classmethod* local(name)
 
 File-backed store under `~/.local/share/ir/corpora/<name>`.
+
+Its folders are made by the first write: opening a corpus that was never built
+gives an empty store and leaves nothing behind.
 
 * **Return type:**
   [`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore)
@@ -3667,6 +3670,7 @@ treat the directories as guaranteed to exist.
 |---------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`config_dir`](_autosummary/ir.config.html.md#ir.config.config_dir)()                   | User configuration directory (default `~/.config/ir`).                                                            |
 | [`corpus_dir`](_autosummary/ir.config.html.md#ir.config.corpus_dir)(name)               | Durable directory holding one corpus's stores.                                                                    |
+| [`corpus_path`](_autosummary/ir.config.html.md#ir.config.corpus_path)(name)              | Where one corpus's stores are, or would be: nothing is created.                                                   |
 | [`data_dir`](_autosummary/ir.config.html.md#ir.config.data_dir)()                     | Durable data directory (default `~/.local/share/ir`).                                                             |
 | [`embeddings_cache_dir`](_autosummary/ir.config.html.md#ir.config.embeddings_cache_dir)(model_id) | Cache directory for one embedding model's vectors.                                                                |
 | [`exclude_path`](_autosummary/ir.config.html.md#ir.config.exclude_path)()                 | Local list of repo paths never to index (default `~/.config/ir/exclude`).                                         |
@@ -3691,6 +3695,13 @@ User configuration directory (default `~/.config/ir`).
 ### ir.config.corpus_dir(name)
 
 Durable directory holding one corpus’s stores.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.config.corpus_path(name)
+
+Where one corpus’s stores are, or would be: nothing is created.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
@@ -6013,7 +6024,7 @@ Collapse hits that share an identity key; each result keeps its best rank.
 The built corpus `name`, or `None` when it is not registered or not built.
 
 Never creates anything: an unregistered or never-built name returns `None`
-without touching the store (opening a missing store would create it empty). A
+without touching the store. A
 store that exists but cannot be opened raises: it is broken, not absent, and
 [`find()`](_autosummary/ir.find.html.md#ir.find.find) reports it as such.
 
@@ -7060,6 +7071,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`build`](_autosummary/ir.index.html.md#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus).                           |
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
 | [`build_registered`](_autosummary/ir.index.html.md#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](_autosummary/ir.index.html.md#ir.index.build) the registered (or preset) corpus `name`, from what it says now.        |
+| [`has_begun`](_autosummary/ir.index.html.md#ir.index.has_begun)(name)                                    | Whether a build of `name` has begun here, though it may have stored nothing yet.                                                 |
 | [`keep_word_index`](_autosummary/ir.index.html.md#ir.index.keep_word_index)(name, \*[, keep])                  | Keep the word (lexical) index of corpus `name` on disk, up to date after each build.                                             |
 | [`keeps_word_index`](_autosummary/ir.index.html.md#ir.index.keeps_word_index)(store)                            | Whether the corpus of `store` keeps its word index on disk ([`keep_word_index()`](_autosummary/ir.index.html.md#ir.index.keep_word_index)). |
 | [`open_corpus`](_autosummary/ir.index.html.md#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                        |
@@ -7153,13 +7165,19 @@ Build or incrementally update *source* into a [`Corpus`](_autosummary/ir.index.h
 
 What a source reads when it is made (the issues of a repository, say) is read once no
 other build of the corpus runs, so the last build to end is also the last that read:
-an older text, or a repository since closed, does not come back. (But for a first
-build that read a repository before it was closed: nothing is there yet to say so.)
-`prepare` changes the source before it is built; `options` are those of
-[`build()`](_autosummary/ir.index.html.md#ir.index.build).
+an older text, or a repository since closed, does not come back. (The source of a
+first build is read, and `prepare` called, once before that too.) `prepare`
+changes the source before it is built; `options` are those of [`build()`](_autosummary/ir.index.html.md#ir.index.build).
 
 * **Return type:**
   [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)
+
+### ir.index.has_begun(name)
+
+Whether a build of `name` has begun here, though it may have stored nothing yet.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.index.keep_word_index(name, `*`, keep=True)
 
@@ -8545,22 +8563,22 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 
 ### Functions
 
-| [`awaits_build`](_autosummary/ir.registry.html.md#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                               |
-|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| [`built_presets`](_autosummary/ir.registry.html.md#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
-| [`closed_by`](_autosummary/ir.registry.html.md#ir.registry.closed_by)(name, entry)                    | The files that keep `name` awaiting a build (the first, and how many more).                                                               |
-| [`definition_id`](_autosummary/ir.registry.html.md#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
-| [`get`](_autosummary/ir.registry.html.md#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
-| [`is_built`](_autosummary/ir.registry.html.md#ir.registry.is_built)(name)                            | Whether `name` has a folder, which its first build makes.                                                                                 |
-| [`policy_for`](_autosummary/ir.registry.html.md#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
-| [`register`](_autosummary/ir.registry.html.md#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
-| [`registered`](_autosummary/ir.registry.html.md#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                         |
-| [`retriever_for`](_autosummary/ir.registry.html.md#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](_autosummary/ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                 |
-| [`retrievers`](_autosummary/ir.registry.html.md#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                      |
-| [`set_visibility`](_autosummary/ir.registry.html.md#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                               |
-| [`source_for`](_autosummary/ir.registry.html.md#ir.registry.source_for)(name, \*[, withdraw])          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
-| [`source_from_entry`](_autosummary/ir.registry.html.md#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
-| [`unregister`](_autosummary/ir.registry.html.md#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
+| [`awaits_build`](_autosummary/ir.registry.html.md#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                                            |
+|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`built_presets`](_autosummary/ir.registry.html.md#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                                    |
+| [`closed_by`](_autosummary/ir.registry.html.md#ir.registry.closed_by)(name, entry)                    | The files that keep `name` awaiting a build (the first, and how many more).                                                                            |
+| [`definition_id`](_autosummary/ir.registry.html.md#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                               |
+| [`get`](_autosummary/ir.registry.html.md#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                              |
+| [`is_built`](_autosummary/ir.registry.html.md#ir.registry.is_built)(name)                            | Whether a build of `name` has left an index here ([`ir.store.holds_an_index()`](_autosummary/ir.store.html.md#ir.store.holds_an_index)). |
+| [`policy_for`](_autosummary/ir.registry.html.md#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*.              |
+| [`register`](_autosummary/ir.registry.html.md#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                                     |
+| [`registered`](_autosummary/ir.registry.html.md#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                                      |
+| [`retriever_for`](_autosummary/ir.registry.html.md#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](_autosummary/ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                              |
+| [`retrievers`](_autosummary/ir.registry.html.md#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                                   |
+| [`set_visibility`](_autosummary/ir.registry.html.md#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                                            |
+| [`source_for`](_autosummary/ir.registry.html.md#ir.registry.source_for)(name, \*[, withdraw])          | Resolve *name* to a source, auto-registering a preset if needed.                                                                                       |
+| [`source_from_entry`](_autosummary/ir.registry.html.md#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                                    |
+| [`unregister`](_autosummary/ir.registry.html.md#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                                          |
 
 ### ir.registry.PARAMETRIC_KINDS *= ('files', 'records', 'issues')*
 
@@ -8622,7 +8640,7 @@ The registry entry for *name*, or `None`.
 
 ### ir.registry.is_built(name)
 
-Whether `name` has a folder, which its first build makes.
+Whether a build of `name` has left an index here ([`ir.store.holds_an_index()`](_autosummary/ir.store.html.md#ir.store.holds_an_index)).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -10968,6 +10986,11 @@ The default factory [`CorpusStore.local()`](_autosummary/ir.store.html.md#ir.sto
 Brute-force search reads vectors into a single normalized matrix
 (`matrix()`), cached in-process and invalidated on writes.
 
+### Functions
+
+| [`holds_an_index`](_autosummary/ir.store.html.md#ir.store.holds_an_index)(root)   | Whether a build has left anything in `root`, the folder of a corpus.   |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------|
+
 ### Classes
 
 | [`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore)(meta, vectors, ledger, config[, ...])   | Repository bundling the meta/vectors/ledger/config views of one corpus.   |
@@ -11108,6 +11131,9 @@ Iterate `(artifact_id, {edge_type: [target]})` adjacency pairs.
 
 File-backed store under `~/.local/share/ir/corpora/<name>`.
 
+Its folders are made by the first write: opening a corpus that was never built
+gives an empty store and leaves nothing behind.
+
 * **Return type:**
   [`CorpusStore`](_autosummary/ir.store.html.md#ir.store.CorpusStore)
 
@@ -11241,6 +11267,20 @@ A token that changes on every record write, by any process.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.store.holds_an_index(root)
+
+Whether a build has left anything in `root`, the folder of a corpus.
+
+A build says who it is (`config`) before it stores a record. An older `ir` did so
+last, so what a stopped one left counts too: a ledger entry, a record, links or the
+packed records that a search reads (`matrix`). The empty folders that opening a
+corpus used to make do not count, nor do settings (search defaults) of a corpus that
+is not built yet. What cannot be looked into counts: whatever is in it is not known
+to be nothing.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 
 # _autosummary/ir.strategy.html.md
@@ -12872,7 +12912,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 06:50 UTC** from commit 5c66473 on branch master, for **ir 0.1.156** (from pyproject.toml).
+This documentation was built on **2026-12-28 06:59 UTC** from commit 4b69f17 on branch master, for **ir 0.1.157** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12881,7 +12921,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5c66473df09276754f166986631a4231c1bbf5f5 |
+| Commit              | 4b69f17533cef8028d5c0b7392fd7d1a00ca3794 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12892,9 +12932,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52242328677                                                                   |
+| Run          | 52243350627                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 5c66473df09276754f166986631a4231c1bbf5f5 (in the history of the built commit) |
+| Event commit | 4b69f17533cef8028d5c0b7392fd7d1a00ca3794 (in the history of the built commit) |
 
 ## Tools
 
@@ -12919,13 +12959,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.156, the same as the documented version.
+Latest release: 0.1.157, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 5c66473df09276754f166986631a4231c1bbf5f5
+git checkout 4b69f17533cef8028d5c0b7392fd7d1a00ca3794
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

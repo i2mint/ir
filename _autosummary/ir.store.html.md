@@ -27,6 +27,11 @@ The default factory [`CorpusStore.local()`](#ir.store.CorpusStore.local) roots a
 Brute-force search reads vectors into a single normalized matrix
 (`matrix()`), cached in-process and invalidated on writes.
 
+### Functions
+
+| [`holds_an_index`](#ir.store.holds_an_index)(root)   | Whether a build has left anything in `root`, the folder of a corpus.   |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------|
+
 ### Classes
 
 | [`CorpusStore`](#ir.store.CorpusStore)(meta, vectors, ledger, config[, ...])   | Repository bundling the meta/vectors/ledger/config views of one corpus.   |
@@ -167,6 +172,9 @@ Iterate `(artifact_id, {edge_type: [target]})` adjacency pairs.
 
 File-backed store under `~/.local/share/ir/corpora/<name>`.
 
+Its folders are made by the first write: opening a corpus that was never built
+gives an empty store and leaves nothing behind.
+
 * **Return type:**
   [`CorpusStore`](#ir.store.CorpusStore)
 
@@ -300,3 +308,17 @@ A token that changes on every record write, by any process.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### ir.store.holds_an_index(root)
+
+Whether a build has left anything in `root`, the folder of a corpus.
+
+A build says who it is (`config`) before it stores a record. An older `ir` did so
+last, so what a stopped one left counts too: a ledger entry, a record, links or the
+packed records that a search reads (`matrix`). The empty folders that opening a
+corpus used to make do not count, nor do settings (search defaults) of a corpus that
+is not built yet. What cannot be looked into counts: whatever is in it is not known
+to be nothing.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

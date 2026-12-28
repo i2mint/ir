@@ -4,6 +4,12 @@ ir.store
 .. automodule:: ir.store
 
    
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      holds_an_index
+   
    .. rubric:: Classes
 
    .. autosummary::

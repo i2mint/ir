@@ -30,22 +30,22 @@ auto-registered with defaults on first use, so `ir build skills` just works.
 
 ### Functions
 
-| [`awaits_build`](#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                               |
-|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                       |
-| [`closed_by`](#ir.registry.closed_by)(name, entry)                    | The files that keep `name` awaiting a build (the first, and how many more).                                                               |
-| [`definition_id`](#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                  |
-| [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                 |
-| [`is_built`](#ir.registry.is_built)(name)                            | Whether `name` has a folder, which its first build makes.                                                                                 |
-| [`policy_for`](#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*. |
-| [`register`](#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                        |
-| [`registered`](#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                         |
-| [`retriever_for`](#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                 |
-| [`retrievers`](#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                      |
-| [`set_visibility`](#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                               |
-| [`source_for`](#ir.registry.source_for)(name, \*[, withdraw])          | Resolve *name* to a source, auto-registering a preset if needed.                                                                          |
-| [`source_from_entry`](#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                       |
-| [`unregister`](#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                             |
+| [`awaits_build`](#ir.registry.awaits_build)(name, entry)                 | Whether the index of `name` is not known to hold only what `entry` defines.                                                                            |
+|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`built_presets`](#ir.registry.built_presets)()                           | The presets with a built corpus on this machine, registered or not.                                                                                    |
+| [`closed_by`](#ir.registry.closed_by)(name, entry)                    | The files that keep `name` awaiting a build (the first, and how many more).                                                                            |
+| [`definition_id`](#ir.registry.definition_id)(entry)                      | What `entry` says a build is to read, as a digest that a full build leaves in its index.                                                               |
+| [`get`](#ir.registry.get)(name)                                 | The registry entry for *name*, or `None`.                                                                                                              |
+| [`is_built`](#ir.registry.is_built)(name)                            | Whether a build of `name` has left an index here ([`ir.store.holds_an_index()`](ir.store.html.md#ir.store.holds_an_index)). |
+| [`policy_for`](#ir.registry.policy_for)(name)                          | The effective [`ir.policy.MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy) for corpus *name*.              |
+| [`register`](#ir.registry.register)(name, kind, \*[, embedder, ...]) | Register (or overwrite) a named corpus definition.                                                                                                     |
+| [`registered`](#ir.registry.registered)()                              | All registered corpus definitions, keyed by name.                                                                                                      |
+| [`retriever_for`](#ir.registry.retriever_for)(name, \*\*search_defaults)  | A [`Retriever`](ir.retrieve.html.md#ir.retrieve.Retriever) bound to the registered corpus *name*.                              |
+| [`retrievers`](#ir.registry.retrievers)(\*\*search_defaults)           | A lazy `Mapping[name, Retriever]` view over the registry (ir_09 §8).                                                                                   |
+| [`set_visibility`](#ir.registry.set_visibility)(name, visibility)          | Label the corpus `name` with the widest audience it is for.                                                                                            |
+| [`source_for`](#ir.registry.source_for)(name, \*[, withdraw])          | Resolve *name* to a source, auto-registering a preset if needed.                                                                                       |
+| [`source_from_entry`](#ir.registry.source_from_entry)(name, entry)            | Reconstruct a `CorpusSource` from a registry entry.                                                                                                    |
+| [`unregister`](#ir.registry.unregister)(name)                          | Remove *name* from the registry (does not delete built data).                                                                                          |
 
 ### ir.registry.PARAMETRIC_KINDS *= ('files', 'records', 'issues')*
 
@@ -107,7 +107,7 @@ The registry entry for *name*, or `None`.
 
 ### ir.registry.is_built(name)
 
-Whether `name` has a folder, which its first build makes.
+Whether a build of `name` has left an index here ([`ir.store.holds_an_index()`](ir.store.html.md#ir.store.holds_an_index)).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

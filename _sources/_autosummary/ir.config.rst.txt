@@ -11,6 +11,7 @@ ir.config
       cache_dir
       config_dir
       corpus_dir
+      corpus_path
       data_dir
       embeddings_cache_dir
       exclude_path

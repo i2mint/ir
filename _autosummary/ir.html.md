@@ -671,6 +671,9 @@ Iterate `(artifact_id, {edge_type: [target]})` adjacency pairs.
 
 File-backed store under `~/.local/share/ir/corpora/<name>`.
 
+Its folders are made by the first write: opening a corpus that was never built
+gives an empty store and leaves nothing behind.
+
 * **Return type:**
   [`CorpusStore`](ir.store.html.md#ir.store.CorpusStore)
 

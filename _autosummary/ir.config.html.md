@@ -22,6 +22,7 @@ treat the directories as guaranteed to exist.
 |---------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`config_dir`](#ir.config.config_dir)()                   | User configuration directory (default `~/.config/ir`).                                                            |
 | [`corpus_dir`](#ir.config.corpus_dir)(name)               | Durable directory holding one corpus's stores.                                                                    |
+| [`corpus_path`](#ir.config.corpus_path)(name)              | Where one corpus's stores are, or would be: nothing is created.                                                   |
 | [`data_dir`](#ir.config.data_dir)()                     | Durable data directory (default `~/.local/share/ir`).                                                             |
 | [`embeddings_cache_dir`](#ir.config.embeddings_cache_dir)(model_id) | Cache directory for one embedding model's vectors.                                                                |
 | [`exclude_path`](#ir.config.exclude_path)()                 | Local list of repo paths never to index (default `~/.config/ir/exclude`).                                         |
@@ -46,6 +47,13 @@ User configuration directory (default `~/.config/ir`).
 ### ir.config.corpus_dir(name)
 
 Durable directory holding one corpus’s stores.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### ir.config.corpus_path(name)
+
+Where one corpus’s stores are, or would be: nothing is created.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)

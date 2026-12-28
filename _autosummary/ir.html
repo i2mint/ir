@@ -1052,6 +1052,8 @@ the corpus’s build identity, so it must never clobber it.</p>
 <dt class="sig sig-object py" id="ir.CorpusStore.local">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">local</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/store.html#CorpusStore.local"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.CorpusStore.local" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.CorpusStore.local'">¶</a></dt>
 <dd><p>File-backed store under <code class="docutils literal notranslate"><span class="pre">~/.local/share/ir/corpora/&lt;name&gt;</span></code>.</p>
+<p>Its folders are made by the first write: opening a corpus that was never built
+gives an empty store and leaves nothing behind.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="ir.store.html#ir.store.CorpusStore" title="ir.store.CorpusStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusStore</span></code></a></span></p>
@@ -3422,7 +3424,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=1e2d01ee"></script>
+<script src="../_static/documentation_options.js?v=ba5585f7"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

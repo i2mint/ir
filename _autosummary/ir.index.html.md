@@ -26,6 +26,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`build`](#ir.index.build)(source, \*[, store, embedder, full, ...])    | Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).                           |
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
 | [`build_registered`](#ir.index.build_registered)(name, \*[, store, prepare])       | [`build()`](#ir.index.build) the registered (or preset) corpus `name`, from what it says now.        |
+| [`has_begun`](#ir.index.has_begun)(name)                                    | Whether a build of `name` has begun here, though it may have stored nothing yet.                                                 |
 | [`keep_word_index`](#ir.index.keep_word_index)(name, \*[, keep])                  | Keep the word (lexical) index of corpus `name` on disk, up to date after each build.                                             |
 | [`keeps_word_index`](#ir.index.keeps_word_index)(store)                            | Whether the corpus of `store` keeps its word index on disk ([`keep_word_index()`](#ir.index.keep_word_index)). |
 | [`open_corpus`](#ir.index.open_corpus)(name, \*[, embedder, query_normalize]) | Reopen a previously built corpus by name.                                                                                        |
@@ -119,13 +120,19 @@ Build or incrementally update *source* into a [`Corpus`](#ir.index.Corpus).
 
 What a source reads when it is made (the issues of a repository, say) is read once no
 other build of the corpus runs, so the last build to end is also the last that read:
-an older text, or a repository since closed, does not come back. (But for a first
-build that read a repository before it was closed: nothing is there yet to say so.)
-`prepare` changes the source before it is built; `options` are those of
-[`build()`](#ir.index.build).
+an older text, or a repository since closed, does not come back. (The source of a
+first build is read, and `prepare` called, once before that too.) `prepare`
+changes the source before it is built; `options` are those of [`build()`](#ir.index.build).
 
 * **Return type:**
   [`Corpus`](#ir.index.Corpus)
+
+### ir.index.has_begun(name)
+
+Whether a build of `name` has begun here, though it may have stored nothing yet.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### ir.index.keep_word_index(name, `*`, keep=True)
 

@@ -381,7 +381,7 @@ Collapse hits that share an identity key; each result keeps its best rank.
 The built corpus `name`, or `None` when it is not registered or not built.
 
 Never creates anything: an unregistered or never-built name returns `None`
-without touching the store (opening a missing store would create it empty). A
+without touching the store. A
 store that exists but cannot be opened raises: it is broken, not absent, and
 [`find()`](#ir.find.find) reports it as such.
 

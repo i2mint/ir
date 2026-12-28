@@ -17,6 +17,7 @@ ir.index
    
       build
       build_registered
+      has_begun
       keep_word_index
       keeps_word_index
       open_corpus
