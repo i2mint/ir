@@ -38,6 +38,7 @@ def _threads_end(monkeypatch):
     _WAKE.set()
     for thread in set(threading.enumerate()) - before:
         thread.join(30)
+        assert not thread.is_alive()
 
 
 @pytest.fixture
