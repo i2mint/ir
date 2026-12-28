@@ -48,6 +48,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
+- A corpus counts as built when a build has left something in its folder, not when the folder is there, and opening a corpus no longer makes one: after `ir ls`, a corpus that was never built can be given its visibility, and a preset is not listed as built
 - `ir.tools.search` and the tools of `ir.make_search` return up to `k` results, as they say; they never returned more than 3. Those that score much less than the best one are still left out, which in hybrid mode (scores from ranks) leaves about seven of each corpus
 - `ir.discover` over several corpora refuses `min_score="auto"` with another word engine than BM25 (`lexical="fts5"`), as it does over one: the floors are calibrated on BM25 scores
 - `ir find` puts the same results first whether 3 or 12 are asked for: it reads at least 24 candidates of each corpus, where the depth followed `k` and a small one could miss a title match ([#280](https://github.com/i2mint/ir/issues/280))
