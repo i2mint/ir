@@ -1,5 +1,7 @@
 """Whether a corpus is built is told by what a build left, not by its folder."""
 
+import os
+
 import pytest
 
 import ir
@@ -101,4 +103,13 @@ def test_a_first_build_that_stops_before_its_first_record_leaves_no_index(notes)
         ir.build_registered("notes", prepare=stops)
     assert not registry.is_built("notes")
     assert len(ir.build_corpus("notes"))
+    assert registry.is_built("notes")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a link needs a right of its own there")
+@pytest.mark.parametrize("part", ["meta", "config/config"])
+def test_what_cannot_be_looked_into_counts(notes, part):
+    path = corpus_path("notes") / part
+    path.parent.mkdir(parents=True)
+    path.symlink_to(path)  # (reading it fails, for root too)
     assert registry.is_built("notes")

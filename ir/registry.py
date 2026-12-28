@@ -138,7 +138,7 @@ def register(
     same = bool(before) and _what_is_read(before) == _what_is_read(as_saved)
     if visibility is not None:
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
-        if opens and is_built(name):
+        if opens and _may_hold_records(name):
             raise ValueError(
                 f"{name!r} has an index already, which may hold what another definition "
                 f"read: register it without a visibility, build it, then label it "
@@ -256,6 +256,13 @@ def definition_id(entry: Mapping[str, Any]) -> str:
     ).hexdigest()[:16]
 
 
+def _may_hold_records(name: str) -> bool:
+    """Whether there is an index of ``name``, or a first build that may be writing one."""
+    from .index import has_begun
+
+    return is_built(name) or has_begun(name)
+
+
 def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     """Whether the index of ``name`` is not known to hold only what ``entry`` defines.
 
@@ -263,7 +270,7 @@ def awaits_build(name: str, entry: Mapping[str, Any]) -> bool:
     :func:`source_for` gives it. So an index of an earlier definition, one that Python code
     built from a source of its own, and one that cannot be read all await a build.
     """
-    if not is_built(name):
+    if not _may_hold_records(name):
         return False
     from .store import CorpusStore
 

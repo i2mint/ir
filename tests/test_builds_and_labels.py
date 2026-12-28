@@ -8,6 +8,7 @@ import pytest
 
 import ir
 from ir import cli, index, links, registry
+from ir.config import corpus_path
 from ir.find import find
 from ir.issues import Withheld
 from ir.links import link_graph
@@ -69,20 +70,33 @@ def test_a_build_reads_once_the_one_before_it_has_ended(github):
 
 
 @pytest.mark.parametrize("ask", [ir.build_registered, registry.source_for])
+@pytest.mark.parametrize("during", ["the read", "the embedding"])
+@pytest.mark.parametrize("build", [ir.build_registered, ir.maintain])
 def test_a_repository_closed_during_the_first_build_is_not_opened(
-    github, monkeypatch, ask
+    github, monkeypatch, ask, during, build
 ):
     registry.set_visibility("work", "public")
-    embeds, may_end = threading.Event(), threading.Event()
-    real = index._embed_batched
+    entry = registry.get("work")
+    is_there, may_go_on = threading.Event(), threading.Event()
 
-    def slowly(*args, **kw):
-        embeds.set()
-        assert may_end.wait(30)
-        return real(*args, **kw)
+    def pausing(real, *, after=False):
+        """``real``, which the first build waits in once its folder is there."""
 
-    monkeypatch.setattr(index, "_embed_batched", slowly)
-    first = threading.Thread(target=ir.build_registered, args=("work",))
+        def paused(*args, **kw):
+            is_first = threading.current_thread() is first
+            out = real(*args, **kw) if after else None
+            if is_first and corpus_path("work").is_dir() and not is_there.is_set():
+                is_there.set()
+                assert may_go_on.wait(30)
+            return out if after else real(*args, **kw)
+
+        return paused
+
+    if during == "the read":  # (it has the answer, and nobody else has asked)
+        monkeypatch.setattr("ir.issues.ask_github", pausing(github, after=True))
+    else:
+        monkeypatch.setattr(index, "_embed_batched", pausing(index._embed_batched))
+    first = threading.Thread(target=build, args=("work",))
     failed = []
 
     def asks():
@@ -94,17 +108,32 @@ def test_a_repository_closed_during_the_first_build_is_not_opened(
     second = threading.Thread(target=asks)
     first.start()
     try:
-        assert embeds.wait(30)  # it has read, and stored nothing
+        assert is_there.wait(30)
         github.private = ["acme/app"]
         second.start()
         second.join(0.3)
     finally:
-        may_end.set()
+        may_go_on.set()
         first.join(30)
     second.join(30)
     assert len(failed) == 1
-    assert registry.awaits_build("work", registry.get("work"))
+    assert registry.awaits_build("work", entry)
     assert visibility_of("work") == "owner"
+
+
+def test_nothing_is_opened_while_a_first_build_stores_what_another_definition_read(
+    github,
+):
+    work = {"kind": "issues", "embedder": "light"}
+    with _while_another_builds():
+        with pytest.raises(ValueError, match="build it"):
+            registry.register("work", repos="acme/b", visibility="public", **work)
+        registry.register("work", repos="acme/b", **work)
+        with pytest.raises(ValueError, match="build it"):
+            registry.set_visibility("work", "public")
+        registry.register("work", repos="acme/app", **work)
+    registry.set_visibility("work", "public")
+    assert visibility_of("work") == "public"
 
 
 def test_a_build_reads_once_a_first_one_that_stored_nothing_has_ended(github):

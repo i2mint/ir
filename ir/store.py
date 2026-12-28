@@ -286,9 +286,10 @@ def holds_an_index(root: str | Path) -> bool:
 
     A build says who it is (``config``) before it stores a record. An older ``ir`` did so
     last, so what a stopped one left counts too: a ledger entry, a record, links or the
-    packed records that a search reads (``matrix``). The empty folders that opening a corpus used to make do not count, nor do settings
-    (search defaults) of a corpus that is not built yet. What cannot be looked into
-    counts: whatever is in it is not known to be nothing.
+    packed records that a search reads (``matrix``). The empty folders that opening a
+    corpus used to make do not count, nor do settings (search defaults) of a corpus that
+    is not built yet. What cannot be looked into counts: whatever is in it is not known
+    to be nothing.
     """
     root = Path(root)
 
