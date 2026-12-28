@@ -50,6 +50,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 - The synopsis policy of a registered corpus holds for every build of it. `scope = "recent"` with `window_days` now limits which sessions, records or issues are sent to the LLM (it was shown by `ir info` and not applied), and `ir build NAME` writes and keeps the same synopses as `ir maintain` (it dropped them, and the next run wrote them again). A synopsis stays while the text given to the LLM does, also when the window has moved on or other metadata changed. `ir build` calls the LLM for the missing ones at any hour; `downtime_hours` is for `ir maintain`
 - Refreshing the links of a corpus (`edge_extractor=`) no longer has the synopses of unchanged artifacts written again
+- A corpus counts as built when a build has left something in its folder, not when the folder is there, and opening a corpus no longer makes one: after `ir ls`, a corpus that was never built can be given its visibility, and a preset is not listed as built
 - `ir.tools.search` and the tools of `ir.make_search` return up to `k` results, as they say; they never returned more than 3. Those that score much less than the best one are still left out, which in hybrid mode (scores from ranks) leaves about seven of each corpus
 - `ir.discover` over several corpora refuses `min_score="auto"` with another word engine than BM25 (`lexical="fts5"`), as it does over one: the floors are calibrated on BM25 scores
 - `ir find` puts the same results first whether 3 or 12 are asked for: it reads at least 24 candidates of each corpus, where the depth followed `k` and a small one could miss a title match ([#280](https://github.com/i2mint/ir/issues/280))
@@ -70,6 +71,14 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - A corpus built by an older ir with a redaction of its own: `ir find` and `ir neighbors` no longer quote its files with the default redaction only; and the link graph kept in the cache is read again after a change of redaction
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
+
+## [0.1.158] - 2026-12-28
+
+- A corpus is built when a build has left something, not when its folder is there ([#284](https://github.com/i2mint/ir/pull/284))
+
+## [0.1.157] - 2026-12-28
+
+- A search tool returns as many results as asked for; federated auto floors are for BM25 scores ([#287](https://github.com/i2mint/ir/pull/287))
 
 ## [0.1.156] - 2026-12-28
 

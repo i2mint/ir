@@ -33,7 +33,7 @@ import numpy as np
 
 from . import word_index
 from .base import Record, ledger_key
-from .config import data_dir, safe_name
+from .config import corpus_path
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import apply_changes as apply_lexical_changes
 from .lexical_fts5 import drop_index as drop_lexical_index
@@ -385,37 +385,27 @@ def build_registered(
 
     What a source reads when it is made (the issues of a repository, say) is read once no
     other build of the corpus runs, so the last build to end is also the last that read:
-    an older text, or a repository since closed, does not come back. (But for a first
-    build that read a repository before it was closed: nothing is there yet to say so.)
-    ``prepare`` changes the source before it is built; ``options`` are those of
-    :func:`build`.
+    an older text, or a repository since closed, does not come back. (The source of a
+    first build is read, and ``prepare`` called, once before that too.) ``prepare``
+    changes the source before it is built; ``options`` are those of :func:`build`.
     """
     from . import registry
 
     in_its_folder = store is None or (
         store.index_dir is not None
-        and store.index_dir.resolve() == _folder_of(name).resolve()
+        and store.index_dir.resolve() == corpus_path(name).resolve()
     )
-    # A corpus without a folder is read first: a source that fails must not leave one,
-    # which would pass for an index.
-    first = in_its_folder and not registry.is_built(name)
     inspect.signature(_build).bind(None, store=store, is_alone=True, **options)
-    source = prepare(registry.source_for(name)) if first else None
+    if in_its_folder and not corpus_path(name).is_dir():
+        # A first build: a source that cannot be read leaves no folder. It is read again
+        # below, once whoever finds it closed sees the folder and waits.
+        prepare(registry.source_for(name))
     store = CorpusStore.local(name) if store is None else store
     with _one_at_a_time(store) as is_alone:
-        if (
-            source is None or store.get_config()
-        ):  # (another first build has ended since)
-            # (this one holds the lock that ``withdraw`` takes)
-            taken_back = (
-                (lambda _name: _take_back(store)) if in_its_folder else withdraw
-            )
-            source = prepare(registry.source_for(name, withdraw=taken_back))
+        # (this one holds the lock that ``withdraw`` takes)
+        taken_back = (lambda _name: _take_back(store)) if in_its_folder else withdraw
+        source = prepare(registry.source_for(name, withdraw=taken_back))
         return _build(source, store=store, is_alone=is_alone, **options)
-
-
-def _folder_of(name: str) -> Path:
-    return data_dir() / "corpora" / safe_name(name)
 
 
 def withdraw(name: str) -> None:
@@ -436,6 +426,17 @@ def _take_back(store: CorpusStore) -> None:
         store.set_config(config)
 
 
+#: What is locked in the folder of a corpus while it is built (``build.lock``, which stays).
+_BUILD_LOCK = "build"
+
+
+def has_begun(name: str) -> bool:
+    """Whether a build of ``name`` has begun here, though it may have stored nothing yet."""
+    from dol.atomic import DFLT_LOCK_SIDECAR
+
+    return os.path.lexists(corpus_path(name) / (_BUILD_LOCK + DFLT_LOCK_SIDECAR))
+
+
 def _one_at_a_time(store: CorpusStore):
     """A context in which no other build writes to ``store``; gives whether that is sure."""
     if store.index_dir is None:
@@ -443,7 +444,7 @@ def _one_at_a_time(store: CorpusStore):
     from dol import file_lock
 
     store.index_dir.mkdir(parents=True, exist_ok=True)
-    return file_lock(store.index_dir / "build")
+    return file_lock(store.index_dir / _BUILD_LOCK)
 
 
 def _build(
