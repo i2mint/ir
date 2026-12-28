@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 
 import pytest
 
@@ -22,8 +23,26 @@ from ir.tiers import order_by_tiers
 REPO_FIELDS = ["url", "local_path"]
 
 
+_WAKE = threading.Event()  # when set, the engines of ``_slow_for`` sleep no longer
+
+
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def _threads_end(monkeypatch):
+    """``find`` leaves a scope over its budget running: it ends before the test does.
+
+    (``monkeypatch`` is asked for so that it is undone after that.)
+    """
+    before = set(threading.enumerate())
+    _WAKE.clear()
+    yield
+    _WAKE.set()
+    for thread in set(threading.enumerate()) - before:
+        thread.join(30)
+        assert not thread.is_alive()
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch, _threads_end):
     """Isolated ir dirs, a package checkout, and built ``t_repos`` / ``t_pkgs`` corpora."""
     for var in ("CONFIG", "DATA", "CACHE"):
         monkeypatch.setenv(f"IR_{var}_DIR", str(tmp_path / var.lower()))
@@ -605,13 +624,11 @@ def test_discover_log_flag_keeps_dash_l_for_lexical():
 
 def _slow_for(slow_corpora, delay):
     """An engine that sleeps on the named corpora and answers the rest at once."""
-    import time as _time
-
     from ir.find import federated_discover
 
     def engine(corpora, query, *, k, mode):
         if {c.name for c in corpora} & set(slow_corpora):
-            _time.sleep(delay)
+            _WAKE.wait(delay)
         return federated_discover(corpora, query, k=k, mode=mode)
 
     return engine
@@ -706,7 +723,6 @@ def test_shipped_default_scopes_leave_the_large_corpora_out():
 
 def test_the_first_load_of_an_embedder_runs_alone(world, monkeypatch):
     """Two scopes on one model: the first search (the model load) is not concurrent."""
-    import threading
     import time as _time
 
     from ir import find as find_module
