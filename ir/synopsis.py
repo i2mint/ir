@@ -61,6 +61,7 @@ from __future__ import annotations
 import hashlib
 import warnings
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Union
 
 from .base import Artifact, IndexPlan, Surface
@@ -227,6 +228,46 @@ def make_thin_description_predicate(
 
 #: Ready-made gate: synthesize only for packages with an empty / short description.
 thin_description_predicate = make_thin_description_predicate()
+
+
+#: The fields that say when an artifact was made, the first that can be read counting.
+TIME_KEYS = ("timestamp", "time", "created_at")
+
+
+def make_recent_predicate(
+    window_days: float, *, time_keys: Sequence[str] = TIME_KEYS
+) -> Predicate:
+    """A :data:`Predicate` true when the artifact is at most ``window_days`` old.
+
+    Its time is the first of ``time_keys`` that holds an ISO 8601 text, in its metadata or
+    in a mapping ``raw``; one without a time counts as recent. The ``when_id`` stamp holds
+    the window and not the date: an artifact is judged when it is new or has changed, and
+    keeps its synopsis as the days pass.
+
+    >>> recent = make_recent_predicate(30)
+    >>> recent(Artifact("a", {"timestamp": "2001-01-01T00:00:00Z"})), recent(Artifact("b", "x"))
+    (False, True)
+    >>> recent.when_id
+    'recent:30d'
+    """
+
+    def time_of(artifact: Artifact) -> datetime | None:
+        raw = artifact.raw if isinstance(artifact.raw, Mapping) else {}
+        for said in (artifact.metadata.get(k) or raw.get(k) for k in time_keys):
+            try:
+                time = datetime.fromisoformat(str(said or "").replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            return time if time.tzinfo else time.replace(tzinfo=timezone.utc)
+        return None
+
+    def recent(artifact: Artifact) -> bool:
+        time = time_of(artifact)
+        since = datetime.now(timezone.utc) - timedelta(days=window_days)
+        return time is None or time >= since
+
+    recent.when_id = f"recent:{window_days:g}d"
+    return recent
 
 
 def _default_synthesizer(strategy: IndexingStrategy) -> Synthesizer:
