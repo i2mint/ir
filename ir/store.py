@@ -376,15 +376,17 @@ class CorpusStore:
         the meta view, so a reader in another process that lists an id always
         finds its vector (``delete_record`` removes in the reverse order).
         """
-        self.vectors[record.id] = np.asarray(record.vector, dtype=np.float32)
-        self.meta[record.id] = {
-            "artifact_id": record.artifact_id,
-            "surface_kind": record.surface_kind,
-            "surface_index": record.surface_index,
-            "text": record.text,
-            "metadata": dict(record.metadata),
-        }
-        self._invalidate_matrix()
+        try:
+            self.vectors[record.id] = np.asarray(record.vector, dtype=np.float32)
+            self.meta[record.id] = {
+                "artifact_id": record.artifact_id,
+                "surface_kind": record.surface_kind,
+                "surface_index": record.surface_index,
+                "text": record.text,
+                "metadata": dict(record.metadata),
+            }
+        finally:  # (whatever was written of it)
+            self._invalidate_matrix()
 
     def delete_record(self, record_id: str) -> None:
         """Remove a record's metadata + vector; a missing id is tolerated.
@@ -393,12 +395,14 @@ class CorpusStore:
         disappears. Each removal tolerates the file being gone already (another
         process may be deleting the same record).
         """
-        for view in (self.meta, self.vectors):
-            try:
-                del view[record_id]
-            except KeyError:
-                pass
-        self._invalidate_matrix()
+        try:
+            for view in (self.meta, self.vectors):
+                try:
+                    del view[record_id]
+                except KeyError:
+                    pass
+        finally:  # (Windows removes no file that another process has open)
+            self._invalidate_matrix()
 
     def record_ids(self) -> Iterator[str]:
         """Iterate the record ids currently stored."""
@@ -575,7 +579,7 @@ class CorpusStore:
             return self._matrix_cache
         packed = self._load_packed()
         if packed is not None:
-            self._matrix_cache = packed
+            self._matrix_cache, self._metas_cache = packed, None
             return packed
         # Noted before listing, so any write the build might have missed
         # changes it (put/delete replace it after their record files; ir#86).
@@ -587,10 +591,10 @@ class CorpusStore:
             # other processes' writes anyway), but not published: a record that
             # can't be read -- torn, or damaged for good -- must not become part
             # of the set every other process loads.
-            self._matrix_cache = incomplete.result
+            self._matrix_cache, self._metas_cache = incomplete.result, None
             return incomplete.result
         self._save_packed(result, write_stamp=write_stamp)
-        self._matrix_cache = result
+        self._matrix_cache, self._metas_cache = result, None
         return result
 
     def metas(self) -> tuple[list[str], list[dict]]:
@@ -615,7 +619,7 @@ class CorpusStore:
             return cached[1], cached[2]
         packed = self._load_packed()
         if packed is not None:
-            self._matrix_cache = packed
+            self._matrix_cache, self._metas_cache = packed, None
             return packed[0], packed[2]
         ids: list[str] = []
         metas: list[dict] = []

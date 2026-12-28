@@ -109,3 +109,48 @@ def test_fts5_compares_its_index_once(store, monkeypatch):
     _build({"tea": "black tea"})
     assert found("black") == ["tea"] and found("leek") == []
     assert len(synced) == 2
+
+
+def _found(corpus, query):
+    hits = ir.search(corpus, query, mode="lexical", lexical="fts5")
+    return [h.artifact_id for h in hits]
+
+
+@pytest.mark.parametrize("with_matrix", [False, True])
+def test_a_reader_that_indexes_late_takes_nothing_from_another(store, with_matrix):
+    """It has read the records before a build, and syncs the shared file after it."""
+    late = ir.open_corpus("d")
+    ids, metas = late.store.metas()
+    _build({"tea": "green tea", "bread": "rye bread"})
+    other = ir.open_corpus("d")
+    if with_matrix:
+        other.store.matrix()
+    assert _found(other, "bread") == ["bread"]
+    lexical_fts5._index_for(late, ids, metas)
+    assert _found(other, "bread") == ["bread"]
+
+
+def test_what_a_caller_does_to_a_hit_stays_there(store):
+    corpus = ir.open_corpus("d")
+    ir.search(corpus, "tea", mode="lexical")[0].metadata["mine"] = 1
+    assert "mine" not in ir.search(corpus, "tea", mode="lexical")[0].metadata
+
+
+def test_a_removal_that_fails_half_way_is_seen(store, monkeypatch):
+    class Held(dict):
+        def __delitem__(self, key):
+            raise PermissionError(key)
+
+    writer = CorpusStore.local("d")
+    ids, _ = store.metas()
+    writer.metas()
+    monkeypatch.setattr(writer, "vectors", Held())
+    with pytest.raises(PermissionError):
+        writer.delete_record(ids[0])
+    assert store.metas()[0] == writer.metas()[0] == ids[1:]
+
+
+def test_the_texts_are_held_once(store):
+    _, metas = store.metas()
+    store.matrix()
+    assert store._metas_cache is None and store.metas()[1] is not metas
