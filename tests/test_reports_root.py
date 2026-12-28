@@ -1,6 +1,8 @@
 """A ``reports`` corpus whose projects folder is not there keeps what is indexed."""
 
+import contextlib
 import os
+from pathlib import Path
 
 import pytest
 
@@ -54,16 +56,36 @@ def test_a_first_build_without_the_projects_folder_fails_and_leaves_no_index(pro
     assert not registry.is_built("papers")
 
 
-def test_a_projects_folder_that_goes_away_during_the_walk_fails_too(
-    projects, monkeypatch
+@pytest.mark.parametrize("pattern", ["*.md", "sub/*.md"])
+@pytest.mark.parametrize("which", ["projects", "extra"])
+def test_a_root_that_goes_away_during_the_walk_fails_too(
+    projects, tmp_path, monkeypatch, which, pattern
 ):
-    from ir import sources
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    leaving = {"projects": projects, "extra": extra}[which]
+    real = Path.glob if which == "projects" else Path.rglob
+
+    def walk(self, pattern, **kw):
+        if self == leaving and self.exists():
+            self.rename(self.with_name("gone"))
+        return real(self, pattern, **kw)
+
+    monkeypatch.setattr(Path, real.__name__, walk)
+    with pytest.raises(FileNotFoundError, match="cannot be listed"):
+        ir.CorpusSource.from_md_reports(
+            extra_roots=[{"path": str(extra), "pattern": pattern}]
+        )
+
+
+def test_without_the_projects_folder_nothing_is_walked(projects, monkeypatch):
+    """It could be back before the walk ends."""
 
     def walk(root, **kw):
-        root.rename(root.with_name("away"))
-        return iter(())
+        raise AssertionError("walked")
 
-    monkeypatch.setattr(sources, "_iter_md_reports", walk)
+    monkeypatch.setattr("ir.sources._iter_md_reports", walk)
+    projects.rename(projects.with_name("away"))
     with pytest.raises(FileNotFoundError, match="projects folder"):
         ir.CorpusSource.from_md_reports()
 
@@ -80,30 +102,30 @@ def test_the_projects_folder_must_be_a_folder(projects, tmp_path):
         )
 
 
-def _fails(real, folder):
-    """``real``, but it refuses ``folder``, as a system does to who may not enter it."""
-
-    def refuses(path, *args, **kw):
-        if os.path.normpath(path) == str(folder):
-            raise PermissionError(13, "Permission denied", str(path))
-        return real(path, *args, **kw)
-
-    return refuses
+def _refuse(*_args, **_kw):
+    raise PermissionError(13, "Permission denied")
 
 
-@pytest.mark.parametrize("call", ["scandir", "stat"])
-def test_a_folder_that_cannot_be_listed_or_entered_fails_too(
-    projects, tmp_path, monkeypatch, call
+@contextlib.contextmanager
+def _fails_when_read(_folder):
+    yield map(_refuse, [0])
+
+
+@pytest.mark.parametrize(
+    "call, fake",
+    [("scandir", _refuse), ("scandir", _fails_when_read), ("stat", _refuse)],
+)
+def test_a_folder_that_cannot_be_opened_read_or_entered_is_refused(
+    tmp_path, monkeypatch, call, fake
 ):
     from ir import sources
 
-    extra = tmp_path / "extra"
-    extra.mkdir()
-    for folder, what in ((projects, "projects folder"), (extra, "extra report root")):
-        with monkeypatch.context() as patched:
-            patched.setattr(sources.os, call, _fails(getattr(os, call), folder))
-            with pytest.raises(PermissionError, match=what):
-                sources._check_can_be_listed(folder, f"the {what}")
+    if call == "stat" and os.name == "nt":
+        pytest.skip("there, being listed and being entered are one right")
+    with monkeypatch.context() as patched:
+        patched.setattr(sources.os, call, fake)
+        with pytest.raises(PermissionError, match="the notes .* cannot be listed"):
+            sources._check_can_be_listed(tmp_path, "the notes")
 
 
 @pytest.mark.skipif(
@@ -123,6 +145,23 @@ def test_a_build_without_the_right_to_list_a_root_fails(
             ir.CorpusSource.from_md_reports(extra_roots=[extra])
     finally:
         closed.chmod(0o755)
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root lists every folder"
+)
+def test_a_pattern_may_name_a_folder_in_a_root_that_cannot_be_listed(
+    projects, tmp_path
+):
+    (tmp_path / "extra" / "open").mkdir(parents=True)
+    (tmp_path / "extra" / "open" / "sails.txt").write_text("sails")
+    (tmp_path / "extra").chmod(0o311)
+    root = {"path": str(tmp_path / "extra"), "pattern": "open/*.txt"}
+    try:
+        source = ir.CorpusSource.from_md_reports(extra_roots=[root])
+        assert any(name.endswith("sails.txt") for name in source.scope)
+    finally:
+        (tmp_path / "extra").chmod(0o755)
 
 
 def test_an_empty_projects_folder_is_a_corpus_without_reports(tmp_path):

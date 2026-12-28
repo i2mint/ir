@@ -633,8 +633,8 @@ class CorpusSource:
 
         Folders named in the local ``ir`` exclude file are left out.
 
-        ``extra_roots`` adds folders outside the doc trees (a root that is missing
-        fails the build; see
+        ``extra_roots`` adds folders outside the doc trees (a root that is missing or
+        cannot be listed fails the build; see
         :func:`iter_extra_report_files`). The same filename and folder rules apply,
         plus the local ``ir`` exclude file; a file under the projects root keeps
         its relative id, any other is known by its absolute path, and its project
@@ -989,7 +989,8 @@ def _check_can_be_listed(folder: Path, what: str) -> None:
         with os.scandir(folder) as entries:
             for _ in entries:  # (a stale network disk opens, and fails when read)
                 pass
-        os.stat(os.path.join(folder, os.curdir))  # one that is readable, not entered
+        if os.name != "nt":  # (there, being listed and being entered are one right)
+            os.stat(os.path.join(folder, os.curdir))
     except OSError as error:
         raise type(error)(
             f"{what} {str(folder)!r} cannot be listed ({error.strerror}): "
@@ -1120,9 +1121,10 @@ def iter_extra_report_files(
     "*.txt"}`` to choose the files (default ``*.md``). A symlink pointing outside
     its root is skipped.
 
-    A root that is not there or cannot be listed raises: a build would otherwise prune its reports
-    (an unmounted disk, a scheduled job without ``$PP``). With ``missing_ok`` it
-    is warned about and skipped.
+    A root that is not there raises, or cannot be listed: a build would otherwise prune
+    its reports (a disk that is gone, a scheduled job without ``$PP``). One that cannot be
+    listed is no error when ``pattern`` names a folder in it, which may be open. With
+    ``missing_ok`` a root that is not there is warned about and skipped.
     """
     for entry in extra_roots or ():
         spec = entry if isinstance(entry, Mapping) else {"path": entry}
@@ -1135,13 +1137,16 @@ def iter_extra_report_files(
                 raise FileNotFoundError(problem)
             warnings.warn(f"{problem}; skipped.", stacklevel=2)
             continue
-        if not missing_ok:
-            _check_can_be_listed(folder, "the extra report root")
         walk = folder.rglob if recursive else folder.glob
+        pattern = spec.get("pattern") or DFLT_REPORT_PATTERN
         real_folder = folder.resolve()
-        for path in sorted(walk(spec.get("pattern") or DFLT_REPORT_PATTERN)):
+        for path in sorted(walk(pattern)):
             if path.is_file() and path.resolve().is_relative_to(real_folder):
                 yield path, folder
+        # (after the walk, which ends without an error when the folder goes away)
+        names_a_folder = len(Path(pattern).parts) > 1
+        if not missing_ok and not (names_a_folder and folder.is_dir()):
+            _check_can_be_listed(folder, "the extra report root")
 
 
 def _is_under_excluded(
