@@ -65,6 +65,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Union
 
 from .base import Artifact, IndexPlan, Surface
+from .secret_scan import redact_secrets
 from .strategy import IndexingStrategy, text_of
 
 #: A synthesizer: an :class:`~ir.base.Artifact` → its synopsis text (``""`` to
@@ -102,6 +103,10 @@ TOPICAL_SYNOPSIS_PROMPT = (
 )
 
 
+#: How much of an error is kept to say why a synopsis was not written.
+_MAX_REASON_CHARS = 200
+
+
 def _prompt_hash(prompt: str) -> str:
     """Short stable hash of a prompt, for the default synthesizer identity."""
     return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12]
@@ -122,6 +127,19 @@ def _default_llm_summarizer(
         return str(fn(text=text) or "").strip()
 
     return summarize
+
+
+class _NotWritten(str):
+    """The empty synopsis of a summarizer that failed, with the ``reason``."""
+
+    reason: str
+
+    def __new__(cls, error: Exception):
+        self = super().__new__(cls, "")
+        # (what a provider says can quote the key it was given)
+        said = redact_secrets(f"{type(error).__name__}: {error}")
+        self.reason = " ".join(said.split())[:_MAX_REASON_CHARS]
+        return self
 
 
 def make_llm_synthesizer(
@@ -154,7 +172,8 @@ def make_llm_synthesizer(
     path. The fields fold into the default ``synthesizer_id``, so changing them
     re-synthesizes. An empty text,
     or any synthesis error, yields ``""`` (the surface is then skipped, never a
-    fabricated summary).
+    fabricated summary). After an error :func:`ir.build` reports the artifact
+    (``Corpus.incomplete``), and the next build tries it again.
 
     The returned callable carries a ``synthesizer_id`` attribute (default
     ``"aix:{model}:{sha(prompt)[:12]}"``) that :func:`with_synopsis` reads into the
@@ -189,8 +208,8 @@ def make_llm_synthesizer(
             return ""
         try:
             out = _summarizer()(text)
-        except Exception:
-            out = ""
+        except Exception as error:
+            return _NotWritten(error)
         return out.strip() if isinstance(out, str) else ""
 
     default_id = f"aix:{model or 'default'}:{_prompt_hash(prompt)}"
@@ -385,6 +404,8 @@ class _SynopsisStrategy:
         if self.when is not None and not self.when(artifact):
             return plan  # gated out: no synthesis call, no synopsis surface
         text = self.synthesize(artifact)
+        if isinstance(text, _NotWritten):
+            plan.incomplete = text.reason
         text = text.strip() if isinstance(text, str) else ""
         if text:
             # The query is folded with the inner strategy's normalizer (ir.build

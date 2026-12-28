@@ -43,7 +43,7 @@ from .eval import DFLT_CALIB_SENSITIVITY_WEIGHT
 from .index import build_registered, open_corpus
 from .rerank import weights_tag
 from .sources import check_front_matter_keys
-from .text_files import describe_left_out, describe_skipped
+from .text_files import describe_incomplete, describe_left_out, describe_skipped
 
 
 def _printable(report: str) -> str:
@@ -306,6 +306,8 @@ def build(name, *, embedder=None, full=True):
         out += f"; {describe_left_out(corpus.left_out)}"
     if corpus.skipped:
         out = _printable(f"{out}\n{describe_skipped(corpus.skipped)}")
+    if corpus.incomplete:
+        out = _printable(f"{out}\n{describe_incomplete(corpus.incomplete)}")
     return out
 
 

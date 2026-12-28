@@ -60,7 +60,7 @@ def _sessions(**synopsis):
         fetcher=f"{__name__}:turns",
         maintenance={
             "reindex": {"on": "source-change"},
-            "synopsis": {"enabled": True, "downtime_hours": None, **synopsis},
+            "synopsis": {"enabled": True, "downtime_hours": [0, 24], **synopsis},
         },
     )
 

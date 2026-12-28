@@ -48,6 +48,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
+- A synopsis that the LLM failed to write is reported by `ir build` and `ir maintain` (and in `Corpus.incomplete`), and the next build tries it again; the artifact passed for complete until it changed. (A synopsis that failed under an earlier version left no trace, so it is written when its artifact changes)
 - The synopsis policy of a registered corpus holds for every build of it. `scope = "recent"` with `window_days` now limits which sessions, records or issues are sent to the LLM (it was shown by `ir info` and not applied), and `ir build NAME` writes and keeps the same synopses as `ir maintain` (it dropped them, and the next run wrote them again). A corpus of these kinds that has synopses is written once more
 - Two builds of one corpus at once end on what was read last: `ir build`, `ir maintain` and `build_corpus` (through the new `ir.build_registered`) read the source once no other build runs, so an older text, or a repository since turned private, does not come back ([#266](https://github.com/i2mint/ir/issues/266))
 - An issue that two corpora hold is one result of `ir find`, and one item on a page of links ([#266](https://github.com/i2mint/ir/issues/266))

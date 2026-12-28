@@ -278,6 +278,23 @@ def describe_skipped(failures: Mapping[str, str], *, max_named: int = MAX_NAMED)
     return f"{what} skipped ({they} cannot be read):\n{_listed(failures, max_named)}"
 
 
+def describe_incomplete(
+    artifacts: Mapping[str, str], *, max_named: int = MAX_NAMED
+) -> str:
+    """How many artifacts lack a synopsis that was asked for, and why for the first ones.
+
+    >>> print(describe_incomplete({"a.md": "TimeoutError: no answer"}))
+    1 synopsis not written (the next build tries again):
+      a.md: TimeoutError: no answer
+    """
+    n = len(artifacts)
+    what = f"{n} synops{'is' if n == 1 else 'es'}"
+    return (
+        f"{what} not written (the next build tries again):\n"
+        f"{_listed(artifacts, max_named)}"
+    )
+
+
 def describe_left_out(folders: Collection[str]) -> str:
     """How many nested git repositories a build left out.
 

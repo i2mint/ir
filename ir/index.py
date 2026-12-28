@@ -265,7 +265,9 @@ class Corpus:
 
     ``skipped`` is ``{name: reason}`` for the files that the build which made this object
     could not read (empty for a corpus that was opened, not built), and ``left_out`` names
-    the nested git repositories it was told to leave out.
+    the nested git repositories it was told to leave out. ``incomplete`` is
+    ``{artifact_id: reason}`` for those that lack a surface which could not be had this
+    time (a synopsis that the LLM failed to write): the next build tries again.
     """
 
     name: str
@@ -275,6 +277,7 @@ class Corpus:
     query_normalize: Callable[[str], str] | None = None
     skipped: Mapping[str, str] = field(default_factory=dict)
     left_out: tuple[str, ...] = ()
+    incomplete: Mapping[str, str] = field(default_factory=dict)
 
     def search(self, query, **kwargs):
         """Search this corpus for *query*.
@@ -618,6 +621,15 @@ def _build(
         ]
         return _as_stored(stored) == _as_stored(surfaces)
 
+    incomplete: dict[
+        str, str
+    ] = {}  # {artifact_id: what is missing of its plan, and why}
+
+    def as_ledgered(entry, artifact_id) -> dict:
+        """``entry`` with a mark when the artifact is to be tried again by the next build."""
+        entry = {k: v for k, v in entry.items() if k != "incomplete"}
+        return {**entry, "incomplete": True} if artifact_id in incomplete else entry
+
     rewritten: set[str] = set()  # ids of records that were there, now gone or replaced
 
     def write(changes: dict[str, tuple]) -> None:
@@ -674,17 +686,15 @@ def _build(
             for rid in set(before) - set(record_ids):
                 store.delete_record(rid)
             rewritten.update(before)
-            store.set_ledger_entry(
-                key,
-                {
-                    "artifact_id": artifact_id,
-                    "version": version,
-                    "embedder_id": emb_id,
-                    "strategy_id": strat_id,
-                    "record_ids": record_ids,
-                    "redact_id": redact_id,
-                },
-            )
+            entry = {
+                "artifact_id": artifact_id,
+                "version": version,
+                "embedder_id": emb_id,
+                "strategy_id": strat_id,
+                "record_ids": record_ids,
+                "redact_id": redact_id,
+            }
+            store.set_ledger_entry(key, as_ledgered(entry, artifact_id))
 
     seen: set[str] = set()
     changed: dict[str, tuple] = {}  # read, not written yet
@@ -737,6 +747,10 @@ def _build(
             compare = may_differ(prev, raw)
             if not compare:
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
+        # A surface was missing: look whether it can be had now. (What stays redacted while
+        # this build does not redact cannot be compared, so it waits.)
+        if unchanged and prev.get("incomplete"):
+            compare = bool(redact) or prev.get("redact_id") is None
         # Unchanged + no edges to refresh → nothing to do for this artifact.
         if unchanged and not compare and edge_extractor is None:
             continue
@@ -747,6 +761,8 @@ def _build(
         if redact and isinstance(raw, (str, Mapping)):
             raw = redact_values(raw, redact, by_key=by_key)
         plan = source.indexing_strategy.decompose(artifact_id, raw, meta_extra)
+        if plan.incomplete and (compare or not unchanged):
+            incomplete[artifact_id] = plan.incomplete
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
         if redact:
@@ -754,7 +770,9 @@ def _build(
         surfaces = surfaces_to_store(plan, fields) if compare or not unchanged else []
         if compare:
             if is_stored(prev, surfaces):
-                store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
+                entry = as_ledgered({**prev, "redact_id": redact_id}, artifact_id)
+                if entry != prev:
+                    store.set_ledger_entry(key, entry)
             else:
                 unchanged = False
         if not unchanged:
@@ -903,7 +921,14 @@ def _build(
     query_normalize = _resolve_query_normalize(normalize, name=source.name)
     left_out = tuple(getattr(source.scope, "left_out", ()))
     return Corpus(
-        source.name, store, emb, emb_id, query_normalize, skipped, left_out=left_out
+        source.name,
+        store,
+        emb,
+        emb_id,
+        query_normalize,
+        skipped,
+        left_out=left_out,
+        incomplete=incomplete,
     )
 
 
