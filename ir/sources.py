@@ -642,11 +642,13 @@ class CorpusSource:
 
         A report that cannot be opened is skipped and what was indexed of it stays, as in
         :meth:`from_files` (bytes that are not UTF-8 are left out of its text). Not so a
-        folder that is missing or cannot be listed: its reports leave the index.
+        doc folder that is missing or cannot be listed: its reports leave the index. When
+        that is the projects root itself, the build fails and the index stays.
         """
         from .text_files import ReadableTexts, TextRecords
 
         root = Path(projects_root or _projects_root()).expanduser().absolute()
+        _check_can_be_listed(root, "the projects folder")
         exclude = DFLT_EXCLUDE_DIRS if exclude_dirs is None else frozenset(exclude_dirs)
         scope: dict[str, dict] = {}
         meta: dict[str, dict] = {}
@@ -973,6 +975,21 @@ def _projects_root() -> Path:
     raise RuntimeError(
         "Cannot locate the projects folder; set $PP or install priv.config."
     )
+
+
+def _check_can_be_listed(folder: Path, what: str) -> None:
+    """Raise the ``OSError`` of ``folder`` if it is not there or cannot be listed.
+
+    A ``glob`` in such a folder finds nothing and says nothing, so a build would remove
+    everything indexed from it (an unmounted disk, a scheduled job with another ``$PP``).
+    """
+    try:
+        os.scandir(folder).close()
+    except OSError as error:
+        raise type(error)(
+            f"{what} {str(folder)!r} cannot be listed ({error.strerror}): "
+            "nothing is built, and what is indexed stays"
+        ) from error
 
 
 #: The two per-project doc-tree roots reports are drawn from (relative globs).
