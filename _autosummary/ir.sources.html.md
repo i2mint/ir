@@ -215,8 +215,8 @@ projects root.
 
 Folders named in the local `ir` exclude file are left out.
 
-`extra_roots` adds folders outside the doc trees (a root that is missing
-fails the build; see
+`extra_roots` adds folders outside the doc trees (a root that is missing or
+cannot be listed fails the build; see
 [`iter_extra_report_files()`](#ir.sources.iter_extra_report_files)). The same filename and folder rules apply,
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
@@ -224,7 +224,8 @@ is the root’s folder name.
 
 A report that cannot be opened is skipped and what was indexed of it stays, as in
 [`from_files()`](#ir.sources.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
-folder that is missing or cannot be listed: its reports leave the index.
+folder under the projects root that is missing or cannot be listed: its reports
+leave the index. When it is the root itself, the build fails and the index stays.
 
 * **Return type:**
   [`CorpusSource`](#ir.sources.CorpusSource)
@@ -369,9 +370,10 @@ absolute path (`~` and `$VAR` expanded), or `{"path": ..., "pattern":
 "*.txt"}` to choose the files (default `*.md`). A symlink pointing outside
 its root is skipped.
 
-A root that is not there raises: a build would otherwise prune its reports
-(an unmounted disk, a scheduled job without `$PP`). With `missing_ok` it
-is warned about and skipped.
+A root that is not there, or cannot be listed, raises: a build would otherwise prune
+its reports (a disk that is gone, a scheduled job without `$PP`). To index an open
+folder of a closed one, give that folder as the root. With `missing_ok` a root that
+is not there is warned about and skipped.
 
 ### ir.sources.iter_pocket_repos(root)
 

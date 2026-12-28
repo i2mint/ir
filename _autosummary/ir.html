@@ -786,15 +786,16 @@ under a vendored/hidden directory (<code class="docutils literal notranslate"><s
 record is a project-tagged document; ids are paths relative to the
 projects root.</p>
 <p>Folders named in the local <code class="docutils literal notranslate"><span class="pre">ir</span></code> exclude file are left out.</p>
-<p><code class="docutils literal notranslate"><span class="pre">extra_roots</span></code> adds folders outside the doc trees (a root that is missing
-fails the build; see
+<p><code class="docutils literal notranslate"><span class="pre">extra_roots</span></code> adds folders outside the doc trees (a root that is missing or
+cannot be listed fails the build; see
 <code class="xref py py-func docutils literal notranslate"><span class="pre">iter_extra_report_files()</span></code>). The same filename and folder rules apply,
 plus the local <code class="docutils literal notranslate"><span class="pre">ir</span></code> exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
 is the root’s folder name.</p>
 <p>A report that cannot be opened is skipped and what was indexed of it stays, as in
 <a class="reference internal" href="#ir.CorpusSource.from_files" title="ir.CorpusSource.from_files"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_files()</span></code></a> (bytes that are not UTF-8 are left out of its text). Not so a
-folder that is missing or cannot be listed: its reports leave the index.</p>
+folder under the projects root that is missing or cannot be listed: its reports
+leave the index. When it is the root itself, the build fails and the index stays.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="ir.sources.html#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -3419,7 +3420,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=46249f50"></script>
+<script src="../_static/documentation_options.js?v=8dad0f9d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

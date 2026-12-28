@@ -1,4 +1,4 @@
-> built 2026-12-27 05:27 UTC from 1883f4a (master) · ir 0.1.153. Details: build_info.json
+> built 2026-12-28 06:22 UTC from 449a143 (master) · ir 0.1.154. Details: build_info.json
 
 # index.html.md
 
@@ -40,7 +40,7 @@ Notes for the default (semantic) path:
 
 - The default embedder is `all-MiniLM-L6-v2` (384-dim, via `sentence-transformers`), **downloaded on first build** (needs network) and cached under `~/.cache/ir`. For a fast, offline, dependency-light run — tests, CI, quick experiments — pass `embedder="light"` (a numpy-only hashing embedder): `ir.build(source, embedder="light")`.
 - `ir` sets `USE_TF=0` on import so `transformers` does not pull in TensorFlow (which crashes on some numpy ABIs); import `ir` before anything that imports `transformers`.
-- Case generation (`ir.eval_gen`) and the optional LLM selector need an LLM via [`aix`](https://github.com/thorwhalen/aix) — install the extra, `pip install "ir[llm]"`. Scoring and evaluation themselves stay offline. The LLM is an *injected callable* at every seam, so it can run on a Claude subscription instead of a metered key — see [`ir_10`]() (MCP sampling for connectors / the Agent SDK for Claude Code).
+- Case generation (`ir.eval_gen`) and the optional LLM selector need an LLM via [`aix`](https://github.com/thorwhalen/aix) — install the extra, `pip install "ir[llm]"`. Scoring and evaluation themselves stay offline. The LLM is an *injected callable* at every seam, so it can run on a Claude subscription instead of a metered key — see [`ir_10`](misc/docs/ir_10%20--%20LLM%20Routing%20--%20Running%20Agentic%20Search%20on%20a%20Claude%20Subscription%20instead%20of%20pay-as-you-go.md) (MCP sampling for connectors / the Agent SDK for Claude Code).
 
 ## For agents: the agentic layer
 
@@ -98,7 +98,7 @@ assert nothing.abstained  # no tool clears the floor, so the agent is told so
 
 > If you want the **agent** — a planner, an LLM formulator that rewrites queries, and the evaluator→reformulate loop over one or more `ir` corpora — reach for **[`raglab`](https://github.com/thorwhalen/raglab)**, which is **built on top of `ir`** (`raglab` imports `ir`; `ir` never imports `raglab`, so it stays installable-light and offline-by-default).
 
-> Prefer to drive it from **Claude Code** instead of a coded agent? `ir` ships a reviewing **search subagent** and an `ir-search` **skill** (see [the agentic layer]()) — a lightweight “raglab-in-instructions” that formulates queries, *reads and judges* candidates against your real intent, filters, and reformulates, all on your Claude subscription (see [`ir_10`]()).
+> Prefer to drive it from **Claude Code** instead of a coded agent? `ir` ships a reviewing **search subagent** and an `ir-search` **skill** (see [the agentic layer]()) — a lightweight “raglab-in-instructions” that formulates queries, *reads and judges* candidates against your real intent, filters, and reformulates, all on your Claude subscription (see [`ir_10`](misc/docs/ir_10%20--%20LLM%20Routing%20--%20Running%20Agentic%20Search%20on%20a%20Claude%20Subscription%20instead%20of%20pay-as-you-go.md)).
 
 ## Install on a fresh server
 
@@ -151,7 +151,7 @@ hits = ir.search(corpus, "deploy app", mode="hybrid")  # dense | lexical | hybri
 
 Dense is exact brute-force cosine; `lexical` is Okapi BM25; `hybrid` fuses both by Reciprocal Rank Fusion (the strongest default for short, identifier-heavy capability text). Lexical/hybrid reuse [`vd`](https://github.com/i2mint/vd); dense needs only numpy.
 
-Hybrid has a second fusion, `fusion="blend"` — a magnitude-preserving score blend instead of rank-RRF. RRF discards score magnitude, which is exactly what abstention calibration needs, so `blend` separates in-scope from out-of-scope queries far better (and even beats dense); the tradeoff is lower lexical recall on terse corpora, so RRF stays the default. Use `blend` when abstention matters — see [`ir_08`]().
+Hybrid has a second fusion, `fusion="blend"` — a magnitude-preserving score blend instead of rank-RRF. RRF discards score magnitude, which is exactly what abstention calibration needs, so `blend` separates in-scope from out-of-scope queries far better (and even beats dense); the tradeoff is lower lexical recall on terse corpora, so RRF stays the default. Use `blend` when abstention matters — see [`ir_08`](misc/docs/ir_08%20--%20Magnitude-Preserving%20Hybrid%20Fusion%20--%20Trading%20rank-RRF%20for%20abstention%20separability.md).
 
 `surface_weights={"deps": 2.0}` multiplies each surface-hit’s first-stage (fused) score by its kind’s weight before the per-artifact collapse, so a high-precision surface such as `Package(embed_deps=True)`’s `deps` can outrank prose chunks. The default weighs every surface equally. Weighted scores need their own abstention floor. To sweep weights on one corpus, map it under several labels in `ir.eval.compare_indexings(..., search_kw_by_label={"deps x2": {"surface_weights": {"deps": 2.0}}})`.
 
@@ -212,9 +212,9 @@ ir.discover(
 )  # abstain by the calibrated floor
 ```
 
-Calibration separates in-scope from out-of-scope query top-scores and picks the floor that best splits them — see [`ir_07`](); it works best on `dense` / `lexical` (hybrid’s RRF scores barely separate). `min_score` defaults to `None` (never abstain), so abstention stays fully opt-in.
+Calibration separates in-scope from out-of-scope query top-scores and picks the floor that best splits them — see [`ir_07`](misc/docs/ir_07%20--%20Min-Score%20Calibration%20--%20Abstention%20floors%20from%20score-distribution%20separability.md); it works best on `dense` / `lexical` (hybrid’s RRF scores barely separate). `min_score` defaults to `None` (never abstain), so abstention stays fully opt-in.
 
-The conservative defaults (`max_k=3`, `rel=0.9`) are tuned, not guessed — see [`ir_06`](); re-tune for your own corpus with `ev.sweep_selector` / `ir sweep-select`.
+The conservative defaults (`max_k=3`, `rel=0.9`) are tuned, not guessed — see [`ir_06`](misc/docs/ir_06%20--%20Selector%20Tuning%20--%20Picking%20conservative-selector%20defaults%20from%20the%20data.md); re-tune for your own corpus with `ev.sweep_selector` / `ir sweep-select`.
 
 Selection is *relative* (ratios to the top score), so one selector works across `dense` / `hybrid` / `lexical` whose absolute scales differ by orders of magnitude. The result carries auditable `signals` and a `reason` — no opaque “confidence” float. An optional LLM selector (`make_llm_selector`, lazy on [`aix`](https://github.com/thorwhalen/aix), injectable for tests) falls back to the heuristic on any failure.
 
@@ -903,8 +903,8 @@ projects root.
 
 Folders named in the local `ir` exclude file are left out.
 
-`extra_roots` adds folders outside the doc trees (a root that is missing
-fails the build; see
+`extra_roots` adds folders outside the doc trees (a root that is missing or
+cannot be listed fails the build; see
 `iter_extra_report_files()`). The same filename and folder rules apply,
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
@@ -912,7 +912,8 @@ is the root’s folder name.
 
 A report that cannot be opened is skipped and what was indexed of it stays, as in
 [`from_files()`](_autosummary/ir.html.md#ir.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
-folder that is missing or cannot be listed: its reports leave the index.
+folder under the projects root that is missing or cannot be listed: its reports
+leave the index. When it is the root itself, the build fails and the index stays.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -10628,8 +10629,8 @@ projects root.
 
 Folders named in the local `ir` exclude file are left out.
 
-`extra_roots` adds folders outside the doc trees (a root that is missing
-fails the build; see
+`extra_roots` adds folders outside the doc trees (a root that is missing or
+cannot be listed fails the build; see
 [`iter_extra_report_files()`](_autosummary/ir.sources.html.md#ir.sources.iter_extra_report_files)). The same filename and folder rules apply,
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
@@ -10637,7 +10638,8 @@ is the root’s folder name.
 
 A report that cannot be opened is skipped and what was indexed of it stays, as in
 [`from_files()`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
-folder that is missing or cannot be listed: its reports leave the index.
+folder under the projects root that is missing or cannot be listed: its reports
+leave the index. When it is the root itself, the build fails and the index stays.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -10782,9 +10784,10 @@ absolute path (`~` and `$VAR` expanded), or `{"path": ..., "pattern":
 "*.txt"}` to choose the files (default `*.md`). A symlink pointing outside
 its root is skipped.
 
-A root that is not there raises: a build would otherwise prune its reports
-(an unmounted disk, a scheduled job without `$PP`). With `missing_ok` it
-is warned about and skipped.
+A root that is not there, or cannot be listed, raises: a build would otherwise prune
+its reports (a disk that is gone, a scheduled job without `$PP`). To index an open
+folder of a closed one, give that folder as the root. With `missing_ok` a root that
+is not there is warned about and skipped.
 
 ### ir.sources.iter_pocket_repos(root)
 
@@ -12853,7 +12856,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-27 05:27 UTC** from commit 1883f4a on branch master, for **ir 0.1.153** (from pyproject.toml).
+This documentation was built on **2026-12-28 06:22 UTC** from commit 449a143 on branch master, for **ir 0.1.154** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12862,7 +12865,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1883f4a9740441a259a6eb38fb36c0c10a8a2088 |
+| Commit              | 449a143d63d3e4d649e7495a7414de9d4e4c8ac6 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12873,15 +12876,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52062451272                                                                   |
+| Run          | 52238196613                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 1883f4a9740441a259a6eb38fb36c0c10a8a2088 (in the history of the built commit) |
+| Event commit | 449a143d63d3e4d649e7495a7414de9d4e4c8ac6 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.32  |
+| epythet  | 0.2.36  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -12900,14 +12903,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.153, the same as the documented version.
+Latest release: 0.1.154, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 1883f4a9740441a259a6eb38fb36c0c10a8a2088
-pip install "epythet==0.2.32"
+git checkout 449a143d63d3e4d649e7495a7414de9d4e4c8ac6
+pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

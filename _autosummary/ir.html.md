@@ -452,8 +452,8 @@ projects root.
 
 Folders named in the local `ir` exclude file are left out.
 
-`extra_roots` adds folders outside the doc trees (a root that is missing
-fails the build; see
+`extra_roots` adds folders outside the doc trees (a root that is missing or
+cannot be listed fails the build; see
 `iter_extra_report_files()`). The same filename and folder rules apply,
 plus the local `ir` exclude file; a file under the projects root keeps
 its relative id, any other is known by its absolute path, and its project
@@ -461,7 +461,8 @@ is the root’s folder name.
 
 A report that cannot be opened is skipped and what was indexed of it stays, as in
 [`from_files()`](#ir.CorpusSource.from_files) (bytes that are not UTF-8 are left out of its text). Not so a
-folder that is missing or cannot be listed: its reports leave the index.
+folder under the projects root that is missing or cannot be listed: its reports
+leave the index. When it is the root itself, the build fails and the index stays.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)
