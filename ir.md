@@ -1,4 +1,4 @@
-> built 2026-12-28 06:32 UTC from 28327b0 (master) · ir 0.1.155. Details: build_info.json
+> built 2026-12-28 06:50 UTC from 5c66473 (master) · ir 0.1.156. Details: build_info.json
 
 # index.html.md
 
@@ -2793,7 +2793,9 @@ single function serves any corpus.
   * **query** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – the natural-language query.
   * **corpus** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – a registered corpus **name** (str), a list of names (federated
     search), or a built [`ir.Corpus`](_autosummary/ir.html.md#ir.Corpus).
-  * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results.
+  * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results. Fewer come back when the others score much less
+    than the best one. In `"hybrid"` mode, whose scores come from ranks, that
+    leaves about seven of each corpus however well the rest match.
   * **mode** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"dense"` | `"lexical"` | `"hybrid"`.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
@@ -12465,7 +12467,9 @@ single function serves any corpus.
   * **query** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – the natural-language query.
   * **corpus** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – a registered corpus **name** (str), a list of names (federated
     search), or a built [`ir.Corpus`](_autosummary/ir.html.md#ir.Corpus).
-  * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results.
+  * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results. Fewer come back when the others score much less
+    than the best one. In `"hybrid"` mode, whose scores come from ranks, that
+    leaves about seven of each corpus however well the rest match.
   * **mode** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"dense"` | `"lexical"` | `"hybrid"`.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
@@ -12868,7 +12872,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 06:32 UTC** from commit 28327b0 on branch master, for **ir 0.1.155** (from pyproject.toml).
+This documentation was built on **2026-12-28 06:50 UTC** from commit 5c66473 on branch master, for **ir 0.1.156** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -12877,7 +12881,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 28327b0b8a03c52c66330abf960c209c2fcfc74e |
+| Commit              | 5c66473df09276754f166986631a4231c1bbf5f5 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12888,9 +12892,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52239744654                                                                   |
+| Run          | 52242328677                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 28327b0b8a03c52c66330abf960c209c2fcfc74e (in the history of the built commit) |
+| Event commit | 5c66473df09276754f166986631a4231c1bbf5f5 (in the history of the built commit) |
 
 ## Tools
 
@@ -12915,13 +12919,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.155, the same as the documented version.
+Latest release: 0.1.156, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 28327b0b8a03c52c66330abf960c209c2fcfc74e
+git checkout 5c66473df09276754f166986631a4231c1bbf5f5
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
