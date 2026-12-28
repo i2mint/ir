@@ -48,7 +48,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Added
 
-- `ir find` marks the results of a corpus whose best match is under its calibrated floor (`(weak)`, and a first line when all are), and names the corpora it could not judge: those without a floor for the mode, and those whose scores are not of a plain search (a kept word index, a query widened with synonyms, a word search restricted to an audience). In `--json`: `all_weak`, `strength` per corpus and `weak` per hit ([#278](https://github.com/i2mint/ir/issues/278))
+- `ir find` marks the results of a corpus whose best match is under its calibrated floor (`(weak)`, and a first line when all are), and names the corpora it could not judge: those without a floor for the mode or with one that separates nothing, and those whose scores are not of a plain search (a kept word index, a query widened with synonyms, a word search restricted to an audience). In `--json`: `all_weak`, `strength` per corpus and `weak` per hit ([#278](https://github.com/i2mint/ir/issues/278))
 
 ### Fixed
 

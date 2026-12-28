@@ -1105,6 +1105,7 @@ def _stored_floor(
     *,
     fusion: str | None = None,
     weights: Mapping[str, float] | None = None,
+    if_it_separates: bool = False,
 ) -> tuple[float | None, str]:
     """``(floor, "")``, or ``(None, why there is none for these scores)``.
 
@@ -1114,7 +1115,8 @@ def _stored_floor(
     longer matches the live corpus (a stale floor after a rebuild): better no floor
     than a mis-scaled one. ``rerank`` is the :func:`ir.rerank.rerank_tag` of a
     reranked search: its scores are the reranker's, so its floor lives under its
-    own :func:`~ir.rerank.calibration_key`, never the plain ``mode``'s. Kept here (not in
+    own :func:`~ir.rerank.calibration_key`, never the plain ``mode``'s. ``if_it_separates``
+    leaves out a floor that told no right answer from a wrong one. Kept here (not in
     :mod:`ir.eval`) so the common ``discover`` path stays free of the eval module's
     heavier imports.
     """
@@ -1176,6 +1178,12 @@ def _stored_floor(
             f"{key!r} has a non-finite floor ({floor}); ignoring it. Re-run "
             f"ir.eval.calibrate_min_score(..., persist=True)."
         )
+    gain = rec.get("youden_j")
+    if if_it_separates and gain is not None and not gain > 0:
+        return None, (
+            f"calibration for corpus {name!r} mode {key!r} tells no right answer from a "
+            "wrong one"
+        )
     return floor, ""
 
 
@@ -1183,11 +1191,16 @@ def floor_of_plain_search(corpus: Any, mode: str) -> float | None:
     """The calibrated floor for the scores of ``ir.search(corpus, query, mode=mode)``.
 
     Under the corpus's own search defaults, which have a floor of their own. ``None`` when
-    none is stored; says nothing, for a caller that reports the absence itself.
+    none is stored, or one that separates nothing (such a floor can be above every score);
+    says nothing, for a caller that reports the absence itself.
     """
     kw = apply_search_defaults(corpus, {}, mode=mode)
     floor, _why_none = _stored_floor(
-        corpus, mode, fusion=kw.get("fusion"), weights=kw.get("surface_weights")
+        corpus,
+        mode,
+        fusion=kw.get("fusion"),
+        weights=kw.get("surface_weights"),
+        if_it_separates=True,
     )
     return floor
 

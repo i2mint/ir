@@ -153,8 +153,9 @@ class FindResult:
     good enough: ``{corpus: {"weak": bool or None, "top_score": float or None, "floor":
     float or None}}``. ``weak`` is ``None`` when there is no telling, which is not the same
     as good: the corpus has no floor for its scores (:func:`ir.eval.calibrate_min_score`),
-    or they are not those of a plain search. ``partial``: a corpus could not be opened, or
-    its search failed or ran out of time.
+    or they are not those of a plain search. ``all_weak``: only weak matches were found,
+    counting those that ``k`` left no room for. Never so when a corpus could not be opened,
+    or its search failed or ran out of time: the good match may be there.
     """
 
     query: str
@@ -171,23 +172,10 @@ class FindResult:
     error: str | None = None
     timed_out: list[str] = field(default_factory=list)
     strength: dict[str, dict] = field(default_factory=dict)
-    partial: bool = False
+    all_weak: bool = False
 
     def _corpora_where(self, weak: bool | None) -> list[str]:
         return [name for name, s in self.strength.items() if s["weak"] is weak]
-
-    @property
-    def all_weak(self) -> bool:
-        """Whether only weak matches were found, also among those there was no room to show.
-
-        Not when the search was ``partial``: the good one may be where it did not look.
-        """
-        return (
-            bool(self.hits)
-            and not self.partial
-            and all(h.weak for h in self.hits)
-            and len(self._corpora_where(True)) == len(self.strength)
-        )
 
     def to_dict(self) -> dict:
         return {
@@ -1013,6 +1001,7 @@ def find(
     timed_out: list[str] = []
     n_excluded = 0
     strength: dict[str, dict] = {}
+    all_weak = False
     if len(variants) > 1:
         search = _with_variants(search, variants)
     if opened:
@@ -1027,8 +1016,8 @@ def find(
                 if not found["n_retrieved"]:
                     continue
                 strength[name] = {**_NOT_JUDGED, "top_score": found["top_score"]}
-                if not is_plain or modes.get(name) in LIVE_MODES:
-                    continue
+                if not is_plain or name not in modes:
+                    continue  # (a corpus can have another name than it was asked by)
                 try:
                     strength[name] = _strength(
                         opened[name],
@@ -1070,7 +1059,9 @@ def find(
             ]
             if lookup:
                 try:
-                    named = lookup(query, {n: opened[n] for n in modes}, kinds=kinds)
+                    named = list(
+                        lookup(query, {n: opened[n] for n in modes}, kinds=kinds)
+                    )
                 except Exception as e:  # an extra must never cost the search
                     named = []
                     notes.append(f"id lookup failed: {type(e).__name__}: {e}")
@@ -1083,7 +1074,14 @@ def find(
                 present = {(h.source, h.id) for h in raw}
                 raw += [h for h in named if (h.source, h.id) not in present]
             raw, n_excluded = drop_excluded(raw, patterns)
-            hits = merge(raw) if merge else raw
+            hits = list(merge(raw) if merge else raw)
+            all_weak = (  # before the cut at ``k``, and of the whole search or not at all
+                bool(hits)
+                and not broken
+                and set(opened) == set(modes)
+                and all(h.weak for h in hits)
+                and all(s["weak"] for s in strength.values())
+            )
             hits = (order(query, hits) if order else hits)[:k]
             if hits:
                 outcome = "hits"
@@ -1177,7 +1175,7 @@ def find(
         error=error,
         timed_out=timed_out,
         strength=strength,
-        partial=bool(broken or set(opened) - set(modes)),
+        all_weak=all_weak and bool(hits),
     )
 
 

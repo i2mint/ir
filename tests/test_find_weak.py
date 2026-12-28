@@ -8,7 +8,7 @@ import pytest
 
 import ir
 from ir import cli
-from ir.find import find
+from ir.find import FindHit, find
 from ir.querylog import MemoryLog
 from ir.scopes import Scope
 
@@ -32,8 +32,9 @@ def corpora(tmp_path, monkeypatch):
     return built
 
 
-def _set_floor(corpus, floor, mode="lexical"):
+def _set_floor(corpus, floor, mode="lexical", **more):
     record = {"mode": mode, "min_score": floor, "embedder_id": corpus.embedder_id}
+    record |= more
     corpus.store.set_calibration(mode, record)
 
 
@@ -142,7 +143,7 @@ def test_a_search_that_was_not_whole_says_nothing_of_all(corpora, how, monkeypat
         for thread in set(threading.enumerate()) - before:
             thread.join(20)
     assert result.hits and all(h.weak for h in result.hits)
-    assert result.partial and not result.all_weak and "WEAK" not in str(result)
+    assert not result.all_weak and "WEAK" not in str(result)
 
 
 def test_a_word_search_for_an_audience_is_not_judged(corpora, monkeypatch):
@@ -176,10 +177,89 @@ def test_a_match_that_is_left_out_vouches_for_no_other(corpora, monkeypatch):
     assert result.strength["notes"]["weak"] is None
 
 
-def test_a_title_that_was_typed_is_no_weak_match(corpora):
+def test_a_good_match_that_is_left_out_is_counted(corpora, monkeypatch):
     _set_floor(corpora["notes"], HIGH)
-    [title] = {h.title for h in _find("rye", scope="notes").hits}
-    assert not _find(title.upper(), scope="notes").hits[0].weak
+    _set_floor(corpora["books"], LOW)
+    monkeypatch.setattr(
+        "ir.find.drop_excluded",
+        lambda hits, patterns: ([h for h in hits if h.source != "books"], 1),
+    )
+    result = _find()
+    assert [h.weak for h in result.hits] == [True] and not result.all_weak
+
+
+@pytest.fixture
+def named(tmp_path, monkeypatch):
+    """Notes whose titles are not their ids, all under their floor."""
+    monkeypatch.setenv("IR_DATA_DIR", str(tmp_path / "data"))
+    ir.registry.register("notes", "records", fetcher="unused:records")
+    docs = {f"n{i}": f"Roadmap {i} of the harbour" for i in range(30)}
+    source = ir.CorpusSource.from_mapping(
+        docs | {"n99": "Roadmap of the harbour"},
+        name="notes",
+        strategy=ir.WholeText(),
+        metadata_of=lambda key, raw: {"name": raw.removesuffix(" of the harbour")},
+    )
+    corpus = ir.build(source, embedder="light")
+    _set_floor(corpus, HIGH)
+    return corpus
+
+
+def test_a_title_that_was_typed_is_no_weak_match(named):
+    result = _find("roadmap", scope="notes", k=40)
+    assert [h.id for h in result.hits if not h.weak] == ["n99"]
+
+
+def test_an_id_that_was_typed_is_no_weak_match_by_its_title(named):
+    result = _find("n7", scope="notes", k=40)
+    assert [h.id for h in result.hits if not h.weak] == ["n7"]
+    # (found by its words as well)
+    result = _find(
+        "harbour n7-x",
+        scope="notes",
+        k=40,
+        lookup=lambda q, c, *, kinds: [
+            FindHit("n7", "notes", "Roadmap 7", source="notes")
+        ],
+    )
+    assert [h.id for h in result.hits if not h.weak] == ["n7"]
+
+
+@pytest.mark.parametrize("k", [3, 40])
+def test_a_title_that_was_typed_counts_without_room(named, k):
+    def last(_query, hits):
+        return sorted(hits, key=lambda h: h.id == "n99")
+
+    result = _find("roadmap", scope="notes", k=k, order=last)
+    assert len(result.hits) == min(k, 31) and not result.all_weak
+
+
+def test_a_lookup_may_yield(corpora):
+    def lookup(query, opened, *, kinds):
+        yield FindHit("tides", "notes", "tides", source="notes")
+        yield FindHit("other", "notes", "other", source="notes")
+
+    _set_floor(corpora["notes"], HIGH)
+    result = _find(scope="notes", lookup=lookup)
+    assert {h.id: h.weak for h in result.hits} == {"tides": False, "other": False}
+
+
+@pytest.mark.parametrize("gain, weak", [(0.0, None), (-0.2, None), (0.4, True)])
+def test_a_floor_that_separates_nothing_judges_nothing(corpora, gain, weak):
+    _set_floor(corpora["notes"], HIGH, youden_j=gain)
+    assert _find(scope="notes").strength["notes"]["weak"] is weak
+
+
+@pytest.mark.parametrize("floor", [float("inf"), float("nan")])
+def test_a_floor_that_is_no_number_judges_nothing(corpora, floor):
+    _set_floor(corpora["notes"], floor)
+    assert _find(scope="notes").strength["notes"]["weak"] is None
+
+
+def test_a_corpus_of_another_name_is_not_judged(corpora):
+    _set_floor(corpora["books"], HIGH)
+    result = _find(scope="notes", open_corpus=lambda name: corpora["books"])
+    assert result.strength["books"]["weak"] is None and not result.note
 
 
 def test_a_score_at_the_floor_passes(corpora):
@@ -193,6 +273,10 @@ def test_a_kept_word_index_is_not_judged_by_a_bm25_floor(corpora):
     _set_floor(corpora["notes"], HIGH)
     result = _find(scope="notes")
     assert result.hits and result.strength["notes"]["weak"] is None
+    # (which only a word search asks)
+    for mode in ("hybrid", "dense"):
+        _set_floor(corpora["notes"], HIGH, mode=mode)
+        assert _find(scope="notes", mode=mode).strength["notes"]["weak"] is True, mode
 
 
 def test_search_defaults_need_a_floor_of_their_own(corpora):
