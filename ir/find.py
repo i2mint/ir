@@ -149,11 +149,12 @@ class FindHit:
 class FindResult:
     """What :func:`find` returns; ``str()`` is the human rendering, ``to_dict()`` JSON.
 
-    ``strength`` says, for each corpus where something was found, whether its best match
-    for the query as typed is good enough: ``{corpus: {"weak": bool or None, "top_score":
-    float or None, "floor": float or None}}``. ``weak`` is ``None`` when the corpus has no
-    floor for the way it was searched (:func:`ir.eval.calibrate_min_score`): not known,
-    which is not the same as good.
+    ``strength`` says, for each corpus where something was found, whether its best match is
+    good enough: ``{corpus: {"weak": bool or None, "top_score": float or None, "floor":
+    float or None}}``. ``weak`` is ``None`` when there is no telling, which is not the same
+    as good: the corpus has no floor for its scores (:func:`ir.eval.calibrate_min_score`),
+    or they are not those of a plain search. ``partial``: a corpus could not be opened, or
+    its search failed or ran out of time.
     """
 
     query: str
@@ -170,14 +171,23 @@ class FindResult:
     error: str | None = None
     timed_out: list[str] = field(default_factory=list)
     strength: dict[str, dict] = field(default_factory=dict)
+    partial: bool = False
 
     def _corpora_where(self, weak: bool | None) -> list[str]:
         return [name for name, s in self.strength.items() if s["weak"] is weak]
 
     @property
     def all_weak(self) -> bool:
-        """Whether nothing was found that a calibrated floor lets through."""
-        return bool(self.hits) and all(h.weak for h in self.hits)
+        """Whether only weak matches were found, also among those there was no room to show.
+
+        Not when the search was ``partial``: the good one may be where it did not look.
+        """
+        return (
+            bool(self.hits)
+            and not self.partial
+            and all(h.weak for h in self.hits)
+            and len(self._corpora_where(True)) == len(self.strength)
+        )
 
     def to_dict(self) -> dict:
         return {
@@ -210,7 +220,7 @@ class FindResult:
         if self.all_weak:
             lines.append(
                 "WEAK: every match is under the calibrated floor of its corpus. "
-                "Probably nothing here fits."
+                "Perhaps nothing here fits."
             )
         for i, h in enumerate(self.hits, 1):
             names = " | ".join(h.ids or (h.id,))
@@ -243,7 +253,7 @@ class FindResult:
             )
         if unknown := self._corpora_where(None):
             lines.append(
-                f"no calibrated floor, so weak matches are not marked: {', '.join(unknown)}"
+                f"not judged, so weak matches are not marked: {', '.join(unknown)}"
             )
         if self.note:
             lines.append(f"note: {self.note}")
@@ -304,27 +314,22 @@ def _is_one_scale(corpora: Iterable[Any], *, restricted: bool) -> bool:
     return restricted or len({_is_from_word_index(c) for c in corpora}) <= 1
 
 
-def _strength(
-    corpus: Any, mode: str, top_score: float | None, *, restricted: bool, again: Any
-) -> dict:
-    """An entry of :attr:`FindResult.strength`.
+#: The strength of a corpus when there is no telling.
+_NOT_JUDGED = {"weak": None, "top_score": None, "floor": None}
 
-    ``again()``, when given, returns the best score of the query as typed: ``top_score`` is
-    then that of several variants, on a scale of its own.
-    """
+
+def _strength(corpus: Any, mode: str, top_score: float, *, restricted: bool) -> dict:
+    """An entry of :attr:`FindResult.strength` for a search of the query as typed."""
     from .select import floor_of_plain_search
 
-    unknown = {"weak": None, "top_score": top_score, "floor": None}
-    # A floor is on the scale of the scores that a search of all the records gives. (To
-    # get one here would load them all, which is what a kept index is there to avoid.)
-    if mode == "lexical" and not restricted and _is_from_word_index(corpus):
-        return unknown
-    floor = floor_of_plain_search(corpus, mode)
-    if floor is None:
-        return unknown
-    if again:
-        top_score = again()
-    is_weak = top_score is None or top_score < floor
+    # A floor is on the scale of the scores that a search of all the records gives: words
+    # and ranks count otherwise among fewer records. (To get such a score here would load
+    # them all, which is what a kept index is there to avoid.)
+    is_plain = mode == "dense" or not (
+        restricted or (mode == "lexical" and _is_from_word_index(corpus))
+    )
+    floor = floor_of_plain_search(corpus, mode) if is_plain else None
+    is_weak = None if floor is None else top_score < floor
     return {"weak": is_weak, "top_score": top_score, "floor": floor}
 
 
@@ -926,8 +931,8 @@ def find(
     scopes it searched and gives the local paths of its hits.
 
     Nothing is left out for being a weak match, it is marked: a result is ``weak``, and
-    ``strength`` says of which corpora, when the best score of the query as typed is under
-    the floor calibrated for that corpus and mode. A corpus without a floor is named.
+    ``strength`` says of which corpora, when the best score is under the floor calibrated
+    for that corpus and mode. A corpus that cannot be judged is named.
 
     ``fetch_factor`` times ``k`` candidates are read of each corpus, and at least
     :data:`MIN_FETCH`.
@@ -995,7 +1000,11 @@ def find(
         s: _budget(budget_s, getattr(scopes[s], "budget_s", None)) for s in groups
     }
     patterns = list(excluded_patterns() if exclude is None else exclude)
+    variants = _variants(query, formulate, quote_errors=not to_others)
 
+    # Other scores than those that the floors were calibrated on: an engine of the caller's,
+    # or several variants of the query (often there because the typed one finds nothing).
+    is_plain = search is federated_discover and len(variants) == 1
     if (doc_filter := shown_to(audience, patterns=patterns)) is not None:
         search = _with_doc_filter(search, doc_filter)
 
@@ -1004,8 +1013,6 @@ def find(
     timed_out: list[str] = []
     n_excluded = 0
     strength: dict[str, dict] = {}
-    variants = _variants(query, formulate, quote_errors=not to_others)
-    search_as_typed = search
     if len(variants) > 1:
         search = _with_variants(search, variants)
     if opened:
@@ -1017,22 +1024,17 @@ def find(
             for r in results:
                 per_source.update(_per_source(r))
             for name, found in per_source.items():
-                if not found["n_retrieved"] or modes.get(name) in LIVE_MODES:
+                if not found["n_retrieved"]:
                     continue
-
-                def top_as_typed(name=name):
-                    one = search_as_typed(
-                        [opened[name]], query, k=fetch_k, mode=modes[name]
-                    )
-                    return _per_source(one)[name]["top_score"]
-
+                strength[name] = {**_NOT_JUDGED, "top_score": found["top_score"]}
+                if not is_plain or modes.get(name) in LIVE_MODES:
+                    continue
                 try:
                     strength[name] = _strength(
                         opened[name],
                         modes[name],
                         found["top_score"],
                         restricted=bool(doc_filter),
-                        again=top_as_typed if len(variants) > 1 else None,
                     )
                 except Exception as e:  # an extra must never cost the search
                     notes.append(f"{name}: strength not known: {type(e).__name__}: {e}")
@@ -1053,8 +1055,17 @@ def find(
                     and _is_one_scale(opened.values(), restricted=bool(doc_filter)),
                 )
             ]
+            shown = set(map(id, drop_excluded(raw, patterns)[0]))
+            for name in {h.source for h in raw if id(h) not in shown}:
+                if strength.get(name, _NOT_JUDGED)["weak"] is False:
+                    # (the good match may be the one that is left out)
+                    strength[name] = {**strength[name], "weak": None}
             raw = [
-                replace(h, weak=bool(strength.get(h.source, {}).get("weak")))
+                replace(
+                    h,
+                    weak=bool(strength.get(h.source, _NOT_JUDGED)["weak"])
+                    and h.title.strip().casefold() != query.strip().casefold(),
+                )
                 for h in raw
             ]
             if lookup:
@@ -1063,9 +1074,8 @@ def find(
                 except Exception as e:  # an extra must never cost the search
                     named = []
                     notes.append(f"id lookup failed: {type(e).__name__}: {e}")
-                typed = {
-                    (h.source, h.id) for h in named
-                }  # what was typed is no weak match
+                # What was typed is no weak match.
+                typed = {(h.source, h.id) for h in named}
                 raw = [
                     replace(h, weak=False) if (h.source, h.id) in typed else h
                     for h in raw
@@ -1167,6 +1177,7 @@ def find(
         error=error,
         timed_out=timed_out,
         strength=strength,
+        partial=bool(broken or set(opened) - set(modes)),
     )
 
 

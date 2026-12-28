@@ -1,6 +1,8 @@
 """``ir find`` marks what is found only under a corpus's calibrated floor (#278)."""
 
+import importlib
 import json
+import threading
 
 import pytest
 
@@ -71,7 +73,7 @@ def test_a_corpus_without_a_floor_is_named_not_guessed(corpora):
     result = _find()
     assert result.strength["books"]["weak"] is None
     assert not result.all_weak
-    assert "no calibrated floor, so weak matches are not marked: books" in str(result)
+    assert "not judged, so weak matches are not marked: books" in str(result)
     assert "weak" not in next(h for h in result.hits if h.source == "books").to_dict()
 
 
@@ -92,18 +94,98 @@ def test_a_missing_floor_warns_of_nothing(corpora):
     assert _find().hits
 
 
-def test_the_query_as_typed_is_judged_not_its_variants(corpora):
-    top = _find(scope="notes").strength["notes"]["top_score"]
-    _set_floor(corpora["notes"], top * 0.9)
-    result = _find(scope="notes", formulate=lambda q: [q, "tides", "pulls"])
-    assert result.strength["notes"] == {
-        "weak": False,
-        "top_score": top,
-        "floor": top * 0.9,
-    }
-    # found by a variant only: weak for what was asked
+def test_a_query_with_variants_is_not_judged(corpora):
+    _set_floor(corpora["notes"], HIGH)
+    # (the synonyms are there for a query that finds nothing as typed)
     result = _find("lunar", scope="notes", formulate=lambda q: [q, "moon"])
-    assert result.hits and result.hits[0].weak
+    assert result.hits and not result.hits[0].weak and not result.all_weak
+    assert result.strength["notes"]["weak"] is None
+
+
+def test_a_good_match_without_room_is_counted(corpora):
+    """What is cut off at ``k`` does not make the rest all there is."""
+    _set_floor(corpora["notes"], HIGH)
+    _set_floor(corpora["books"], LOW)
+    result = _find(k=1, order=lambda _q, hits: sorted(hits, key=lambda h: not h.weak))
+    assert [h.source for h in result.hits] == ["notes"] and result.hits[0].weak
+    assert not result.all_weak and "WEAK" not in str(result)
+
+
+@pytest.mark.parametrize("how", ["broken", "failed", "timed out"])
+def test_a_search_that_was_not_whole_says_nothing_of_all(corpora, how, monkeypatch):
+    for corpus in corpora.values():
+        _set_floor(corpus, HIGH)
+    select = importlib.import_module("ir.select")  # (``ir.select`` is the function)
+    real, more = select.discover, {}
+
+    def opens(name):
+        if name == "books" and how == "broken":
+            raise OSError("disk")
+        return corpora[name]
+
+    def discover(opened, *a, **kw):
+        if opened[0].name == "books" and how == "failed":
+            raise OSError("disk")
+        if opened[0].name == "books" and how == "timed out":
+            wake.wait(20)
+        return real(opened, *a, **kw)
+
+    wake = threading.Event()
+    monkeypatch.setattr(select, "discover", discover)
+    if how == "timed out":
+        more = {"budget_s": 1.0}
+    before = set(threading.enumerate())
+    try:
+        result = _find(open_corpus=opens, **more)
+    finally:
+        wake.set()
+        for thread in set(threading.enumerate()) - before:
+            thread.join(20)
+    assert result.hits and all(h.weak for h in result.hits)
+    assert result.partial and not result.all_weak and "WEAK" not in str(result)
+
+
+def test_a_word_search_for_an_audience_is_not_judged(corpora, monkeypatch):
+    """Words count otherwise among the records that are left."""
+    monkeypatch.setattr("ir.find.withheld_from", lambda *a, **kw: [])
+    monkeypatch.setattr("ir.find.shown_to", lambda *a, **kw: lambda metadata: True)
+    for mode in ("lexical", "hybrid", "dense"):
+        _set_floor(corpora["notes"], HIGH, mode=mode)
+        weak = _find(scope="notes", mode=mode).strength["notes"]["weak"]
+        assert weak is (True if mode == "dense" else None), mode
+
+
+def test_an_engine_of_the_callers_is_not_judged(corpora):
+    from ir.find import federated_discover
+
+    def engine(*a, **kw):
+        return federated_discover(*a, **kw)
+
+    _set_floor(corpora["notes"], HIGH)
+    assert _find(scope="notes", search=engine).strength["notes"]["weak"] is None
+
+
+def test_a_match_that_is_left_out_vouches_for_no_other(corpora, monkeypatch):
+    _set_floor(corpora["notes"], LOW)
+    monkeypatch.setattr(
+        "ir.find.drop_excluded",
+        lambda hits, patterns: ([h for h in hits if h.id != "tides"], 1),
+    )
+    result = _find("moon salt", scope="notes")
+    assert [h.id for h in result.hits] == ["bread"]
+    assert result.strength["notes"]["weak"] is None
+
+
+def test_a_title_that_was_typed_is_no_weak_match(corpora):
+    _set_floor(corpora["notes"], HIGH)
+    [title] = {h.title for h in _find("rye", scope="notes").hits}
+    assert not _find(title.upper(), scope="notes").hits[0].weak
+
+
+def test_a_score_at_the_floor_passes(corpora):
+    top = _find(scope="notes").strength["notes"]["top_score"]
+    _set_floor(corpora["notes"], top)
+    assert _find(scope="notes").strength["notes"]["weak"] is False
 
 
 def test_a_kept_word_index_is_not_judged_by_a_bm25_floor(corpora):
