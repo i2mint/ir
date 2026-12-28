@@ -1170,6 +1170,20 @@ def _resolve_auto_min_score(
     return floor
 
 
+def _check_auto_floor_engine(mode: str, lexical: Any, rerank: str | None) -> None:
+    """``ValueError`` when the scores to be floored come from another word engine than BM25.
+
+    (A reranked search is scored by the reranker, whatever found its candidates.)
+    """
+    if rerank or mode not in ("lexical", "hybrid") or (lexical or "bm25") == "bm25":
+        return
+    raise ValueError(
+        f"min_score='auto' has no calibrated floor for lexical={lexical!r}: floors are "
+        "calibrated on the 'bm25' scale. Pass a numeric min_score (for several corpora, "
+        "a {name: floor} mapping), or lexical='bm25'."
+    )
+
+
 #: Corpora whose records routinely exist in several copies, and the metadata key
 #: that identifies "the same thing" across them; :func:`discover` collapses on it
 #: by default (``dedup_by="auto"``). Skills are copied across repos
@@ -1373,16 +1387,7 @@ def discover(
                 f"invalid min_score {min_score!r}; expected a float, None, or the "
                 f"sentinel 'auto' (load the calibrated floor for this corpus/mode)."
             )
-        if (
-            not rerank_id
-            and mode in ("lexical", "hybrid")
-            and (search_kw.get("lexical") or "bm25") != "bm25"
-        ):
-            raise ValueError(
-                f"min_score='auto' has no calibrated floor for lexical="
-                f"{search_kw['lexical']!r}: floors are calibrated on the 'bm25' scale. "
-                "Pass a numeric min_score, or lexical='bm25'."
-            )
+        _check_auto_floor_engine(mode, search_kw.get("lexical"), rerank_id)
         if (
             not rerank_id
         ):  # a reranked search is scored by the reranker, not by the fusion
@@ -1462,6 +1467,7 @@ def _resolve_federated_floors(
         kw = apply_search_defaults(c, dict(search_kw or {"fusion": fusion}), mode=mode)
         if _drop_auto_floor_if_rescaled("auto", kw) != "auto":
             return None
+        _check_auto_floor_engine(mode, kw.get("lexical"), rerank)
         return _resolve_auto_min_score(
             c,
             mode,
