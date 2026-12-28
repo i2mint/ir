@@ -140,8 +140,9 @@ def register(
         opens = visibility != DFLT_VISIBILITY and not (same and label == visibility)
         if opens and _may_hold_records(name):
             raise ValueError(
-                f"{name!r} has an index already, which may hold what another definition "
-                f"read: register it without a visibility, build it, then label it "
+                f"{name!r} has an index already, or a build of it has begun, which may "
+                f"hold what another definition read: register it without a visibility, "
+                f"build it, then label it "
                 f"(ir visibility {name} {visibility})"
             )
         entry["visibility"] = visibility

@@ -368,8 +368,9 @@ def build_registered(
 
     What a source reads when it is made (the issues of a repository, say) is read once no
     other build of the corpus runs, so the last build to end is also the last that read:
-    an older text, or a repository since closed, does not come back. ``prepare`` changes the source before it is built; ``options`` are those of
-    :func:`build`.
+    an older text, or a repository since closed, does not come back. (The source of a
+    first build is read, and ``prepare`` called, once before that too.) ``prepare``
+    changes the source before it is built; ``options`` are those of :func:`build`.
     """
     from . import registry
 
