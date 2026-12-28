@@ -306,6 +306,8 @@ class CorpusStore:
         self.calibration = {} if calibration is None else calibration
         self.links = {} if links is None else links
         self._matrix_cache: tuple | None = None
+        #: ``(write stamp, ids, metas)`` of the last :meth:`metas` read from the records.
+        self._metas_cache: tuple | None = None
         # Optional on-disk packed-matrix cache (a single normalized matrix + its
         # ids/metas as three files), so reopening a corpus skips the per-record
         # vector-file storm. ``None`` (e.g. for the in-memory store) keeps the
@@ -599,25 +601,36 @@ class CorpusStore:
         (text + filter fields) but never the embedding matrix, so they must not
         pay its I/O. Reuses the in-process or packed cache when present; else
         reads only the ``meta`` view (not ``vectors``), skipping a record that
-        vanishes or is half-written mid-read (as :meth:`matrix` does).
+        vanishes or is half-written mid-read (as :meth:`matrix` does). What was read
+        is kept, and given again as the same lists, until a record is written, by this
+        process or another (:meth:`write_stamp`).
         """
         if self._matrix_cache is not None:
             ids, _mat, metas = self._matrix_cache
             return ids, metas
+        # (read before the records are: a write meanwhile makes what was read stale)
+        stamp = self._read_write_stamp()
+        cached = self._metas_cache
+        if cached is not None and cached[0] == stamp:
+            return cached[1], cached[2]
         packed = self._load_packed()
         if packed is not None:
             self._matrix_cache = packed
             return packed[0], packed[2]
         ids: list[str] = []
         metas: list[dict] = []
+        is_whole = True
         for rid in list(self.meta):
             try:
                 meta = self.meta[rid]
             except _TORN_RECORD_ERRORS:
                 logger.debug("ir: skipped unreadable meta for record %s", rid)
+                is_whole = False
                 continue
             ids.append(rid)
             metas.append(meta)
+        # (without a stamp, nothing would tell of a write by another process)
+        self._metas_cache = (stamp, ids, metas) if stamp and is_whole else None
         return ids, metas
 
     def _build_matrix(self) -> tuple[list[str], np.ndarray, list[dict]]:
@@ -687,6 +700,7 @@ class CorpusStore:
         once-per-session clear cannot, since that process may publish after it.
         """
         self._matrix_cache = None
+        self._metas_cache = None
         if self._packed_dir is None:
             return
         self._stamp_write()
