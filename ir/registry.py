@@ -397,7 +397,8 @@ def source_for(
         from . import index
         from .issues import Withheld
 
-        if isinstance(error, Withheld) and is_built(name):
+        # (by its folder: a first build may be running, that has stored nothing yet)
+        if isinstance(error, Withheld) and corpus_path(name).is_dir():
             (withdraw or index.withdraw)(name)
         raise
     return dataclasses.replace(source, definition=definition_id(entry))

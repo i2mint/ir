@@ -60,11 +60,12 @@ def test_a_built_corpus_is_built_also_when_it_holds_nothing(notes):
     assert registry.is_built("notes")
 
 
-@pytest.mark.parametrize("left", ["ledger", "meta", "links", "config"])
+@pytest.mark.parametrize("left", ["ledger", "meta", "links", "config", "matrix"])
 def test_whatever_a_build_left_counts(notes, left):
     """A folder that lost some of its parts is an index of unknown origin."""
     ir.build_corpus("notes")
     CorpusStore.local("notes").set_links("tea.md", {"about": ["x"]})
+    assert ir.search("notes", "tea", mode="dense")  # writes the packed records
     away = corpus_path("notes").rename(corpus_path("notes").with_name("away"))
     corpus_path("notes").mkdir()
     (away / left).rename(corpus_path("notes") / left)

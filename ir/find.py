@@ -225,7 +225,7 @@ def open_built_corpus(name: str) -> Any | None:
     """The built corpus ``name``, or ``None`` when it is not registered or not built.
 
     Never creates anything: an unregistered or never-built name returns ``None``
-    without touching the store (opening a missing store would create it empty). A
+    without touching the store. A
     store that exists but cannot be opened raises: it is broken, not absent, and
     :func:`find` reports it as such.
     """

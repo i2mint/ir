@@ -379,9 +379,9 @@ def build_registered(
         store.index_dir is not None
         and store.index_dir.resolve() == corpus_path(name).resolve()
     )
-    # A corpus without a folder is read first: a source that fails must not leave one,
-    # which would pass for an index.
-    first = in_its_folder and not registry.is_built(name)
+    # A corpus without a folder is read first, so that a source that fails leaves none.
+    # With one, a first build may be running: the source is read when that has ended.
+    first = in_its_folder and not corpus_path(name).is_dir()
     inspect.signature(_build).bind(None, store=store, is_alone=True, **options)
     source = prepare(registry.source_for(name)) if first else None
     store = CorpusStore.local(name) if store is None else store

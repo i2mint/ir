@@ -16,6 +16,7 @@ from ir.scopes import Scope
 from ir.secret_scan import redact_secrets
 from ir.select import BODY_LOADERS, DFLT_MAX_BODY_CHARS
 from ir.store import CorpusStore
+from ir.visibility import visibility_of
 from test_issues import GitHub, _issue, world  # noqa: F401
 from test_redaction_leaks import GH
 
@@ -65,6 +66,54 @@ def test_a_build_reads_once_the_one_before_it_has_ended(github):
         assert len(github.asked) == asked
         github.pages["acme/app"] = [[_issue(1, "Otters", "new words")]]
     assert "new words" in _texts() and "old words" not in _texts()
+
+
+@pytest.mark.parametrize("ask", [ir.build_registered, registry.source_for])
+def test_a_repository_closed_during_the_first_build_is_not_opened(
+    github, monkeypatch, ask
+):
+    registry.set_visibility("work", "public")
+    embeds, may_end = threading.Event(), threading.Event()
+    real = index._embed_batched
+
+    def slowly(*args, **kw):
+        embeds.set()
+        assert may_end.wait(30)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(index, "_embed_batched", slowly)
+    first = threading.Thread(target=ir.build_registered, args=("work",))
+    failed = []
+
+    def asks():
+        try:
+            ask("work")
+        except Withheld as error:
+            failed.append(error)
+
+    second = threading.Thread(target=asks)
+    first.start()
+    try:
+        assert embeds.wait(30)  # it has read, and stored nothing
+        github.private = ["acme/app"]
+        second.start()
+        second.join(0.3)
+    finally:
+        may_end.set()
+        first.join(30)
+    second.join(30)
+    assert len(failed) == 1
+    assert registry.awaits_build("work", registry.get("work"))
+    assert visibility_of("work") == "owner"
+
+
+def test_a_build_reads_once_a_first_one_that_stored_nothing_has_ended(github):
+    registry.set_visibility("work", "public")
+    with _while_another_builds() as failed:
+        assert not github.asked
+        github.private = ["acme/app"]
+    assert isinstance(failed[0], Withheld)
+    assert not registry.is_built("work")
 
 
 def test_a_repository_closed_while_a_build_waited_is_not_opened_again(github):
