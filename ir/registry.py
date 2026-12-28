@@ -386,7 +386,9 @@ def source_for(
     until a full build of it succeeds, whatever its label. ``withdraw`` is what says so
     of the index (default: :func:`ir.index.withdraw`, which waits for a build that runs).
 
-    To build it, :func:`ir.index.build_registered` reads it at the right time.
+    Its strategy writes the synopses that the corpus's policy asks for (with an LLM, when
+    the source is built). To build it, :func:`ir.index.build_registered` reads it at the
+    right time.
     """
     entry = get(name)
     if entry is None:
@@ -409,7 +411,13 @@ def source_for(
         if isinstance(error, Withheld) and corpus_path(name).is_dir():
             (withdraw or index.withdraw)(name)
         raise
-    return dataclasses.replace(source, definition=definition_id(entry))
+    from .policy import with_policy_synopsis
+
+    return dataclasses.replace(
+        source,
+        definition=definition_id(entry),
+        indexing_strategy=with_policy_synopsis(source.indexing_strategy, entry),
+    )
 
 
 # --------------------------------------------------------------------------- #
