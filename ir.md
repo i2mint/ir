@@ -1,4 +1,4 @@
-> built 2026-12-28 06:59 UTC from 4b69f17 (master) · ir 0.1.157. Details: build_info.json
+> built 2026-12-28 08:25 UTC from 9eb2b19 (master) · ir 0.1.158. Details: build_info.json
 
 # index.html.md
 
@@ -1720,7 +1720,8 @@ Whether/when to attach (expensive, LLM-generated) synopses.
 `downtime_hours` is a `[start, end)` pair of local-clock hours
 (wrapping past midnight is allowed, e.g. `(22, 6)`); `None` means
 “any time”. `scope="recent"` limits synthesis to artifacts whose
-timestamp is within `window_days` (corpora that expose a time signal);
+timestamp is within `window_days` when it is indexed (in the kinds that have
+one, `KINDS_WITH_TIME`; the others are synthesized whole);
 `scope="all"` synthesizes every artifact (bounded by incrementality).
 
 ### *class* ir.WalkPolicy(\*args, \*\*kwargs)
@@ -3315,6 +3316,8 @@ whose indexed text holds a secret-shaped string (what was found is not printed).
 ### ir.cli.build(name, `*`, embedder=None, full=True)
 
 Build or incrementally update a registered (or preset) corpus.
+
+With synopses on in its policy, this has the LLM write the missing ones, at any hour.
 
 ### ir.cli.calibrate_min_score(name, cases, `*`, mode='hybrid', k=10, sensitivity_weight=0.5, persist=False, fusion=None, rerank=None, rerank_text='surface')
 
@@ -5117,7 +5120,8 @@ Convenience: a distractor curve over a source’s scope from single-gold cases.
 
 Probes are the single-gold cases (`(query, gold[0])`); the source’s
 `scope` is the distractor pool and its `indexing_strategy` is reused
-unless a `strategy` is passed in `kwargs`.
+unless a `strategy` is passed in `kwargs`. For a registered corpus that is without
+the synopses of its policy: each point builds an index, and none may call an LLM.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
@@ -7968,10 +7972,10 @@ The *executing* half of ir’s maintenance story (the declarative half is
 - an **incremental rebuild** when reindex is due (`source-change` is always
   due — the build is a near-no-op when nothing changed; `interval` only when
   stale; `manual` never);
-- when `synopsis.enabled`, the rebuild’s strategy is wrapped in
-  [`ir.with_synopsis()`](_autosummary/ir.html.md#ir.with_synopsis), so new / changed artifacts gain an LLM synopsis —
-  > and because that build may call an LLM, it is run **only inside the policy’s
-  > downtime window**.
+- when `synopsis.enabled`, the rebuild gives new / changed artifacts an LLM synopsis
+  ([`ir.policy.with_policy_synopsis()`](_autosummary/ir.policy.html.md#ir.policy.with_policy_synopsis), as any build of the registered corpus does) —
+  and because that build may call an LLM, it is run **only inside the policy’s
+  downtime window**.
 
 It is safe to call as often as a scheduler likes: it no-ops when nothing is due,
 and records `last_maintained` so interval policies converge. ir runs the work;
@@ -8196,7 +8200,8 @@ The three policy axes:
   near-no-op when nothing changed, so it is always safe to run), `"interval"`
   (only when older than `every_hours`), or `"manual"` (never automatic).
 - **synopsis** — *whether/when* to attach LLM synopses (the expensive,
-  off-by-default work): only the `recent` slice, only during `downtime_hours`.
+  off-by-default work): only the `recent` slice, and by `ir maintain` only during
+  `downtime_hours` (`ir build` writes the missing ones whenever it is run).
   Synopsis is realized as a strategy wrapper ([`ir.with_synopsis()`](_autosummary/ir.html.md#ir.with_synopsis)), so it is
   incremental — only new/changed artifacts are synthesized.
 - **storage** — the persistence backend. Today only `"local"` (the file store);
@@ -8207,6 +8212,8 @@ The three policy axes:
 | [`REINDEX_TRIGGERS`](_autosummary/ir.policy.html.md#ir.policy.REINDEX_TRIGGERS)   | Accepted `reindex.on` triggers.                                   |
 |---------------------------------------------------------------------|-------------------------------------------------------------------|
 | [`STORAGE_BACKENDS`](_autosummary/ir.policy.html.md#ir.policy.STORAGE_BACKENDS)   | Storage backends ir can resolve today.                            |
+| [`SYNOPSIS_SCOPES`](_autosummary/ir.policy.html.md#ir.policy.SYNOPSIS_SCOPES)    | those of its window, or every one.                                |
+| [`KINDS_WITH_TIME`](_autosummary/ir.policy.html.md#ir.policy.KINDS_WITH_TIME)    | The kinds of corpus whose artifacts can say when they were made.  |
 | [`GLOBAL_DEFAULT`](_autosummary/ir.policy.html.md#ir.policy.GLOBAL_DEFAULT)     | The global fallback policy (any kind without a specific default). |
 | [`DEFAULTS_BY_KIND`](_autosummary/ir.policy.html.md#ir.policy.DEFAULTS_BY_KIND)   | Per-kind maintenance defaults.                                    |
 
@@ -8218,6 +8225,7 @@ The three policy axes:
 | [`is_reindex_due`](_autosummary/ir.policy.html.md#ir.policy.is_reindex_due)(policy, last_maintained, now) | Whether a reindex is due under `policy` given the last-maintained time.                                     |
 | [`resolve_policy`](_autosummary/ir.policy.html.md#ir.policy.resolve_policy)(entry)                        | The effective policy for a registry `entry`: entry over kind over global.                                   |
 | [`resolve_storage`](_autosummary/ir.policy.html.md#ir.policy.resolve_storage)(entry)                       | The effective storage spec for an `entry` (default `{"backend": "local"}`).                                 |
+| [`with_policy_synopsis`](_autosummary/ir.policy.html.md#ir.policy.with_policy_synopsis)(strategy, entry)        | `strategy` with the synopses that the policy of `entry` asks for, if any.                                   |
 
 ### Classes
 
@@ -8237,6 +8245,10 @@ downtime window ready for when it is turned on. New kinds register here.
 ### ir.policy.GLOBAL_DEFAULT *= MaintenancePolicy(reindex=ReindexPolicy(on='source-change', every_hours=None), synopsis=SynopsisPolicy(enabled=False, scope='recent', window_days=30, downtime_hours=None))*
 
 The global fallback policy (any kind without a specific default).
+
+### ir.policy.KINDS_WITH_TIME *= ('sessions', 'records', 'issues')*
+
+The kinds of corpus whose artifacts can say when they were made.
 
 ### *class* ir.policy.MaintenancePolicy(reindex=ReindexPolicy(), synopsis=SynopsisPolicy())
 
@@ -8266,6 +8278,13 @@ When to (incrementally) rebuild a corpus.
 Storage backends ir can resolve today. `"vd"` (vd.Collection) is the
 documented future backend, gated on issue #28.
 
+### ir.policy.SYNOPSIS_SCOPES *= ('recent', 'all')*
+
+those of its window, or every one.
+
+* **Type:**
+  The artifacts a synopsis policy is for
+
 ### *class* ir.policy.SynopsisPolicy(enabled=False, scope='recent', window_days=30, downtime_hours=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -8275,7 +8294,8 @@ Whether/when to attach (expensive, LLM-generated) synopses.
 `downtime_hours` is a `[start, end)` pair of local-clock hours
 (wrapping past midnight is allowed, e.g. `(22, 6)`); `None` means
 “any time”. `scope="recent"` limits synthesis to artifacts whose
-timestamp is within `window_days` (corpora that expose a time signal);
+timestamp is within `window_days` when it is indexed (in the kinds that have
+one, [`KINDS_WITH_TIME`](_autosummary/ir.policy.html.md#ir.policy.KINDS_WITH_TIME); the others are synthesized whole);
 `scope="all"` synthesizes every artifact (bounded by incrementality).
 
 ### ir.policy.default_policy_for_kind(kind)
@@ -8323,6 +8343,16 @@ The effective storage spec for an `entry` (default `{"backend": "local"}`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.policy.with_policy_synopsis(strategy, entry)
+
+`strategy` with the synopses that the policy of `entry` asks for, if any.
+
+The one place that turns the policy into a strategy, so that every build of a corpus
+has the same one and none redoes, or drops, what another wrote.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 
 # _autosummary/ir.querylog.html.md
@@ -8730,7 +8760,9 @@ repository that has turned private), the index made of it stays, and is its owne
 until a full build of it succeeds, whatever its label. `withdraw` is what says so
 of the index (default: [`ir.index.withdraw()`](_autosummary/ir.index.html.md#ir.index.withdraw), which waits for a build that runs).
 
-To build it, [`ir.index.build_registered()`](_autosummary/ir.index.html.md#ir.index.build_registered) reads it at the right time.
+Its strategy writes the synopses that the corpus’s policy asks for (with an LLM, when
+the source is built). To build it, [`ir.index.build_registered()`](_autosummary/ir.index.html.md#ir.index.build_registered) reads it at the
+right time.
 
 * **Return type:**
   [`CorpusSource`](_autosummary/ir.sources.html.md#ir.sources.CorpusSource)
@@ -12024,11 +12056,11 @@ synthesizer*. The predicate’s identity folds into `strategy_id` (`when_id`)
 like the synthesizer’s, so changing it re-processes the corpus (`strategy_id` is
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 
-\*\*Caveat — `edge_extractor`.\*\* Eager edge ingest (`build(edge_extractor=...)`)
-calls `decompose` for *every* artifact each build, and synthesis lives in
-`decompose`; so combining [`with_synopsis()`](_autosummary/ir.synopsis.html.md#ir.synopsis.with_synopsis) with an `edge_extractor`
-re-runs synthesis on every rebuild. The common path — synopsis routing with no
-`edge_extractor` — stays fully incremental.
+**What is written stays, in a registered corpus.** There ([`ir.registry.source_for()`](_autosummary/ir.registry.html.md#ir.registry.source_for))
+the synopsis that the same synthesizer wrote of the very text it would be given now is
+kept: not paid for again, nor dropped because the artifact is out of the window by now. A
+digest of that text is stored with it ([`WRITTEN_OF`](_autosummary/ir.synopsis.html.md#ir.synopsis.WRITTEN_OF)). Refreshing links
+(`build(edge_extractor=...)`) synthesizes nothing for an unchanged artifact.
 
 ### Module Attributes
 
@@ -12040,15 +12072,19 @@ re-runs synthesis on every rebuild. The common path — synopsis routing with no
 | [`SYNOPSIS_KIND`](_autosummary/ir.synopsis.html.md#ir.synopsis.SYNOPSIS_KIND)                        | The surface kind a synopsis is indexed under — a member of `ir.traverse.DFLT_SUMMARY_KINDS`, so collapsed-tree routes from it.                                                                         |
 | [`SYNOPSIS_PROMPT`](_autosummary/ir.synopsis.html.md#ir.synopsis.SYNOPSIS_PROMPT)                      | Default prompt for [`make_llm_synthesizer()`](_autosummary/ir.synopsis.html.md#ir.synopsis.make_llm_synthesizer) (a routing-oriented summary).                                                                               |
 | [`TOPICAL_SYNOPSIS_PROMPT`](_autosummary/ir.synopsis.html.md#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT)              | A topical / classification-oriented alternative to [`SYNOPSIS_PROMPT`](_autosummary/ir.synopsis.html.md#ir.synopsis.SYNOPSIS_PROMPT), suited to thin-description packages (opt-in: `make_llm_synthesizer(prompt=...)`). |
+| [`WRITTEN_OF`](_autosummary/ir.synopsis.html.md#ir.synopsis.WRITTEN_OF)                           | The metadata key of a synopsis with the digest of the text it was written of.                                                                                                                          |
 | [`thin_description_predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.thin_description_predicate)(artifact) | Ready-made gate: synthesize only for packages with an empty / short description.                                                                                                                       |
+| [`TIME_KEYS`](_autosummary/ir.synopsis.html.md#ir.synopsis.TIME_KEYS)                            | The fields that say when an artifact was made, the first that can be read counting.                                                                                                                    |
 
 ### Functions
 
 | [`make_llm_synthesizer`](_autosummary/ir.synopsis.html.md#ir.synopsis.make_llm_synthesizer)(\*[, summarize, prompt, ...])   | An LLM-backed [`Synthesizer`](_autosummary/ir.synopsis.html.md#ir.synopsis.Synthesizer) ([`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact) → synopsis).   |
 |-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`make_recent_predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.make_recent_predicate)(window_days, \*[, ...])        | A [`Predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.Predicate) true when the artifact is at most `window_days` old.                                                     |
 | [`make_thin_description_predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.make_thin_description_predicate)(\*[, ...])           | A [`Predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.Predicate) true when the artifact's `field` is empty or thin.                                                       |
 | [`thin_description_predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.thin_description_predicate)(artifact)                 | Ready-made gate: synthesize only for packages with an empty / short description.                                                                                      |
 | [`with_synopsis`](_autosummary/ir.synopsis.html.md#ir.synopsis.with_synopsis)(strategy, \*[, synthesize, ...])       | Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.                                                                                               |
+| [`without_synopsis`](_autosummary/ir.synopsis.html.md#ir.synopsis.without_synopsis)(strategy)                           | `strategy` without what [`with_synopsis()`](_autosummary/ir.synopsis.html.md#ir.synopsis.with_synopsis) adds: it calls no synthesizer.                                               |
 
 ### ir.synopsis.ALWAYS *= 'always'*
 
@@ -12086,10 +12122,18 @@ skip — no synopsis surface is added for that artifact).
 
 alias of `Callable`[[[`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### ir.synopsis.TIME_KEYS *= ('timestamp', 'time', 'created_at')*
+
+The fields that say when an artifact was made, the first that can be read counting.
+
 ### ir.synopsis.TOPICAL_SYNOPSIS_PROMPT *= 'Write a concise synopsis (2-3 sentences) of the software package described below: which domain or problem class it belongs to (e.g. audio, graphs, http clients, data validation) and what it is used for, so that a search for that domain finds it. Output only the synopsis, no preamble.\\n\\nPackage:\\n{text}'*
 
 A topical / classification-oriented alternative to [`SYNOPSIS_PROMPT`](_autosummary/ir.synopsis.html.md#ir.synopsis.SYNOPSIS_PROMPT),
 suited to thin-description packages (opt-in: `make_llm_synthesizer(prompt=...)`).
+
+### ir.synopsis.WRITTEN_OF *= 'synopsis_of'*
+
+The metadata key of a synopsis with the digest of the text it was written of.
 
 ### ir.synopsis.make_llm_synthesizer(`*`, summarize=None, prompt='Write a concise synopsis (2-4 sentences) of the document below: what it is about and what questions it answers, so that a search over synopses can route to it. Output only the synopsis, no preamble.\\n\\nDocument:\\n{text}', model=None, synthesizer_id=None, text_key=None, text_fields=None, \*\*prompt_function_kwargs)
 
@@ -12121,6 +12165,26 @@ corpus’s `strategy_id` for staleness — a prompt or model change re-synthesiz
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.synopsis.make_recent_predicate(window_days, `*`, time_keys=('timestamp', 'time', 'created_at'))
+
+A [`Predicate`](_autosummary/ir.synopsis.html.md#ir.synopsis.Predicate) true when the artifact is at most `window_days` old.
+
+Its time is the first of `time_keys` that holds an ISO 8601 text (or a `date`), in
+its metadata or in a mapping `raw`; one without a time counts as recent. The
+`when_id` stamp holds the window and not the date, so nothing is judged again
+because a day has passed.
+
+```pycon
+>>> recent = make_recent_predicate(30)
+>>> recent(Artifact("a", {"timestamp": "2001-01-01T00:00:00Z"})), recent(Artifact("b", "x"))
+(False, True)
+>>> recent.when_id
+'recent:30d'
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### ir.synopsis.make_thin_description_predicate(`*`, min_chars=40, field='description')
 
@@ -12178,6 +12242,13 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 ```pycon
 >>> strat = with_synopsis(Chunked(), synthesize=lambda a: "a summary")
 ```
+
+### ir.synopsis.without_synopsis(strategy)
+
+`strategy` without what [`with_synopsis()`](_autosummary/ir.synopsis.html.md#ir.synopsis.with_synopsis) adds: it calls no synthesizer.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 
 # _autosummary/ir.text_files.html.md
@@ -12912,16 +12983,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 06:59 UTC** from commit 4b69f17 on branch master, for **ir 0.1.157** (from pyproject.toml).
+This documentation was built on **2026-12-28 08:25 UTC** from commit 9eb2b19 on branch master, for **ir 0.1.158** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4b69f17533cef8028d5c0b7392fd7d1a00ca3794 |
+| Commit              | 9eb2b19c201d07981c22cc5654ea54de7d795c45 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -12932,9 +13005,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52243350627                                                                   |
+| Run          | 52255895353                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 4b69f17533cef8028d5c0b7392fd7d1a00ca3794 (in the history of the built commit) |
+| Event commit | 9eb2b19c201d07981c22cc5654ea54de7d795c45 (in the history of the built commit) |
 
 ## Tools
 
@@ -12959,13 +13032,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.157, the same as the documented version.
+Latest release: 0.1.159, newer than the documented version (0.1.158).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 4b69f17533cef8028d5c0b7392fd7d1a00ca3794
+git checkout 9eb2b19c201d07981c22cc5654ea54de7d795c45
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

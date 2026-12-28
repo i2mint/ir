@@ -1772,7 +1772,8 @@ an artifact. <code class="docutils literal notranslate"><span class="pre">granul
 <p><code class="docutils literal notranslate"><span class="pre">downtime_hours</span></code> is a <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end)</span></code> pair of local-clock hours
 (wrapping past midnight is allowed, e.g. <code class="docutils literal notranslate"><span class="pre">(22,</span> <span class="pre">6)</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> means
 “any time”. <code class="docutils literal notranslate"><span class="pre">scope="recent"</span></code> limits synthesis to artifacts whose
-timestamp is within <code class="docutils literal notranslate"><span class="pre">window_days</span></code> (corpora that expose a time signal);
+timestamp is within <code class="docutils literal notranslate"><span class="pre">window_days</span></code> when it is indexed (in the kinds that have
+one, <code class="xref py py-data docutils literal notranslate"><span class="pre">KINDS_WITH_TIME</span></code>; the others are synthesized whole);
 <code class="docutils literal notranslate"><span class="pre">scope="all"</span></code> synthesizes every artifact (bounded by incrementality).</p>
 <dl class="field-list simple">
 </dl>
@@ -3424,7 +3425,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=ba5585f7"></script>
+<script src="../_static/documentation_options.js?v=524f2635"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

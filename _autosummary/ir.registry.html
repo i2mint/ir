@@ -414,7 +414,9 @@ build before labelling.</p>
 repository that has turned private), the index made of it stays, and is its owner’s
 until a full build of it succeeds, whatever its label. <code class="docutils literal notranslate"><span class="pre">withdraw</span></code> is what says so
 of the index (default: <a class="reference internal" href="ir.index.html#ir.index.withdraw" title="ir.index.withdraw"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.index.withdraw()</span></code></a>, which waits for a build that runs).</p>
-<p>To build it, <a class="reference internal" href="ir.index.html#ir.index.build_registered" title="ir.index.build_registered"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.index.build_registered()</span></code></a> reads it at the right time.</p>
+<p>Its strategy writes the synopses that the corpus’s policy asks for (with an LLM, when
+the source is built). To build it, <a class="reference internal" href="ir.index.html#ir.index.build_registered" title="ir.index.build_registered"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.index.build_registered()</span></code></a> reads it at the
+right time.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="ir.sources.html#ir.sources.CorpusSource" title="ir.sources.CorpusSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorpusSource</span></code></a></span></p>
@@ -478,7 +480,7 @@ default — unchanged behavior.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=ba5585f7"></script>
+<script src="../_static/documentation_options.js?v=524f2635"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

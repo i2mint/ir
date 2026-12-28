@@ -15,14 +15,18 @@ ir.synopsis
       SYNOPSIS_KIND
       SYNOPSIS_PROMPT
       TOPICAL_SYNOPSIS_PROMPT
+      WRITTEN_OF
       thin_description_predicate
+      TIME_KEYS
    
    .. rubric:: Functions
 
    .. autosummary::
    
       make_llm_synthesizer
+      make_recent_predicate
       make_thin_description_predicate
       thin_description_predicate
       with_synopsis
+      without_synopsis
    

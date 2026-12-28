@@ -9,10 +9,10 @@ The *executing* half of ir’s maintenance story (the declarative half is
 - an **incremental rebuild** when reindex is due (`source-change` is always
   due — the build is a near-no-op when nothing changed; `interval` only when
   stale; `manual` never);
-- when `synopsis.enabled`, the rebuild’s strategy is wrapped in
-  [`ir.with_synopsis()`](ir.html.md#ir.with_synopsis), so new / changed artifacts gain an LLM synopsis —
-  > and because that build may call an LLM, it is run **only inside the policy’s
-  > downtime window**.
+- when `synopsis.enabled`, the rebuild gives new / changed artifacts an LLM synopsis
+  ([`ir.policy.with_policy_synopsis()`](ir.policy.html.md#ir.policy.with_policy_synopsis), as any build of the registered corpus does) —
+  and because that build may call an LLM, it is run **only inside the policy’s
+  downtime window**.
 
 It is safe to call as often as a scheduler likes: it no-ops when nothing is due,
 and records `last_maintained` so interval policies converge. ir runs the work;

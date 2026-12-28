@@ -197,7 +197,9 @@ repository that has turned private), the index made of it stays, and is its owne
 until a full build of it succeeds, whatever its label. `withdraw` is what says so
 of the index (default: [`ir.index.withdraw()`](ir.index.html.md#ir.index.withdraw), which waits for a build that runs).
 
-To build it, [`ir.index.build_registered()`](ir.index.html.md#ir.index.build_registered) reads it at the right time.
+Its strategy writes the synopses that the corpus’s policy asks for (with an LLM, when
+the source is built). To build it, [`ir.index.build_registered()`](ir.index.html.md#ir.index.build_registered) reads it at the
+right time.
 
 * **Return type:**
   [`CorpusSource`](ir.sources.html.md#ir.sources.CorpusSource)

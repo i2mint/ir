@@ -163,17 +163,14 @@
 <p>The <em>executing</em> half of ir’s maintenance story (the declarative half is
 <a class="reference internal" href="ir.policy.html#module-ir.policy" title="ir.policy"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ir.policy</span></code></a>). <a class="reference internal" href="#ir.maintenance.maintain" title="ir.maintenance.maintain"><code class="xref py py-func docutils literal notranslate"><span class="pre">maintain()</span></code></a> reads each corpus’s resolved
 <a class="reference internal" href="ir.policy.html#ir.policy.MaintenancePolicy" title="ir.policy.MaintenancePolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">MaintenancePolicy</span></code></a> and does the work that is <strong>due</strong>:</p>
-<ul>
+<ul class="simple">
 <li><p>an <strong>incremental rebuild</strong> when reindex is due (<code class="docutils literal notranslate"><span class="pre">source-change</span></code> is always
 due — the build is a near-no-op when nothing changed; <code class="docutils literal notranslate"><span class="pre">interval</span></code> only when
 stale; <code class="docutils literal notranslate"><span class="pre">manual</span></code> never);</p></li>
-<li><p>when <code class="docutils literal notranslate"><span class="pre">synopsis.enabled</span></code>, the rebuild’s strategy is wrapped in
-<a class="reference internal" href="ir.html#ir.with_synopsis" title="ir.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.with_synopsis()</span></code></a>, so new / changed artifacts gain an LLM synopsis —</p>
-<blockquote>
-<div><p>and because that build may call an LLM, it is run <strong>only inside the policy’s
-downtime window</strong>.</p>
-</div></blockquote>
-</li>
+<li><p>when <code class="docutils literal notranslate"><span class="pre">synopsis.enabled</span></code>, the rebuild gives new / changed artifacts an LLM synopsis
+(<a class="reference internal" href="ir.policy.html#ir.policy.with_policy_synopsis" title="ir.policy.with_policy_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.policy.with_policy_synopsis()</span></code></a>, as any build of the registered corpus does) —
+and because that build may call an LLM, it is run <strong>only inside the policy’s
+downtime window</strong>.</p></li>
 </ul>
 <p>It is safe to call as often as a scheduler likes: it no-ops when nothing is due,
 and records <code class="docutils literal notranslate"><span class="pre">last_maintained</span></code> so interval policies converge. ir runs the work;
@@ -375,7 +372,7 @@ Read-only: it never kills or reclaims anything.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=ba5585f7"></script>
+<script src="../_static/documentation_options.js?v=524f2635"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

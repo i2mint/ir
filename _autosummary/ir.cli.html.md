@@ -77,6 +77,8 @@ whose indexed text holds a secret-shaped string (what was found is not printed).
 
 Build or incrementally update a registered (or preset) corpus.
 
+With synopses on in its policy, this has the LLM write the missing ones, at any hour.
+
 ### ir.cli.calibrate_min_score(name, cases, `*`, mode='hybrid', k=10, sensitivity_weight=0.5, persist=False, fusion=None, rerank=None, rerank_text='surface')
 
 Calibrate the absolute abstention min_score floor for a corpus + mode.

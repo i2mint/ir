@@ -203,11 +203,11 @@ README is the only topical signal), and skips the rest <em>without calling the
 synthesizer</em>. The predicate’s identity folds into <code class="docutils literal notranslate"><span class="pre">strategy_id</span></code> (<code class="docutils literal notranslate"><span class="pre">when_id</span></code>)
 like the synthesizer’s, so changing it re-processes the corpus (<code class="docutils literal notranslate"><span class="pre">strategy_id</span></code> is
 corpus-wide) and re-synthesizes every artifact the new gate selects.</p>
-<p>**Caveat — <code class="docutils literal notranslate"><span class="pre">edge_extractor</span></code>.** Eager edge ingest (<code class="docutils literal notranslate"><span class="pre">build(edge_extractor=...)</span></code>)
-calls <code class="docutils literal notranslate"><span class="pre">decompose</span></code> for <em>every</em> artifact each build, and synthesis lives in
-<code class="docutils literal notranslate"><span class="pre">decompose</span></code>; so combining <a class="reference internal" href="#ir.synopsis.with_synopsis" title="ir.synopsis.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">with_synopsis()</span></code></a> with an <code class="docutils literal notranslate"><span class="pre">edge_extractor</span></code>
-re-runs synthesis on every rebuild. The common path — synopsis routing with no
-<code class="docutils literal notranslate"><span class="pre">edge_extractor</span></code> — stays fully incremental.</p>
+<p><strong>What is written stays, in a registered corpus.</strong> There (<a class="reference internal" href="ir.registry.html#ir.registry.source_for" title="ir.registry.source_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.registry.source_for()</span></code></a>)
+the synopsis that the same synthesizer wrote of the very text it would be given now is
+kept: not paid for again, nor dropped because the artifact is out of the window by now. A
+digest of that text is stored with it (<a class="reference internal" href="#ir.synopsis.WRITTEN_OF" title="ir.synopsis.WRITTEN_OF"><code class="xref py py-data docutils literal notranslate"><span class="pre">WRITTEN_OF</span></code></a>). Refreshing links
+(<code class="docutils literal notranslate"><span class="pre">build(edge_extractor=...)</span></code>) synthesizes nothing for an unchanged artifact.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
@@ -232,8 +232,14 @@ re-runs synthesis on every rebuild. The common path — synopsis routing with no
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT" title="ir.synopsis.TOPICAL_SYNOPSIS_PROMPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TOPICAL_SYNOPSIS_PROMPT</span></code></a></p></td>
 <td><p>A topical / classification-oriented alternative to <a class="reference internal" href="#ir.synopsis.SYNOPSIS_PROMPT" title="ir.synopsis.SYNOPSIS_PROMPT"><code class="xref py py-data docutils literal notranslate"><span class="pre">SYNOPSIS_PROMPT</span></code></a>, suited to thin-description packages (opt-in: <code class="docutils literal notranslate"><span class="pre">make_llm_synthesizer(prompt=...)</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.thin_description_predicate" title="ir.synopsis.thin_description_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thin_description_predicate</span></code></a>(artifact)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.WRITTEN_OF" title="ir.synopsis.WRITTEN_OF"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WRITTEN_OF</span></code></a></p></td>
+<td><p>The metadata key of a synopsis with the digest of the text it was written of.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.synopsis.thin_description_predicate" title="ir.synopsis.thin_description_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thin_description_predicate</span></code></a>(artifact)</p></td>
 <td><p>Ready-made gate: synthesize only for packages with an empty / short description.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.TIME_KEYS" title="ir.synopsis.TIME_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TIME_KEYS</span></code></a></p></td>
+<td><p>The fields that say when an artifact was made, the first that can be read counting.</p></td>
 </tr>
 </tbody>
 </table>
@@ -243,14 +249,20 @@ re-runs synthesis on every rebuild. The common path — synopsis routing with no
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.synopsis.make_llm_synthesizer" title="ir.synopsis.make_llm_synthesizer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_llm_synthesizer</span></code></a>(*[, summarize, prompt, ...])</p></td>
 <td><p>An LLM-backed <a class="reference internal" href="#ir.synopsis.Synthesizer" title="ir.synopsis.Synthesizer"><code class="xref py py-data docutils literal notranslate"><span class="pre">Synthesizer</span></code></a> (<a class="reference internal" href="ir.base.html#ir.base.Artifact" title="ir.base.Artifact"><code class="xref py py-class docutils literal notranslate"><span class="pre">Artifact</span></code></a> → synopsis).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.make_thin_description_predicate" title="ir.synopsis.make_thin_description_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_thin_description_predicate</span></code></a>(*[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.make_recent_predicate" title="ir.synopsis.make_recent_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_recent_predicate</span></code></a>(window_days, *[, ...])</p></td>
+<td><p>A <a class="reference internal" href="#ir.synopsis.Predicate" title="ir.synopsis.Predicate"><code class="xref py py-data docutils literal notranslate"><span class="pre">Predicate</span></code></a> true when the artifact is at most <code class="docutils literal notranslate"><span class="pre">window_days</span></code> old.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.synopsis.make_thin_description_predicate" title="ir.synopsis.make_thin_description_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_thin_description_predicate</span></code></a>(*[, ...])</p></td>
 <td><p>A <a class="reference internal" href="#ir.synopsis.Predicate" title="ir.synopsis.Predicate"><code class="xref py py-data docutils literal notranslate"><span class="pre">Predicate</span></code></a> true when the artifact's <code class="docutils literal notranslate"><span class="pre">field</span></code> is empty or thin.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.synopsis.thin_description_predicate" title="ir.synopsis.thin_description_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thin_description_predicate</span></code></a>(artifact)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.thin_description_predicate" title="ir.synopsis.thin_description_predicate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thin_description_predicate</span></code></a>(artifact)</p></td>
 <td><p>Ready-made gate: synthesize only for packages with an empty / short description.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.with_synopsis" title="ir.synopsis.with_synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_synopsis</span></code></a>(strategy, *[, synthesize, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.synopsis.with_synopsis" title="ir.synopsis.with_synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_synopsis</span></code></a>(strategy, *[, synthesize, ...])</p></td>
 <td><p>Wrap <em>strategy</em> to add one LLM-derived <code class="docutils literal notranslate"><span class="pre">synopsis</span></code> surface per artifact.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.synopsis.without_synopsis" title="ir.synopsis.without_synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">without_synopsis</span></code></a>(strategy)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">strategy</span></code> without what <a class="reference internal" href="#ir.synopsis.with_synopsis" title="ir.synopsis.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">with_synopsis()</span></code></a> adds: it calls no synthesizer.</p></td>
 </tr>
 </tbody>
 </table>
@@ -299,10 +311,20 @@ skip — no synopsis surface is added for that artifact).</p>
 <p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference internal" href="ir.base.html#ir.base.Artifact" title="ir.base.Artifact"><code class="xref py py-class docutils literal notranslate"><span class="pre">Artifact</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="ir.synopsis.TIME_KEYS">
+<span class="sig-prename descclassname"><span class="pre">ir.synopsis.</span></span><span class="sig-name descname"><span class="pre">TIME_KEYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('timestamp',</span> <span class="pre">'time',</span> <span class="pre">'created_at')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.synopsis.TIME_KEYS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.synopsis.TIME_KEYS'">¶</a></dt>
+<dd><p>The fields that say when an artifact was made, the first that can be read counting.</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="ir.synopsis.TOPICAL_SYNOPSIS_PROMPT">
 <span class="sig-prename descclassname"><span class="pre">ir.synopsis.</span></span><span class="sig-name descname"><span class="pre">TOPICAL_SYNOPSIS_PROMPT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Write</span> <span class="pre">a</span> <span class="pre">concise</span> <span class="pre">synopsis</span> <span class="pre">(2-3</span> <span class="pre">sentences)</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">software</span> <span class="pre">package</span> <span class="pre">described</span> <span class="pre">below:</span> <span class="pre">which</span> <span class="pre">domain</span> <span class="pre">or</span> <span class="pre">problem</span> <span class="pre">class</span> <span class="pre">it</span> <span class="pre">belongs</span> <span class="pre">to</span> <span class="pre">(e.g.</span> <span class="pre">audio,</span> <span class="pre">graphs,</span> <span class="pre">http</span> <span class="pre">clients,</span> <span class="pre">data</span> <span class="pre">validation)</span> <span class="pre">and</span> <span class="pre">what</span> <span class="pre">it</span> <span class="pre">is</span> <span class="pre">used</span> <span class="pre">for,</span> <span class="pre">so</span> <span class="pre">that</span> <span class="pre">a</span> <span class="pre">search</span> <span class="pre">for</span> <span class="pre">that</span> <span class="pre">domain</span> <span class="pre">finds</span> <span class="pre">it.</span> <span class="pre">Output</span> <span class="pre">only</span> <span class="pre">the</span> <span class="pre">synopsis,</span> <span class="pre">no</span> <span class="pre">preamble.\n\nPackage:\n{text}'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT'">¶</a></dt>
 <dd><p>A topical / classification-oriented alternative to <a class="reference internal" href="#ir.synopsis.SYNOPSIS_PROMPT" title="ir.synopsis.SYNOPSIS_PROMPT"><code class="xref py py-data docutils literal notranslate"><span class="pre">SYNOPSIS_PROMPT</span></code></a>,
 suited to thin-description packages (opt-in: <code class="docutils literal notranslate"><span class="pre">make_llm_synthesizer(prompt=...)</span></code>).</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.synopsis.WRITTEN_OF">
+<span class="sig-prename descclassname"><span class="pre">ir.synopsis.</span></span><span class="sig-name descname"><span class="pre">WRITTEN_OF</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'synopsis_of'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.synopsis.WRITTEN_OF" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.synopsis.WRITTEN_OF'">¶</a></dt>
+<dd><p>The metadata key of a synopsis with the digest of the text it was written of.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="ir.synopsis.make_llm_synthesizer">
@@ -332,6 +354,27 @@ corpus’s <code class="docutils literal notranslate"><span class="pre">strategy
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[[<a class="reference internal" href="ir.base.html#ir.base.Artifact" title="ir.base.Artifact"><code class="xref py py-class docutils literal notranslate"><span class="pre">Artifact</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.synopsis.make_recent_predicate">
+<span class="sig-prename descclassname"><span class="pre">ir.synopsis.</span></span><span class="sig-name descname"><span class="pre">make_recent_predicate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">window_days</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">time_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('timestamp',</span> <span class="pre">'time',</span> <span class="pre">'created_at')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/synopsis.html#make_recent_predicate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.synopsis.make_recent_predicate" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.synopsis.make_recent_predicate'">¶</a></dt>
+<dd><p>A <a class="reference internal" href="#ir.synopsis.Predicate" title="ir.synopsis.Predicate"><code class="xref py py-data docutils literal notranslate"><span class="pre">Predicate</span></code></a> true when the artifact is at most <code class="docutils literal notranslate"><span class="pre">window_days</span></code> old.</p>
+<p>Its time is the first of <code class="docutils literal notranslate"><span class="pre">time_keys</span></code> that holds an ISO 8601 text (or a <code class="docutils literal notranslate"><span class="pre">date</span></code>), in
+its metadata or in a mapping <code class="docutils literal notranslate"><span class="pre">raw</span></code>; one without a time counts as recent. The
+<code class="docutils literal notranslate"><span class="pre">when_id</span></code> stamp holds the window and not the date, so nothing is judged again
+because a day has passed.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">recent</span> <span class="o">=</span> <span class="n">make_recent_predicate</span><span class="p">(</span><span class="mi">30</span><span class="p">)</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">recent</span><span class="p">(</span><span class="n">Artifact</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"timestamp"</span><span class="p">:</span> <span class="s2">"2001-01-01T00:00:00Z"</span><span class="p">})),</span> <span class="n">recent</span><span class="p">(</span><span class="n">Artifact</span><span class="p">(</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">))</span>
+</span><span id="line-3"><span class="go">(False, True)</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">recent</span><span class="o">.</span><span class="n">when_id</span>
+</span><span id="line-5"><span class="go">'recent:30d'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[[<a class="reference internal" href="ir.base.html#ir.base.Artifact" title="ir.base.Artifact"><code class="xref py py-class docutils literal notranslate"><span class="pre">Artifact</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -402,6 +445,16 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </span></code></pre></div>
 </div>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.synopsis.without_synopsis">
+<span class="sig-prename descclassname"><span class="pre">ir.synopsis.</span></span><span class="sig-name descname"><span class="pre">without_synopsis</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">strategy</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/synopsis.html#without_synopsis"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.synopsis.without_synopsis" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.synopsis.without_synopsis'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">strategy</span></code> without what <a class="reference internal" href="#ir.synopsis.with_synopsis" title="ir.synopsis.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">with_synopsis()</span></code></a> adds: it calls no synthesizer.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -412,11 +465,15 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 <li><a :data-current="activeSection === '#ir.synopsis.SYNOPSIS_KIND'" class="reference internal" href="#ir.synopsis.SYNOPSIS_KIND"><code class="docutils literal notranslate"><span class="pre">SYNOPSIS_KIND</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.SYNOPSIS_PROMPT'" class="reference internal" href="#ir.synopsis.SYNOPSIS_PROMPT"><code class="docutils literal notranslate"><span class="pre">SYNOPSIS_PROMPT</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.Synthesizer'" class="reference internal" href="#ir.synopsis.Synthesizer"><code class="docutils literal notranslate"><span class="pre">Synthesizer</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.synopsis.TIME_KEYS'" class="reference internal" href="#ir.synopsis.TIME_KEYS"><code class="docutils literal notranslate"><span class="pre">TIME_KEYS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT'" class="reference internal" href="#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT"><code class="docutils literal notranslate"><span class="pre">TOPICAL_SYNOPSIS_PROMPT</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.synopsis.WRITTEN_OF'" class="reference internal" href="#ir.synopsis.WRITTEN_OF"><code class="docutils literal notranslate"><span class="pre">WRITTEN_OF</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.make_llm_synthesizer'" class="reference internal" href="#ir.synopsis.make_llm_synthesizer"><code class="docutils literal notranslate"><span class="pre">make_llm_synthesizer()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.synopsis.make_recent_predicate'" class="reference internal" href="#ir.synopsis.make_recent_predicate"><code class="docutils literal notranslate"><span class="pre">make_recent_predicate()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.make_thin_description_predicate'" class="reference internal" href="#ir.synopsis.make_thin_description_predicate"><code class="docutils literal notranslate"><span class="pre">make_thin_description_predicate()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.thin_description_predicate'" class="reference internal" href="#ir.synopsis.thin_description_predicate"><code class="docutils literal notranslate"><span class="pre">thin_description_predicate()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.synopsis.with_synopsis'" class="reference internal" href="#ir.synopsis.with_synopsis"><code class="docutils literal notranslate"><span class="pre">with_synopsis()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.synopsis.without_synopsis'" class="reference internal" href="#ir.synopsis.without_synopsis"><code class="docutils literal notranslate"><span class="pre">without_synopsis()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -430,7 +487,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=ba5585f7"></script>
+<script src="../_static/documentation_options.js?v=524f2635"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

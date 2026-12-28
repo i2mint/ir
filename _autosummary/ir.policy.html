@@ -175,7 +175,8 @@ default, so <code class="docutils literal notranslate"><span class="pre">ir</spa
 near-no-op when nothing changed, so it is always safe to run), <code class="docutils literal notranslate"><span class="pre">"interval"</span></code>
 (only when older than <code class="docutils literal notranslate"><span class="pre">every_hours</span></code>), or <code class="docutils literal notranslate"><span class="pre">"manual"</span></code> (never automatic).</p></li>
 <li><p><strong>synopsis</strong> — <em>whether/when</em> to attach LLM synopses (the expensive,
-off-by-default work): only the <code class="docutils literal notranslate"><span class="pre">recent</span></code> slice, only during <code class="docutils literal notranslate"><span class="pre">downtime_hours</span></code>.
+off-by-default work): only the <code class="docutils literal notranslate"><span class="pre">recent</span></code> slice, and by <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">maintain</span></code> only during
+<code class="docutils literal notranslate"><span class="pre">downtime_hours</span></code> (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">build</span></code> writes the missing ones whenever it is run).
 Synopsis is realized as a strategy wrapper (<a class="reference internal" href="ir.html#ir.with_synopsis" title="ir.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.with_synopsis()</span></code></a>), so it is
 incremental — only new/changed artifacts are synthesized.</p></li>
 <li><p><strong>storage</strong> — the persistence backend. Today only <code class="docutils literal notranslate"><span class="pre">"local"</span></code> (the file store);
@@ -189,6 +190,12 @@ a <code class="docutils literal notranslate"><span class="pre">vd.Collection</sp
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#ir.policy.STORAGE_BACKENDS" title="ir.policy.STORAGE_BACKENDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STORAGE_BACKENDS</span></code></a></p></td>
 <td><p>Storage backends ir can resolve today.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.policy.SYNOPSIS_SCOPES" title="ir.policy.SYNOPSIS_SCOPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SYNOPSIS_SCOPES</span></code></a></p></td>
+<td><p>those of its window, or every one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.policy.KINDS_WITH_TIME" title="ir.policy.KINDS_WITH_TIME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KINDS_WITH_TIME</span></code></a></p></td>
+<td><p>The kinds of corpus whose artifacts can say when they were made.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.policy.GLOBAL_DEFAULT" title="ir.policy.GLOBAL_DEFAULT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GLOBAL_DEFAULT</span></code></a></p></td>
 <td><p>The global fallback policy (any kind without a specific default).</p></td>
@@ -215,6 +222,9 @@ a <code class="docutils literal notranslate"><span class="pre">vd.Collection</sp
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.policy.resolve_storage" title="ir.policy.resolve_storage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_storage</span></code></a>(entry)</p></td>
 <td><p>The effective storage spec for an <code class="docutils literal notranslate"><span class="pre">entry</span></code> (default <code class="docutils literal notranslate"><span class="pre">{"backend":</span> <span class="pre">"local"}</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.policy.with_policy_synopsis" title="ir.policy.with_policy_synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_policy_synopsis</span></code></a>(strategy, entry)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">strategy</span></code> with the synopses that the policy of <code class="docutils literal notranslate"><span class="pre">entry</span></code> asks for, if any.</p></td>
 </tr>
 </tbody>
 </table>
@@ -245,6 +255,11 @@ downtime window ready for when it is turned on. New kinds register here.</p>
 <dt class="sig sig-object py" id="ir.policy.GLOBAL_DEFAULT">
 <span class="sig-prename descclassname"><span class="pre">ir.policy.</span></span><span class="sig-name descname"><span class="pre">GLOBAL_DEFAULT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">MaintenancePolicy(reindex=ReindexPolicy(on='source-change',</span> <span class="pre">every_hours=None),</span> <span class="pre">synopsis=SynopsisPolicy(enabled=False,</span> <span class="pre">scope='recent',</span> <span class="pre">window_days=30,</span> <span class="pre">downtime_hours=None))</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.policy.GLOBAL_DEFAULT" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.policy.GLOBAL_DEFAULT'">¶</a></dt>
 <dd><p>The global fallback policy (any kind without a specific default).</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.policy.KINDS_WITH_TIME">
+<span class="sig-prename descclassname"><span class="pre">ir.policy.</span></span><span class="sig-name descname"><span class="pre">KINDS_WITH_TIME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('sessions',</span> <span class="pre">'records',</span> <span class="pre">'issues')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.policy.KINDS_WITH_TIME" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.policy.KINDS_WITH_TIME'">¶</a></dt>
+<dd><p>The kinds of corpus whose artifacts can say when they were made.</p>
 </dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="ir.policy.MaintenancePolicy">
@@ -283,6 +298,16 @@ downtime window ready for when it is turned on. New kinds register here.</p>
 <dd><p>Storage backends ir can resolve today. <code class="docutils literal notranslate"><span class="pre">"vd"</span></code> (vd.Collection) is the
 documented future backend, gated on issue #28.</p>
 </dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="ir.policy.SYNOPSIS_SCOPES">
+<span class="sig-prename descclassname"><span class="pre">ir.policy.</span></span><span class="sig-name descname"><span class="pre">SYNOPSIS_SCOPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('recent',</span> <span class="pre">'all')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.policy.SYNOPSIS_SCOPES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.policy.SYNOPSIS_SCOPES'">¶</a></dt>
+<dd><p>those of its window, or every one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The artifacts a synopsis policy is for</p>
+</dd>
+</dl>
+</dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="ir.policy.SynopsisPolicy">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.policy.</span></span><span class="sig-name descname"><span class="pre">SynopsisPolicy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enabled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'recent'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">downtime_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/policy.html#SynopsisPolicy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.policy.SynopsisPolicy" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.policy.SynopsisPolicy'">¶</a></dt>
@@ -291,7 +316,8 @@ documented future backend, gated on issue #28.</p>
 <p><code class="docutils literal notranslate"><span class="pre">downtime_hours</span></code> is a <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end)</span></code> pair of local-clock hours
 (wrapping past midnight is allowed, e.g. <code class="docutils literal notranslate"><span class="pre">(22,</span> <span class="pre">6)</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> means
 “any time”. <code class="docutils literal notranslate"><span class="pre">scope="recent"</span></code> limits synthesis to artifacts whose
-timestamp is within <code class="docutils literal notranslate"><span class="pre">window_days</span></code> (corpora that expose a time signal);
+timestamp is within <code class="docutils literal notranslate"><span class="pre">window_days</span></code> when it is indexed (in the kinds that have
+one, <a class="reference internal" href="#ir.policy.KINDS_WITH_TIME" title="ir.policy.KINDS_WITH_TIME"><code class="xref py py-data docutils literal notranslate"><span class="pre">KINDS_WITH_TIME</span></code></a>; the others are synthesized whole);
 <code class="docutils literal notranslate"><span class="pre">scope="all"</span></code> synthesizes every artifact (bounded by incrementality).</p>
 <dl class="field-list simple">
 </dl>
@@ -356,12 +382,25 @@ existing corpora gain a sensible policy without a migration.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="ir.policy.with_policy_synopsis">
+<span class="sig-prename descclassname"><span class="pre">ir.policy.</span></span><span class="sig-name descname"><span class="pre">with_policy_synopsis</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">strategy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/policy.html#with_policy_synopsis"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.policy.with_policy_synopsis" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.policy.with_policy_synopsis'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">strategy</span></code> with the synopses that the policy of <code class="docutils literal notranslate"><span class="pre">entry</span></code> asks for, if any.</p>
+<p>The one place that turns the policy into a strategy, so that every build of a corpus
+has the same one and none redoes, or drops, what another wrote.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#ir.policy.DEFAULTS_BY_KIND'" class="reference internal" href="#ir.policy.DEFAULTS_BY_KIND"><code class="docutils literal notranslate"><span class="pre">DEFAULTS_BY_KIND</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.GLOBAL_DEFAULT'" class="reference internal" href="#ir.policy.GLOBAL_DEFAULT"><code class="docutils literal notranslate"><span class="pre">GLOBAL_DEFAULT</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.policy.KINDS_WITH_TIME'" class="reference internal" href="#ir.policy.KINDS_WITH_TIME"><code class="docutils literal notranslate"><span class="pre">KINDS_WITH_TIME</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.MaintenancePolicy'" class="reference internal" href="#ir.policy.MaintenancePolicy"><code class="docutils literal notranslate"><span class="pre">MaintenancePolicy</span></code></a><ul>
 <li><a :data-current="activeSection === '#ir.policy.MaintenancePolicy.merged'" class="reference internal" href="#ir.policy.MaintenancePolicy.merged"><code class="docutils literal notranslate"><span class="pre">MaintenancePolicy.merged()</span></code></a></li>
 </ul>
@@ -369,12 +408,14 @@ existing corpora gain a sensible policy without a migration.</p>
 <li><a :data-current="activeSection === '#ir.policy.REINDEX_TRIGGERS'" class="reference internal" href="#ir.policy.REINDEX_TRIGGERS"><code class="docutils literal notranslate"><span class="pre">REINDEX_TRIGGERS</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.ReindexPolicy'" class="reference internal" href="#ir.policy.ReindexPolicy"><code class="docutils literal notranslate"><span class="pre">ReindexPolicy</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.STORAGE_BACKENDS'" class="reference internal" href="#ir.policy.STORAGE_BACKENDS"><code class="docutils literal notranslate"><span class="pre">STORAGE_BACKENDS</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.policy.SYNOPSIS_SCOPES'" class="reference internal" href="#ir.policy.SYNOPSIS_SCOPES"><code class="docutils literal notranslate"><span class="pre">SYNOPSIS_SCOPES</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.SynopsisPolicy'" class="reference internal" href="#ir.policy.SynopsisPolicy"><code class="docutils literal notranslate"><span class="pre">SynopsisPolicy</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.default_policy_for_kind'" class="reference internal" href="#ir.policy.default_policy_for_kind"><code class="docutils literal notranslate"><span class="pre">default_policy_for_kind()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.in_downtime'" class="reference internal" href="#ir.policy.in_downtime"><code class="docutils literal notranslate"><span class="pre">in_downtime()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.is_reindex_due'" class="reference internal" href="#ir.policy.is_reindex_due"><code class="docutils literal notranslate"><span class="pre">is_reindex_due()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.resolve_policy'" class="reference internal" href="#ir.policy.resolve_policy"><code class="docutils literal notranslate"><span class="pre">resolve_policy()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.policy.resolve_storage'" class="reference internal" href="#ir.policy.resolve_storage"><code class="docutils literal notranslate"><span class="pre">resolve_storage()</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.policy.with_policy_synopsis'" class="reference internal" href="#ir.policy.with_policy_synopsis"><code class="docutils literal notranslate"><span class="pre">with_policy_synopsis()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -388,7 +429,7 @@ existing corpora gain a sensible policy without a migration.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=ba5585f7"></script>
+<script src="../_static/documentation_options.js?v=524f2635"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1047,7 +1047,8 @@ Convenience: a distractor curve over a source’s scope from single-gold cases.
 
 Probes are the single-gold cases (`(query, gold[0])`); the source’s
 `scope` is the distractor pool and its `indexing_strategy` is reused
-unless a `strategy` is passed in `kwargs`.
+unless a `strategy` is passed in `kwargs`. For a registered corpus that is without
+the synopses of its policy: each point builds an index, and none may call an LLM.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`float`](https://docs.python.org/3/builtins/functions.html#float)]

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-28T06:59:04Z",
+  "built_at": "2026-12-28T08:25:28Z",
   "package": {
     "name": "ir",
-    "version": "0.1.157",
+    "version": "0.1.158",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "4b69f17533cef8028d5c0b7392fd7d1a00ca3794",
-    "short_commit": "4b69f17",
+    "commit": "9eb2b19c201d07981c22cc5654ea54de7d795c45",
+    "short_commit": "9eb2b19",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/4b69f17533cef8028d5c0b7392fd7d1a00ca3794",
+    "commit_url": "https://github.com/i2mint/ir/commit/9eb2b19c201d07981c22cc5654ea54de7d795c45",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "4b69f17533cef8028d5c0b7392fd7d1a00ca3794",
+    "sha": "9eb2b19c201d07981c22cc5654ea54de7d795c45",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "52243350627",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/52243350627",
+    "run_id": "52255895353",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/52255895353",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 45,
-    "objects_documented": 875
+    "objects_documented": 882
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.157",
-    "relation": "same",
+    "latest": "0.1.159",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 4b69f17533cef8028d5c0b7392fd7d1a00ca3794\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 9eb2b19c201d07981c22cc5654ea54de7d795c45\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): `pip install ir` gives newer code than these docs describe."
+    ]
   }
 }

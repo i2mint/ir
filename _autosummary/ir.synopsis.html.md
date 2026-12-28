@@ -53,11 +53,11 @@ synthesizer*. The predicate’s identity folds into `strategy_id` (`when_id`)
 like the synthesizer’s, so changing it re-processes the corpus (`strategy_id` is
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 
-\*\*Caveat — `edge_extractor`.\*\* Eager edge ingest (`build(edge_extractor=...)`)
-calls `decompose` for *every* artifact each build, and synthesis lives in
-`decompose`; so combining [`with_synopsis()`](#ir.synopsis.with_synopsis) with an `edge_extractor`
-re-runs synthesis on every rebuild. The common path — synopsis routing with no
-`edge_extractor` — stays fully incremental.
+**What is written stays, in a registered corpus.** There ([`ir.registry.source_for()`](ir.registry.html.md#ir.registry.source_for))
+the synopsis that the same synthesizer wrote of the very text it would be given now is
+kept: not paid for again, nor dropped because the artifact is out of the window by now. A
+digest of that text is stored with it ([`WRITTEN_OF`](#ir.synopsis.WRITTEN_OF)). Refreshing links
+(`build(edge_extractor=...)`) synthesizes nothing for an unchanged artifact.
 
 ### Module Attributes
 
@@ -69,15 +69,19 @@ re-runs synthesis on every rebuild. The common path — synopsis routing with no
 | [`SYNOPSIS_KIND`](#ir.synopsis.SYNOPSIS_KIND)                        | The surface kind a synopsis is indexed under — a member of `ir.traverse.DFLT_SUMMARY_KINDS`, so collapsed-tree routes from it.                                                                         |
 | [`SYNOPSIS_PROMPT`](#ir.synopsis.SYNOPSIS_PROMPT)                      | Default prompt for [`make_llm_synthesizer()`](#ir.synopsis.make_llm_synthesizer) (a routing-oriented summary).                                                                               |
 | [`TOPICAL_SYNOPSIS_PROMPT`](#ir.synopsis.TOPICAL_SYNOPSIS_PROMPT)              | A topical / classification-oriented alternative to [`SYNOPSIS_PROMPT`](#ir.synopsis.SYNOPSIS_PROMPT), suited to thin-description packages (opt-in: `make_llm_synthesizer(prompt=...)`). |
+| [`WRITTEN_OF`](#ir.synopsis.WRITTEN_OF)                           | The metadata key of a synopsis with the digest of the text it was written of.                                                                                                                          |
 | [`thin_description_predicate`](#ir.synopsis.thin_description_predicate)(artifact) | Ready-made gate: synthesize only for packages with an empty / short description.                                                                                                                       |
+| [`TIME_KEYS`](#ir.synopsis.TIME_KEYS)                            | The fields that say when an artifact was made, the first that can be read counting.                                                                                                                    |
 
 ### Functions
 
 | [`make_llm_synthesizer`](#ir.synopsis.make_llm_synthesizer)(\*[, summarize, prompt, ...])   | An LLM-backed [`Synthesizer`](#ir.synopsis.Synthesizer) ([`Artifact`](ir.base.html.md#ir.base.Artifact) → synopsis).   |
 |-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`make_recent_predicate`](#ir.synopsis.make_recent_predicate)(window_days, \*[, ...])        | A [`Predicate`](#ir.synopsis.Predicate) true when the artifact is at most `window_days` old.                                                     |
 | [`make_thin_description_predicate`](#ir.synopsis.make_thin_description_predicate)(\*[, ...])           | A [`Predicate`](#ir.synopsis.Predicate) true when the artifact's `field` is empty or thin.                                                       |
 | [`thin_description_predicate`](#ir.synopsis.thin_description_predicate)(artifact)                 | Ready-made gate: synthesize only for packages with an empty / short description.                                                                                      |
 | [`with_synopsis`](#ir.synopsis.with_synopsis)(strategy, \*[, synthesize, ...])       | Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.                                                                                               |
+| [`without_synopsis`](#ir.synopsis.without_synopsis)(strategy)                           | `strategy` without what [`with_synopsis()`](#ir.synopsis.with_synopsis) adds: it calls no synthesizer.                                               |
 
 ### ir.synopsis.ALWAYS *= 'always'*
 
@@ -115,10 +119,18 @@ skip — no synopsis surface is added for that artifact).
 
 alias of `Callable`[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### ir.synopsis.TIME_KEYS *= ('timestamp', 'time', 'created_at')*
+
+The fields that say when an artifact was made, the first that can be read counting.
+
 ### ir.synopsis.TOPICAL_SYNOPSIS_PROMPT *= 'Write a concise synopsis (2-3 sentences) of the software package described below: which domain or problem class it belongs to (e.g. audio, graphs, http clients, data validation) and what it is used for, so that a search for that domain finds it. Output only the synopsis, no preamble.\\n\\nPackage:\\n{text}'*
 
 A topical / classification-oriented alternative to [`SYNOPSIS_PROMPT`](#ir.synopsis.SYNOPSIS_PROMPT),
 suited to thin-description packages (opt-in: `make_llm_synthesizer(prompt=...)`).
+
+### ir.synopsis.WRITTEN_OF *= 'synopsis_of'*
+
+The metadata key of a synopsis with the digest of the text it was written of.
 
 ### ir.synopsis.make_llm_synthesizer(`*`, summarize=None, prompt='Write a concise synopsis (2-4 sentences) of the document below: what it is about and what questions it answers, so that a search over synopses can route to it. Output only the synopsis, no preamble.\\n\\nDocument:\\n{text}', model=None, synthesizer_id=None, text_key=None, text_fields=None, \*\*prompt_function_kwargs)
 
@@ -150,6 +162,26 @@ corpus’s `strategy_id` for staleness — a prompt or model change re-synthesiz
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### ir.synopsis.make_recent_predicate(window_days, `*`, time_keys=('timestamp', 'time', 'created_at'))
+
+A [`Predicate`](#ir.synopsis.Predicate) true when the artifact is at most `window_days` old.
+
+Its time is the first of `time_keys` that holds an ISO 8601 text (or a `date`), in
+its metadata or in a mapping `raw`; one without a time counts as recent. The
+`when_id` stamp holds the window and not the date, so nothing is judged again
+because a day has passed.
+
+```pycon
+>>> recent = make_recent_predicate(30)
+>>> recent(Artifact("a", {"timestamp": "2001-01-01T00:00:00Z"})), recent(Artifact("b", "x"))
+(False, True)
+>>> recent.when_id
+'recent:30d'
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Artifact`](ir.base.html.md#ir.base.Artifact)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### ir.synopsis.make_thin_description_predicate(`*`, min_chars=40, field='description')
 
@@ -207,3 +239,10 @@ Wrap *strategy* to add one LLM-derived `synopsis` surface per artifact.
 ```pycon
 >>> strat = with_synopsis(Chunked(), synthesize=lambda a: "a summary")
 ```
+
+### ir.synopsis.without_synopsis(strategy)
+
+`strategy` without what [`with_synopsis()`](#ir.synopsis.with_synopsis) adds: it calls no synthesizer.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)

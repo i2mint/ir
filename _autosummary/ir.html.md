@@ -1269,7 +1269,8 @@ Whether/when to attach (expensive, LLM-generated) synopses.
 `downtime_hours` is a `[start, end)` pair of local-clock hours
 (wrapping past midnight is allowed, e.g. `(22, 6)`); `None` means
 “any time”. `scope="recent"` limits synthesis to artifacts whose
-timestamp is within `window_days` (corpora that expose a time signal);
+timestamp is within `window_days` when it is indexed (in the kinds that have
+one, `KINDS_WITH_TIME`; the others are synthesized whole);
 `scope="all"` synthesizes every artifact (bounded by incrementality).
 
 ### *class* ir.WalkPolicy(\*args, \*\*kwargs)

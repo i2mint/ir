@@ -18,7 +18,8 @@ The three policy axes:
   near-no-op when nothing changed, so it is always safe to run), `"interval"`
   (only when older than `every_hours`), or `"manual"` (never automatic).
 - **synopsis** — *whether/when* to attach LLM synopses (the expensive,
-  off-by-default work): only the `recent` slice, only during `downtime_hours`.
+  off-by-default work): only the `recent` slice, and by `ir maintain` only during
+  `downtime_hours` (`ir build` writes the missing ones whenever it is run).
   Synopsis is realized as a strategy wrapper ([`ir.with_synopsis()`](ir.html.md#ir.with_synopsis)), so it is
   incremental — only new/changed artifacts are synthesized.
 - **storage** — the persistence backend. Today only `"local"` (the file store);
@@ -29,6 +30,8 @@ The three policy axes:
 | [`REINDEX_TRIGGERS`](#ir.policy.REINDEX_TRIGGERS)   | Accepted `reindex.on` triggers.                                   |
 |---------------------------------------------------------------------|-------------------------------------------------------------------|
 | [`STORAGE_BACKENDS`](#ir.policy.STORAGE_BACKENDS)   | Storage backends ir can resolve today.                            |
+| [`SYNOPSIS_SCOPES`](#ir.policy.SYNOPSIS_SCOPES)    | those of its window, or every one.                                |
+| [`KINDS_WITH_TIME`](#ir.policy.KINDS_WITH_TIME)    | The kinds of corpus whose artifacts can say when they were made.  |
 | [`GLOBAL_DEFAULT`](#ir.policy.GLOBAL_DEFAULT)     | The global fallback policy (any kind without a specific default). |
 | [`DEFAULTS_BY_KIND`](#ir.policy.DEFAULTS_BY_KIND)   | Per-kind maintenance defaults.                                    |
 
@@ -40,6 +43,7 @@ The three policy axes:
 | [`is_reindex_due`](#ir.policy.is_reindex_due)(policy, last_maintained, now) | Whether a reindex is due under `policy` given the last-maintained time.                                     |
 | [`resolve_policy`](#ir.policy.resolve_policy)(entry)                        | The effective policy for a registry `entry`: entry over kind over global.                                   |
 | [`resolve_storage`](#ir.policy.resolve_storage)(entry)                       | The effective storage spec for an `entry` (default `{"backend": "local"}`).                                 |
+| [`with_policy_synopsis`](#ir.policy.with_policy_synopsis)(strategy, entry)        | `strategy` with the synopses that the policy of `entry` asks for, if any.                                   |
 
 ### Classes
 
@@ -59,6 +63,10 @@ downtime window ready for when it is turned on. New kinds register here.
 ### ir.policy.GLOBAL_DEFAULT *= MaintenancePolicy(reindex=ReindexPolicy(on='source-change', every_hours=None), synopsis=SynopsisPolicy(enabled=False, scope='recent', window_days=30, downtime_hours=None))*
 
 The global fallback policy (any kind without a specific default).
+
+### ir.policy.KINDS_WITH_TIME *= ('sessions', 'records', 'issues')*
+
+The kinds of corpus whose artifacts can say when they were made.
 
 ### *class* ir.policy.MaintenancePolicy(reindex=ReindexPolicy(), synopsis=SynopsisPolicy())
 
@@ -88,6 +96,13 @@ When to (incrementally) rebuild a corpus.
 Storage backends ir can resolve today. `"vd"` (vd.Collection) is the
 documented future backend, gated on issue #28.
 
+### ir.policy.SYNOPSIS_SCOPES *= ('recent', 'all')*
+
+those of its window, or every one.
+
+* **Type:**
+  The artifacts a synopsis policy is for
+
 ### *class* ir.policy.SynopsisPolicy(enabled=False, scope='recent', window_days=30, downtime_hours=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -97,7 +112,8 @@ Whether/when to attach (expensive, LLM-generated) synopses.
 `downtime_hours` is a `[start, end)` pair of local-clock hours
 (wrapping past midnight is allowed, e.g. `(22, 6)`); `None` means
 “any time”. `scope="recent"` limits synthesis to artifacts whose
-timestamp is within `window_days` (corpora that expose a time signal);
+timestamp is within `window_days` when it is indexed (in the kinds that have
+one, [`KINDS_WITH_TIME`](#ir.policy.KINDS_WITH_TIME); the others are synthesized whole);
 `scope="all"` synthesizes every artifact (bounded by incrementality).
 
 ### ir.policy.default_policy_for_kind(kind)
@@ -145,3 +161,13 @@ The effective storage spec for an `entry` (default `{"backend": "local"}`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### ir.policy.with_policy_synopsis(strategy, entry)
+
+`strategy` with the synopses that the policy of `entry` asks for, if any.
+
+The one place that turns the policy into a strategy, so that every build of a corpus
+has the same one and none redoes, or drops, what another wrote.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)

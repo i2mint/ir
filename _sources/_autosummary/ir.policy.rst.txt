@@ -10,6 +10,8 @@ ir.policy
    
       REINDEX_TRIGGERS
       STORAGE_BACKENDS
+      SYNOPSIS_SCOPES
+      KINDS_WITH_TIME
       GLOBAL_DEFAULT
       DEFAULTS_BY_KIND
    
@@ -22,6 +24,7 @@ ir.policy
       is_reindex_due
       resolve_policy
       resolve_storage
+      with_policy_synopsis
    
    .. rubric:: Classes
 
