@@ -71,6 +71,11 @@ DFLT_K = 8
 #: repository frees slots, which deeper candidates then fill.
 DFLT_FETCH_FACTOR = 2
 
+#: Candidates fetched per corpus at least, however few results are asked for. The order
+#: is settled among the candidates (a title match goes first), so a depth that followed a
+#: small ``k`` would change which results there are, not only how many.
+MIN_FETCH = 24
+
 #: Metadata keys naming a local filesystem location for a hit.
 LOCAL_PATH_KEYS = ("local_path", "path", "skill_path")
 
@@ -933,7 +938,7 @@ def find(
     if len(variants) > 1:
         search = _with_variants(search, variants)
     if opened:
-        fetch_k = max(k * fetch_factor, k)
+        fetch_k = max(k * fetch_factor, k, MIN_FETCH)
         try:
             results, modes, notes, timed_out = _search_groups(
                 search, opened, modes, query, k=fetch_k, groups=groups, budgets=budgets

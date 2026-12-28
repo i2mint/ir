@@ -48,6 +48,8 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
+- `ir find` puts the same results first whether 3 or 12 are asked for: it reads at least 24 candidates of each corpus, where the depth followed `k` and a small one could miss a title match ([#280](https://github.com/i2mint/ir/issues/280))
+- `search(formulate=...)` with several queries reads each as deep as a single query (`fetch_k`, else `max(k*5, 50)` when hits are collapsed per artifact), so a document of many chunks no longer crowds the others out; with `per_artifact=False` a surface that several queries find is one hit ([#280](https://github.com/i2mint/ir/issues/280))
 - Two builds of one corpus at once end on what was read last: `ir build`, `ir maintain` and `build_corpus` (through the new `ir.build_registered`) read the source once no other build runs, so an older text, or a repository since turned private, does not come back ([#266](https://github.com/i2mint/ir/issues/266))
 - An issue that two corpora hold is one result of `ir find`, and one item on a page of links ([#266](https://github.com/i2mint/ir/issues/266))
 - Registering a corpus again keeps its visibility when what it reads is the same, even if its search defaults change ([#266](https://github.com/i2mint/ir/issues/266))
