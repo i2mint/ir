@@ -49,6 +49,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ### Fixed
 
 - A synopsis that the LLM failed to write is reported by `ir build` and `ir maintain` (and in `Corpus.incomplete`), and tried again: by each of the next builds up to three tries, then once a day at most (a change of the artifact starts the count anew). The artifact passed for complete until it changed. (One that failed under an earlier version left no trace, so it is written when its artifact changes)
+- A corpus kept open reads its records once for lexical searches, until one is written, and `lexical="fts5"` compares its index with them once; both happened on every search of a corpus that is only searched by words
 - The synopsis policy of a registered corpus holds for every build of it. `scope = "recent"` with `window_days` now limits which sessions, records or issues are sent to the LLM (it was shown by `ir info` and not applied), and `ir build NAME` writes and keeps the same synopses as `ir maintain` (it dropped them, and the next run wrote them again). A synopsis stays while the text given to the LLM does, also when the window has moved on or other metadata changed. `ir build` calls the LLM for the missing ones at any hour; `downtime_hours` is for `ir maintain`
 - Refreshing the links of a corpus (`edge_extractor=`) no longer has the synopses of unchanged artifacts written again
 - A corpus counts as built when a build has left something in its folder, not when the folder is there, and opening a corpus no longer makes one: after `ir ls`, a corpus that was never built can be given its visibility, and a preset is not listed as built
@@ -72,6 +73,18 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - A corpus built by an older ir with a redaction of its own: `ir find` and `ir neighbors` no longer quote its files with the default redaction only; and the link graph kept in the cache is read again after a change of redaction
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
+
+## [0.1.161] - 2026-12-28
+
+- A corpus kept open reads its records once for lexical searches ([#288](https://github.com/i2mint/ir/pull/288))
+
+## [0.1.160] - 2026-12-28
+
+- The tests of find over its time budget end the threads they start ([#289](https://github.com/i2mint/ir/pull/289))
+
+## [0.1.159] - 2026-12-28
+
+- The synopsis policy of a corpus holds for every build of it ([#286](https://github.com/i2mint/ir/pull/286))
 
 ## [0.1.158] - 2026-12-28
 
