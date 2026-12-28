@@ -70,6 +70,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - One item whose path is no possible file name, or is in a folder that is closed, no longer stops `ir find`, `ir neighbors` and `ir related`
 - The link graph kept in the cache can be read by its owner only
 
+## [0.1.158] - 2026-12-28
+
+- A corpus is built when a build has left something, not when its folder is there ([#284](https://github.com/i2mint/ir/pull/284))
+
 ## [0.1.157] - 2026-12-28
 
 - A search tool returns as many results as asked for; federated auto floors are for BM25 scores ([#287](https://github.com/i2mint/ir/pull/287))
