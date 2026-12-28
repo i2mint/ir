@@ -1121,10 +1121,10 @@ def iter_extra_report_files(
     "*.txt"}`` to choose the files (default ``*.md``). A symlink pointing outside
     its root is skipped.
 
-    A root that is not there raises, or cannot be listed: a build would otherwise prune
-    its reports (a disk that is gone, a scheduled job without ``$PP``). One that cannot be
-    listed is no error when ``pattern`` names a folder in it, which may be open. With
-    ``missing_ok`` a root that is not there is warned about and skipped.
+    A root that is not there, or cannot be listed, raises: a build would otherwise prune
+    its reports (a disk that is gone, a scheduled job without ``$PP``). To index an open
+    folder of a closed one, give that folder as the root. With ``missing_ok`` a root that
+    is not there is warned about and skipped.
     """
     for entry in extra_roots or ():
         spec = entry if isinstance(entry, Mapping) else {"path": entry}
@@ -1138,14 +1138,12 @@ def iter_extra_report_files(
             warnings.warn(f"{problem}; skipped.", stacklevel=2)
             continue
         walk = folder.rglob if recursive else folder.glob
-        pattern = spec.get("pattern") or DFLT_REPORT_PATTERN
         real_folder = folder.resolve()
-        for path in sorted(walk(pattern)):
+        for path in sorted(walk(spec.get("pattern") or DFLT_REPORT_PATTERN)):
             if path.is_file() and path.resolve().is_relative_to(real_folder):
                 yield path, folder
         # (after the walk, which ends without an error when the folder goes away)
-        names_a_folder = len(Path(pattern).parts) > 1
-        if not missing_ok and not (names_a_folder and folder.is_dir()):
+        if not missing_ok:
             _check_can_be_listed(folder, "the extra report root")
 
 

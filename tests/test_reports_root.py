@@ -39,7 +39,7 @@ def test_a_scheduled_run_without_the_projects_folder_removes_nothing(projects):
 
     away = projects.rename(projects.with_name("away"))
     [run] = ir.maintain(all=True)
-    assert not run.ran and str(projects) in run.error
+    assert not run.ran and repr(str(projects)) in run.error
     assert _indexed() == ALL
     assert ir.search("papers", "kite", mode="lexical")
 
@@ -56,26 +56,29 @@ def test_a_first_build_without_the_projects_folder_fails_and_leaves_no_index(pro
     assert not registry.is_built("papers")
 
 
-@pytest.mark.parametrize("pattern", ["*.md", "sub/*.md"])
+@pytest.mark.parametrize(
+    "how", [{}, {"pattern": "sub/*.md"}, {"pattern": "sub/*.md", "recursive": False}]
+)
 @pytest.mark.parametrize("which", ["projects", "extra"])
 def test_a_root_that_goes_away_during_the_walk_fails_too(
-    projects, tmp_path, monkeypatch, which, pattern
+    projects, tmp_path, monkeypatch, which, how
 ):
     extra = tmp_path / "extra"
     extra.mkdir()
     leaving = {"projects": projects, "extra": extra}[which]
-    real = Path.glob if which == "projects" else Path.rglob
 
-    def walk(self, pattern, **kw):
-        if self == leaving and self.exists():
-            self.rename(self.with_name("gone"))
-        return real(self, pattern, **kw)
+    def leaves_first(walk):
+        def walk_after(self, pattern, **kw):
+            if self == leaving and self.exists():
+                self.rename(self.with_name("gone"))
+            return walk(self, pattern, **kw)
 
-    monkeypatch.setattr(Path, real.__name__, walk)
+        return walk_after
+
+    for walk in ("glob", "rglob"):
+        monkeypatch.setattr(Path, walk, leaves_first(getattr(Path, walk)))
     with pytest.raises(FileNotFoundError, match="cannot be listed"):
-        ir.CorpusSource.from_md_reports(
-            extra_roots=[{"path": str(extra), "pattern": pattern}]
-        )
+        ir.CorpusSource.from_md_reports(extra_roots=[{"path": str(extra), **how}])
 
 
 def test_without_the_projects_folder_nothing_is_walked(projects, monkeypatch):
@@ -150,18 +153,29 @@ def test_a_build_without_the_right_to_list_a_root_fails(
 @pytest.mark.skipif(
     not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root lists every folder"
 )
-def test_a_pattern_may_name_a_folder_in_a_root_that_cannot_be_listed(
-    projects, tmp_path
+@pytest.mark.parametrize("mode", [0o000, 0o311, 0o444])
+@pytest.mark.parametrize("pattern", ["*.md", "**/*.md", "*/*.md", "open/*.md"])
+@pytest.mark.parametrize("recursive", [True, False])
+def test_an_extra_root_that_cannot_be_read_is_refused_whatever_the_pattern(
+    projects, tmp_path, mode, pattern, recursive
 ):
-    (tmp_path / "extra" / "open").mkdir(parents=True)
-    (tmp_path / "extra" / "open" / "sails.txt").write_text("sails")
-    (tmp_path / "extra").chmod(0o311)
-    root = {"path": str(tmp_path / "extra"), "pattern": "open/*.txt"}
+    from ir.sources import iter_extra_report_files
+
+    extra = tmp_path / "extra"
+    (extra / "open").mkdir(parents=True)
+    (extra / "open" / "sails.md").write_text("sails")
+    root = {"path": str(extra), "pattern": pattern, "recursive": recursive}
+    extra.chmod(mode)
     try:
-        source = ir.CorpusSource.from_md_reports(extra_roots=[root])
-        assert any(name.endswith("sails.txt") for name in source.scope)
+        with pytest.raises(PermissionError, match="extra report root"):
+            ir.CorpusSource.from_md_reports(extra_roots=[root])
+        list(iter_extra_report_files([root], missing_ok=True))  # (coverage goes on)
+        inner = {"path": str(extra / "open"), "recursive": recursive}
+        if mode == 0o311:
+            source = ir.CorpusSource.from_md_reports(extra_roots=[inner])
+            assert any(name.endswith("sails.md") for name in source.scope)
     finally:
-        (tmp_path / "extra").chmod(0o755)
+        extra.chmod(0o755)
 
 
 def test_an_empty_projects_folder_is_a_corpus_without_reports(tmp_path):
