@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-28 08:25 UTC** from commit 9eb2b19 on branch master, for **ir 0.1.158** (from pyproject.toml).
+This documentation was built on **2026-12-28 08:34 UTC** from commit 5065f01 on branch master, for **ir 0.1.159** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 9eb2b19c201d07981c22cc5654ea54de7d795c45 |
+| Commit              | 5065f0122e3c9c03d105b019d0989484bd48f9a1 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52255895353                                                                   |
+| Run          | 52257343210                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 9eb2b19c201d07981c22cc5654ea54de7d795c45 (in the history of the built commit) |
+| Event commit | 5065f0122e3c9c03d105b019d0989484bd48f9a1 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.159, newer than the documented version (0.1.158).
+Latest release: 0.1.159, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 9eb2b19c201d07981c22cc5654ea54de7d795c45
+git checkout 5065f0122e3c9c03d105b019d0989484bd48f9a1
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

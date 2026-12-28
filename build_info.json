@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-28T08:25:28Z",
+  "built_at": "2026-12-28T08:34:31Z",
   "package": {
     "name": "ir",
-    "version": "0.1.158",
+    "version": "0.1.159",
     "display_name": "ir",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "9eb2b19c201d07981c22cc5654ea54de7d795c45",
-    "short_commit": "9eb2b19",
+    "commit": "5065f0122e3c9c03d105b019d0989484bd48f9a1",
+    "short_commit": "5065f01",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/ir",
-    "commit_url": "https://github.com/i2mint/ir/commit/9eb2b19c201d07981c22cc5654ea54de7d795c45",
+    "commit_url": "https://github.com/i2mint/ir/commit/5065f0122e3c9c03d105b019d0989484bd48f9a1",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/ir",
-    "sha": "9eb2b19c201d07981c22cc5654ea54de7d795c45",
+    "sha": "5065f0122e3c9c03d105b019d0989484bd48f9a1",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "52255895353",
-    "run_url": "https://github.com/i2mint/ir/actions/runs/52255895353",
+    "run_id": "52257343210",
+    "run_url": "https://github.com/i2mint/ir/actions/runs/52257343210",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.1.159",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 9eb2b19c201d07981c22cc5654ea54de7d795c45\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/ir && cd ir\ngit checkout 5065f0122e3c9c03d105b019d0989484bd48f9a1\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.158) is behind the latest release on PyPI (0.1.159): `pip install ir` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
