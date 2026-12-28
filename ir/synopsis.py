@@ -49,18 +49,20 @@ synthesizer*. The predicate's identity folds into ``strategy_id`` (``when_id``)
 like the synthesizer's, so changing it re-processes the corpus (``strategy_id`` is
 corpus-wide) and re-synthesizes every artifact the new gate selects.
 
-**Caveat — ``edge_extractor``.** Eager edge ingest (``build(edge_extractor=...)``)
-calls ``decompose`` for *every* artifact each build, and synthesis lives in
-``decompose``; so combining :func:`with_synopsis` with an ``edge_extractor``
-re-runs synthesis on every rebuild. The common path — synopsis routing with no
-``edge_extractor`` — stays fully incremental.
+**What is written stays, in a registered corpus.** There (:func:`ir.registry.source_for`)
+the synopsis that the same synthesizer wrote of the very text it would be given now is
+kept: not paid for again, nor dropped because the artifact is out of the window by now. A
+digest of that text is stored with it (:data:`WRITTEN_OF`). Refreshing links
+(``build(edge_extractor=...)``) synthesizes nothing for an unchanged artifact.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import warnings
 from collections.abc import Mapping, Sequence
+from datetime import date, datetime, timezone
 from typing import Any, Callable, Union
 
 from .base import Artifact, IndexPlan, Surface
@@ -99,6 +101,10 @@ TOPICAL_SYNOPSIS_PROMPT = (
     "for that domain finds it. Output only the synopsis, no preamble.\n\n"
     "Package:\n{text}"
 )
+
+
+#: The metadata key of a synopsis with the digest of the text it was written of.
+WRITTEN_OF = "synopsis_of"
 
 
 def _prompt_hash(prompt: str) -> str:
@@ -177,13 +183,16 @@ def make_llm_synthesizer(
             )
         return cache["fn"]
 
-    def synthesize(artifact: Artifact) -> str:
+    def text_for(artifact: Artifact) -> str:
+        """The text of ``artifact`` that the LLM is given."""
         raw = artifact.raw
         if fields is not None and isinstance(raw, Mapping):
             parts = (str(raw.get(f) or "").strip() for f in fields)
-            text = "\n\n".join(p for p in parts if p)
-        else:
-            text = text_of(raw, text_key).strip()
+            return "\n\n".join(p for p in parts if p)
+        return text_of(raw, text_key).strip()
+
+    def synthesize(artifact: Artifact) -> str:
+        text = text_for(artifact)
         if not text:
             return ""
         try:
@@ -196,6 +205,7 @@ def make_llm_synthesizer(
     if fields is not None:
         default_id += ":" + ",".join(fields)
     synthesize.synthesizer_id = synthesizer_id or default_id
+    synthesize.text_for = text_for
     return synthesize
 
 
@@ -227,6 +237,51 @@ def make_thin_description_predicate(
 
 #: Ready-made gate: synthesize only for packages with an empty / short description.
 thin_description_predicate = make_thin_description_predicate()
+
+
+#: The fields that say when an artifact was made, the first that can be read counting.
+TIME_KEYS = ("timestamp", "time", "created_at")
+
+
+def make_recent_predicate(
+    window_days: float, *, time_keys: Sequence[str] = TIME_KEYS
+) -> Predicate:
+    """A :data:`Predicate` true when the artifact is at most ``window_days`` old.
+
+    Its time is the first of ``time_keys`` that holds an ISO 8601 text (or a ``date``), in
+    its metadata or in a mapping ``raw``; one without a time counts as recent. The
+    ``when_id`` stamp holds the window and not the date, so nothing is judged again
+    because a day has passed.
+
+    >>> recent = make_recent_predicate(30)
+    >>> recent(Artifact("a", {"timestamp": "2001-01-01T00:00:00Z"})), recent(Artifact("b", "x"))
+    (False, True)
+    >>> recent.when_id
+    'recent:30d'
+    """
+
+    def as_time(said: Any) -> datetime | None:
+        text = said.isoformat() if isinstance(said, date) else said
+        # (a number is no ISO text, though one can be read as a year and a day)
+        if not isinstance(text, str) or text[4:5] != "-":
+            return None
+        try:
+            time = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return time if time.tzinfo else time.replace(tzinfo=timezone.utc)
+
+    def recent(artifact: Artifact) -> bool:
+        raw = artifact.raw if isinstance(artifact.raw, Mapping) else {}
+        said = (artifact.metadata.get(k) or raw.get(k) for k in time_keys)
+        time = next(filter(None, map(as_time, said)), None)
+        if time is None:
+            return True
+        age = datetime.now(timezone.utc) - time
+        return age.total_seconds() <= window_days * 24 * 3600
+
+    recent.when_id = f"recent:{window_days:g}d"
+    return recent
 
 
 def _default_synthesizer(strategy: IndexingStrategy) -> Synthesizer:
@@ -338,9 +393,22 @@ class _SynopsisStrategy:
         )
         return "custom"
 
-    def decompose(self, artifact_id, raw, metadata=None) -> IndexPlan:
+    def decompose(
+        self,
+        artifact_id,
+        raw,
+        metadata=None,
+        *,
+        written: Callable[[str], str] = lambda digest: "",
+    ) -> IndexPlan:
+        """The inner plan and a synopsis: a new one, or the one already ``written`` of the
+        text with this digest (as it was stored; ``""`` for none)."""
         plan = self.strategy.decompose(artifact_id, raw, metadata)
         artifact = Artifact(id=artifact_id, raw=raw, metadata=dict(metadata or {}))
+        digest = self._digest_of_text(artifact)
+        kept = written(digest) if digest else ""
+        if kept:
+            return self._with_surface(plan, artifact_id, kept, digest)
         if self.when is not None and not self.when(artifact):
             return plan  # gated out: no synthesis call, no synopsis surface
         text = self.synthesize(artifact)
@@ -353,16 +421,46 @@ class _SynopsisStrategy:
             normalize = strategy_normalizer(self.strategy)
             if normalize is not None:
                 text = _resolve_normalizer(normalize)(text).strip()
-        if text:
-            synopsis = Surface(
-                artifact_id,
-                self.synopsis_kind,
-                text,
-                granularity="document",
-                metadata={"synthesizer_id": self.synthesizer_id},
-            )
-            plan.surfaces = [synopsis, *plan.surfaces]
+        return self._with_surface(plan, artifact_id, text, digest) if text else plan
+
+    def _digest_of_text(self, artifact: Artifact) -> str:
+        """A digest of the text the synthesizer reads, and of how its answer is folded.
+
+        ``""`` when there is no text, or it is not known (a synthesizer of one's own).
+        """
+        text_for = getattr(self.synthesize, "text_for", None)
+        text = text_for(artifact) if text_for else ""
+        if not text:
+            return ""
+        from .strategy import normalizing_strategy
+
+        folding = normalizing_strategy(self.strategy)
+        folds = getattr(folding, "normalize", None)
+        if not isinstance(folds, str):  # (a callable goes by the id it was given)
+            folds = getattr(folding, "normalize_id", None)
+        read = json.dumps([text, folds], default=repr)
+        return hashlib.sha256(read.encode("utf-8")).hexdigest()[:16]
+
+    def _with_surface(
+        self, plan: IndexPlan, artifact_id: str, text: str, digest: str
+    ) -> IndexPlan:
+        by = {"synthesizer_id": self.synthesizer_id}
+        synopsis = Surface(
+            artifact_id,
+            self.synopsis_kind,
+            text,
+            granularity="document",
+            metadata={**by, WRITTEN_OF: digest} if digest else by,
+        )
+        plan.surfaces = [synopsis, *plan.surfaces]
         return plan
+
+
+def without_synopsis(strategy: Any) -> Any:
+    """``strategy`` without what :func:`with_synopsis` adds: it calls no synthesizer."""
+    while isinstance(strategy, _SynopsisStrategy):
+        strategy = strategy.strategy
+    return strategy
 
 
 def with_synopsis(
