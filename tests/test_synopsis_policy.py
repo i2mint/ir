@@ -95,18 +95,98 @@ def test_a_build_by_hand_keeps_the_synopses(asked):
     assert _with_synopsis() == {"kite"} and len(asked) == 1  # nothing was redone
 
 
-def test_a_synopsis_stays_as_the_days_pass(asked, monkeypatch):
-    _sessions()
-    ir.maintain("talks")
-
+def _later(monkeypatch, days):
     class Later(datetime):
         @classmethod
         def now(cls, tz=None):
-            return datetime.now(tz) + timedelta(days=100)
+            return datetime.now(tz) + timedelta(days=days)
 
     monkeypatch.setattr("ir.synopsis.datetime", Later)
+
+
+def test_a_synopsis_stays_as_the_days_pass(asked, monkeypatch):
+    _sessions()
+    ir.maintain("talks")
+    _later(monkeypatch, 100)
     ir.maintain("talks")
     assert _with_synopsis() == {"kite"} and len(asked) == 1
+
+
+@pytest.mark.parametrize("window", [1, 60])
+def test_what_is_written_stays_when_the_window_changes(asked, window):
+    _sessions()
+    ir.maintain("talks")
+    asked.clear()
+    _sessions(window_days=window)
+    ir.maintain("talks")
+    assert _with_synopsis() == ({"kite"} if window == 1 else {"kite", "glider"})
+    assert len(asked) == (0 if window == 1 else 1)  # only what had none
+
+
+def test_what_was_written_without_a_window_stays(asked, monkeypatch):
+    """As an earlier version wrote them: of everything, whatever the window said."""
+    _sessions()
+    whole = ir.with_synopsis(
+        registry.source_from_entry("talks", registry.get("talks")).indexing_strategy
+    )
+    with monkeypatch.context() as before:
+        before.setattr("ir.policy.with_policy_synopsis", lambda *_: whole)
+        ir.build_corpus("talks")
+    assert _with_synopsis() == {"kite", "glider", "balloon"}
+    asked.clear()
+    for _ in range(2):
+        ir.maintain("talks")
+        assert _with_synopsis() == {"kite", "glider", "balloon"} and not asked
+
+
+def test_another_embedder_or_synthesizer(asked, monkeypatch):
+    _sessions()
+    ir.maintain("talks")
+    _later(monkeypatch, 100)
+    asked.clear()
+
+    def embedder(texts, **kw):
+        import numpy as np
+
+        return np.ones((len(texts), 4), dtype="float32")
+
+    ir.build_corpus("talks", embedder=embedder)
+    assert _with_synopsis() == {"kite"} and not asked  # the text is the same
+    monkeypatch.setattr("ir.synopsis.SYNOPSIS_PROMPT", "Say it otherwise: {text}")
+    monkeypatch.setitem(
+        ir.synopsis.make_llm_synthesizer.__kwdefaults__, "prompt", "Otherwise: {text}"
+    )
+    ir.build_corpus("talks", embedder=embedder)
+    assert _with_synopsis() == set()  # (too old for the new one to be written)
+
+
+def test_a_text_that_changed_has_no_synopsis_of_the_old_one(asked, monkeypatch):
+    _sessions()
+    ir.maintain("talks")
+    _later(monkeypatch, 100)
+    changed = [{**t, "user_prompt": "another question"} for t in turns()]
+    monkeypatch.setattr(sys.modules[__name__], "turns", lambda: changed)
+    ir.maintain("talks")
+    assert _with_synopsis() == set()
+
+
+def test_refreshing_links_asks_the_llm_for_nothing(asked):
+    _sessions()
+    for to in ("a", "b"):
+        ir.build_corpus("talks", edge_extractor=lambda _id, _fields, to=to: {"r": [to]})
+        assert CorpusStore.local("talks").get_links("kite") == {"r": [to]}
+    assert _with_synopsis() == {"kite"} and len(asked) == 1
+
+
+def test_an_offline_eval_of_a_registered_corpus_calls_no_llm(asked):
+    from ir.eval import DiscoveryCase, distractor_curve_from_cases
+
+    _sessions()
+    case = DiscoveryCase(query="fly kite", gold=("kite",))
+    curve = distractor_curve_from_cases(
+        registry.source_for("talks"), [case], sizes=(1, 2), trials=2
+    )
+    assert curve and not asked
 
 
 def test_a_kind_without_a_time_is_synthesized_whole_under_the_same_id(asked, tmp_path):
@@ -129,6 +209,13 @@ def test_a_kind_without_a_time_is_synthesized_whole_under_the_same_id(asked, tmp
     assert _strategy_id(strategy) == _strategy_id(ir.with_synopsis(strategy.strategy))
 
 
+@pytest.mark.parametrize("kind", ["sessions", "records", "issues"])
+def test_the_kinds_whose_artifacts_have_a_time_get_the_window(kind):
+    policy = {"synopsis": {"enabled": True, "window_days": 7}}
+    entry = {"kind": kind, "maintenance": policy}
+    assert with_policy_synopsis(ir.WholeText(), entry).when_id == "recent:7d"
+
+
 def test_without_a_policy_the_strategy_is_the_one_given(asked):
     strategy = ir.WholeText()
     assert with_policy_synopsis(strategy, {"kind": "sessions"}) is strategy
@@ -144,6 +231,10 @@ def test_without_a_policy_the_strategy_is_the_one_given(asked):
         ({"timestamp": "", "time": "2001-01-01T10:00:00Z"}, False),
         ({"timestamp": "yesterday"}, True),
         ({}, True),
+        ({"timestamp": 1798123112345}, True),  # a number is no ISO text
+        ({"time": "20010101"}, True),
+        ({"time": datetime(2001, 1, 1)}, False),
+        ({"time": "0001-01-01T00:00:00+14:00"}, False),
     ],
 )
 def test_what_counts_as_recent(time, is_recent):
@@ -153,3 +244,9 @@ def test_what_counts_as_recent(time, is_recent):
     recent = make_recent_predicate(30)
     assert recent(Artifact("a", {"text": "x", **time})) is is_recent
     assert recent(Artifact("a", "x", metadata=time)) is is_recent
+
+
+def test_a_window_longer_than_the_calendar(asked):
+    _sessions(window_days=9_999_999)
+    ir.maintain("talks")
+    assert _with_synopsis() == {"kite", "glider", "balloon"}

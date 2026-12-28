@@ -16,7 +16,8 @@ The three policy axes:
   near-no-op when nothing changed, so it is always safe to run), ``"interval"``
   (only when older than ``every_hours``), or ``"manual"`` (never automatic).
 - **synopsis** — *whether/when* to attach LLM synopses (the expensive,
-  off-by-default work): only the ``recent`` slice, only during ``downtime_hours``.
+  off-by-default work): only the ``recent`` slice, and by ``ir maintain`` only during
+  ``downtime_hours`` (``ir build`` writes the missing ones whenever it is run).
   Synopsis is realized as a strategy wrapper (:func:`ir.with_synopsis`), so it is
   incremental — only new/changed artifacts are synthesized.
 - **storage** — the persistence backend. Today only ``"local"`` (the file store);
