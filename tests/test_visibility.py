@@ -224,7 +224,7 @@ def test_labelling_a_preset_starts_no_background_work(world):
     from ir.cli import visibility
 
     assert "sessions" not in visibility()
-    (world / "data" / "corpora" / "sessions").mkdir()
+    ir.store.CorpusStore.local("sessions").set_config({"name": "sessions"})
     assert "owner   sessions" in visibility()
     ir.registry.set_visibility("sessions", "owner")
     entry = ir.registry.get("sessions")

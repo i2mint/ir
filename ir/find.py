@@ -230,11 +230,10 @@ def open_built_corpus(name: str) -> Any | None:
     :func:`find` reports it as such.
     """
     from . import registry
-    from .config import data_dir, safe_name
 
     if registry.get(name) is None and name not in registry.PRESETS:
         return None
-    if not (data_dir() / "corpora" / safe_name(name)).is_dir():
+    if not registry.is_built(name):
         return None
     from .index import open_corpus_reused
 

@@ -33,7 +33,7 @@ import numpy as np
 
 from . import word_index
 from .base import Record, ledger_key
-from .config import data_dir, safe_name
+from .config import corpus_path
 from .embed import make_embedder, make_embedder_for_id
 from .lexical_fts5 import apply_changes as apply_lexical_changes
 from .lexical_fts5 import drop_index as drop_lexical_index
@@ -377,7 +377,7 @@ def build_registered(
 
     in_its_folder = store is None or (
         store.index_dir is not None
-        and store.index_dir.resolve() == _folder_of(name).resolve()
+        and store.index_dir.resolve() == corpus_path(name).resolve()
     )
     # A corpus without a folder is read first: a source that fails must not leave one,
     # which would pass for an index.
@@ -395,10 +395,6 @@ def build_registered(
             )
             source = prepare(registry.source_for(name, withdraw=taken_back))
         return _build(source, store=store, is_alone=is_alone, **options)
-
-
-def _folder_of(name: str) -> Path:
-    return data_dir() / "corpora" / safe_name(name)
 
 
 def withdraw(name: str) -> None:

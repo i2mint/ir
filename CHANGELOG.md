@@ -48,6 +48,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ### Fixed
 
+- A corpus counts as built when a build has left something in its folder, not when the folder is there, and opening a corpus no longer makes one: after `ir ls`, a corpus that was never built can be given its visibility, and a preset is not listed as built
 - Two builds of one corpus at once end on what was read last: `ir build`, `ir maintain` and `build_corpus` (through the new `ir.build_registered`) read the source once no other build runs, so an older text, or a repository since turned private, does not come back ([#266](https://github.com/i2mint/ir/issues/266))
 - An issue that two corpora hold is one result of `ir find`, and one item on a page of links ([#266](https://github.com/i2mint/ir/issues/266))
 - Registering a corpus again keeps its visibility when what it reads is the same, even if its search defaults change ([#266](https://github.com/i2mint/ir/issues/266))

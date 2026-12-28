@@ -33,7 +33,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from .config import data_dir, registry_path, safe_name
+from .config import corpus_path, registry_path
 from .sources import CorpusSource
 from .visibility import DFLT_VISIBILITY, validate_audience
 
@@ -185,8 +185,10 @@ def built_presets() -> list[str]:
 
 
 def is_built(name: str) -> bool:
-    """Whether ``name`` has a folder, which its first build makes."""
-    return (data_dir() / "corpora" / safe_name(name)).is_dir()
+    """Whether a build of ``name`` has left an index here (:func:`ir.store.holds_an_index`)."""
+    from .store import holds_an_index
+
+    return holds_an_index(corpus_path(name))
 
 
 #: The parameters that name one file or folder.
