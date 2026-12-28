@@ -808,15 +808,15 @@ def _build(
                 store.set_ledger_entry(key, {**prev, "redact_id": redact_id})
         # A surface was missing: look whether it can be had now. (What stays redacted while
         # this build does not redact cannot be compared, so it waits.)
-        before = prev.get("incomplete") if unchanged else None
-        if before and not compare:
+        last_try = prev.get("incomplete") if unchanged else None
+        if last_try and not compare:
             if not redact and prev.get("redact_id") is not None:
                 incomplete[artifact_id] = "waits for a build that redacts"
-            elif _is_due(before):
+            elif _is_due(last_try):
                 compare = True
             else:
                 incomplete[artifact_id] = (
-                    f"failed {before['tries']} times, the last one less than a day ago"
+                    f"failed {last_try['tries']} times, the last one less than a day ago"
                 )
         # Unchanged + no edges to refresh → nothing to do for this artifact.
         if unchanged and not compare and edge_extractor is None:
@@ -837,7 +837,7 @@ def _build(
         plan = strategy.decompose(artifact_id, raw, meta_extra, **known)
         if plan.incomplete:
             incomplete[artifact_id] = plan.incomplete
-            tries = before["tries"] + 1 if before else 1
+            tries = last_try["tries"] + 1 if last_try else 1
             tried[artifact_id] = {"tries": tries, "at": time.time()}
         # Once, before both the records and the edge extractor see them.
         fields = plan.filter_fields
