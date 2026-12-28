@@ -924,7 +924,7 @@ def search(
                     rrf_k=rrf_k,
                     alpha=alpha,
                     bm25_sat_k=bm25_sat_k,
-                    fetch_k=fetch,
+                    fetch_k=fetch_k,
                     bm25=bm25,
                     surface_weights=weights,
                     doc_filter=doc_filter,

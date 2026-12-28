@@ -94,3 +94,31 @@ def test_fewer_results_are_the_first_of_more(scopes, formulate, mode):
     assert twelve[0] == "kite-reel" and len(twelve) == 12
     for k in (1, 3, 5, 8):
         assert ids(k) == twelve[:k]
+
+
+def test_each_query_reads_as_deep_as_surface_weights_need():
+    """A weighted surface counts from further down than what is returned."""
+    from ir.base import IndexPlan, Surface
+
+    class ByKind:
+        def decompose(self, artifact_id, raw, metadata=None):
+            surface = Surface(artifact_id, raw["kind"], raw["text"])
+            return IndexPlan(surfaces=[surface])
+
+    strong = {"kind": "readme", "text": "kite string kite string"}
+    docs = {f"readme-{i:03}": strong for i in range(150)}
+    docs["target"] = {"kind": "deps", "text": "kite and other words that say less"}
+    corpus = ir.build(
+        ir.CorpusSource.from_mapping(docs, name="weighted", strategy=ByKind()),
+        store=CorpusStore.memory(),
+        embedder="light",
+    )
+    hits = ir.search(
+        corpus,
+        "kite string",
+        mode="lexical",
+        k=3,
+        surface_weights={"deps": 50.0},
+        formulate=lambda q: [q, "string kite"],
+    )
+    assert hits[0].artifact_id == "target"
