@@ -185,6 +185,9 @@ each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
 named, not waited on. `--audience relay` (or `public`) leaves out every corpus not
 open to those who will see the result (see `ir visibility`). Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
+`(weak)` marks a result found only in corpora whose best match is under their
+calibrated floor (`ir calibrate-min-score`); all weak: perhaps nothing fits. The
+corpora that could not be judged are named (`--json`: `all_weak`, `strength`).
 A failed search exits 1, after printing its result (with `--json`, as JSON).
 
 ### ir.cli.improve(`*`, since='7d', apply=False, mode=None, desk=False, json=False)

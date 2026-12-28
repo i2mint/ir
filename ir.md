@@ -1,4 +1,4 @@
-> built 2026-12-28 09:50 UTC from 4cefe36 (master) · ir 0.1.161. Details: build_info.json
+> built 2026-12-28 10:13 UTC from f4d9049 (master) · ir 0.1.162. Details: build_info.json
 
 # index.html.md
 
@@ -382,7 +382,8 @@ ir eval find shipped                                   # MRR / recall@k on a fin
 - **Never shows what must not be indexed**: hits whose local path matches `~/.config/ir/exclude` are dropped at find time, even from an index built before the pattern was added.
 - **Searches only what an audience may see, when told who it is**: `ir find --audience relay` (an assistant that may pass on what it finds) or `public` leaves out every corpus not open to that audience. Label a corpus with `ir visibility NAME relay`, or a scope with `visibility = "relay"` in `scopes.toml`; the strictest label holds, and an unlabelled or unregistered corpus is its owner’s, as is one with a label of its own that was registered with another definition since. The result says how many corpora were left out, not which. Without `--audience` everything is searched, as before. The label is per corpus, not per item. `ir related` and `ir neighbors` take `--audience` too and leave out the same corpora; `ir search` and `ir discover`, which name their corpus, refuse one that is not open. What they show then comes from the index, never from a file as it is now, and links are followed only between things in open corpora; `ir ls`, `ir info` and `ir audit` name every corpus and are for you alone.
 - **One result per thing**: a package hit and its GitHub repository’s hit (same local path, or the package checkout’s git `origin`) merge into one result carrying both ids, the link and the local path.
-- **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency; and, when it was asked for an audience, that audience and the corpora withheld from it. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss. A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
+- **Weak matches are marked, not hidden**: when the best score of a corpus is under the floor calibrated for it (`ir calibrate-min-score NAME CASES --mode MODE --persist`, in the mode its scope is searched in), its results say `(weak)`, and when all are, the first line says that perhaps nothing fits (`--json`: `all_weak`, and `strength` per corpus). Calibrate on queries like those that are asked: a floor learned from whole questions calls the answer to a one-word query weak. Ranks that are fused (the default of `hybrid`) separate good from bad poorly; a floor made with `--fusion blend` is used when `blend` is the corpus’s search default. A corpus is named as not judged when it has no floor for that mode or one that separates nothing, and when its scores are not those of a plain search: it answers from its word index, the query was widened with synonyms, or an audience restricts a word search.
+- **Query log**: one JSON line per `find` (and per `discover --log`) in `<data dir>/querylog.jsonl` (`$IR_QUERY_LOG`; a private file in a private folder, never pruned by ir): query id, time, caller, session, query, scopes, corpora, hits (with merged ids), outcome (`hits`, `abstained`, `zero`, `timeout`, `error`), each source’s retrieved count and top score, skipped scopes, latency; and, when it was asked for an audience, that audience and the corpora withheld from it. `find` shows its top k whenever anything was retrieved, so a weak top score, not the outcome, is what marks a probable miss (the log says `weak` where the corpus has a floor). A log that cannot be written warns and never costs the search. `ir feedback` appends the explicit signal; `ir misses` reports failed searches, reformulation chains (one caller asking again within `--window`, after a miss or with a shared word) and feedback. ir records and reports; deciding what to change (a synonym, an eval case, an index gap) is the job of whatever consumes the report.
 - **Case file**: JSON lines of `{"query", "gold": [targets], "scope"?}`, where a target is an id or a list of aliases of one thing (`["i2mint/dol", "dol"]`); `ir eval find shipped` runs ir’s public examples, `ir eval find local` an install’s own (`<data dir>/find_cases.jsonl`). Cases with no gold, or whose scopes are not built here, are listed but not scored.
 - **The improvement loop**: `ir improve` turns logged misses into fixes and measures each one. It replays every miss of the last `--since` with `find` and sorts it:
   - `fixed`: the wanted item now ranks first;
@@ -2810,8 +2811,9 @@ single function serves any corpus.
   * **corpus** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – a registered corpus **name** (str), a list of names (federated
     search), or a built [`ir.Corpus`](_autosummary/ir.html.md#ir.Corpus).
   * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results. Fewer come back when the others score much less
-    than the best one. In `"hybrid"` mode, whose scores come from ranks, that
-    leaves about seven of each corpus however well the rest match.
+    than the best one. Where scores come from ranks (`"hybrid"` mode,
+    and several corpora in any mode), that leaves about seven of each corpus
+    however well the rest match.
   * **mode** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"dense"` | `"lexical"` | `"hybrid"`.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
@@ -3440,6 +3442,9 @@ each scope’s own mode, else hybrid). `--budget 10` is how many seconds to wait
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
 named, not waited on. `--audience relay` (or `public`) leaves out every corpus not
 open to those who will see the result (see `ir visibility`). Hits under `~/.config/ir/exclude` are never shown. Report a miss with `ir feedback QUERY_ID`.
+`(weak)` marks a result found only in corpora whose best match is under their
+calibrated floor (`ir calibrate-min-score`); all weak: perhaps nothing fits. The
+corpora that could not be judged are named (`--json`: `all_weak`, `strength`).
 A failed search exits 1, after printing its result (with `--json`, as JSON).
 
 ### ir.cli.improve(`*`, since='7d', apply=False, mode=None, desk=False, json=False)
@@ -5785,7 +5790,7 @@ MRR and recall@k of `find` over the scored cases, with each case’s first rank.
 A case is *unscored* when it has no gold, or when none of its corpora is built here:
 the metrics measure retrieval, not what this machine happens to have built.
 
-### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None, parts=())
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None, parts=(), weak=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -5796,13 +5801,22 @@ best first (a package name and its `owner/repo`); `kind` the scope(s) it came
 from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
 this machine, when known. `parts` are the `(source, id)` pairs merged into this
 result. `state` and `time` come from the corpus metadata of
-the same names, for corpora that record them.
+the same names, for corpora that record them. `weak`: each corpus it was found in
+has a calibrated floor and matched the query under it (`FindResult.strength`).
 
-### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
+### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list(), strength=dict(), all_weak=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`find()`](_autosummary/ir.find.html.md#ir.find.find) returns; `str()` is the human rendering, `to_dict()` JSON.
+
+`strength` says, for each corpus where something was found, whether its best match is
+good enough: `{corpus: {"weak": bool or None, "top_score": float or None, "floor":
+float or None}}`. `weak` is `None` when there is no telling, which is not the same
+as good: the corpus has no floor for its scores ([`ir.eval.calibrate_min_score()`](_autosummary/ir.eval.html.md#ir.eval.calibrate_min_score)),
+or they are not those of a plain search. `all_weak`: only weak matches were found,
+counting those that `k` left no room for. Never so when a corpus could not be opened,
+or its search failed or ran out of time: the good match may be there.
 
 ### ir.find.LINK_KEYS *= ('url', 'html_url', 'link')*
 
@@ -5916,6 +5930,10 @@ nobody labelled is the owner’s). `None` leaves out none. For an audience other
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.
+
+Nothing is left out for being a weak match, it is marked: a result is `weak`, and
+`strength` says of which corpora, when the best score is under the floor calibrated
+for that corpus and mode. A corpus that cannot be judged is named.
 
 `fetch_factor` times `k` candidates are read of each corpus, and at least
 [`MIN_FETCH`](_autosummary/ir.find.html.md#ir.find.MIN_FETCH).
@@ -12617,8 +12635,9 @@ single function serves any corpus.
   * **corpus** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – a registered corpus **name** (str), a list of names (federated
     search), or a built [`ir.Corpus`](_autosummary/ir.html.md#ir.Corpus).
   * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results. Fewer come back when the others score much less
-    than the best one. In `"hybrid"` mode, whose scores come from ranks, that
-    leaves about seven of each corpus however well the rest match.
+    than the best one. Where scores come from ranks (`"hybrid"` mode,
+    and several corpora in any mode), that leaves about seven of each corpus
+    however well the rest match.
   * **mode** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"dense"` | `"lexical"` | `"hybrid"`.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by
@@ -13021,18 +13040,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 09:50 UTC** from commit 4cefe36 on branch master, for **ir 0.1.161** (from pyproject.toml).
+This documentation was built on **2026-12-28 10:13 UTC** from commit f4d9049 on branch master, for **ir 0.1.162** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.161) is behind the latest release on PyPI (0.1.162): `pip install ir` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4cefe362dda76e110b6f310ef14aa757ba0cee44 |
+| Commit              | f4d9049a8d1b5e4e6596ca33711017edc6fc461e |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -13043,9 +13060,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52269425055                                                                   |
+| Run          | 52272989624                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 4cefe362dda76e110b6f310ef14aa757ba0cee44 (in the history of the built commit) |
+| Event commit | f4d9049a8d1b5e4e6596ca33711017edc6fc461e (in the history of the built commit) |
 
 ## Tools
 
@@ -13070,13 +13087,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.162, newer than the documented version (0.1.161).
+Latest release: 0.1.162, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout 4cefe362dda76e110b6f310ef14aa757ba0cee44
+git checkout f4d9049a8d1b5e4e6596ca33711017edc6fc461e
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

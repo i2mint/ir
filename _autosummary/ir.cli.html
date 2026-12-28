@@ -395,6 +395,9 @@ each scope’s own mode, else hybrid). <code class="docutils literal notranslate
 for each scope (default: the scope’s, else 30; 0: no limit); a scope over budget is
 named, not waited on. <code class="docutils literal notranslate"><span class="pre">--audience</span> <span class="pre">relay</span></code> (or <code class="docutils literal notranslate"><span class="pre">public</span></code>) leaves out every corpus not
 open to those who will see the result (see <code class="code docutils literal notranslate"><span class="pre">ir</span> <span class="pre">visibility</span></code>). Hits under <code class="docutils literal notranslate"><span class="pre">~/.config/ir/exclude</span></code> are never shown. Report a miss with <code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">feedback</span> <span class="pre">QUERY_ID</span></code>.
+<code class="docutils literal notranslate"><span class="pre">(weak)</span></code> marks a result found only in corpora whose best match is under their
+calibrated floor (<code class="docutils literal notranslate"><span class="pre">ir</span> <span class="pre">calibrate-min-score</span></code>); all weak: perhaps nothing fits. The
+corpora that could not be judged are named (<code class="docutils literal notranslate"><span class="pre">--json</span></code>: <code class="docutils literal notranslate"><span class="pre">all_weak</span></code>, <code class="docutils literal notranslate"><span class="pre">strength</span></code>).
 A failed search exits 1, after printing its result (with <code class="docutils literal notranslate"><span class="pre">--json</span></code>, as JSON).</p>
 </dd></dl>
 <dl class="py function">
@@ -656,7 +659,7 @@ and goes back to indexing in memory. See <a class="reference internal" href="ir.
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=78f4e1ef"></script>
+<script src="../_static/documentation_options.js?v=4f0c6b85"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

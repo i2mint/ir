@@ -54,8 +54,9 @@ single function serves any corpus.
   * **corpus** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – a registered corpus **name** (str), a list of names (federated
     search), or a built [`ir.Corpus`](ir.html.md#ir.Corpus).
   * **k** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – maximum number of results. Fewer come back when the others score much less
-    than the best one. In `"hybrid"` mode, whose scores come from ranks, that
-    leaves about seven of each corpus however well the rest match.
+    than the best one. Where scores come from ranks (`"hybrid"` mode,
+    and several corpora in any mode), that leaves about seven of each corpus
+    however well the rest match.
   * **mode** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"dense"` | `"lexical"` | `"hybrid"`.
   * **filter** ([`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – optional `vd` Mongo-style metadata filter (hard pre-filter).
   * **rerank** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – optional second-stage reranker (e.g. `"cross-encoder"`); off by

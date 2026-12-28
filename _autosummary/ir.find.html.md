@@ -123,7 +123,7 @@ MRR and recall@k of `find` over the scored cases, with each case’s first rank.
 A case is *unscored* when it has no gold, or when none of its corpora is built here:
 the metrics measure retrieval, not what this machine happens to have built.
 
-### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None, parts=())
+### *class* ir.find.FindHit(id, kind, title, description='', link=None, local_path=None, score=0.0, source=None, ids=(), sources=(), state=None, time=None, parts=(), weak=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -134,13 +134,22 @@ best first (a package name and its `owner/repo`); `kind` the scope(s) it came
 from (`"packages+repos"`); `link` a web URL and `local_path` where it is on
 this machine, when known. `parts` are the `(source, id)` pairs merged into this
 result. `state` and `time` come from the corpus metadata of
-the same names, for corpora that record them.
+the same names, for corpora that record them. `weak`: each corpus it was found in
+has a calibrated floor and matched the query under it (`FindResult.strength`).
 
-### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list())
+### *class* ir.find.FindResult(query, query_id, hits, outcome, scopes, corpora, skipped_scopes=list(), skipped_corpora=list(), mode='hybrid', latency_ms=0.0, note='', error=None, timed_out=list(), strength=dict(), all_weak=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`find()`](#ir.find.find) returns; `str()` is the human rendering, `to_dict()` JSON.
+
+`strength` says, for each corpus where something was found, whether its best match is
+good enough: `{corpus: {"weak": bool or None, "top_score": float or None, "floor":
+float or None}}`. `weak` is `None` when there is no telling, which is not the same
+as good: the corpus has no floor for its scores ([`ir.eval.calibrate_min_score()`](ir.eval.html.md#ir.eval.calibrate_min_score)),
+or they are not those of a plain search. `all_weak`: only weak matches were found,
+counting those that `k` left no room for. Never so when a corpus could not be opened,
+or its search failed or ran out of time: the good match may be there.
 
 ### ir.find.LINK_KEYS *= ('url', 'html_url', 'link')*
 
@@ -254,6 +263,10 @@ nobody labelled is the owner’s). `None` leaves out none. For an audience other
 the owner the result says how many corpora were left out, not which, and gives no
 detail of a failure or of the query variants; the log has them. It still names the
 scopes it searched and gives the local paths of its hits.
+
+Nothing is left out for being a weak match, it is marked: a result is `weak`, and
+`strength` says of which corpora, when the best score is under the floor calibrated
+for that corpus and mode. A corpus that cannot be judged is named.
 
 `fetch_factor` times `k` candidates are read of each corpus, and at least
 [`MIN_FETCH`](#ir.find.MIN_FETCH).

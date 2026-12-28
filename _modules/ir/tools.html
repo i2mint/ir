@@ -263,101 +263,102 @@
 </span><span id="line-51"><span class="sd">        corpus: a registered corpus **name** (str), a list of names (federated</span>
 </span><span id="line-52"><span class="sd">            search), or a built :class:`ir.Corpus`.</span>
 </span><span id="line-53"><span class="sd">        k: maximum number of results. Fewer come back when the others score much less</span>
-</span><span id="line-54"><span class="sd">            than the best one. In ``"hybrid"`` mode, whose scores come from ranks, that</span>
-</span><span id="line-55"><span class="sd">            leaves about seven of each corpus however well the rest match.</span>
-</span><span id="line-56"><span class="sd">        mode: ``"dense"`` | ``"lexical"`` | ``"hybrid"``.</span>
-</span><span id="line-57"><span class="sd">        filter: optional ``vd`` Mongo-style metadata filter (hard pre-filter).</span>
-</span><span id="line-58"><span class="sd">        rerank: optional second-stage reranker (e.g. ``"cross-encoder"``); off by</span>
-</span><span id="line-59"><span class="sd">            default. ``rerank_text`` picks the text it reads.</span>
-</span><span id="line-60"><span class="sd">        audience: who will see the result, ``"relay"`` or ``"public"``: a corpus not open</span>
-</span><span id="line-61"><span class="sd">            to them is refused (:mod:`ir.visibility`). The caller of a tool can leave it</span>
-</span><span id="line-62"><span class="sd">            out: to hold a connector to one audience, bind it with :func:`make_search`.</span>
-</span><span id="line-63"><span class="sd">    """</span>
-</span><span id="line-64">    <span class="k">return</span> <span class="n">discover</span><span class="p">(</span>
-</span><span id="line-65">        <span class="n">corpus</span><span class="p">,</span>
-</span><span id="line-66">        <span class="n">query</span><span class="p">,</span>
-</span><span id="line-67">        <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
-</span><span id="line-68">        <span class="n">max_k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
-</span><span id="line-69">        <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
-</span><span id="line-70">        <span class="nb">filter</span><span class="o">=</span><span class="nb">filter</span><span class="p">,</span>
-</span><span id="line-71">        <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
-</span><span id="line-72">        <span class="o">**</span><span class="n">_rerank_kw</span><span class="p">(</span><span class="n">rerank</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">),</span>
-</span><span id="line-73">    <span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span></div>
+</span><span id="line-54"><span class="sd">            than the best one. Where scores come from ranks (``"hybrid"`` mode,</span>
+</span><span id="line-55"><span class="sd">            and several corpora in any mode), that leaves about seven of each corpus</span>
+</span><span id="line-56"><span class="sd">            however well the rest match.</span>
+</span><span id="line-57"><span class="sd">        mode: ``"dense"`` | ``"lexical"`` | ``"hybrid"``.</span>
+</span><span id="line-58"><span class="sd">        filter: optional ``vd`` Mongo-style metadata filter (hard pre-filter).</span>
+</span><span id="line-59"><span class="sd">        rerank: optional second-stage reranker (e.g. ``"cross-encoder"``); off by</span>
+</span><span id="line-60"><span class="sd">            default. ``rerank_text`` picks the text it reads.</span>
+</span><span id="line-61"><span class="sd">        audience: who will see the result, ``"relay"`` or ``"public"``: a corpus not open</span>
+</span><span id="line-62"><span class="sd">            to them is refused (:mod:`ir.visibility`). The caller of a tool can leave it</span>
+</span><span id="line-63"><span class="sd">            out: to hold a connector to one audience, bind it with :func:`make_search`.</span>
+</span><span id="line-64"><span class="sd">    """</span>
+</span><span id="line-65">    <span class="k">return</span> <span class="n">discover</span><span class="p">(</span>
+</span><span id="line-66">        <span class="n">corpus</span><span class="p">,</span>
+</span><span id="line-67">        <span class="n">query</span><span class="p">,</span>
+</span><span id="line-68">        <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
+</span><span id="line-69">        <span class="n">max_k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
+</span><span id="line-70">        <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+</span><span id="line-71">        <span class="nb">filter</span><span class="o">=</span><span class="nb">filter</span><span class="p">,</span>
+</span><span id="line-72">        <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
+</span><span id="line-73">        <span class="o">**</span><span class="n">_rerank_kw</span><span class="p">(</span><span class="n">rerank</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">),</span>
+</span><span id="line-74">    <span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span></div>
 
-</span><span id="line-74">
 </span><span id="line-75">
-</span><span id="line-76"><span class="k">def</span><span class="w"> </span><span class="nf">_and_filters</span><span class="p">(</span><span class="o">*</span><span class="n">filters</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-77"><span class="w">    </span><span class="sd">"""Conjunction of the non-empty filters (``None`` when none)."""</span>
-</span><span id="line-78">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">filters</span> <span class="k">if</span> <span class="n">f</span><span class="p">]</span>
-</span><span id="line-79">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-80">        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">parts</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-81">    <span class="k">return</span> <span class="p">{</span><span class="s2">"$and"</span><span class="p">:</span> <span class="n">parts</span><span class="p">}</span>
-</span><span id="line-82">
+</span><span id="line-76">
+</span><span id="line-77"><span class="k">def</span><span class="w"> </span><span class="nf">_and_filters</span><span class="p">(</span><span class="o">*</span><span class="n">filters</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-78"><span class="w">    </span><span class="sd">"""Conjunction of the non-empty filters (``None`` when none)."""</span>
+</span><span id="line-79">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">filters</span> <span class="k">if</span> <span class="n">f</span><span class="p">]</span>
+</span><span id="line-80">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-81">        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">parts</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-82">    <span class="k">return</span> <span class="p">{</span><span class="s2">"$and"</span><span class="p">:</span> <span class="n">parts</span><span class="p">}</span>
 </span><span id="line-83">
+</span><span id="line-84">
 <div class="viewcode-block" id="make_search">
 <a class="viewcode-back" href="../../_autosummary/ir.tools.html#ir.make_search">[docs]</a>
-</span><span id="line-84"><span class="k">def</span><span class="w"> </span><span class="nf">make_search</span><span class="p">(</span>
-</span><span id="line-85">    <span class="n">corpus</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-</span><span id="line-86">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-87">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-88">    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-89">    <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span>
-</span><span id="line-90">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"hybrid"</span><span class="p">,</span>
-</span><span id="line-91">    <span class="nb">filter</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-92">    <span class="n">expose_filter</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-93">    <span class="n">rerank</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-94">    <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span>
-</span><span id="line-95">    <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-96"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
-</span><span id="line-97"><span class="w">    </span><span class="sd">"""Return a **corpus-bound** ``search(query, k=...) -&gt; dict`` tool.</span>
-</span><span id="line-98">
-</span><span id="line-99"><span class="sd">    The returned function exposes only ``query`` (and ``k``) — the corpus is fixed</span>
-</span><span id="line-100"><span class="sd">    — so a connector built over it surfaces exactly one corpus and nothing else.</span>
-</span><span id="line-101"><span class="sd">    Its ``__name__`` / ``__doc__`` are set so an MCP/agent host shows a clean tool</span>
-</span><span id="line-102"><span class="sd">    name and description. Use this when wiring a single-corpus connector; use</span>
-</span><span id="line-103"><span class="sd">    :func:`search` when the caller should choose the corpus.</span>
-</span><span id="line-104">
-</span><span id="line-105"><span class="sd">    ``filter`` is a metadata filter bound into the tool (e.g. one project of a</span>
-</span><span id="line-106"><span class="sd">    shared corpus). With ``expose_filter=True`` the tool also takes a per-call</span>
-</span><span id="line-107"><span class="sd">    ``filter``, ANDed with the bound one.</span>
-</span><span id="line-108">
-</span><span id="line-109"><span class="sd">    ``audience`` is bound into the tool too, and is not one of its parameters: each call is</span>
-</span><span id="line-110"><span class="sd">    refused while the corpus is not open to it, in words that name the tool and not the corpus.</span>
-</span><span id="line-111"><span class="sd">    """</span>
-</span><span id="line-112">    <span class="n">label</span> <span class="o">=</span> <span class="n">name</span> <span class="ow">or</span> <span class="p">(</span><span class="n">corpus</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"corpus"</span><span class="p">)</span>
-</span><span id="line-113">    <span class="n">safe</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"_"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">label</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"corpus"</span>
-</span><span id="line-114">
-</span><span id="line-115">    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">call_filter</span><span class="p">):</span>
-</span><span id="line-116">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-117">            <span class="n">found</span> <span class="o">=</span> <span class="n">discover</span><span class="p">(</span>
-</span><span id="line-118">                <span class="n">corpus</span><span class="p">,</span>
-</span><span id="line-119">                <span class="n">query</span><span class="p">,</span>
-</span><span id="line-120">                <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
-</span><span id="line-121">                <span class="n">max_k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
-</span><span id="line-122">                <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
-</span><span id="line-123">                <span class="nb">filter</span><span class="o">=</span><span class="n">_and_filters</span><span class="p">(</span><span class="nb">filter</span><span class="p">,</span> <span class="n">call_filter</span><span class="p">),</span>
-</span><span id="line-124">                <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
-</span><span id="line-125">                <span class="o">**</span><span class="n">_rerank_kw</span><span class="p">(</span><span class="n">rerank</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">),</span>
-</span><span id="line-126">            <span class="p">)</span>
-</span><span id="line-127">        <span class="k">except</span> <span class="n">NotOpen</span><span class="p">:</span>  <span class="c1"># it names the corpus, which the caller of the tool did not</span>
-</span><span id="line-128">            <span class="k">raise</span> <span class="n">NotOpen</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bound_search</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> is not open here"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-129">        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
-</span><span id="line-130">
-</span><span id="line-131">    <span class="k">if</span> <span class="n">expose_filter</span><span class="p">:</span>
-</span><span id="line-132">
-</span><span id="line-133">        <span class="k">def</span><span class="w"> </span><span class="nf">bound_search</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">k</span><span class="p">,</span> <span class="nb">filter</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-134">            <span class="k">return</span> <span class="n">run</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="nb">filter</span><span class="p">)</span>
-</span><span id="line-135">
-</span><span id="line-136">    <span class="k">else</span><span class="p">:</span>
-</span><span id="line-137">
-</span><span id="line-138">        <span class="k">def</span><span class="w"> </span><span class="nf">bound_search</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">k</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-139">            <span class="k">return</span> <span class="n">run</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-140">
-</span><span id="line-141">    <span class="n">bound_search</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"search_</span><span class="si">{</span><span class="n">safe</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-142">    <span class="n">bound_search</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="n">description</span> <span class="ow">or</span> <span class="p">(</span>
-</span><span id="line-143">        <span class="sa">f</span><span class="s2">"Search the </span><span class="si">{</span><span class="n">label</span><span class="si">!r}</span><span class="s2"> knowledge base; returns ranked, JSON results."</span>
-</span><span id="line-144">    <span class="p">)</span>
-</span><span id="line-145">    <span class="k">return</span> <span class="n">bound_search</span></div>
+</span><span id="line-85"><span class="k">def</span><span class="w"> </span><span class="nf">make_search</span><span class="p">(</span>
+</span><span id="line-86">    <span class="n">corpus</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span id="line-87">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-88">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-89">    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-90">    <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span><span class="p">,</span>
+</span><span id="line-91">    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"hybrid"</span><span class="p">,</span>
+</span><span id="line-92">    <span class="nb">filter</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-93">    <span class="n">expose_filter</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-94">    <span class="n">rerank</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-95">    <span class="n">rerank_text</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"surface"</span><span class="p">,</span>
+</span><span id="line-96">    <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-97"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+</span><span id="line-98"><span class="w">    </span><span class="sd">"""Return a **corpus-bound** ``search(query, k=...) -&gt; dict`` tool.</span>
+</span><span id="line-99">
+</span><span id="line-100"><span class="sd">    The returned function exposes only ``query`` (and ``k``) — the corpus is fixed</span>
+</span><span id="line-101"><span class="sd">    — so a connector built over it surfaces exactly one corpus and nothing else.</span>
+</span><span id="line-102"><span class="sd">    Its ``__name__`` / ``__doc__`` are set so an MCP/agent host shows a clean tool</span>
+</span><span id="line-103"><span class="sd">    name and description. Use this when wiring a single-corpus connector; use</span>
+</span><span id="line-104"><span class="sd">    :func:`search` when the caller should choose the corpus.</span>
+</span><span id="line-105">
+</span><span id="line-106"><span class="sd">    ``filter`` is a metadata filter bound into the tool (e.g. one project of a</span>
+</span><span id="line-107"><span class="sd">    shared corpus). With ``expose_filter=True`` the tool also takes a per-call</span>
+</span><span id="line-108"><span class="sd">    ``filter``, ANDed with the bound one.</span>
+</span><span id="line-109">
+</span><span id="line-110"><span class="sd">    ``audience`` is bound into the tool too, and is not one of its parameters: each call is</span>
+</span><span id="line-111"><span class="sd">    refused while the corpus is not open to it, in words that name the tool and not the corpus.</span>
+</span><span id="line-112"><span class="sd">    """</span>
+</span><span id="line-113">    <span class="n">label</span> <span class="o">=</span> <span class="n">name</span> <span class="ow">or</span> <span class="p">(</span><span class="n">corpus</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">corpus</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"corpus"</span><span class="p">)</span>
+</span><span id="line-114">    <span class="n">safe</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"_"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">label</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"corpus"</span>
+</span><span id="line-115">
+</span><span id="line-116">    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">call_filter</span><span class="p">):</span>
+</span><span id="line-117">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-118">            <span class="n">found</span> <span class="o">=</span> <span class="n">discover</span><span class="p">(</span>
+</span><span id="line-119">                <span class="n">corpus</span><span class="p">,</span>
+</span><span id="line-120">                <span class="n">query</span><span class="p">,</span>
+</span><span id="line-121">                <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
+</span><span id="line-122">                <span class="n">max_k</span><span class="o">=</span><span class="n">k</span><span class="p">,</span>
+</span><span id="line-123">                <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+</span><span id="line-124">                <span class="nb">filter</span><span class="o">=</span><span class="n">_and_filters</span><span class="p">(</span><span class="nb">filter</span><span class="p">,</span> <span class="n">call_filter</span><span class="p">),</span>
+</span><span id="line-125">                <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
+</span><span id="line-126">                <span class="o">**</span><span class="n">_rerank_kw</span><span class="p">(</span><span class="n">rerank</span><span class="p">,</span> <span class="n">rerank_text</span><span class="p">),</span>
+</span><span id="line-127">            <span class="p">)</span>
+</span><span id="line-128">        <span class="k">except</span> <span class="n">NotOpen</span><span class="p">:</span>  <span class="c1"># it names the corpus, which the caller of the tool did not</span>
+</span><span id="line-129">            <span class="k">raise</span> <span class="n">NotOpen</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bound_search</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> is not open here"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-130">        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+</span><span id="line-131">
+</span><span id="line-132">    <span class="k">if</span> <span class="n">expose_filter</span><span class="p">:</span>
+</span><span id="line-133">
+</span><span id="line-134">        <span class="k">def</span><span class="w"> </span><span class="nf">bound_search</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">k</span><span class="p">,</span> <span class="nb">filter</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-135">            <span class="k">return</span> <span class="n">run</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="nb">filter</span><span class="p">)</span>
+</span><span id="line-136">
+</span><span id="line-137">    <span class="k">else</span><span class="p">:</span>
+</span><span id="line-138">
+</span><span id="line-139">        <span class="k">def</span><span class="w"> </span><span class="nf">bound_search</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">k</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-140">            <span class="k">return</span> <span class="n">run</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-141">
+</span><span id="line-142">    <span class="n">bound_search</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"search_</span><span class="si">{</span><span class="n">safe</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-143">    <span class="n">bound_search</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="n">description</span> <span class="ow">or</span> <span class="p">(</span>
+</span><span id="line-144">        <span class="sa">f</span><span class="s2">"Search the </span><span class="si">{</span><span class="n">label</span><span class="si">!r}</span><span class="s2"> knowledge base; returns ranked, JSON results."</span>
+</span><span id="line-145">    <span class="p">)</span>
+</span><span id="line-146">    <span class="k">return</span> <span class="n">bound_search</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -372,7 +373,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=78f4e1ef"></script>
+    <script src="../../_static/documentation_options.js?v=4f0c6b85"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
