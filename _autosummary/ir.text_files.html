@@ -208,10 +208,13 @@ if not.</p></li>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.describe_left_out" title="ir.text_files.describe_left_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_left_out</span></code></a>(folders)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.describe_incomplete" title="ir.text_files.describe_incomplete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_incomplete</span></code></a>(artifacts, *[, max_named])</p></td>
+<td><p>How many artifacts lack a synopsis that was asked for, and why for the first ones.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.text_files.describe_left_out" title="ir.text_files.describe_left_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_left_out</span></code></a>(folders)</p></td>
 <td><p>How many nested git repositories a build left out.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.text_files.describe_skipped" title="ir.text_files.describe_skipped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_skipped</span></code></a>(failures, *[, max_named])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#ir.text_files.describe_skipped" title="ir.text_files.describe_skipped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_skipped</span></code></a>(failures, *[, max_named])</p></td>
 <td><p>How many files and folders were skipped, and the first <code class="docutils literal notranslate"><span class="pre">max_named</span></code> with their reasons.</p></td>
 </tr>
 </tbody>
@@ -300,6 +303,21 @@ listing.</p>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="ir.text_files.describe_incomplete">
+<span class="sig-prename descclassname"><span class="pre">ir.text_files.</span></span><span class="sig-name descname"><span class="pre">describe_incomplete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">artifacts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_named</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/text_files.html#describe_incomplete"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.text_files.describe_incomplete" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.text_files.describe_incomplete'">¶</a></dt>
+<dd><p>How many artifacts lack a synopsis that was asked for, and why for the first ones.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">describe_incomplete</span><span class="p">({</span><span class="s2">"a.md"</span><span class="p">:</span> <span class="s2">"TimeoutError: no answer"</span><span class="p">}))</span>
+</span><span id="line-2"><span class="go">1 synopsis not written (a later build tries again):</span>
+</span><span id="line-3"><span class="go">  a.md: TimeoutError: no answer</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="ir.text_files.describe_left_out">
 <span class="sig-prename descclassname"><span class="pre">ir.text_files.</span></span><span class="sig-name descname"><span class="pre">describe_left_out</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folders</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/text_files.html#describe_left_out"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.text_files.describe_left_out" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.text_files.describe_left_out'">¶</a></dt>
 <dd><p>How many nested git repositories a build left out.</p>
@@ -343,6 +361,7 @@ listing.</p>
 </li>
 <li><a :data-current="activeSection === '#ir.text_files.TextFolder'" class="reference internal" href="#ir.text_files.TextFolder"><code class="docutils literal notranslate"><span class="pre">TextFolder</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.text_files.TextRecords'" class="reference internal" href="#ir.text_files.TextRecords"><code class="docutils literal notranslate"><span class="pre">TextRecords</span></code></a></li>
+<li><a :data-current="activeSection === '#ir.text_files.describe_incomplete'" class="reference internal" href="#ir.text_files.describe_incomplete"><code class="docutils literal notranslate"><span class="pre">describe_incomplete()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.text_files.describe_left_out'" class="reference internal" href="#ir.text_files.describe_left_out"><code class="docutils literal notranslate"><span class="pre">describe_left_out()</span></code></a></li>
 <li><a :data-current="activeSection === '#ir.text_files.describe_skipped'" class="reference internal" href="#ir.text_files.describe_skipped"><code class="docutils literal notranslate"><span class="pre">describe_skipped()</span></code></a></li>
 </ul>
@@ -358,7 +377,7 @@ listing.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=dc8c65f6"></script>
+<script src="../_static/documentation_options.js?v=78f4e1ef"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

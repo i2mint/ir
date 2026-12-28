@@ -15,6 +15,7 @@ ir.text\_files
 
    .. autosummary::
    
+      describe_incomplete
       describe_left_out
       describe_skipped
    

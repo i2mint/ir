@@ -347,7 +347,8 @@ threads the inner strategy’s <code class="docutils literal notranslate"><span 
 path. The fields fold into the default <code class="docutils literal notranslate"><span class="pre">synthesizer_id</span></code>, so changing them
 re-synthesizes. An empty text,
 or any synthesis error, yields <code class="docutils literal notranslate"><span class="pre">""</span></code> (the surface is then skipped, never a
-fabricated summary).</p>
+fabricated summary). After an error <a class="reference internal" href="ir.html#ir.build" title="ir.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">ir.build()</span></code></a> reports the artifact
+(<code class="docutils literal notranslate"><span class="pre">Corpus.incomplete</span></code>), and a later build tries it again.</p>
 <p>The returned callable carries a <code class="docutils literal notranslate"><span class="pre">synthesizer_id</span></code> attribute (default
 <code class="docutils literal notranslate"><span class="pre">"aix:{model}:{sha(prompt)[:12]}"</span></code>) that <a class="reference internal" href="#ir.synopsis.with_synopsis" title="ir.synopsis.with_synopsis"><code class="xref py py-func docutils literal notranslate"><span class="pre">with_synopsis()</span></code></a> reads into the
 corpus’s <code class="docutils literal notranslate"><span class="pre">strategy_id</span></code> for staleness — a prompt or model change re-synthesizes.</p>
@@ -487,7 +488,7 @@ omitted → the predicate’s <code class="docutils literal notranslate"><span c
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=dc8c65f6"></script>
+<script src="../_static/documentation_options.js?v=78f4e1ef"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

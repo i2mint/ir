@@ -41,7 +41,7 @@ filtering *and* semantic ranking, not only embeddings.
 
 | [`Artifact`](#ir.base.Artifact)(id, raw[, metadata])                     | A logical corpus item before decomposition into surfaces.                                                                    |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| [`IndexPlan`](#ir.base.IndexPlan)([filter_fields, surfaces])              | An [`IndexingStrategy`](ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
+| [`IndexPlan`](#ir.base.IndexPlan)([filter_fields, surfaces, incomplete])  | An [`IndexingStrategy`](ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
 | [`Record`](#ir.base.Record)(id, artifact_id, surface_kind, ...[, ...]) | A stored, embedded surface — one row of the index.                                                                           |
 | [`SearchHit`](#ir.base.SearchHit)(artifact_id, surface_kind, score, text) | A scored record returned by retrieval (higher score = closer).                                                               |
 | [`Surface`](#ir.base.Surface)(artifact_id, kind, text[, ...])           | One embeddable unit derived from an artifact.                                                                                |
@@ -58,11 +58,14 @@ Non-embedded, hard-filterable metadata for an artifact (name, owner, tags).
 
 alias of [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* ir.base.IndexPlan(filter_fields=dict(), surfaces=list())
+### *class* ir.base.IndexPlan(filter_fields=dict(), surfaces=list(), incomplete='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An [`IndexingStrategy`](ir.strategy.html.md#ir.strategy.IndexingStrategy)’s output for one artifact.
+
+`incomplete` says why a surface is missing that a later try may give (an LLM that did
+not answer): what there is gets indexed, and a later build asks for the plan again.
 
 ### ir.base.POINTER_KEYS *= ('skill_path', 'path')*
 

@@ -154,7 +154,8 @@ threads the inner strategy’s `synopsis_fields` (`Package` declares
 path. The fields fold into the default `synthesizer_id`, so changing them
 re-synthesizes. An empty text,
 or any synthesis error, yields `""` (the surface is then skipped, never a
-fabricated summary).
+fabricated summary). After an error [`ir.build()`](ir.html.md#ir.build) reports the artifact
+(`Corpus.incomplete`), and a later build tries it again.
 
 The returned callable carries a `synthesizer_id` attribute (default
 `"aix:{model}:{sha(prompt)[:12]}"`) that [`with_synopsis()`](#ir.synopsis.with_synopsis) reads into the

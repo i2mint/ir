@@ -1,4 +1,4 @@
-> built 2026-12-28 08:41 UTC from fea9cc8 (master) · ir 0.1.160. Details: build_info.json
+> built 2026-12-28 09:50 UTC from 4cefe36 (master) · ir 0.1.161. Details: build_info.json
 
 # index.html.md
 
@@ -549,7 +549,7 @@ the reviewing search subagent shipped under `.claude/`.
 | [`Surface`](_autosummary/ir.html.md#ir.Surface)(artifact_id, kind, text[, ...])            | One embeddable unit derived from an artifact.                                                                                |
 | [`Record`](_autosummary/ir.html.md#ir.Record)(id, artifact_id, surface_kind, ...[, ...])  | A stored, embedded surface — one row of the index.                                                                           |
 | [`SearchHit`](_autosummary/ir.html.md#ir.SearchHit)(artifact_id, surface_kind, score, text)  | A scored record returned by retrieval (higher score = closer).                                                               |
-| [`IndexPlan`](_autosummary/ir.html.md#ir.IndexPlan)([filter_fields, surfaces])               | An [`IndexingStrategy`](_autosummary/ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
+| [`IndexPlan`](_autosummary/ir.html.md#ir.IndexPlan)([filter_fields, surfaces, incomplete])   | An [`IndexingStrategy`](_autosummary/ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
 | [`IndexingStrategy`](_autosummary/ir.html.md#ir.IndexingStrategy)(\*args, \*\*kwargs)               | Decompose one artifact into filter fields + embeddable surfaces.                                                             |
 | [`WholeText`](_autosummary/ir.html.md#ir.WholeText)(\*[, text_key, kind])                    | One surface = the entire text.                                                                                               |
 | [`Chunked`](_autosummary/ir.html.md#ir.Chunked)(\*[, chunk_size, overlap, text_key, ...])  | Split the artifact's text into overlapping chunk surfaces.                                                                   |
@@ -620,7 +620,7 @@ The raw artifact is a turn-pair record (see
 `priv.claude_transcripts.turn_pair_records()`): a mapping with
 `user_prompt` / `assistant_summary` / `assistant_full` plus metadata.
 
-### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
+### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -633,7 +633,9 @@ text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
 could not read (empty for a corpus that was opened, not built), and `left_out` names
-the nested git repositories it was told to leave out.
+the nested git repositories it was told to leave out. `incomplete` is
+`{artifact_id: reason}` for those that lack a surface which could not be had this
+time (a synopsis that the LLM failed to write): a later build tries again.
 
 #### search(query, \*\*kwargs)
 
@@ -1461,11 +1463,14 @@ check on attribute **names** only (not signatures) — enough to tell a
 conforming adapter from an arbitrary object, but it cannot validate that
 `neighbors` takes the right arguments; treat it as a smoke check.
 
-### *class* ir.IndexPlan(filter_fields=dict(), surfaces=list())
+### *class* ir.IndexPlan(filter_fields=dict(), surfaces=list(), incomplete='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An [`IndexingStrategy`](_autosummary/ir.strategy.html.md#ir.strategy.IndexingStrategy)’s output for one artifact.
+
+`incomplete` says why a surface is missing that a later try may give (an LLM that did
+not answer): what there is gets indexed, and a later build asks for the plan again.
 
 ### *class* ir.IndexingStrategy(\*args, \*\*kwargs)
 
@@ -1486,11 +1491,15 @@ Layer an `override` dict on top of this policy (entry over defaults).
 * **Return type:**
   [`MaintenancePolicy`](_autosummary/ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
+### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](_autosummary/ir.html.md#ir.maintain_corpus) did (or would do) for one corpus.
+
+#### incomplete *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{artifact: reason}` of the synopses that could not be written.
 
 #### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
@@ -2441,7 +2450,8 @@ threads the inner strategy’s `synopsis_fields` (`Package` declares
 path. The fields fold into the default `synthesizer_id`, so changing them
 re-synthesizes. An empty text,
 or any synthesis error, yields `""` (the surface is then skipped, never a
-fabricated summary).
+fabricated summary). After an error [`ir.build()`](_autosummary/ir.html.md#ir.build) reports the artifact
+(`Corpus.incomplete`), and a later build tries it again.
 
 The returned callable carries a `synthesizer_id` attribute (default
 `"aix:{model}:{sha(prompt)[:12]}"`) that [`with_synopsis()`](_autosummary/ir.html.md#ir.with_synopsis) reads into the
@@ -3084,7 +3094,7 @@ filtering *and* semantic ranking, not only embeddings.
 
 | [`Artifact`](_autosummary/ir.base.html.md#ir.base.Artifact)(id, raw[, metadata])                     | A logical corpus item before decomposition into surfaces.                                                                    |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| [`IndexPlan`](_autosummary/ir.base.html.md#ir.base.IndexPlan)([filter_fields, surfaces])              | An [`IndexingStrategy`](_autosummary/ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
+| [`IndexPlan`](_autosummary/ir.base.html.md#ir.base.IndexPlan)([filter_fields, surfaces, incomplete])  | An [`IndexingStrategy`](_autosummary/ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
 | [`Record`](_autosummary/ir.base.html.md#ir.base.Record)(id, artifact_id, surface_kind, ...[, ...]) | A stored, embedded surface — one row of the index.                                                                           |
 | [`SearchHit`](_autosummary/ir.base.html.md#ir.base.SearchHit)(artifact_id, surface_kind, score, text) | A scored record returned by retrieval (higher score = closer).                                                               |
 | [`Surface`](_autosummary/ir.base.html.md#ir.base.Surface)(artifact_id, kind, text[, ...])           | One embeddable unit derived from an artifact.                                                                                |
@@ -3101,11 +3111,14 @@ Non-embedded, hard-filterable metadata for an artifact (name, owner, tags).
 
 alias of [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* ir.base.IndexPlan(filter_fields=dict(), surfaces=list())
+### *class* ir.base.IndexPlan(filter_fields=dict(), surfaces=list(), incomplete='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An [`IndexingStrategy`](_autosummary/ir.strategy.html.md#ir.strategy.IndexingStrategy)’s output for one artifact.
+
+`incomplete` says why a surface is missing that a later try may give (an LLM that did
+not answer): what there is gets indexed, and a later build asks for the plan again.
 
 ### ir.base.POINTER_KEYS *= ('skill_path', 'path')*
 
@@ -7090,7 +7103,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`Corpus`](_autosummary/ir.index.html.md#ir.index.Corpus)(name, store, embedder, embedder_id[, ...])   | A built, queryable corpus: a store plus its embedder.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
+### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -7103,7 +7116,9 @@ text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
 could not read (empty for a corpus that was opened, not built), and `left_out` names
-the nested git repositories it was told to leave out.
+the nested git repositories it was told to leave out. `incomplete` is
+`{artifact_id: reason}` for those that lack a surface which could not be had this
+time (a synopsis that the LLM failed to write): a later build tries again.
 
 #### search(query, \*\*kwargs)
 
@@ -8040,11 +8055,15 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 Another maintenance run holds the lock.
 
-### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
+### *class* ir.maintenance.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](_autosummary/ir.maintenance.html.md#ir.maintenance.maintain_corpus) did (or would do) for one corpus.
+
+#### incomplete *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{artifact: reason}` of the synopses that could not be written.
 
 #### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
@@ -12161,7 +12180,8 @@ threads the inner strategy’s `synopsis_fields` (`Package` declares
 path. The fields fold into the default `synthesizer_id`, so changing them
 re-synthesizes. An empty text,
 or any synthesis error, yields `""` (the surface is then skipped, never a
-fabricated summary).
+fabricated summary). After an error [`ir.build()`](_autosummary/ir.html.md#ir.build) reports the artifact
+(`Corpus.incomplete`), and a later build tries it again.
 
 The returned callable carries a `synthesizer_id` attribute (default
 `"aix:{model}:{sha(prompt)[:12]}"`) that [`with_synopsis()`](_autosummary/ir.synopsis.html.md#ir.synopsis.with_synopsis) reads into the
@@ -12305,9 +12325,10 @@ A scope tells a build what it could not read by these attributes, all optional
 
 ### Functions
 
-| [`describe_left_out`](_autosummary/ir.text_files.html.md#ir.text_files.describe_left_out)(folders)                  | How many nested git repositories a build left out.                                     |
-|----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named]) | How many files and folders were skipped, and the first `max_named` with their reasons. |
+| [`describe_incomplete`](_autosummary/ir.text_files.html.md#ir.text_files.describe_incomplete)(artifacts, \*[, max_named])   | How many artifacts lack a synopsis that was asked for, and why for the first ones.     |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`describe_left_out`](_autosummary/ir.text_files.html.md#ir.text_files.describe_left_out)(folders)                        | How many nested git repositories a build left out.                                     |
+| [`describe_skipped`](_autosummary/ir.text_files.html.md#ir.text_files.describe_skipped)(failures, \*[, max_named])       | How many files and folders were skipped, and the first `max_named` with their reasons. |
 
 ### Classes
 
@@ -12373,6 +12394,19 @@ listing.
 Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 The records made of the files of `texts`, and which of these could not be read.
+
+### ir.text_files.describe_incomplete(artifacts, `*`, max_named=10)
+
+How many artifacts lack a synopsis that was asked for, and why for the first ones.
+
+```pycon
+>>> print(describe_incomplete({"a.md": "TimeoutError: no answer"}))
+1 synopsis not written (a later build tries again):
+  a.md: TimeoutError: no answer
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.text_files.describe_left_out(folders)
 
@@ -12987,16 +13021,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 08:41 UTC** from commit fea9cc8 on branch master, for **ir 0.1.160** (from pyproject.toml).
+This documentation was built on **2026-12-28 09:50 UTC** from commit 4cefe36 on branch master, for **ir 0.1.161** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.161) is behind the latest release on PyPI (0.1.162): `pip install ir` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fea9cc8cf3589bed3e50e1aa499da0efa76bad27 |
+| Commit              | 4cefe362dda76e110b6f310ef14aa757ba0cee44 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -13007,9 +13043,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/ir                                                                     |
-| Run          | 52258384254                                                                   |
+| Run          | 52269425055                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | fea9cc8cf3589bed3e50e1aa499da0efa76bad27 (in the history of the built commit) |
+| Event commit | 4cefe362dda76e110b6f310ef14aa757ba0cee44 (in the history of the built commit) |
 
 ## Tools
 
@@ -13034,13 +13070,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.160, the same as the documented version.
+Latest release: 0.1.162, newer than the documented version (0.1.161).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/ir && cd ir
-git checkout fea9cc8cf3589bed3e50e1aa499da0efa76bad27
+git checkout 4cefe362dda76e110b6f310ef14aa757ba0cee44
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

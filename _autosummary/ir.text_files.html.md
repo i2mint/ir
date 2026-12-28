@@ -46,9 +46,10 @@ A scope tells a build what it could not read by these attributes, all optional
 
 ### Functions
 
-| [`describe_left_out`](#ir.text_files.describe_left_out)(folders)                  | How many nested git repositories a build left out.                                     |
-|----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`describe_skipped`](#ir.text_files.describe_skipped)(failures, \*[, max_named]) | How many files and folders were skipped, and the first `max_named` with their reasons. |
+| [`describe_incomplete`](#ir.text_files.describe_incomplete)(artifacts, \*[, max_named])   | How many artifacts lack a synopsis that was asked for, and why for the first ones.     |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`describe_left_out`](#ir.text_files.describe_left_out)(folders)                        | How many nested git repositories a build left out.                                     |
+| [`describe_skipped`](#ir.text_files.describe_skipped)(failures, \*[, max_named])       | How many files and folders were skipped, and the first `max_named` with their reasons. |
 
 ### Classes
 
@@ -114,6 +115,19 @@ listing.
 Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 The records made of the files of `texts`, and which of these could not be read.
+
+### ir.text_files.describe_incomplete(artifacts, `*`, max_named=10)
+
+How many artifacts lack a synopsis that was asked for, and why for the first ones.
+
+```pycon
+>>> print(describe_incomplete({"a.md": "TimeoutError: no answer"}))
+1 synopsis not written (a later build tries again):
+  a.md: TimeoutError: no answer
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### ir.text_files.describe_left_out(folders)
 

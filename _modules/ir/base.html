@@ -312,147 +312,152 @@
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.IndexPlan">[docs]</a>
 </span><span id="line-89"><span class="nd">@dataclass</span>
 </span><span id="line-90"><span class="k">class</span><span class="w"> </span><span class="nc">IndexPlan</span><span class="p">:</span>
-</span><span id="line-91"><span class="w">    </span><span class="sd">"""An :class:`~ir.strategy.IndexingStrategy`'s output for one artifact."""</span>
+</span><span id="line-91"><span class="w">    </span><span class="sd">"""An :class:`~ir.strategy.IndexingStrategy`'s output for one artifact.</span>
 </span><span id="line-92">
-</span><span id="line-93">    <span class="n">filter_fields</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span id="line-94">    <span class="n">surfaces</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Surface</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span></div>
-
-</span><span id="line-95">
+</span><span id="line-93"><span class="sd">    ``incomplete`` says why a surface is missing that a later try may give (an LLM that did</span>
+</span><span id="line-94"><span class="sd">    not answer): what there is gets indexed, and a later build asks for the plan again.</span>
+</span><span id="line-95"><span class="sd">    """</span>
 </span><span id="line-96">
+</span><span id="line-97">    <span class="n">filter_fields</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span id="line-98">    <span class="n">surfaces</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Surface</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-99">    <span class="n">incomplete</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+
+</span><span id="line-100">
+</span><span id="line-101">
 <div class="viewcode-block" id="Record">
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.Record">[docs]</a>
-</span><span id="line-97"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-98"><span class="k">class</span><span class="w"> </span><span class="nc">Record</span><span class="p">:</span>
-</span><span id="line-99"><span class="w">    </span><span class="sd">"""A stored, embedded surface — one row of the index."""</span>
-</span><span id="line-100">
-</span><span id="line-101">    <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-102">    <span class="n">artifact_id</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-103">    <span class="n">surface_kind</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-104">    <span class="n">surface_index</span><span class="p">:</span> <span class="nb">int</span>
-</span><span id="line-105">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-106">    <span class="n">vector</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
-</span><span id="line-107">    <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span id="line-108">
+</span><span id="line-102"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-103"><span class="k">class</span><span class="w"> </span><span class="nc">Record</span><span class="p">:</span>
+</span><span id="line-104"><span class="w">    </span><span class="sd">"""A stored, embedded surface — one row of the index."""</span>
+</span><span id="line-105">
+</span><span id="line-106">    <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-107">    <span class="n">artifact_id</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-108">    <span class="n">surface_kind</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-109">    <span class="n">surface_index</span><span class="p">:</span> <span class="nb">int</span>
+</span><span id="line-110">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-111">    <span class="n">vector</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+</span><span id="line-112">    <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span id="line-113">
 <div class="viewcode-block" id="Record.make_id">
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.Record.make_id">[docs]</a>
-</span><span id="line-109">    <span class="nd">@staticmethod</span>
-</span><span id="line-110">    <span class="k">def</span><span class="w"> </span><span class="nf">make_id</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">surface_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">surface_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-111"><span class="w">        </span><span class="sd">"""Deterministic storage id for a surface of an artifact.</span>
-</span><span id="line-112">
-</span><span id="line-113"><span class="sd">        ``surface_index`` is the surface's **plan-global** position — its</span>
-</span><span id="line-114"><span class="sd">        enumeration index across *all* surfaces of the artifact's</span>
-</span><span id="line-115"><span class="sd">        :class:`IndexPlan`, regardless of kind — as assigned by</span>
-</span><span id="line-116"><span class="sd">        :func:`ir.index.build`. On multi-kind strategies it therefore differs</span>
-</span><span id="line-117"><span class="sd">        from per-kind counters like ``metadata["chunk_index"]`` (e.g.</span>
-</span><span id="line-118"><span class="sd">        :class:`~ir.strategy.Package`: the ``description`` surface takes</span>
-</span><span id="line-119"><span class="sd">        position 0, shifting ``readme_chunk`` *j* to ``surface_index`` ``j+1``</span>
-</span><span id="line-120"><span class="sd">        — and the offset is plan-dependent, since empty surfaces are dropped).</span>
-</span><span id="line-121">
-</span><span id="line-122"><span class="sd">        Ids of already-built corpora are a stability contract: never re-derive</span>
-</span><span id="line-123"><span class="sd">        a sibling's id from a per-kind index — address siblings through the</span>
-</span><span id="line-124"><span class="sd">        ledger via :func:`ir.retrieve.records_for_artifact`.</span>
-</span><span id="line-125"><span class="sd">        """</span>
-</span><span id="line-126">        <span class="k">return</span> <span class="n">storage_key</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">surface_kind</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">surface_index</span><span class="p">))</span></div>
+</span><span id="line-114">    <span class="nd">@staticmethod</span>
+</span><span id="line-115">    <span class="k">def</span><span class="w"> </span><span class="nf">make_id</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">surface_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">surface_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-116"><span class="w">        </span><span class="sd">"""Deterministic storage id for a surface of an artifact.</span>
+</span><span id="line-117">
+</span><span id="line-118"><span class="sd">        ``surface_index`` is the surface's **plan-global** position — its</span>
+</span><span id="line-119"><span class="sd">        enumeration index across *all* surfaces of the artifact's</span>
+</span><span id="line-120"><span class="sd">        :class:`IndexPlan`, regardless of kind — as assigned by</span>
+</span><span id="line-121"><span class="sd">        :func:`ir.index.build`. On multi-kind strategies it therefore differs</span>
+</span><span id="line-122"><span class="sd">        from per-kind counters like ``metadata["chunk_index"]`` (e.g.</span>
+</span><span id="line-123"><span class="sd">        :class:`~ir.strategy.Package`: the ``description`` surface takes</span>
+</span><span id="line-124"><span class="sd">        position 0, shifting ``readme_chunk`` *j* to ``surface_index`` ``j+1``</span>
+</span><span id="line-125"><span class="sd">        — and the offset is plan-dependent, since empty surfaces are dropped).</span>
+</span><span id="line-126">
+</span><span id="line-127"><span class="sd">        Ids of already-built corpora are a stability contract: never re-derive</span>
+</span><span id="line-128"><span class="sd">        a sibling's id from a per-kind index — address siblings through the</span>
+</span><span id="line-129"><span class="sd">        ledger via :func:`ir.retrieve.records_for_artifact`.</span>
+</span><span id="line-130"><span class="sd">        """</span>
+</span><span id="line-131">        <span class="k">return</span> <span class="n">storage_key</span><span class="p">(</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">surface_kind</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">surface_index</span><span class="p">))</span></div>
 </div>
 
-</span><span id="line-127">
-</span><span id="line-128">
+</span><span id="line-132">
+</span><span id="line-133">
 <div class="viewcode-block" id="SearchHit">
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.SearchHit">[docs]</a>
-</span><span id="line-129"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-130"><span class="k">class</span><span class="w"> </span><span class="nc">SearchHit</span><span class="p">:</span>
-</span><span id="line-131"><span class="w">    </span><span class="sd">"""A scored record returned by retrieval (higher score = closer).</span>
-</span><span id="line-132">
-</span><span id="line-133"><span class="sd">    Maps onto ir_09's ``Result``: ``text`` is the snippet, ``score`` the rank</span>
-</span><span id="line-134"><span class="sd">    score, ``metadata`` the meta, and :attr:`pointer` the key into a resource</span>
-</span><span id="line-135"><span class="sd">    store (ir_09 §5). :meth:`to_dict` is the serialization-clean form for a</span>
-</span><span id="line-136"><span class="sd">    cross-process / subagent boundary (no numpy scalars leak).</span>
+</span><span id="line-134"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-135"><span class="k">class</span><span class="w"> </span><span class="nc">SearchHit</span><span class="p">:</span>
+</span><span id="line-136"><span class="w">    </span><span class="sd">"""A scored record returned by retrieval (higher score = closer).</span>
 </span><span id="line-137">
-</span><span id="line-138"><span class="sd">    ``source`` is the corpus/source name the hit came from (``None`` when</span>
-</span><span id="line-139"><span class="sd">    unattributed — e.g. an ad-hoc corpus without a name). It is a first-class</span>
-</span><span id="line-140"><span class="sd">    field, not a metadata key, because ``metadata`` is the strategy-owned</span>
-</span><span id="line-141"><span class="sd">    hard-filter namespace and provenance is structural: artifact identity is</span>
-</span><span id="line-142"><span class="sd">    only unique *within* a source, so any cross-source operation keys on</span>
-</span><span id="line-143"><span class="sd">    ``(source, artifact_id)`` (see :func:`best_per_artifact`).</span>
-</span><span id="line-144">
-</span><span id="line-145"><span class="sd">    ``surface_index`` is the stored :attr:`Record.surface_index` of the hit's</span>
-</span><span id="line-146"><span class="sd">    surface — its plan-global position among the artifact's surfaces — so a</span>
-</span><span id="line-147"><span class="sd">    hit can name *which* surface of its artifact it is (the prerequisite for</span>
-</span><span id="line-148"><span class="sd">    sibling addressing and context expansion). ``None`` when unknown (e.g. a</span>
-</span><span id="line-149"><span class="sd">    hand-built hit). It is **not** the per-kind ``metadata["chunk_index"]``;</span>
-</span><span id="line-150"><span class="sd">    see :meth:`Record.make_id` for why the two differ on multi-kind</span>
-</span><span id="line-151"><span class="sd">    strategies.</span>
-</span><span id="line-152"><span class="sd">    """</span>
-</span><span id="line-153">
-</span><span id="line-154">    <span class="n">artifact_id</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-155">    <span class="n">surface_kind</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-156">    <span class="n">score</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-157">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-158">    <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span id="line-159">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-160">    <span class="n">surface_index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-161">
-</span><span id="line-162">    <span class="nd">@property</span>
-</span><span id="line-163">    <span class="k">def</span><span class="w"> </span><span class="nf">pointer</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-164"><span class="w">        </span><span class="sd">"""The disclosure pointer on this hit, if any (see :data:`POINTER_KEYS`)."""</span>
-</span><span id="line-165">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">POINTER_KEYS</span><span class="p">:</span>
-</span><span id="line-166">            <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-167">            <span class="k">if</span> <span class="n">p</span><span class="p">:</span>
-</span><span id="line-168">                <span class="k">return</span> <span class="n">p</span>
-</span><span id="line-169">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-170">
+</span><span id="line-138"><span class="sd">    Maps onto ir_09's ``Result``: ``text`` is the snippet, ``score`` the rank</span>
+</span><span id="line-139"><span class="sd">    score, ``metadata`` the meta, and :attr:`pointer` the key into a resource</span>
+</span><span id="line-140"><span class="sd">    store (ir_09 §5). :meth:`to_dict` is the serialization-clean form for a</span>
+</span><span id="line-141"><span class="sd">    cross-process / subagent boundary (no numpy scalars leak).</span>
+</span><span id="line-142">
+</span><span id="line-143"><span class="sd">    ``source`` is the corpus/source name the hit came from (``None`` when</span>
+</span><span id="line-144"><span class="sd">    unattributed — e.g. an ad-hoc corpus without a name). It is a first-class</span>
+</span><span id="line-145"><span class="sd">    field, not a metadata key, because ``metadata`` is the strategy-owned</span>
+</span><span id="line-146"><span class="sd">    hard-filter namespace and provenance is structural: artifact identity is</span>
+</span><span id="line-147"><span class="sd">    only unique *within* a source, so any cross-source operation keys on</span>
+</span><span id="line-148"><span class="sd">    ``(source, artifact_id)`` (see :func:`best_per_artifact`).</span>
+</span><span id="line-149">
+</span><span id="line-150"><span class="sd">    ``surface_index`` is the stored :attr:`Record.surface_index` of the hit's</span>
+</span><span id="line-151"><span class="sd">    surface — its plan-global position among the artifact's surfaces — so a</span>
+</span><span id="line-152"><span class="sd">    hit can name *which* surface of its artifact it is (the prerequisite for</span>
+</span><span id="line-153"><span class="sd">    sibling addressing and context expansion). ``None`` when unknown (e.g. a</span>
+</span><span id="line-154"><span class="sd">    hand-built hit). It is **not** the per-kind ``metadata["chunk_index"]``;</span>
+</span><span id="line-155"><span class="sd">    see :meth:`Record.make_id` for why the two differ on multi-kind</span>
+</span><span id="line-156"><span class="sd">    strategies.</span>
+</span><span id="line-157"><span class="sd">    """</span>
+</span><span id="line-158">
+</span><span id="line-159">    <span class="n">artifact_id</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-160">    <span class="n">surface_kind</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-161">    <span class="n">score</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-162">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-163">    <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span id="line-164">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-165">    <span class="n">surface_index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-166">
+</span><span id="line-167">    <span class="nd">@property</span>
+</span><span id="line-168">    <span class="k">def</span><span class="w"> </span><span class="nf">pointer</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-169"><span class="w">        </span><span class="sd">"""The disclosure pointer on this hit, if any (see :data:`POINTER_KEYS`)."""</span>
+</span><span id="line-170">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">POINTER_KEYS</span><span class="p">:</span>
+</span><span id="line-171">            <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-172">            <span class="k">if</span> <span class="n">p</span><span class="p">:</span>
+</span><span id="line-173">                <span class="k">return</span> <span class="n">p</span>
+</span><span id="line-174">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-175">
 <div class="viewcode-block" id="SearchHit.to_dict">
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.SearchHit.to_dict">[docs]</a>
-</span><span id="line-171">    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-172"><span class="w">        </span><span class="sd">"""JSON-serializable form (``score`` cast to a Python ``float``)."""</span>
-</span><span id="line-173">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-174">            <span class="s2">"artifact_id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span>
-</span><span id="line-175">            <span class="s2">"surface_kind"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">surface_kind</span><span class="p">,</span>
-</span><span id="line-176">            <span class="s2">"score"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">score</span><span class="p">),</span>
-</span><span id="line-177">            <span class="s2">"text"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
-</span><span id="line-178">            <span class="s2">"metadata"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">),</span>
-</span><span id="line-179">            <span class="s2">"source"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
-</span><span id="line-180">            <span class="s2">"surface_index"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">surface_index</span><span class="p">,</span>
-</span><span id="line-181">        <span class="p">}</span></div>
+</span><span id="line-176">    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-177"><span class="w">        </span><span class="sd">"""JSON-serializable form (``score`` cast to a Python ``float``)."""</span>
+</span><span id="line-178">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-179">            <span class="s2">"artifact_id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span>
+</span><span id="line-180">            <span class="s2">"surface_kind"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">surface_kind</span><span class="p">,</span>
+</span><span id="line-181">            <span class="s2">"score"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">score</span><span class="p">),</span>
+</span><span id="line-182">            <span class="s2">"text"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
+</span><span id="line-183">            <span class="s2">"metadata"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">),</span>
+</span><span id="line-184">            <span class="s2">"source"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+</span><span id="line-185">            <span class="s2">"surface_index"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">surface_index</span><span class="p">,</span>
+</span><span id="line-186">        <span class="p">}</span></div>
 </div>
 
-</span><span id="line-182">
-</span><span id="line-183">
+</span><span id="line-187">
+</span><span id="line-188">
 <div class="viewcode-block" id="best_per_artifact">
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.best_per_artifact">[docs]</a>
-</span><span id="line-184"><span class="k">def</span><span class="w"> </span><span class="nf">best_per_artifact</span><span class="p">(</span><span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">]:</span>
-</span><span id="line-185"><span class="w">    </span><span class="sd">"""Collapse hits to the highest-scoring surface per artifact.</span>
-</span><span id="line-186">
-</span><span id="line-187"><span class="sd">    Returns the surviving hits sorted by score (descending). Identity is</span>
-</span><span id="line-188"><span class="sd">    ``(source, artifact_id)``: the same id in two different sources names two</span>
-</span><span id="line-189"><span class="sd">    different artifacts (the skills-corpus "dol" is not the packages-corpus</span>
-</span><span id="line-190"><span class="sd">    "dol"), so cross-source input never collapses them. Single-source input</span>
-</span><span id="line-191"><span class="sd">    (all hits sharing one ``source``, or all ``None``) behaves exactly as an</span>
-</span><span id="line-192"><span class="sd">    id-keyed collapse. Note the raw-score comparison and the final sort assume</span>
-</span><span id="line-193"><span class="sd">    one score scale — sound within a source; for mixed-source hits use</span>
-</span><span id="line-194"><span class="sd">    :func:`ir.retrieve.fuse_hits`, which only compares scores within a source.</span>
-</span><span id="line-195"><span class="sd">    """</span>
-</span><span id="line-196">    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">SearchHit</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-197">    <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">:</span>
-</span><span id="line-198">        <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span>
-</span><span id="line-199">        <span class="n">cur</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span id="line-200">        <span class="k">if</span> <span class="n">cur</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">h</span><span class="o">.</span><span class="n">score</span> <span class="o">&gt;</span> <span class="n">cur</span><span class="o">.</span><span class="n">score</span><span class="p">:</span>
-</span><span id="line-201">            <span class="n">seen</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">h</span>
-</span><span id="line-202">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">h</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">score</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+</span><span id="line-189"><span class="k">def</span><span class="w"> </span><span class="nf">best_per_artifact</span><span class="p">(</span><span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">]:</span>
+</span><span id="line-190"><span class="w">    </span><span class="sd">"""Collapse hits to the highest-scoring surface per artifact.</span>
+</span><span id="line-191">
+</span><span id="line-192"><span class="sd">    Returns the surviving hits sorted by score (descending). Identity is</span>
+</span><span id="line-193"><span class="sd">    ``(source, artifact_id)``: the same id in two different sources names two</span>
+</span><span id="line-194"><span class="sd">    different artifacts (the skills-corpus "dol" is not the packages-corpus</span>
+</span><span id="line-195"><span class="sd">    "dol"), so cross-source input never collapses them. Single-source input</span>
+</span><span id="line-196"><span class="sd">    (all hits sharing one ``source``, or all ``None``) behaves exactly as an</span>
+</span><span id="line-197"><span class="sd">    id-keyed collapse. Note the raw-score comparison and the final sort assume</span>
+</span><span id="line-198"><span class="sd">    one score scale — sound within a source; for mixed-source hits use</span>
+</span><span id="line-199"><span class="sd">    :func:`ir.retrieve.fuse_hits`, which only compares scores within a source.</span>
+</span><span id="line-200"><span class="sd">    """</span>
+</span><span id="line-201">    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">SearchHit</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-202">    <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">:</span>
+</span><span id="line-203">        <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span>
+</span><span id="line-204">        <span class="n">cur</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-205">        <span class="k">if</span> <span class="n">cur</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">h</span><span class="o">.</span><span class="n">score</span> <span class="o">&gt;</span> <span class="n">cur</span><span class="o">.</span><span class="n">score</span><span class="p">:</span>
+</span><span id="line-206">            <span class="n">seen</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">h</span>
+</span><span id="line-207">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">h</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">score</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
-</span><span id="line-203">
-</span><span id="line-204">
+</span><span id="line-208">
+</span><span id="line-209">
 <div class="viewcode-block" id="tag_source">
 <a class="viewcode-back" href="../../_autosummary/ir.base.html#ir.tag_source">[docs]</a>
-</span><span id="line-205"><span class="k">def</span><span class="w"> </span><span class="nf">tag_source</span><span class="p">(</span><span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">]:</span>
-</span><span id="line-206"><span class="w">    </span><span class="sd">"""Stamp *source* on every hit that doesn't already carry one.</span>
-</span><span id="line-207">
-</span><span id="line-208"><span class="sd">    Existing tags win: a hit already attributed to a corpus keeps that</span>
-</span><span id="line-209"><span class="sd">    attribution (so re-tagging under a different registry key cannot</span>
-</span><span id="line-210"><span class="sd">    double-count one corpus as two sources). A ``None`` source is the</span>
-</span><span id="line-211"><span class="sd">    untagged pseudo-source — hits pass through unattributed.</span>
-</span><span id="line-212"><span class="sd">    """</span>
-</span><span id="line-213">    <span class="k">return</span> <span class="p">[</span><span class="n">h</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">replace</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">]</span></div>
+</span><span id="line-210"><span class="k">def</span><span class="w"> </span><span class="nf">tag_source</span><span class="p">(</span><span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchHit</span><span class="p">]:</span>
+</span><span id="line-211"><span class="w">    </span><span class="sd">"""Stamp *source* on every hit that doesn't already carry one.</span>
+</span><span id="line-212">
+</span><span id="line-213"><span class="sd">    Existing tags win: a hit already attributed to a corpus keeps that</span>
+</span><span id="line-214"><span class="sd">    attribution (so re-tagging under a different registry key cannot</span>
+</span><span id="line-215"><span class="sd">    double-count one corpus as two sources). A ``None`` source is the</span>
+</span><span id="line-216"><span class="sd">    untagged pseudo-source — hits pass through unattributed.</span>
+</span><span id="line-217"><span class="sd">    """</span>
+</span><span id="line-218">    <span class="k">return</span> <span class="p">[</span><span class="n">h</span> <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">replace</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span><span class="p">]</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -467,7 +472,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=dc8c65f6"></script>
+    <script src="../../_static/documentation_options.js?v=78f4e1ef"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

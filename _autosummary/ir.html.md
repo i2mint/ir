@@ -98,7 +98,7 @@ the reviewing search subagent shipped under `.claude/`.
 | [`Surface`](#ir.Surface)(artifact_id, kind, text[, ...])            | One embeddable unit derived from an artifact.                                                                                |
 | [`Record`](#ir.Record)(id, artifact_id, surface_kind, ...[, ...])  | A stored, embedded surface — one row of the index.                                                                           |
 | [`SearchHit`](#ir.SearchHit)(artifact_id, surface_kind, score, text)  | A scored record returned by retrieval (higher score = closer).                                                               |
-| [`IndexPlan`](#ir.IndexPlan)([filter_fields, surfaces])               | An [`IndexingStrategy`](ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
+| [`IndexPlan`](#ir.IndexPlan)([filter_fields, surfaces, incomplete])   | An [`IndexingStrategy`](ir.strategy.html.md#ir.strategy.IndexingStrategy)'s output for one artifact. |
 | [`IndexingStrategy`](#ir.IndexingStrategy)(\*args, \*\*kwargs)               | Decompose one artifact into filter fields + embeddable surfaces.                                                             |
 | [`WholeText`](#ir.WholeText)(\*[, text_key, kind])                    | One surface = the entire text.                                                                                               |
 | [`Chunked`](#ir.Chunked)(\*[, chunk_size, overlap, text_key, ...])  | Split the artifact's text into overlapping chunk surfaces.                                                                   |
@@ -169,7 +169,7 @@ The raw artifact is a turn-pair record (see
 `priv.claude_transcripts.turn_pair_records()`): a mapping with
 `user_prompt` / `assistant_summary` / `assistant_full` plus metadata.
 
-### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
+### *class* ir.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -182,7 +182,9 @@ text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
 could not read (empty for a corpus that was opened, not built), and `left_out` names
-the nested git repositories it was told to leave out.
+the nested git repositories it was told to leave out. `incomplete` is
+`{artifact_id: reason}` for those that lack a surface which could not be had this
+time (a synopsis that the LLM failed to write): a later build tries again.
 
 #### search(query, \*\*kwargs)
 
@@ -1010,11 +1012,14 @@ check on attribute **names** only (not signatures) — enough to tell a
 conforming adapter from an arbitrary object, but it cannot validate that
 `neighbors` takes the right arguments; treat it as a smoke check.
 
-### *class* ir.IndexPlan(filter_fields=dict(), surfaces=list())
+### *class* ir.IndexPlan(filter_fields=dict(), surfaces=list(), incomplete='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An [`IndexingStrategy`](ir.strategy.html.md#ir.strategy.IndexingStrategy)’s output for one artifact.
+
+`incomplete` says why a surface is missing that a later try may give (an LLM that did
+not answer): what there is gets indexed, and a later build asks for the plan again.
 
 ### *class* ir.IndexingStrategy(\*args, \*\*kwargs)
 
@@ -1035,11 +1040,15 @@ Layer an `override` dict on top of this policy (entry over defaults).
 * **Return type:**
   [`MaintenancePolicy`](ir.policy.html.md#ir.policy.MaintenancePolicy)
 
-### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=())
+### *class* ir.MaintenanceResult(name, ran, reason, reindex=False, synopsis=False, records=None, error=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`maintain_corpus()`](#ir.maintain_corpus) did (or would do) for one corpus.
+
+#### incomplete *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`{artifact: reason}` of the synopses that could not be written.
 
 #### left_out *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
@@ -1990,7 +1999,8 @@ threads the inner strategy’s `synopsis_fields` (`Package` declares
 path. The fields fold into the default `synthesizer_id`, so changing them
 re-synthesizes. An empty text,
 or any synthesis error, yields `""` (the surface is then skipped, never a
-fabricated summary).
+fabricated summary). After an error [`ir.build()`](#ir.build) reports the artifact
+(`Corpus.incomplete`), and a later build tries it again.
 
 The returned callable carries a `synthesizer_id` attribute (default
 `"aix:{model}:{sha(prompt)[:12]}"`) that [`with_synopsis()`](#ir.with_synopsis) reads into the

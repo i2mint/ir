@@ -39,7 +39,7 @@ upgrade for corpora large enough that recomputing surfaces is the bottleneck.
 | [`Corpus`](#ir.index.Corpus)(name, store, embedder, embedder_id[, ...])   | A built, queryable corpus: a store plus its embedder.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=())
+### *class* ir.index.Corpus(name, store, embedder, embedder_id, query_normalize=None, skipped=dict(), left_out=(), incomplete=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -52,7 +52,9 @@ text is matched by a folded query.
 
 `skipped` is `{name: reason}` for the files that the build which made this object
 could not read (empty for a corpus that was opened, not built), and `left_out` names
-the nested git repositories it was told to leave out.
+the nested git repositories it was told to leave out. `incomplete` is
+`{artifact_id: reason}` for those that lack a surface which could not be had this
+time (a synopsis that the LLM failed to write): a later build tries again.
 
 #### search(query, \*\*kwargs)
 

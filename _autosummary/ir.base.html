@@ -214,7 +214,7 @@ filtering <em>and</em> semantic ranking, not only embeddings.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.base.Artifact" title="ir.base.Artifact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Artifact</span></code></a>(id, raw[, metadata])</p></td>
 <td><p>A logical corpus item before decomposition into surfaces.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ir.base.IndexPlan" title="ir.base.IndexPlan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IndexPlan</span></code></a>([filter_fields, surfaces])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ir.base.IndexPlan" title="ir.base.IndexPlan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IndexPlan</span></code></a>([filter_fields, surfaces, incomplete])</p></td>
 <td><p>An <a class="reference internal" href="ir.strategy.html#ir.strategy.IndexingStrategy" title="ir.strategy.IndexingStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">IndexingStrategy</span></code></a>'s output for one artifact.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#ir.base.Record" title="ir.base.Record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Record</span></code></a>(id, artifact_id, surface_kind, ...[, ...])</p></td>
@@ -244,9 +244,11 @@ filtering <em>and</em> semantic ranking, not only embeddings.</p>
 </dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="ir.base.IndexPlan">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.base.</span></span><span class="sig-name descname"><span class="pre">IndexPlan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filter_fields</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surfaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/base.html#IndexPlan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.base.IndexPlan" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.base.IndexPlan'">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ir.base.</span></span><span class="sig-name descname"><span class="pre">IndexPlan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filter_fields</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surfaces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">incomplete</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ir/base.html#IndexPlan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#ir.base.IndexPlan" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#ir.base.IndexPlan'">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
 <p>An <a class="reference internal" href="ir.strategy.html#ir.strategy.IndexingStrategy" title="ir.strategy.IndexingStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">IndexingStrategy</span></code></a>’s output for one artifact.</p>
+<p><code class="docutils literal notranslate"><span class="pre">incomplete</span></code> says why a surface is missing that a later try may give (an LLM that did
+not answer): what there is gets indexed, and a later build asks for the plan again.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -432,7 +434,7 @@ untagged pseudo-source — hits pass through unattributed.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=dc8c65f6"></script>
+<script src="../_static/documentation_options.js?v=78f4e1ef"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
